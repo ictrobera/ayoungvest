@@ -828,7 +828,11 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Negative checks (throwaway draft PR #4, branch `ci-negative-check-s06`, never merged):** `gitleaks` and `gitleaks-history` failed on `aws-access-token` in `apps/api/src/x.ts` (obviously fake key `AKIAZZZZ…`); `vite-env` failed naming `.env.example:47 VITE_PAYMENT_SECRET`; the audit gate failed on **lodash 4.17.20** (high: GHSA-35jh-r3h4-6jhm, GHSA-r5fr-rjxr-66jc) and **minimist 0.0.8** (critical: GHSA-xvch-5gv4-984h), both installed as devDependencies with `--ignore-scripts` and never imported; it opened issue #5 "Weekly security audit failed" (label `security`) and uploaded `audit-report`. `security.yml` ran on that PR through a temporary `pull_request` trigger (only in the throwaway commit). PR #4 closed and branch deleted; issue #5 closed with an explanation; `origin/main` unchanged (`f97a1fa`) — no x.ts, no `VITE_PAYMENT_SECRET`, no lodash; `minimist` 1.2.8 on main is a pre-existing, patched transitive dev dependency.
 - **Actions minutes (S06 runs):** 22 jobs, ~7.2 min actual, **~24 billed**. Running total ≈ 48 billed minutes. Weekly cost from now on: ~2 billed minutes per security run.
 - **Follow-up (founder, 2026-10-20 — later small PR or slice, not now):** add Dependabot updates for the Docker images in `docker-compose.yml` (postgres, redis, rustfs, aws-cli, mailpit) with the same 7-day cooldown and no auto-merge.
-- **Still to do after merge:** a manual `workflow_dispatch` of `security.yml` on `main` (artifact check) and enabling Dependabot alerts + security updates (founder-approved, via API).
+- **After merge (2026-10-20):** CI on `main` (`4902fd4`) passed 10/10 (run 39517447065). Manual `workflow_dispatch` of `security.yml` on `main` (run 39517649098) passed: audit "no unexcepted high or critical advisories", full-history gitleaks "10 commits scanned, no leaks found", artifact `audit-report` uploaded (90-day retention).
+- **GitHub settings changed (founder-approved, 2026-10-20, via GitHub REST API with `gh api`):** only these two —
+  - **Dependabot alerts:** before `GET /repos/ictrobera/ayoungvest/vulnerability-alerts` → 404 (off); `PUT` → 204; after `GET` → 204 (on).
+  - **Dependabot security updates:** before `GET /repos/ictrobera/ayoungvest/automated-security-fixes` → `{"enabled":false,"paused":false}`; `PUT` → 204; after → `{"enabled":true,"paused":false}`.
+  - Visible in GitHub: repository **Settings → Code security (Advanced Security) → Dependabot**.
 
 ---
 
