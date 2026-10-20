@@ -1,0 +1,4 @@
+# Self-test config: default rules WITHOUT the fixture allow-list, so the planted fake keys in
+# tools/gitleaks-fixtures/ must be detected (PM0.1-S06).
+[extend]
+useDefault = true

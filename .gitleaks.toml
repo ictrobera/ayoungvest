@@ -1,0 +1,12 @@
+# gitleaks configuration (PM0.1-S06, SEC-02): default rules plus project allow-lists.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Self-test fixtures: obviously fake secrets that must stay detectable (see tools/ci/gitleaks-selftest.toml)."
+paths = ['''^tools/gitleaks-fixtures/''']
+
+[[allowlists]]
+description = "Documented placeholders in .env.example (real secrets never live there)."
+paths = ['''(^|/)\.env\.example$''']
+regexes = ['''change-me''']

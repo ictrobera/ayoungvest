@@ -1,0 +1,4 @@
+FAKE CREDENTIALS FOR THE GITLEAKS SELF-TEST ONLY. NOT REAL. NEVER USE.
+These strings only match gitleaks' default rule patterns; they grant access to nothing.
+aws_access_key_id = AKIAZZZZFAKEKEY23456
+github_token = ghp_FAKEfakeFAKEfakeFAKEfakeFAKEfake0123

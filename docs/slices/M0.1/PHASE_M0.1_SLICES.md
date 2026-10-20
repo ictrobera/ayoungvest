@@ -810,6 +810,13 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder decisions before implementation (2026-10-20)**
+- **Audit threshold — fail on high and critical (D-154, supersedes A-4):** the weekly audit fails on any high or critical advisory. A failing weekly run opens (or updates) a GitHub issue labelled `security` listing the advisories.
+- **Audit exception process (D-154):** a high advisory in a **dev-only** dependency with **no fix available yet** may be accepted temporarily through a documented exception: package, advisory ID, reason, and a review date at most 30 days ahead. Exceptions are reviewed weekly (listed in every weekly run); an expired exception fails the run. Critical advisories and production dependencies can't be excepted.
+- **Dependabot:** weekly, npm (root, covering workspaces) and GitHub Actions; `cooldown` 7 days (matches the version rule; security updates aren't delayed); minor/patch grouped, **major updates as separate PRs, never grouped**; open-PR limits 5 for npm and 3 for Actions (saves CI minutes); Dependabot PRs follow the normal rule — CI must pass and the founder approves; **no auto-merge**.
+- **GitHub settings:** after the slice is merged, enable only "Dependabot alerts" and "Dependabot security updates" via the GitHub API, show the founder the API responses, record date/settings/method here, and tell the founder where to check them (Settings → Code security).
+- **Negative tests on a throwaway branch:** install a known-vulnerable package with `--ignore-scripts`, never imported or run (lockfile only); confirm the audit gate fails on a **high** advisory and on a **critical** one; test gitleaks with an obviously fake secret matching a known pattern (never a real key); delete the branch afterwards, confirm nothing reached `main`, and report the package, version and advisory used.
+
 ---
 
 ### PM0.1-S07 — PR workflow and preview deployments (Render + Vercel)
@@ -1051,7 +1058,7 @@ There are no circular dependencies.
 - **A-1:** M0.1 uses Vitest with default settings (no config file), so M0.2 still creates `apps/api/vitest.config.ts` and `vitest.integration.config.ts` as its file table says.
 - **A-2:** `apps/api/src/app.ts` (`createApp()`) is created in M0.1, one phase earlier than the plan's table shows, so that the health endpoint can be tested with Supertest. M0.2 extends it rather than creating it. **Confirmed 2026-10-20 (D-148).**
 - **A-3:** plan §1.4 rule 4 (raw SQL only in `*.pg.ts` with a sibling `*.mysql.md`) cannot be expressed as a dependency-cruiser rule, which only sees imports. It is implemented as `tools/ci/check-raw-sql.mjs`, chained into `npm run depcruise`. **Confirmed 2026-10-20**, extended to all raw-SQL forms and `*Unsafe` justification comments (see the PM0.1-S04 decisions).
-- **A-4:** the plan's "`npm audit --audit-level=high` (fails on critical)" is read as: report high and above, and fail only on critical.
+- ~~**A-4:** the plan's "`npm audit --audit-level=high` (fails on critical)" is read as: report high and above, and fail only on critical.~~ **Superseded 2026-10-20 by D-154:** fail on high and critical, with a dev-only, no-fix, ≤30-day exception process.
 - **A-5:** proposed dev dependencies not named in plan §1.2: `eslint-plugin-import-x`, `eslint-plugin-i18next`, `eslint-config-prettier`, `typescript-eslint`, `tsx`, `supertest`, and possibly `concurrently`. Each needs the one-line PR justification (§1.2 rule). **Confirmed 2026-10-20:** all of these, including `concurrently`, are adopted (see the S01/S02 implementation notes).
 - **A-6:** the Render region is Frankfurt (EU), following D-1's proposed default "EU-region hosting".
 
