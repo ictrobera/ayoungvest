@@ -22,3 +22,6 @@ apps/web/android/.gradle/
 apps/web/ios/App/build/
 apps/web/ios/App/Pods/
 apps/web/ios/DerivedData/
+
+# Generated plan viewer (rebuild with: node docs/plan-viewer/build-viewer.mjs)
+docs/plan-viewer/index.html
