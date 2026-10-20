@@ -672,6 +672,14 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder input before implementation (2026-10-20)**
+- **Repository:** private GitHub repository `https://github.com/ictrobera/ayoungvest.git` (created empty by the founder); GitHub CLI installed and logged in as `ictrobera`.
+- **Instructions:** add it as remote `origin`; push `main` and the slice branches; set up CI and confirm all CI jobs pass on `main`; **ask the founder before changing any GitHub settings** (branch protection etc.).
+- **CI local S3:** the `integration` job mirrors the local compose setup — RustFS + AWS CLI bucket init instead of MinIO + `mc` (D-150).
+- **CI verification flow (founder decision):** commit Slice 5 on `slice/pm0.1-s05`, push it and open a PR to `main` so all checks run; run the five negative checks on a separate throwaway branch/PR, deleted afterwards; merge to `main` only after founder approval, then confirm CI passes on `main`.
+- **Before pushing:** check the git history and the commits being pushed for secrets and `.env` files, and report what was checked.
+- **Actions minutes:** private repositories on GitHub's free plan have limited monthly Actions minutes — keep CI efficient (caching, no unnecessary runs) and report the minutes used by the first runs.
+
 ---
 
 ### PM0.1-S06 — Secret and dependency security scanning
