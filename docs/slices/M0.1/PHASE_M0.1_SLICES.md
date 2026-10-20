@@ -429,7 +429,22 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Parallel:** can start in parallel with S02. Only the final runbook check waits for S02.
 - **Unresolved:** none blocking. Docker Desktop must be installed on Windows (manual prerequisite).
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~141** (`docker-compose.yml` 89, init SQL 2, `.env.example` 47, root `package.json` 3; runbook is docs; implemented 2026-10-20 on branch `slice/pm0.1-s03`; founder verified in the browser and approved 2026-10-20 — 4 services healthy, storage-init exit 0, RustFS console shows both buckets, Mailpit opens, web and health OK; merged into `main`).
+
+**Founder decisions before implementation (2026-10-20)**
+- **Local S3 = RustFS, not MinIO (D-150).** MinIO no longer publishes Docker images (`minio/minio`, `minio/mc` and `quay.io/minio/*` were not pullable on 2026-10-20). Compose uses `rustfs/rustfs` 1.0.1 (Apache-2.0) and a one-shot `amazon/aws-cli` 2.37.13 init service that creates `av-public` (anonymous read) and `av-private`. All code stays on the standard S3 API behind the `Storage` port. SeaweedFS is the documented fallback. R2 serves public files through a public bucket domain (hosting slice).
+- **Storage contract test (D-150):** upload, download, public vs private access and signed URLs, run against RustFS locally — built with the `Storage` port (M0.2; listed there as a follow-up).
+- **Local credentials (D-151):** fixed local-only values so `docker compose up` works without edits — Postgres `ayoungvest`/`ayoungvest`, storage key `ayoungvest-local` / secret `ayoungvest-local-secret` — commented "local Docker only, never use elsewhere"; `SESSION_SECRET` stays `change-me`, `SENTRY_DSN` empty.
+- **127.0.0.1 only (D-151):** every container port binds to `127.0.0.1`, not `0.0.0.0`.
+- **Refuse local values outside development (D-151):** the API must refuse to start in staging or production if any local value or `change-me` is used, with a clear error — implemented in M0.2 `env.ts` (listed there as a follow-up).
+- **Image versions** (same rules as npm: stable, published more than 7 days before, exact tags): postgres 17.11, redis 7.4.11, rustfs/rustfs 1.0.1, amazon/aws-cli 2.37.13, axllent/mailpit v1.31.5.
+
+**Implementation notes (2026-10-20)**
+- **Service names:** `rustfs` and `storage-init` replace the planned `minio` and `minio-init` (D-150). RustFS console: <http://localhost:9001/rustfs/console/> (not `/`).
+- **Placeholder values chosen from existing docs:** `SESSION_COOKIE_NAME=av_sid` (the P1.1 default); `S3_REGION=us-east-1` for local only (no doc gives a value; R2 uses `auto` per PM0.2-S12); `MAIL_PROVIDER=smtp`.
+- **Port overrides:** `POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`, `S3_CONSOLE_PORT`, `MAIL_SMTP_PORT`, `MAILPIT_UI_PORT`, all bound to `127.0.0.1`.
+- **`--wait` and the one-shot init:** `docker compose up -d --wait` returns once the long-running services are healthy; `storage-init` finishes a few seconds later (exit 0, "buckets ready"). The runbook's check step shows how to confirm it.
+- **Acceptance results:** all long-running services `healthy`; `storage-init` exited 0 on first and second `up` (idempotent); `psql -lqt` lists `ayoungvest` and `ayoungvest_test`; `redis-cli ping` → `PONG`; anonymous GET of an object in `av-public` → 200, missing key → 404; anonymous GET in `av-private` → 403; Mailpit UI → 200; ports listen on 127.0.0.1 only; with services up, `npm run dev` served `{"data":{"status":"ok"}}` (200) and the web page; lint, typecheck, format, tests and build green. Test objects were removed afterwards.
 
 ---
 

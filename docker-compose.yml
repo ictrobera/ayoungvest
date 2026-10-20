@@ -1,0 +1,90 @@
+# Local backing services (PM0.1-S03). The apps run on the host with `npm run dev`.
+# All ports bind to 127.0.0.1 only; credentials are local-Docker-only values (D-151).
+# Object storage is RustFS (S3 API) because MinIO no longer publishes images (D-150).
+name: ayoungvest
+
+services:
+  postgres:
+    image: postgres:17.11
+    environment:
+      POSTGRES_USER: ayoungvest
+      POSTGRES_PASSWORD: ayoungvest
+      POSTGRES_DB: ayoungvest
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ayoungvest -d ayoungvest']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4.11
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rustfs:
+    image: rustfs/rustfs:1.0.1
+    environment:
+      RUSTFS_ACCESS_KEY: ayoungvest-local
+      RUSTFS_SECRET_KEY: ayoungvest-local-secret
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_CONSOLE_ADDRESS: ':9001'
+    ports:
+      - '127.0.0.1:${S3_PORT:-9000}:9000'
+      - '127.0.0.1:${S3_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:9000/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot: creates both buckets (idempotent) and allows anonymous read on av-public only.
+  storage-init:
+    image: amazon/aws-cli:2.37.13
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ayoungvest-local
+      AWS_SECRET_ACCESS_KEY: ayoungvest-local-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        set -e
+        s3="aws --endpoint-url http://rustfs:9000 s3api"
+        for b in av-public av-private; do
+          $$s3 head-bucket --bucket "$$b" 2>/dev/null || $$s3 create-bucket --bucket "$$b"
+        done
+        $$s3 put-bucket-policy --bucket av-public --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::av-public/*"]}]}'
+        echo "buckets ready"
+
+  mailpit:
+    image: axllent/mailpit:v1.31.5
+    ports:
+      - '127.0.0.1:${MAIL_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:
+  rustfs-data:

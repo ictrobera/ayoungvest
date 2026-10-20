@@ -24,7 +24,10 @@
     "e2e": "npm run e2e --workspaces --if-present",
     "depcruise": "echo \"depcruise: configured in PM0.1-S04\"",
     "db:migrate": "npm run db:migrate --workspaces --if-present",
-    "db:seed": "npm run db:seed --workspaces --if-present"
+    "db:seed": "npm run db:seed --workspaces --if-present",
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "infra:reset": "docker compose down -v && docker compose up -d --wait"
   },
   "devDependencies": {
     "@eslint-react/eslint-plugin": "5.26.5",

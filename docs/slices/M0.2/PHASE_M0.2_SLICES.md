@@ -70,6 +70,8 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 **Follow-ups carried from M0.1 (founder decisions, 2026-10-20):**
 - **Typecheck test files:** M0.1 `typecheck` doesn't cover `*.test.ts(x)` (the build tsconfigs exclude them so they don't land in `dist/`). M0.2, which owns the Vitest config, adds test-file typechecking (e.g. a test tsconfig per workspace included in `npm run typecheck`).
 - **`app.ts` exists already:** `createApp()` was created in M0.1 (D-148); M0.2 extends it to `createApp(container)`.
+- **Storage contract test (D-150) — acceptance criterion of PM0.2-S09:** the `Storage` adapter gets a contract test — upload, download, public vs private access, signed URLs — run against the local RustFS service (not MinIO); code uses only the standard S3 API.
+- **Refuse local credentials outside development (D-151) — acceptance criterion of PM0.2-S01:** `env.ts` makes the API refuse to start in staging or production if any local-only value from `.env.example` (e.g. `ayoungvest-local`, `ayoungvest-local-secret`, the local Postgres password) or `change-me` is configured, with a clear error.
 
 ---
 
@@ -225,6 +227,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - With `DATABASE_URL` removed from `apps/api/.env`, `npm run dev -w @ayoungvest/api` exits 1 and prints a message naming `DATABASE_URL` and no secret values.
 - With a valid `.env`, `curl localhost:3000/api/v1/health` still returns 200 `{"data":{"status":"ok"}}`.
 - Sending `SIGTERM` to the running API makes it exit 0 within 10 s.
+- **(D-151, required)** With `NODE_ENV=production` (and likewise staging), the API refuses to start, exits non-zero and names the offending variable (without printing its value) when any local-only value from `.env.example` (`ayoungvest-local`, `ayoungvest-local-secret`, the local Postgres password `ayoungvest`) or `change-me` is configured; unit tests cover each case. In development and test those values are accepted.
 - `npm test`, `npm run typecheck`, `npm run lint` and `npm run depcruise` exit 0.
 
 **9. Dependencies and integration**
@@ -1118,12 +1121,13 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Regression risk:** `S3_FORCE_PATH_STYLE` must be true for MinIO and may be false for R2; covered by config and the CI MinIO test.
 
 **8. Acceptance criteria**
-- The integration tests pass locally against Docker MinIO and in the CI `integration` job (plan DoD).
+- The integration tests pass locally against Docker **RustFS** (D-150; MinIO images are no longer published) and in the CI `integration` job (plan DoD).
+- **(D-150, required)** A storage contract test runs against the local RustFS service and passes: upload, download, public vs private access (anonymous read of a public object works; anonymous read of a private object is denied) and signed URLs (work before the TTL, fail after it). The adapter uses only the standard S3 API.
 - A private object is never readable without a signed URL; a signed URL stops working after its TTL.
 - `npm run depcruise` passes (AWS SDK imported only in infrastructure).
 
 **9. Dependencies and integration**
-- **Prerequisites:** S01 (config), S03 (`ports.ts`). M0.1 PM0.1-S03 (MinIO with buckets), PM0.1-S05 (MinIO in CI).
+- **Prerequisites:** S01 (config), S03 (`ports.ts`). M0.1 PM0.1-S03 (RustFS with buckets, D-150), PM0.1-S05 (local S3 in CI).
 - **Contracts provided:** the `Storage` port, `DEFAULT_SIGNED_URL_TTL_SECONDS`, the key format, `S3_PUBLIC_BASE_URL`.
 - **Downstream:** P1.3 (avatar upload), P1.6 (project media), P1.12 (export files), P2.4, P3.2, P3.15; S12 (env wiring for R2).
 - **Parallel:** yes, with S04, S05 and S06 after S03 (independent of the database and Redis).
