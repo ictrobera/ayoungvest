@@ -541,7 +541,41 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Parallel:** can run in parallel with S02 and S03.
 - **Unresolved:** none. The R4 implementation choice (a script instead of a depcruise rule) is recorded in §10, A-3.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~208** (`.dependency-cruiser.cjs` 121, `tools/ci/check-raw-sql.mjs` 85, root `package.json` 2; fixtures, self-test and ADR excluded). Above the ~150 estimate because of the extra rules decided above (allow-list, G2–G5, infrastructure-no-http) and the extended raw-SQL forms. Implemented 2026-10-20 on branch `slice/pm0.1-s04`; founder checked (depcruise clean, test:tools 44/44), accepted the implementation choices (incl. the `raw-sql-unsafe: <reason>` syntax and the rule split) and approved 2026-10-20; merged into `main`.
+
+**Founder decisions before implementation (2026-10-20)**
+- **Add `infrastructure-no-http`:** the §1.4 layer table forbids `infrastructure/` → `http/`; this rule is added with its own fixture and self-test case.
+- **One-time layer-table check:** every row of the §1.4 layer table is compared with the depcruise rules, and any other missing rule is listed below before implementation continues.
+- **A-3 confirmed (raw SQL as a script):** `tools/ci/check-raw-sql.mjs` must catch every raw-SQL form — `$queryRaw`, `$executeRaw`, `$queryRawUnsafe`, `$executeRawUnsafe`, `Prisma.sql` and `Prisma.raw` — allowed only in `infrastructure/**/*.pg.ts` with a sibling `*.mysql.md`. Any `*Unsafe` call fails outright unless it carries a justification comment approved in review (SQL-injection risk). Error messages name the file and line and say how to fix it.
+
+**Layer-table comparison (2026-10-20): plan §1.4 vs the slice's rules**
+
+| §1.4 row | Plan says | Covered by slice rule | Gap |
+|---|---|---|---|
+| `domain/` must not import | Express, Prisma, Redis, SDKs, other modules' infrastructure, `application` | `domain-is-pure` (express, `@prisma/client`, `ioredis`, `bullmq`, `@aws-sdk/*`; `application`/`infrastructure`/`http`), R3 | **G1:** "SDKs" has no defined list (later phases add e.g. nodemailer, the LLM SDK, firebase-admin). |
+| `domain/` may import | only `shared/domain` and `@ayoungvest/shared` | — (slice uses deny-lists) | **G2:** domain importing another module's public `index.ts` (or any other npm package) isn't blocked; the table allows only `shared/domain` + `@ayoungvest/shared`. |
+| `application/` must not import | Prisma, Express, SDKs, any `infrastructure` | `application-no-infrastructure` | G1 (SDK list). |
+| `application/` may import | own `domain`, `shared/application`, other modules' public API via `index.ts` | R3 | **G3:** application importing `http/` (own or shared) isn't listed as forbidden anywhere. |
+| `infrastructure/` must not import | `http` | — | **Added:** `infrastructure-no-http` (founder decision above). |
+| `http/` must not import | `infrastructure`, Prisma | `http-no-infrastructure` | — |
+| `http/` may import | own `application`, `shared/http`, `@ayoungvest/shared` | — | **G4:** `http/` importing `domain/` directly isn't blocked (the may-list doesn't include domain). |
+| Shared kernel `src/shared/{domain,application,infrastructure,http}` | same layer model (§1.5) | not stated in the slice | **G5:** whether the layer rules also apply to `src/shared/<layer>`. |
+
+**Founder decisions on G1–G5 (2026-10-20)**
+- **G1 → allow-list (D-153):** `domain/` and `application/` (in modules and in `shared/`) may import only `@ayoungvest/shared`, `zod`, internal paths and, from Node built-ins, only `node:crypto` (e.g. `randomUUID`) — no `fs`, `net`, `http`, `child_process` etc. Any addition to the allow-list needs a reason in the slice notes and the decision log. The self-test includes a fake `some-sdk` package that must be blocked without any rule change.
+- **G2 + G4 → enforce:** `domain/` may not import any other module (not even its `index.ts`); `http/` may not import `domain/` directly. If `http/` needs domain types or error classes (e.g. to map errors to HTTP status codes), the module's application layer re-exports them, and `http/` imports only from application — documented in ADR 0001.
+- **G3 + G5 → enforce:** add `application-no-http`; every layer rule applies to both `modules/<m>/<layer>/` and `shared/<layer>/`; `modules/<m>/<layer>` may import `shared/<layer>` only in a direction that respects the layer order (e.g. `modules/<m>/domain` may import `shared/domain` but not `shared/infrastructure`), with fixtures.
+
+**Implementation notes (2026-10-20)**
+- **Version:** dependency-cruiser 18.6.0 (2026-10-11; 18.7.0 is newer than 7 days). npm audit: 0 vulnerabilities.
+- **Rules in `.dependency-cruiser.cjs`:** `no-prisma-outside-infrastructure`, `domain-imports-only-domain` (modules and shared), `domain-application-allowed-imports`, `application-no-infrastructure`, `application-no-http`, `infrastructure-no-http`, `http-no-infrastructure`, `http-no-domain`, `module-public-api-only`, `no-circular`, `not-to-unresolvable` — all `error`. The slice's planned name `domain-is-pure` is split into `domain-imports-only-domain` (internal imports) and `domain-application-allowed-imports` (packages and Node built-ins).
+- **Resolution:** no `tsConfig` option (it failed to follow the `extends` path); dependency-cruiser resolves `./x.js` → `x.ts` without it. `@ayoungvest/shared` resolves through its `development` export to `packages/shared/src`. Core modules are reported without the `node:` prefix (e.g. `fs`, `crypto`), so the allow-list matches `crypto`/`node:crypto`.
+- **Fixtures excluded from the real run** by scope: `npm run depcruise` cruises only `apps/api/src`; ESLint and Prettier already ignore `tools/*-fixtures/`; typecheck doesn't cover `tools/`.
+- **Self-test (`npm run test:tools`, 44 tests):** 29 depcruise fixtures (each asserts its exact set of rules), the real tree has 0 violations, and 12 raw-SQL cases. Fixtures importing packages that aren't installed (`@prisma/client` until M0.2, the fake `some-sdk`) also trigger `not-to-unresolvable`; the self-test ignores that rule except in its own fixture. A domain file importing Prisma triggers both R1 and the allow-list rule (expected set of two).
+- **Regression fixture added:** `domain-node-fs-promises` (`node:fs/promises` → `fs/promises`). It caught a real bug during implementation: an unescaped `.` in the allow-list pattern for unresolved relative paths let `fs/promises` through. Verified by mutation: with the loose pattern the fixture fails.
+- **`*Unsafe` justification syntax:** a comment containing `raw-sql-unsafe: <reason>` on the same line or the line above (the reviewer approves the reason). `*.pg.ts` files outside `infrastructure/` are always flagged, and every `*.pg.ts` under `infrastructure/` needs its `*.mysql.md`, even without raw SQL.
+- **Acceptance:** `npm run depcruise` exits 0 on the repo; adding `import '@prisma/client'` to `apps/api/src/modules/demo/domain/x.ts` makes it exit 3 naming `no-prisma-outside-infrastructure`; a `$queryRaw` in `modules/demo/application/x.ts` makes it exit 1 with `file:line` and a fix hint; lint, typecheck, format, unit tests and build all pass.
+- **ADR:** `docs/adr/0001-architecture.md` records the stack, the layer table as enforced, the application re-export pattern for domain types in `http/`, the allow-list rule and the raw-SQL script.
 
 ---
 
@@ -998,7 +1032,7 @@ There are no circular dependencies.
 **Assumptions (plan-consistent; please confirm or correct):**
 - **A-1:** M0.1 uses Vitest with default settings (no config file), so M0.2 still creates `apps/api/vitest.config.ts` and `vitest.integration.config.ts` as its file table says.
 - **A-2:** `apps/api/src/app.ts` (`createApp()`) is created in M0.1, one phase earlier than the plan's table shows, so that the health endpoint can be tested with Supertest. M0.2 extends it rather than creating it. **Confirmed 2026-10-20 (D-148).**
-- **A-3:** plan §1.4 rule 4 (raw SQL only in `*.pg.ts` with a sibling `*.mysql.md`) cannot be expressed as a dependency-cruiser rule, which only sees imports. It is implemented as `tools/ci/check-raw-sql.mjs`, chained into `npm run depcruise`.
+- **A-3:** plan §1.4 rule 4 (raw SQL only in `*.pg.ts` with a sibling `*.mysql.md`) cannot be expressed as a dependency-cruiser rule, which only sees imports. It is implemented as `tools/ci/check-raw-sql.mjs`, chained into `npm run depcruise`. **Confirmed 2026-10-20**, extended to all raw-SQL forms and `*Unsafe` justification comments (see the PM0.1-S04 decisions).
 - **A-4:** the plan's "`npm audit --audit-level=high` (fails on critical)" is read as: report high and above, and fail only on critical.
 - **A-5:** proposed dev dependencies not named in plan §1.2: `eslint-plugin-import-x`, `eslint-plugin-i18next`, `eslint-config-prettier`, `typescript-eslint`, `tsx`, `supertest`, and possibly `concurrently`. Each needs the one-line PR justification (§1.2 rule). **Confirmed 2026-10-20:** all of these, including `concurrently`, are adopted (see the S01/S02 implementation notes).
 - **A-6:** the Render region is Frankfurt (EU), following D-1's proposed default "EU-region hosting".
