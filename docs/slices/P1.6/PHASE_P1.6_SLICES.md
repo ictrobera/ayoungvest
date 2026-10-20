@@ -1,0 +1,847 @@
+# Phase P1.6 — Projects core: implementation slices
+
+**Source plan:** `docs/IMPLEMENTATION_PLAN.md` §5 "P1.6 — Projects core" (tasks T1–T8), with §1.4, §2.1–§2.4, §2.6, §2.7, §12, §13.3 (Q-10).
+**Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
+**Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.5/` (planned, **not built**; their slice specs are the baseline).
+**Slice ID format:** `PP1.6-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
+**Status:** planning only. No code has been written.
+
+---
+
+## 1. Phase P1.6 scope summary
+
+**Objective (from the plan, refined by your decisions):** verified members create projects as private drafts with the required fields, enrich them (problem, solution, target users, evidence, location, sectors, impact tags, support needed, skills needed, links, images and documents), and publish them by choosing one of four visibility levels. Each viewer sees only what they may see; visitors get one identical response for every non-public project. The IP-disclosure notice follows a three-level rule with recorded acknowledgements. Drafts autosave every 30 s with per-section conflict detection. Edits are recorded as append-only revisions for the R2 history view. Public-summary projects get link previews. Projects can be archived, deleted (restorable for 30 days) and restored. No badges and no investment features.
+
+**What P1.6 inherits:** `socialAction` guard and `VerifyEmailPrompt` (P1.5); `ProjectVisibilityQuery` port and the project follow branch stub, `FollowQuery.followerIds` (P1.5); `upload()` middleware, `ImageProcessor` pattern, `Cache` port, meta + edge-injection pattern (P1.3); skills table and `SkillAutocomplete`, `TagPicker`, `CountrySelect`, sector vocabulary (P1.3); notification engine and type registry (P1.4); `legal_documents` with the `ip_notice` type (P1.1) and the IP notice + IP guidance documents (PM0.4-S02); private bucket and signed URLs (PM0.2-S09); audit not needed (no staff actions here).
+
+**Requirements in scope:**
+
+| SRS ID | Text (Edited SRS, abridged) | P1.6 part |
+|---|---|---|
+| PRJ-01 | Verified member creates a project with title, one-line summary, type, stage and sector, saved as a draft until published | Create (private draft), publish validation |
+| PRJ-02 | Project types | `projectTypes` vocabulary |
+| PRJ-03 | Stages labelled "stage as described by the team" | `projectStages` vocabulary + disclaimer |
+| PRJ-04 | Problem, solution, target users, location, evidence and validation, media (≤ 10 images, 3 documents, 10 MB each), links, impact tags | Details, media, links, impact tags |
+| PRJ-05 | Support needed list | `supportNeeded` vocabulary |
+| PRJ-06 | Four visibility levels; show only what each viewer may see | Policy, projection, identical visitor responses, signed media URLs |
+| PRJ-07 | IP notice on publish or change to public, with link to IP guidance | Three-level IP rule, recorded acknowledgements |
+| PRJ-13 (R2, data only) | Version history visible to the team | Revisions recorded now (your decision); UI in P2.6 |
+| PRJ-14 | No quality badges | DTO allow-list test |
+| PRJ-15 | No prices, share offers, valuations, "invest now" | DTO allow-list test |
+| UI-05 | Inline validation, keep data on error, autosave drafts every 30 s | Autosave with IndexedDB backup and conflict handling |
+| ACC-03 | Unverified cannot publish | `socialAction` + "Verify your email to publish" |
+| SI-03 | Storage with signed URLs | Project media in the private bucket |
+| NET-04 | Follow projects | Project follow branch enabled (T8) |
+
+**Your decisions for this phase (2026-10-17):**
+
+- **Visibility table (Q-10) + sign-in prompt.** Keep the plan's table. Visitors opening a `members`, `invited`, `private` or nonexistent project get an **identical** response (status, body, timing) and see "Sign in to view this project"; after sign-in they return to the link and normal rules apply. Signed-in members without access get "This project is private" with **no project fields, not even the title**. Non-public projects get `noindex` and no Open Graph details.
+- **Default: private until chosen.** Drafts are always private. The publish dialog requires choosing a visibility level with nothing preselected, one plain-language line per level. The chosen level and timestamp are recorded; visibility can be changed any time; lowering it takes effect immediately (including preview cache invalidation).
+- **IP notice rule (final):** Private = no notice; Invited = notice shown for information plus an NDA tip when inviting people outside the team (P1.7); Members and Public summary = notice plus a required, recorded acknowledgement (user, project, level, notice version, timestamp). If the notice version changes, the owner is asked again at the next visibility change, not retroactively. The dialog links both the IP notice and the IP guidance (PM0.4 decision).
+- **Sectors:** one required primary sector plus up to 2 more from the same controlled list as profiles; filters match any sector; sorting, summaries and later matching use the primary first; max 3 and no duplicates enforced on the server.
+- **Link previews in P1.6** for published `public_summary` projects: title, summary, primary sector, stage and cover image (or a default AyoungVest image); never team names, evidence or contact details; HTML-escaped; same timeout and fail-open-to-generic behavior as profiles; identical generic responses for every non-public case; cache invalidated on edits to those fields, unpublish, visibility change or deletion.
+- **Edit conflicts: version check per section.** Saves send the section version they started from; conflicts return 409; autosave stops for that section and shows a side-by-side "theirs / yours" review with "Keep mine", "Keep theirs", "Copy text"; the local draft is kept until resolved. The "also editing" presence notice is left for later (no realtime in R1). Every saved change is recorded in the revision history with the editor.
+- **Revisions recorded now, UI in P2.6:** append-only (no edit/delete paths), text fields and media references only (no files), purged with the project after 30 days, kept on restore, visible only to the team when the UI arrives.
+- **Archive and delete:** archive = read-only, visible per its visibility, labelled "Archived", hidden from browse/search by default, unarchivable (owner and admins); delete = owner only, confirmation by typing the project name, hidden immediately everywhere (profiles, feeds, search, previews), restorable by the owner for 30 days (config), then purged with media; team members are notified of archive, delete and restore; archived projects stay on team profiles labelled "Archived"; a project under an open report or moderation action is not purged until the case is closed.
+
+**Phase dependants:** P1.7 (teams, invitations, join requests; `membership`/`hasInvite` in the policy; admins/editors; profile project lists), P1.8 (project updates, feed), P1.9 (indexing published projects; archived/deleted excluded), P1.11 (reports, `moderation_status`, moderation hold), P1.12 (deletion/export), P2.4 (TRS-07 text scanning), P2.6 (history UI, sharing), P3.2 (Lab), P3.11.
+
+**Out of scope:** team management and invitations (P1.7), project updates (P1.8), search/browse (P1.9), reports (P1.11), history UI (P2.6), presence ("also editing") notices (realtime, P2.3+), slugs for project URLs (A-1).
+
+---
+
+## 2. Decomposition principles and LOC methodology
+
+**Principles:** one cohesive feature per slice at 300–500 LOC; the model and policy first (everything depends on the projection rules); authoring separate from publishing/lifecycle; media and previews together (both about what leaves the app); web split into form, edit infrastructure (autosave, conflicts, media manager), publishing/lifecycle, and the project page. TDD: exhaustive unit tests for the projection table, publish and IP rules, media rules, DTO allow-list; integration tests per endpoint with the `[SEC-01] authorization` block (owner, other member, visitor, blocked member, unverified; P1.7 adds team roles); E2E for UC-01 and the two SRS scenarios.
+
+**LOC methodology** (unchanged): counted — TS/TSX under `apps/api/src`, `apps/web/src`, `apps/web/middleware.ts`, `packages/shared/src`; `schema.prisma`; vocab and translation JSON; config. Excluded — tests, fixtures, generated SQL, docs (incl. legal Markdown), binary assets, comments. All numbers are **estimates**; measure actual LOC with `npx cloc --vcs=git --not-match-f="\.test\." --exclude-dir=test,e2e,fixtures <changed paths>`.
+
+---
+
+## 3. Slice overview
+
+| Slice ID | Feature | Dependencies | Estimated production LOC | Main deliverable |
+|---|---|---|---|---|
+| PP1.6-S01 | Project model, vocabularies and visibility policy | P1.3, P1.5 | ~470 | Vocabularies, shared schemas, migration `p1_6_projects` (incl. IP acks, revisions, section versions), projection policy, publish/IP/media rules, DTO allow-list. |
+| PP1.6-S02 | Project authoring API | S01 | ~470 | Create (private draft), get with projection, per-section update with version check, revision recording, `GET /me/projects`, `ProjectVisibilityQuery`, project follows and owner's followers list. |
+| PP1.6-S03 | Publishing, visibility and lifecycle API | S02 | ~380 | Publish with visibility choice and IP rules, visibility change, unpublish, archive/unarchive, delete/restore, purge with moderation hold, team notifications, events. |
+| PP1.6-S04 | Project media and share previews | S02, S03 | ~350 | Image/document upload and validation, counts, order, cover, signed URLs, `GET /projects/:id/meta`, OG image redirect, edge injection for `/projects/:id`. |
+| PP1.6-S05 | Project create and edit form | S02, P1.3-S05 | ~420 | `/projects/new` (required fields), `/projects/:id/edit` sections, stage disclaimer, sector, support and impact pickers, skills, links. |
+| PP1.6-S06 | Autosave, conflict resolution and media manager | S04, S05 | ~450 | `useAutosave` (30 s, blur, leave, IndexedDB backup), save indicator, per-section conflict review, `MediaManager`. |
+| PP1.6-S07 | Publishing and project lifecycle UI | S03, S05 | ~400 | Publish dialog (level choice, IP notice/ack), visibility change, verify prompt, unpublish/archive/delete (typed confirmation)/restore, `MyProjectsPage`. |
+| PP1.6-S08 | Project page | S02–S04 | ~330 | `/projects/:id` summary/full rendering, visitor sign-in prompt with return, "This project is private", media gallery, documents, follow, archived label, robots. |
+| | **Total** | | **~3,270** | All eight in range. |
+
+---
+
+## 4. Detailed slice specifications
+
+### PP1.6-S01 — Project model, vocabularies and visibility policy
+
+**1. Identity**
+- **Feature:** the project data model and the rules every project feature uses: vocabularies (types, stages, support needed, impact tags; sectors reused from P1.3), shared request/response schemas, the `p1_6_projects` migration, the projection policy that decides `none | summary | full | private` per viewer, publish rules, the IP-notice rule, media rules, and the DTO allow-list that keeps badges and investment fields out.
+- **Value:** PRJ-01–06, PRJ-14, PRJ-15 enforced in one place; the foundation for S02–S08 and P1.7.
+
+**2. Traceability**
+- **SRS:** PRJ-01–07, PRJ-13 (data), PRJ-14, PRJ-15.
+- **Plan tasks:** T1 (vocab, schemas), T2 (migration), T3 (projection table test, publish rules, media rules). Files `packages/shared/src/vocab/{projectTypes, projectStages, supportNeeded, impactTags}.ts`, `packages/shared/src/schemas/projects.ts`, `modules/projects/domain/{project.ts, project.policy.ts, project-media-rules.ts, publish-rules.ts}`.
+- **Inherited acceptance:** "projection policy with an exhaustive table test (4 visibilities × 5 viewer kinds × draft/published × blocked)"; "DTO allow-list (fails if a key like `verified`, `badge`, `price`, `valuation` or `investNow` appears)".
+
+**3. Scope**
+- **Included:**
+  - **Vocabularies:** `projectTypes` (7 codes, PRJ-02), `projectStages` (9 codes in order, PRJ-03), `supportNeeded` (11 codes, PRJ-05), `impactTags` (17 SDG-based codes per PM0.4 A-5, to confirm in PM0.4-S12); English labels in `vocab.json`; `projects:stageDisclaimer`.
+  - **Limits** (`limits.project`): title ≤ 120, summary ≤ 160, problem/solution/target users ≤ 2,000, evidence ≤ 3,000, city ≤ 100, links ≤ 10, sectors 1 primary + ≤ 2 extra (no duplicates), support needed ≤ 11, impact tags ≤ 5 (A-2), skills needed ≤ 20 (A-2), images ≤ 10, documents ≤ 3, file size ≤ 10 MB.
+  - **Schemas** (`packages/shared/src/schemas/projects.ts`): `createProjectSchema` (title, summary, type, stage, primarySector), per-section patch schemas (`basics`, `details`, `location`, `tags`, `skills`, `links`) each with `expectedVersion`; `publishSchema` (`visibility`, `ipNoticeAcknowledged?`); `ProjectDTO`, `ProjectSummaryDTO`, `ProjectPrivateDTO` (no fields), `ProjectMetaDTO`.
+  - **Migration `p1_6_projects`:**
+    - `projects`: `id`, `ownerId`, `title`, `summary`, `type`, `stage`, `primarySector`, `status ProjectStatus { draft, published, archived }`, `visibility ProjectVisibility { public_summary, members, invited, private }` default `private`, `visibilitySetAt?`, `problem?`, `solution?`, `targetUsers?`, `evidence?`, `countryCode?`, `city?`, `coverMediaId?`, `publishedAt?`, `lastActivityAt`, `followersCount` (default 0), `moderationStatus ModerationStatus { visible, hidden, removed }` default `visible`, `sectionVersions` (Json, opaque map section → integer; read/written whole under a row lock, A-3), `createdAt`, `updatedAt`, `deletedAt?`; indexes (`status`, `visibility`, `publishedAt`), (`ownerId`), (`deletedAt`).
+    - `project_tags`: `projectId`, `kind { support_needed, impact, sector }` (extra sectors), `code`; PK (all three); index (`kind`, `code`).
+    - `project_skills` (`projectId`, `skillId`) PK; `project_links` (`id`, `projectId`, `label`, `url`, `position`).
+    - `project_media`: `id`, `projectId`, `kind { image, document }`, `storageKey`, `filename`, `mime`, `sizeBytes`, `width?`, `height?`, `position`, `uploadedBy`, `createdAt`.
+    - `project_members` (owner row only here; P1.7 extends): `projectId`, `userId`, `permission { owner, admin, editor, member }`, `roleTitle?`, `contribution?`, `joinedAt`; PK (`projectId`, `userId`).
+    - `project_ip_acks` (your decision): `id`, `projectId`, `userId`, `visibility`, `noticeVersion`, `createdAt`; index (`projectId`, `createdAt`).
+    - `project_revisions` (your decision, append-only): `id`, `projectId`, `editorId`, `section`, `changedFields` (Json: field → `{ before, after }` for text fields; media as IDs), `createdAt`; index (`projectId`, `createdAt`). Cascade only via the purge job (no app delete path).
+  - **Domain:**
+    - `project.policy.ts` — `view(viewer, project, ctx: { membership, hasInvite, blocked })` → `'full' | 'summary' | 'private' | 'none'`: team (any `project_members` row) → `full` (also for drafts, archived, deleted-but-restorable for owner listing only); deleted → `none` for everyone except the owner's restore view; draft → `none` for non-team; blocked (viewer ↔ owner) → `none`; `moderationStatus` `hidden|removed` → `none` for non-team (P1.11 refines); published: `public_summary` → visitor `summary`, member `full`; `members` → visitor `none`, member `full`; `invited` → `full` if `hasInvite`, member `private`, visitor `none`; `private` → member `private`, visitor `none`. `canEdit(section)`, `canChangeVisibility`, `canPublish`, `canArchive` (owner/admin), `canDelete`/`canRestore` (owner) — the matrix used by P1.7 when admins/editors exist.
+    - `publish-rules.ts` — required fields (`title`, `summary`, `type`, `stage`, `primarySector`) → `PROJECT_INCOMPLETE` with missing fields; visibility must be chosen (`VISIBILITY_REQUIRED`).
+    - `ipNoticeRule(level)` → `'none' | 'info' | 'ack_required'` (private / invited / members + public_summary); `ackSatisfied(acks, level, currentNoticeVersion)` → an ack for this project at a level requiring it and the current notice version.
+    - `project-media-rules.ts` — count limits, allowed types per kind.
+  - **DTO allow-list test** (next to the mapper in S02, but the allow-list constant lives here): forbidden key patterns (`verified`, `badge`, `recommended`, `price`, `valuation`, `share`, `equity`, `invest*`).
+- **Excluded:** services and routes (S02–S04).
+- **Behavior after:** schema applied; rules importable and exhaustively tested.
+- **Edge cases:** same sector as primary and extra → rejected; owner blocked by a viewer → viewer gets `none`; draft with `public_summary` visibility set from an earlier publish → still `none` for non-team while a draft (unpublish keeps the chosen level, A-4).
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `packages/shared/src/vocab/{projectTypes,projectStages,supportNeeded,impactTags}.ts` | New | Code lists | T1 |
+| `packages/shared/locales/en/vocab.json`, `projects.json` | Existing/new | Labels, disclaimer | T1 |
+| `packages/shared/src/constants/limits.ts` | Existing | `limits.project` | Plan + your decisions |
+| `packages/shared/src/schemas/projects.ts` | New | Contracts | T1 |
+| `apps/api/prisma/schema.prisma` + migration | Existing / new (generated) | Tables | T2 |
+| `apps/api/src/modules/projects/domain/{project.ts, project.policy.ts, publish-rules.ts, project-media-rules.ts, dto-allow-list.ts}` | New | Rules | T3 |
+| `apps/api/src/modules/projects/index.ts`, `src/modules/index.ts` | New/existing | Module | Wiring |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Four vocab files | New | 55 |
+| `vocab.json`, `projects.json` | Modified/new | 65 |
+| `limits.ts` | Modified | 15 |
+| `schemas/projects.ts` | New | 110 |
+| `schema.prisma` | Modified | 125 |
+| Domain files | New | 90 |
+| `index.ts`, `modules/index.ts` | New/modified | 10 |
+| **Total** | | **~470** |
+
+**6. Implementation steps:** vocab tests (labels for every code) → vocab and labels → policy table test (4 visibilities × viewer kinds {visitor, member, invited, team, blocked} × {draft, published, archived, deleted} → expected projection) → policy → publish and IP rule tests → rules → migration (no drift; applies on a P1.5 database) → schema integration test (cascades from `projects`, unique keys).
+
+**7. Testing plan**
+- **Unit:** exhaustive projection table; `canEdit` matrix for owner/admin/editor/member (ready for P1.7); publish rules; IP rule and `ackSatisfied` (version change requires a new ack); media rules; sector duplication; DTO allow-list helper.
+- **Integration:** schema constraints; default `visibility = private`.
+
+**8. Acceptance criteria**
+- The migration applies cleanly; new projects default to private drafts.
+- The projection table, IP rule and publish rules pass exhaustive tests; forbidden DTO keys are detected.
+
+**9. Dependencies and integration**
+- **Prerequisites:** P1.3 (skills, sectors, limits pattern), P1.5 (`BlockQuery`), P1.1 (`legal_documents` for the notice version).
+- **Contracts provided:** vocabularies, `limits.project`, schemas, projection policy and permission matrix, IP rule, DTO allow-list.
+- **Downstream:** all other slices; P1.7 (policy `membership`/`hasInvite`), P1.9 (vocab filters), P1.10 (sector reuse).
+- **Parallel:** no; first slice.
+- **Unresolved:** A-2, A-3, A-4.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.6-S02 — Project authoring API
+
+**1. Identity**
+- **Feature:** verified members create projects (always a private draft with the owner as the only team member), read projects with the viewer's projection, and edit them section by section with a version check that returns 409 on conflicting edits. Every successful save appends a revision. Members list their own projects. The project branch of follows is enabled through `ProjectVisibilityQuery`, and owners can list their project's followers.
+- **Value:** PRJ-01–06, UI-05 (server side of autosave and conflicts), PRJ-13 data, NET-04 for projects.
+
+**2. Traceability**
+- **SRS:** PRJ-01, PRJ-02, PRJ-03, PRJ-04, PRJ-05, PRJ-06, PRJ-13 (data), PRJ-14, PRJ-15, NET-04, ACC-03.
+- **Plan tasks:** T4 (`create`, `update` with permission matrix, `get`; `ProjectUpdated` event), T6 (routes, mapper, DTO allow-list test), T8 (enable project follows). API rows `POST /projects`, `GET /projects/:id`, `PATCH /projects/:id`, `GET /me/projects`. Files `project.service.ts`, `project-visibility.query.ts`, `prisma-project.repository.ts`, `projects.routes.ts`, `project.mapper.ts`.
+- **Inherited acceptance:** "[PRJ-01] create without a sector → 422; the new project is `draft`; unverified create/publish → 403"; "[PRJ-02/03] invalid type or stage → 422"; "[PRJ-05] invalid support code → 422"; "[PRJ-06] … Abel not invited → 403 `PROJECT_PRIVATE` and the body contains no title or summary; visitor on `members` → 404; visitor on `public_summary` → only summary keys"; "Second-user edit → 404/403".
+
+**3. Scope**
+- **Included:**
+  - `POST /projects` (`socialAction`): validates `createProjectSchema`; creates `status: draft`, `visibility: private`, owner row in `project_members`, initial `sectionVersions`; first revision (`section: 'create'`); 201 `ProjectDTO`.
+  - `GET /projects/:id` (optional auth) via the policy:
+    - `full` → `ProjectDTO`; `summary` → `ProjectSummaryDTO` (summary fields: id, title, summary, type, stage, primary sector (+ extra sectors), country, city, support needed, cover media id, owner display name, published date — per plan);
+    - `private` (signed-in member without access) → 403 `PROJECT_PRIVATE` with **no fields** (your decision);
+    - `none` → 404 `PROJECT_NOT_FOUND`; for visitors the 404 body, headers and query path are identical for nonexistent, draft, deleted, `members`, `invited` and `private` projects (the service always loads by id and evaluates the policy, then returns the same constant response, A-5);
+    - `X-Robots-Tag: noindex` on everything except `summary`/`full` responses of published `public_summary` projects.
+  - `PATCH /projects/:id/sections/:section` (`socialAction`, team permission per section via the policy matrix): body `{ expectedVersion, … }`; in one transaction lock the project row, compare `sectionVersions[section]` → mismatch → 409 `EDIT_CONFLICT` with `{ current: <section values>, currentVersion, updatedBy, updatedAt }`; apply; bump the section version; update `lastActivityAt`; append a revision per the revision policy (A-6); publish `ProjectUpdated { projectId, sections }` (search indexing, preview cache).
+  - **Revision policy (A-6):** a revision is appended when the save is marked `checkpoint: true` (manual save, section blur, route leave, publish) or when the editor's last revision for that section is older than 10 minutes; plain autosaves inside the 10-minute window update the project but do not append (keeps the log append-only without a row per 30 s autosave).
+  - `GET /me/projects?status=` → projects where the user is on the team (owner only until P1.7), incl. drafts, archived, and the owner's deleted-but-restorable projects (flagged).
+  - **`ProjectVisibilityQuery`** (exported): `canView(viewer, projectId)` and `visibleProjectIds(viewer, ids)` (batched), used by follows, feed (P1.8), search (P1.9) and AI (P3.11). The composition root injects it into P1.5's `FollowService`, switching the project branch from 422 to working (T8).
+  - **Project followers list** `GET /projects/:id/followers?cursor=` (owner now; project admins in P1.7) — on `FollowQuery.followerIds`, block-aware, paginated (P1.5 decision).
+  - Mapper with owner/team vs viewer projections; DTO allow-list test on every DTO.
+  - Error codes `PROJECT_NOT_FOUND`, `PROJECT_PRIVATE`, `EDIT_CONFLICT`.
+- **Excluded:** publish/visibility/lifecycle (S03); media and previews (S04).
+- **Behavior after:** projects can be created, read with correct projections, edited safely, and followed.
+- **Edge cases:** a section patch with an unknown section → 422; a patch that changes nothing → 200 without a version bump or revision; extra sector equal to the primary → 422; editing an archived project → 409 `PROJECT_ARCHIVED` (read-only); editing a deleted project → 404.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/projects/application/ports.ts` | New | Repositories, `BlockQuery`, `FollowQuery` | Layering |
+| `apps/api/src/modules/projects/application/project.service.ts` | New | Create, get, section update, list | T4 |
+| `apps/api/src/modules/projects/application/project-revisions.ts` | New | Revision policy and append | Your decision |
+| `apps/api/src/modules/projects/application/project-visibility.query.ts` | New | Exported visibility query | T8, plan integration |
+| `apps/api/src/modules/projects/infrastructure/prisma-project.repository.ts` | New | Persistence, row lock, sections | T4 |
+| `apps/api/src/modules/projects/http/projects.routes.ts`, `project.mapper.ts` | New | Routes, projections, allow-list | T6 |
+| `apps/api/src/container.ts` | Existing | Inject `ProjectVisibilityQuery` into follows | T8 |
+| `packages/shared/src/errors/codes.ts`, `errors.json` | Existing | Codes | Error contract |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `ports.ts` | New | 25 |
+| `project.service.ts` | New | 140 |
+| `project-revisions.ts` | New | 40 |
+| `project-visibility.query.ts` | New | 30 |
+| `prisma-project.repository.ts` | New | 110 |
+| `projects.routes.ts`, `project.mapper.ts` | New | 95 |
+| `container.ts`, `index.ts` | Modified | 12 |
+| `codes.ts`, `errors.json` | Modified | 18 |
+| **Total** | | **~470** |
+
+**6. Implementation steps:** integration tests first (`projects.authoring.test.ts`, §7) → ports, repository → service and revisions → visibility query → routes and mapper with the allow-list test → container wiring (update P1.5 follow tests: project follows now work).
+
+**7. Testing plan**
+- **Integration:**
+  - [PRJ-01] create without a sector → 422; created project is `draft` + `private`; unverified → 403 `EMAIL_NOT_VERIFIED`.
+  - [PRJ-02/03/05] invalid type, stage or support code → 422; 4 sectors or duplicate → 422.
+  - [PRJ-06] (with S03 for publishing; until then via direct DB setup) Liya's project `invited`, Abel not invited → 403 `PROJECT_PRIVATE`, body has no `title`/`summary` (SRS scenario); visitor on `members` → 404; visitor on `public_summary` → only summary keys; visitor responses for nonexistent, draft, members, invited, private → byte-identical (except `requestId`).
+  - Section update: version match → 200 and version bump; stale version → 409 with current values; concurrent saves of different sections → both succeed; same section → one 409.
+  - Revisions: checkpoint save appends; autosaves within 10 minutes don't; after 10 minutes the next autosave appends; no API path updates or deletes revisions.
+  - Project follow: follow a public project as a member → OK; follow a project the viewer can't see → 404; owner sees followers list; non-owner → 403.
+  - DTO allow-list: all DTOs pass; a test DTO with `badge` fails.
+- **`[SEC-01] authorization`:** visitor → 401 on create/patch; second member patching → 404 (can't see) or 403 (can see but not on team); blocked member → 404.
+
+**8. Acceptance criteria**
+- Projects are created as private drafts and returned per the projection table, with identical visitor responses for all non-public cases and no fields in "private" responses (PRJ-01, PRJ-06).
+- Concurrent edits to the same section are detected (409) and every checkpoint save is recorded as a revision.
+- Project follows work through `ProjectVisibilityQuery`.
+
+**9. Dependencies and integration**
+- **Prerequisites:** S01; P1.5 (follows, `BlockQuery`), P1.3 (skills).
+- **Contracts provided:** authoring API, `EDIT_CONFLICT` payload, `ProjectVisibilityQuery`, `ProjectUpdated` event, revision policy, project followers list.
+- **Downstream:** S03–S08; P1.7, P1.8, P1.9, P2.6.
+- **Parallel:** no.
+- **Unresolved:** A-5, A-6.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.6-S03 — Publishing, visibility and lifecycle API
+
+**1. Identity**
+- **Feature:** owners publish a draft by choosing a visibility level (with the IP notice rule applied and acknowledgements recorded), change visibility later (same rule; lowering takes effect immediately), unpublish back to draft, archive and unarchive, delete (soft, hidden everywhere at once) and restore within 30 days. A nightly job purges deleted projects with their media and revisions, except projects under an open moderation case. Team members are notified of archive, delete and restore.
+- **Value:** PRJ-01 (draft until published), PRJ-06, PRJ-07, ACC-03, your lifecycle decisions.
+
+**2. Traceability**
+- **SRS:** PRJ-01, PRJ-06, PRJ-07, ACC-03, PRF-08 alignment (deletion), SI-03 (media purge).
+- **Plan tasks:** T4 (`publish` with IP ack, `unpublish`, `archive`, `delete`; `ProjectPublished` event). API rows `POST /projects/:id/publish`, `/unpublish`, `/archive`, `DELETE /projects/:id`; your decisions add unarchive, restore, visibility change endpoint, purge, notifications.
+- **Inherited acceptance:** "[PRJ-07] publish without ack → 422; with ack → published and `ip_notice_ack_at` set; changing `members→public_summary` without ack → 422" (adapted: acks recorded in `project_ip_acks`); "Editor cannot change visibility (403)" (verified when editors exist in P1.7; the matrix is tested here); "unverified create/publish → 403".
+
+**3. Scope**
+- **Included:**
+  - `POST /projects/:id/publish` (`socialAction`, owner/admin): body `{ visibility, ipNoticeAcknowledged? }`; publish rules → 422 `PROJECT_INCOMPLETE` (missing fields) / `VISIBILITY_REQUIRED`; IP rule: `members`/`public_summary` require `ipNoticeAcknowledged: true` → else 422 `IP_NOTICE_REQUIRED`; record `project_ip_acks` (user, project, level, current `ip_notice` version from `legal_documents`, timestamp); `invited` → no ack (notice is informational in the UI); `private` → nothing. Sets `status: published`, `publishedAt` (first time), `visibility`, `visibilitySetAt`; appends a checkpoint revision; publishes `ProjectPublished`.
+  - `PUT /projects/:id/visibility` (owner/admin, published projects): same IP rule — an ack is required when moving to `members`/`public_summary` unless an ack exists for this project at a level requiring it **and** for the current notice version (asks again only when the version changed, your decision); records the change; publishes `ProjectVisibilityChanged { projectId, from, to }` → preview cache and search invalidation (S04 handler, P1.9).
+  - `POST /projects/:id/unpublish` (owner/admin) → `draft` (keeps the chosen visibility for the next publish, A-4); `ProjectUnpublished`.
+  - `POST /projects/:id/archive` / `unarchive` (owner/admin) → `status: archived` / previous status (`published`); `ProjectArchived`/`ProjectUnarchived`.
+  - `DELETE /projects/:id` (owner only): body `{ confirmTitle }` must equal the title (case-sensitive, trimmed) → else 422 `CONFIRMATION_MISMATCH`; sets `deletedAt`; publishes `ProjectDeleted` (consumers: preview cache, P1.8 feed hide, P1.9 index removal, P1.7 profile lists).
+  - `POST /projects/:id/restore` (owner only, within `PROJECT_RESTORE_DAYS` = 30, config) → clears `deletedAt`; revisions intact; `ProjectRestored`; after the window → 410 `RESTORE_EXPIRED`.
+  - **Purge job** `projects.purge` (nightly, batched): projects with `deletedAt` older than the window and `ModerationHoldQuery.hasOpenCase('project', id) === false` (port; stub returns false until P1.11) → delete media objects from storage, then rows (project, tags, skills, links, media, members, IP acks, revisions, follows of the project).
+  - **Notifications:** new types `project.archived`, `project.deleted`, `project.restored` in the P1.4 registry (+ i18n keys in S07); handlers notify all team members except the actor (owner only until P1.7, so effectively none in P1.6; covered by tests with seeded members, A-7).
+  - Error codes `PROJECT_INCOMPLETE`, `VISIBILITY_REQUIRED`, `IP_NOTICE_REQUIRED`, `CONFIRMATION_MISMATCH`, `RESTORE_EXPIRED`, `PROJECT_ARCHIVED`.
+- **Excluded:** UI (S07); media/previews (S04); moderation actions (P1.11).
+- **Behavior after:** the full publish and lifecycle is available through the API.
+- **Edge cases:** publish twice → 409 `ALREADY_PUBLISHED`; changing visibility on a draft → 409 (choose it at publish); restoring a project whose title is now duplicated → allowed (titles aren't unique); purge of a project with media already missing → logs and continues.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/projects/application/project-lifecycle.service.ts` | New | Publish, visibility, unpublish, archive, delete, restore | T4 + your decisions |
+| `apps/api/src/modules/projects/application/ports.ts` | Existing | `ModerationHoldQuery` (stub), `LegalNoticeVersionQuery` | Your decisions |
+| `apps/api/src/modules/projects/infrastructure/prisma-project.repository.ts` | Existing | IP acks, lifecycle updates, purge queries | T4 |
+| `apps/api/src/modules/projects/http/project-lifecycle.routes.ts` | New | Seven routes | Plan API + decisions |
+| `apps/api/src/modules/projects/notifications.ts` | New | Team notification handlers | Your decision |
+| `apps/api/src/jobs/projects-purge.ts`, `jobs/index.ts` | New/existing | Purge | Your decision |
+| `packages/shared/src/notifications/types.ts` | Existing (PP1.4-S01) | Three types | Notifications |
+| `apps/api/src/config/env.ts` | Existing | `PROJECT_RESTORE_DAYS` | Your decision |
+| `packages/shared/src/errors/codes.ts`, `errors.json` | Existing | Codes | Error contract |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `project-lifecycle.service.ts` | New | 150 |
+| `ports.ts` | Modified | 12 |
+| `prisma-project.repository.ts` | Modified | 55 |
+| `project-lifecycle.routes.ts` | New | 60 |
+| `notifications.ts` | New | 30 |
+| `projects-purge.ts`, `jobs/index.ts` | New/modified | 35 |
+| `types.ts`, `env.ts` | Modified | 10 |
+| `codes.ts`, `errors.json` | Modified | 28 |
+| **Total** | | **~380** |
+
+**6. Implementation steps:** integration tests first (`projects.lifecycle.test.ts`, §7) → ports and stubs → lifecycle service → routes → notification handlers → purge job.
+
+**7. Testing plan**
+- **Integration:**
+  - [PRJ-07] publish as `members` or `public_summary` without ack → 422 `IP_NOTICE_REQUIRED`; with ack → published, ack row with level and notice version; publish as `invited` or `private` → no ack needed, none recorded; `members → public_summary` with an existing ack at the current notice version → allowed without a new ack; after a new IP notice version is seeded → the next change to `members`/`public_summary` requires a new ack; earlier acks untouched.
+  - Publish without choosing visibility → 422 `VISIBILITY_REQUIRED`; missing required fields → 422 `PROJECT_INCOMPLETE` listing them.
+  - [ACC-03] unverified publish → 403 (SRS scenario: project stays unpublished).
+  - Lowering visibility (`public_summary → private`) → a visitor's next GET is the generic 404 immediately; `ProjectVisibilityChanged` published.
+  - Unpublish → draft, hidden from non-team; archive → read-only (patch → 409 `PROJECT_ARCHIVED`), still viewable per visibility, `status: archived`; unarchive → published.
+  - Delete with wrong confirmation → 422; correct → hidden from everyone incl. owner's normal GET (owner sees it in `GET /me/projects` as restorable); restore within 30 days → back with revisions; at 30 d + 1 s → 410.
+  - Purge: after the window, project, media objects (checked in MinIO), revisions and follows are gone; with `ModerationHoldQuery` stub returning true → not purged.
+  - Notifications: seeded team member receives `project.archived`/`deleted`/`restored`; actor does not.
+- **`[SEC-01] authorization`:** non-owner delete/restore → 404/403; editor (seeded row) cannot publish, change visibility, archive, delete (403); visitor → 401.
+
+**8. Acceptance criteria**
+- Projects are published only with a chosen visibility and the IP notice acknowledgement where required, recorded with the notice version (PRJ-07, ACC-03).
+- Visibility changes take effect immediately; archive, delete (typed confirmation), restore and purge behave as specified, with the moderation hold respected.
+
+**9. Dependencies and integration**
+- **Prerequisites:** S02; P1.1 (`legal_documents` `ip_notice` version); P1.4 (notification types).
+- **Contracts provided:** lifecycle API; events `ProjectPublished`, `ProjectVisibilityChanged`, `ProjectUnpublished`, `ProjectArchived`/`Unarchived`, `ProjectDeleted`, `ProjectRestored`; `ModerationHoldQuery` port (P1.11 implements); `project_ip_acks`.
+- **Downstream:** S04 (cache invalidation), S07; P1.7, P1.8, P1.9, P1.11, P1.12.
+- **Parallel:** no.
+- **Unresolved:** A-4, A-7.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.6-S04 — Project media and share previews
+
+**1. Identity**
+- **Feature:** editors upload up to 10 images (JPEG/PNG/WebP, ≤ 10 MB, re-encoded to WebP ≤ 1600 px with metadata stripped) and 3 documents (PDF, DOCX, PPTX, XLSX, ≤ 10 MB, checked by magic bytes and OOXML content types) into the private bucket; reorder, delete and choose a cover; viewers get 10-minute signed URLs after a policy check (`full`, or `summary` for the cover). Published `public_summary` projects get link previews: a meta endpoint (title, summary, primary sector, stage, cover) with identical generic responses otherwise, an OG-image redirect that serves the cover or a default image, and edge injection on `/projects/:id`.
+- **Value:** PRJ-04 media, SI-03, PRJ-06 (signed URLs enforce visibility), your preview decision.
+
+**2. Traceability**
+- **SRS:** PRJ-04, PRJ-06, SI-03, SEC-04, PRIV-01 (EXIF stripped).
+- **Plan tasks:** T5 (upload with `file-type`, `sharp` re-encode, document magic bytes, signed URL with policy check). API rows `POST /projects/:id/media`, `DELETE …/media/:mediaId`, `PUT …/media/order`, `GET …/media/:mediaId/url`. Your decision: previews (P1.3 pattern).
+- **Inherited acceptance:** "[PRJ-04] the 11th image → 409; the 4th document → 409; an 11 MB document → 413; an EXE renamed `.pdf` → 415"; "signed URL for media refused for Abel"; DoD "signed URLs are enforced".
+
+**3. Scope**
+- **Included:**
+  - `POST /projects/:id/media` (team with content permission, `socialAction`, `rateLimit('upload')`, `upload({ maxBytes: 10 MB, allowed: images + documents })`): images → `sharp` `.rotate()`, `resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })`, WebP (quality 80), metadata dropped; documents → `%PDF` magic or OOXML zip containing `[Content_Types].xml` with the expected main content type (Word, PowerPoint, Excel) — else 415 `UNSUPPORTED_TYPE`; macros-enabled variants (`.docm`, `.xlsm`, `.pptm` content types) rejected (A-8); counts checked in the transaction → 409 `MEDIA_LIMIT`; stored at `projects/<projectId>/<uuid>.<ext>` in the private bucket; `ProjectUpdated { sections: ['media'] }` and a media revision (IDs only).
+  - `DELETE /projects/:id/media/:mediaId` (deletes the object after commit; clears cover if needed); `PUT /projects/:id/media/order` (ids must match); `PUT /projects/:id/cover` (`{ mediaId }`, image only).
+  - `GET /projects/:id/media/:mediaId/url` → `{ url, expiresAt }` (signed, 10 minutes) if the viewer's projection is `full`, or `summary` and the media is the cover; otherwise the same 404 as the project (no leak).
+  - **Preview meta** `GET /projects/:id/meta` (public): published `public_summary`, visible, not archived? (archived allowed — still visible per visibility) → `{ indexable: true, title, summary, primarySector, stage, imageUrl }` (labels resolved in English for scrapers, A-9); every other case → identical `{ indexable: false }`; cached `project-meta:<id>` 5 minutes; invalidated by handlers on `ProjectUpdated` (basics or cover), `ProjectVisibilityChanged`, `ProjectUnpublished`, `ProjectDeleted`, `ProjectArchived`.
+  - **OG image** `GET /projects/:id/og-image` (public): for preview-eligible projects with a cover → 302 to a fresh signed URL; otherwise 302 to the default image (`/og-default.png` on the web origin). Scrapers fetch it later, so a stable URL is used in the tags rather than a 10-minute signed URL (A-10).
+  - **Edge middleware** (`apps/web/middleware.ts`): matcher adds `/projects/:id` (excluding `/projects/new` and `/projects/:id/edit`); same flow as profiles (1 s timeout, HTML-escaped values, generic tags + `X-Robots-Tag: noindex` for non-indexable or on failure); `og:image` points to the API OG-image URL.
+  - `apps/web/public/og-default.png` (placeholder asset; replaced by PM0.4-S08).
+- **Excluded:** media manager UI (S06); gallery (S08).
+- **Behavior after:** media are stored privately and served only to permitted viewers; public projects show rich previews.
+- **Edge cases:** an image upload over the count while another upload is in flight → one 409; HEIC → 415; a 1600 × 1600-px-limited panorama keeps its aspect ratio; a PDF with JavaScript is stored as is (served as download with `Content-Disposition: attachment`, A-8); deleting the cover falls back to no cover.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/projects/application/project-media.service.ts` | New | Upload, delete, order, cover, signed URL | T5 |
+| `apps/api/src/modules/projects/infrastructure/sharp-media.processor.ts` | New | Image re-encode | T5 |
+| `apps/api/src/modules/projects/infrastructure/document-validator.ts` | New | PDF and OOXML checks | T5 |
+| `apps/api/src/modules/projects/http/project-media.routes.ts` | New | Media routes | Plan API |
+| `apps/api/src/modules/projects/application/project-meta.service.ts`, `handlers.ts` | New | Meta + cache; invalidation | Your decision |
+| `apps/api/src/modules/projects/http/project-meta.routes.ts` | New | Meta, OG image | Your decision |
+| `apps/web/middleware.ts` | Existing (PP1.3-S04) | `/projects/:id` injection | Your decision |
+| `apps/web/public/og-default.png` | New (asset, 0 LOC) | Default preview image | Your decision |
+| `apps/api/test/fixtures/projects/*` | New (fixtures) | EXE-as-PDF, DOCX, DOCM, 11 MB file, images | Tests |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `project-media.service.ts` | New | 100 |
+| `sharp-media.processor.ts` | New | 25 |
+| `document-validator.ts` | New | 40 |
+| `project-media.routes.ts` | New | 45 |
+| `project-meta.service.ts`, `handlers.ts` | New | 55 |
+| `project-meta.routes.ts` | New | 30 |
+| `middleware.ts` | Modified | 40 |
+| `index.ts` | Modified | 15 |
+| **Total** | | **~350** |
+
+**6. Implementation steps:** fixtures → validator and processor unit tests → media service, routes, integration tests → meta service, cache, handlers, OG redirect → middleware tests → manual preview check in a link debugger.
+
+**7. Testing plan**
+- **Unit:** document validator (PDF ok, DOCX ok, DOCM rejected, EXE-as-PDF rejected, zip without content types rejected); image processor (≤ 1600 px, WebP, no EXIF).
+- **Integration:** [PRJ-04] 11th image → 409; 4th document → 409; 11 MB document → 413; EXE renamed `.pdf` → 415 (plan); signed URL for Abel (not invited, `invited` project) → 404 like the project (plan "refused"); visitor on `public_summary` gets the cover URL but not other media; team gets all; URL expires after 10 minutes (signature check against MinIO); meta: identical generic bodies for all non-eligible cases; invalidation after visibility change, unpublish and deletion; OG image redirects to the cover or the default.
+- **`[SEC-01] authorization`:** uploads by non-team → 404/403; delete media by non-team → same; rate limit applies.
+
+**8. Acceptance criteria**
+- Media limits, types and sizes are enforced on the server; files live in the private bucket and are only reachable through short-lived signed URLs after a policy check (PRJ-04, SI-03, PRJ-06).
+- Published public-summary projects show previews with only the allowed fields; all other projects reveal nothing and are `noindex`.
+
+**9. Dependencies and integration**
+- **Prerequisites:** S02 (policy in service), S03 (events for invalidation); P1.3 (`upload()`, `Cache`, middleware pattern); PM0.2-S09 (storage).
+- **Contracts provided:** media API; signed-URL policy; project meta/OG endpoints and edge pattern (reused by P2.6 sharing).
+- **Downstream:** S06, S08; P1.8 (update media may reuse the processor), P3.2.
+- **Parallel:** with S05.
+- **Unresolved:** A-8, A-9, A-10.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.6-S05 — Project create and edit form
+
+**1. Identity**
+- **Feature:** `/projects/new` asks for the required fields first (title, one-line summary, type, stage with the "Stage as described by the team" disclaimer, primary sector) and creates a private draft; `/projects/:id/edit` presents the project in sections — Basics (incl. up to 2 extra sectors), Details (problem, solution, target users, evidence), Location, Support needed and impact tags, Skills needed, Links — each validated inline with the shared schemas, keeping entered data on error. The "Post a project" button routes to `/projects/new`.
+- **Value:** PRJ-01–05 entry; UI-05 (inline validation, keep data); USE-01 (fast first project).
+
+**2. Traceability**
+- **SRS:** PRJ-01, PRJ-02, PRJ-03, PRJ-04 (text, location, links, impact), PRJ-05, UI-05, ACC-A-01, USE-01.
+- **Plan tasks:** T7 (create flow with required fields first, edit page with sections). Files `features/projects/pages/{ProjectCreatePage, ProjectEditPage}.tsx`, `components/{ProjectForm (sections), StageSelect (with disclaimer), SupportNeededPicker}`, `app/nav/PostProjectButton.tsx`.
+- **Inherited acceptance:** E2E UC-01 steps "create → fill".
+
+**3. Scope**
+- **Included:** `ProjectCreatePage` (`/projects/new`, `RequireAuth`; `VerifyEmailPrompt` around submit; on success → edit page); `ProjectEditPage` (`/projects/:id/edit`, team only; shows status badge Draft/Published/Archived, read-only when archived); `ProjectForm` with section components (`BasicsSection`, `DetailsSection` with counters, `LocationSection` (CountrySelect + city), `TagsSection` (TagPicker for support needed and impact tags), `SkillsSection` (SkillAutocomplete), `LinksSection`); `StageSelect` (ordered stages + disclaimer text); `SectorPicker` (primary + up to 2 extras, no duplicates); each section has its own React Hook Form instance and `expectedVersion` from the loaded project; explicit "Save section" (checkpoint) — autosave added in S06; 422 → `applyServerErrors`; `api.ts`/`hooks.ts` for create, get, patch section; strings in `projects.json`; `PostProjectButton` → `/projects/new`.
+- **Excluded:** autosave, conflict view and media (S06); publishing (S07).
+- **Behavior after:** a member creates a draft and fills every section.
+- **Edge cases:** leaving with unsaved changes (until S06) → browser confirm; `en-XA` long labels; Ethiopic text in fields.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/projects/pages/ProjectCreatePage.tsx`, `ProjectEditPage.tsx` | New | Pages | Plan file table |
+| `apps/web/src/features/projects/components/form/{BasicsSection, DetailsSection, LocationSection, TagsSection, SkillsSection, LinksSection}.tsx` | New | Sections | Plan (ProjectForm sections) |
+| `apps/web/src/features/projects/components/{StageSelect, SectorPicker}.tsx` | New | Pickers | Plan + your decision |
+| `apps/web/src/features/projects/api.ts`, `hooks.ts` | New | Calls | Wiring |
+| `apps/web/src/app/nav/PostProjectButton.tsx`, `router.tsx` | Existing | Routes | Plan |
+| `packages/shared/locales/en/projects.json` | Existing (S01) | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Two pages | New | 110 |
+| Six section components | New | 170 |
+| `StageSelect`, `SectorPicker` | New | 50 |
+| `api.ts`, `hooks.ts` | New | 45 |
+| `PostProjectButton.tsx`, `router.tsx` | Modified | 8 |
+| `projects.json` | Modified | 37 |
+| **Total** | | **~420** |
+
+**6. Implementation steps:** component tests (required fields, disclaimer, sector rules, error mapping) → pages and sections → routes → strings → E2E part of UC-01 (create + fill) with axe.
+
+**7. Testing plan**
+- **Unit:** create form requires all five fields; stage disclaimer shown; sector picker prevents duplicates and > 3; sections keep values on 422.
+- **E2E:** create from "Post a project" → edit page → fill every section and save → reload shows values; axe passes; `en-XA` no overflow.
+
+**8. Acceptance criteria**
+- Members create a draft with the required fields and fill every section with inline validation that keeps their input on errors (PRJ-01–05, UI-05).
+
+**9. Dependencies and integration**
+- **Prerequisites:** S02; P1.3-S05 (pickers); P1.5-S04 (`VerifyEmailPrompt`).
+- **Contracts provided:** section components and per-section form pattern (S06 adds autosave on top).
+- **Downstream:** S06, S07.
+- **Parallel:** with S04.
+- **Unresolved:** none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.6-S06 — Autosave, conflict resolution and media manager
+
+**1. Identity**
+- **Feature:** the edit page saves itself: every dirty section autosaves every 30 seconds, on blur and on route leave, with a visible status ("Saving…", "Saved 10:42", "Offline — saved on this device"); a local copy is kept in IndexedDB and restored after a crash or offline period. When the server reports a conflict, autosave stops for that section and a side-by-side review offers "Keep mine", "Keep theirs" and "Copy text". The media manager uploads images and documents with progress, shows counts against the limits, reorders, deletes and sets the cover.
+- **Value:** UI-05 ("autosave project drafts every 30 seconds", keep data), your conflict decision, PRJ-04 media in the UI.
+
+**2. Traceability**
+- **SRS:** UI-05, PRJ-04 (media), SEC-04 (server validation surfaced), ACC-A-01.
+- **Plan tasks:** T7 (autosave hook: 30 s when dirty, plus blur and route leave; IndexedDB backup via `idb-keyval`); file `components/useAutosave.ts`, `components/MediaManager`. Your decision: conflict review.
+- **Inherited acceptance:** E2E UC-01 "autosave indicator".
+
+**3. Scope**
+- **Included:**
+  - `useAutosave(section)`: tracks dirty state; timers (30 s), blur and route-leave triggers (`useBlocker` + `pagehide`/`visibilitychange` flush with `keepalive`); sends `expectedVersion`; `checkpoint: true` on blur/leave/manual save (revision policy, S02); stores a local copy in IndexedDB (`idb-keyval`, key `project:<id>:<section>`) on every change; on load, offers "Restore unsaved changes from this device?" if the local copy is newer than the server version; clears the local copy after a successful save.
+  - Status indicator per page (aggregated) with `aria-live`.
+  - Conflict handling: on 409 `EDIT_CONFLICT`, stop autosave for that section, open `ConflictReviewDialog` showing theirs (from the 409 payload, with "updated by" and time) and yours side by side per field; actions "Keep mine" (re-save with the new version), "Keep theirs" (replace the form values), "Copy text" (copy your version to the clipboard); the local copy stays until resolved.
+  - Offline: saves queue in memory and retry when back online (`useOnlineStatus`, M0.3); local copy protects against tab close.
+  - `MediaManager`: upload images and documents (multipart via the P1.3 XHR helper with progress), client hints for type and size, counts ("4 of 10 images"), server errors mapped (409 limit, 413, 415), drag-and-drop reorder with Up/Down buttons, delete with confirm, "Set as cover"; thumbnails via signed URLs.
+  - Dependency `idb-keyval` (plan-proposed).
+- **Excluded:** the "also editing" presence notice (left for later, your decision); history UI (P2.6).
+- **Behavior after:** edits are never lost silently; conflicts surface for review; media are manageable.
+- **Edge cases:** two tabs of the same user editing the same section → second gets a conflict (versions); network flapping → indicator shows offline and recovers; IndexedDB unavailable (private mode) → autosave still works, local backup disabled with a one-time notice.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/projects/components/useAutosave.ts` | New | Autosave + local backup | Plan file table |
+| `apps/web/src/features/projects/components/SaveStatus.tsx` | New | Indicator | UI-05 |
+| `apps/web/src/features/projects/components/ConflictReviewDialog.tsx` | New | Theirs/yours review | Your decision |
+| `apps/web/src/features/projects/components/MediaManager.tsx` | New | Media UI | Plan file table |
+| `apps/web/src/features/projects/components/form/*` | Existing (S05) | Wire autosave | Integration |
+| `apps/web/src/features/projects/api.ts`, `hooks.ts` | Existing | Media calls | Wiring |
+| `apps/web/package.json` | Existing | `idb-keyval` | Plan |
+| `packages/shared/locales/en/projects.json` | Existing | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `useAutosave.ts` | New | 120 |
+| `SaveStatus.tsx` | New | 25 |
+| `ConflictReviewDialog.tsx` | New | 90 |
+| `MediaManager.tsx` | New | 130 |
+| Section wiring | Modified | 30 |
+| `api.ts`, `hooks.ts` | Modified | 25 |
+| `package.json`, `projects.json` | Modified | 30 |
+| **Total** | | **~450** |
+
+**6. Implementation steps:** unit tests for `useAutosave` with fake timers (30 s cadence only when dirty; blur and leave flush; checkpoint flags; local copy written/cleared; conflict stops autosave) → hook → status and conflict dialog → media manager with component tests → E2E.
+
+**7. Testing plan**
+- **Unit:** autosave cadence and triggers; restore prompt when local is newer; conflict dialog actions; media manager limits and error mapping; reorder by keyboard.
+- **E2E (full stack):** type in Details, wait → "Saved" indicator (UC-01); two browser contexts editing the same section → the second sees the conflict dialog, "Keep mine" saves, "Keep theirs" replaces; go offline, type, reload → restore prompt brings the text back; upload 10 images → the 11th shows the limit message; reorder and set cover; axe passes (dialog focus trap).
+
+**8. Acceptance criteria**
+- Dirty sections autosave every 30 s and on blur/leave, entered data survives errors, offline periods and tab closes (UI-05).
+- Conflicting edits are never overwritten silently; the user resolves them in a side-by-side review.
+- Media can be uploaded, ordered, deleted and set as cover within the limits.
+
+**9. Dependencies and integration**
+- **Prerequisites:** S05 (form), S04 (media API), S02 (versions, conflicts).
+- **Contracts provided:** `useAutosave` and `ConflictReviewDialog` (reusable for Lab documents in P3.2); `MediaManager`.
+- **Downstream:** S07 (publish from the edit page); P3.2.
+- **Parallel:** with S07 once S05 is merged.
+- **Unresolved:** none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.6-S07 — Publishing and project lifecycle UI
+
+**1. Identity**
+- **Feature:** a publish dialog that requires choosing a visibility level (nothing preselected, one plain-language line per level), shows the IP notice per your rule (none for Private; information for Invited; notice + required checkbox for Members and Public summary) with links to the IP notice and the IP guidance, and blocks unverified users with "Verify your email to publish". The same rules apply when changing visibility later. Owners and admins unpublish, archive and unarchive; owners delete (typing the project name) and restore deleted projects within 30 days from **My projects**, which lists drafts, published, archived and restorable projects.
+- **Value:** PRJ-06, PRJ-07, ACC-03 (SRS scenario), UC-01 publish step, your lifecycle decisions.
+
+**2. Traceability**
+- **SRS:** PRJ-01 (draft until published), PRJ-06, PRJ-07, ACC-03, UI-05.
+- **Plan tasks:** T7 (publish button with the IP notice dialog; unverified state "Verify your email to publish" + resend). Files `components/{IpNoticeDialog, VisibilitySelect}`, `pages/MyProjectsPage.tsx`.
+- **Inherited acceptance:** E2E "`project-publish.spec.ts` (UC-01): … publish with IP notice → public page visible logged out (`public_summary`)"; "`unverified-publish.spec.ts` (SRS scenario)".
+
+**3. Scope**
+- **Included:**
+  - `PublishDialog` (from the edit page): radio group of the four levels with descriptions (e.g. "Members only: any signed-in AyoungVest member can see full details"), nothing preselected; on Invited, an information panel with the notice text and links; on Members/Public summary, the notice plus a required checkbox ("I understand that public disclosure may affect patent rights"); links to `/legal/ip` and the IP guidance page; submit → `POST /publish`; errors `PROJECT_INCOMPLETE` (list of missing fields with links to sections), `IP_NOTICE_REQUIRED`, `EMAIL_NOT_VERIFIED`.
+  - `VisibilitySelect` (published projects, owner/admin): same descriptions and IP behavior (re-ack only when the server requires it, i.e. when the notice version changed or no qualifying ack exists).
+  - Unverified: the Publish button is wrapped in `VerifyEmailPrompt` with the text "Verify your email to publish" and the resend link (SRS scenario).
+  - Lifecycle actions menu: Unpublish, Archive/Unarchive (owner/admin), Delete (owner; `DeleteProjectDialog` requires typing the exact title), with success toasts.
+  - `MyProjectsPage` (`/me/projects` web route `/projects/mine`, A-11): tabs Drafts, Published, Archived, Deleted (restorable, with days left and "Restore"); `PersonRow`-like project rows; empty states.
+  - IP guidance page rendering at `/legal/ip-guidance` from `content/legal/ip-guidance.md` (placeholder until PM0.4-S02), using the P1.1 legal page component (unversioned variant).
+  - Notification i18n keys for `project.archived`, `project.deleted`, `project.restored`.
+- **Excluded:** inviting people (P1.7; the NDA tip appears there).
+- **Behavior after:** owners publish and manage the lifecycle entirely in the UI.
+- **Edge cases:** publish while unsaved autosave changes exist → flush first, then publish; restoring after the window → message from `RESTORE_EXPIRED`; deleting from My projects removes it from the list and shows it under Deleted.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/projects/components/PublishDialog.tsx` | New | Publish with level + IP rule | Plan (IpNoticeDialog) + decisions |
+| `apps/web/src/features/projects/components/VisibilitySelect.tsx` | New | Change visibility | Plan file table |
+| `apps/web/src/features/projects/components/{ProjectActionsMenu, DeleteProjectDialog}.tsx` | New | Lifecycle actions | Your decisions |
+| `apps/web/src/features/projects/pages/MyProjectsPage.tsx` | New | My projects | Plan file table |
+| `apps/web/src/features/legal/pages/LegalDocumentPage.tsx` | Existing (PP1.1-S01) | Unversioned IP guidance variant | Plan (ip-guidance.md) |
+| `apps/web/src/content/legal/ip-guidance.md` | New (content, 0 LOC) | Placeholder | Plan |
+| `apps/web/src/features/projects/api.ts`, `hooks.ts` | Existing | Lifecycle calls | Wiring |
+| `apps/web/src/app/router.tsx` | Existing | Routes | Wiring |
+| `packages/shared/locales/en/projects.json`, `notifications.json` | Existing | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `PublishDialog.tsx` | New | 110 |
+| `VisibilitySelect.tsx` | New | 45 |
+| `ProjectActionsMenu.tsx`, `DeleteProjectDialog.tsx` | New | 70 |
+| `MyProjectsPage.tsx` | New | 85 |
+| `LegalDocumentPage.tsx` | Modified | 10 |
+| `api.ts`, `hooks.ts` | Modified | 30 |
+| `router.tsx` | Modified | 8 |
+| Strings | Modified | 42 |
+| **Total** | | **~400** |
+
+**6. Implementation steps:** E2E specs first (UC-01 publish part, unverified scenario, lifecycle) and component tests → dialog, select, actions, delete dialog → My projects page → IP guidance route → strings.
+
+**7. Testing plan**
+- **E2E (full stack):** UC-01: sign up → verify → skip onboarding → create → fill → autosave indicator → publish as Public summary with the IP checkbox → open the project URL signed out → summary visible (plan); unverified scenario (seeded unverified session): Publish shows "Verify your email to publish" with resend and the project stays unpublished (SRS); publish as Invited shows the notice without a checkbox; archive → read-only edit page with "Archived"; delete with a wrong name → button disabled; correct → listed under Deleted → Restore → back.
+- **Unit:** dialog requires a level; checkbox required only for Members/Public summary; error mapping; delete confirmation exact match.
+- **Accessibility:** radio group labelled; dialog focus management; axe passes.
+
+**8. Acceptance criteria**
+- Publishing requires an explicit visibility choice, applies the IP notice rule exactly as decided, and is blocked for unverified users with the SRS wording (PRJ-07, ACC-03).
+- Owners can unpublish, archive/unarchive, delete with typed confirmation and restore within 30 days.
+
+**9. Dependencies and integration**
+- **Prerequisites:** S03 (API), S05 (edit page); P1.5-S04 (`VerifyEmailPrompt`); PP1.1-S01 (legal page component).
+- **Contracts provided:** publish and visibility UI (P1.7 adds team-related notices such as the NDA tip on invite).
+- **Downstream:** S08; P1.7.
+- **Parallel:** with S06.
+- **Unresolved:** A-11.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.6-S08 — Project page
+
+**1. Identity**
+- **Feature:** `/projects/:id` shows the project per the viewer's projection: the full page (summary block, stage with disclaimer, sectors, location, support needed, skills needed, details, impact tags, links, image gallery, downloadable documents, owner) or the public summary (for visitors on public-summary projects). Visitors on any other or unknown project see "Sign in to view this project" and return to the link after sign-in; signed-in members without access see "This project is private" with no details. The page has Follow, an "Archived" label when archived, an Edit button for the team, `noindex` for non-public projects, and placeholders for the team (P1.7) and updates (P1.8).
+- **Value:** PRJ-06 in the UI (SRS scenario), PRJ-03 disclaimer, PRJ-04 display, PRJ-14/15 (no badges or investment UI), NET-04 (follow project).
+
+**2. Traceability**
+- **SRS:** PRJ-03, PRJ-04, PRJ-06, PRJ-14, PRJ-15, NET-04, UI-03.
+- **Plan tasks:** T7 (project page with summary/full rendering; "This project is private" screen). Files `pages/ProjectPage.tsx`, `components/{ProjectSummaryCard, ProjectPrivateNotice}`.
+- **Inherited acceptance:** E2E "`private-project.spec.ts` (SRS scenario)"; UC-01 "public page visible logged out (`public_summary`)".
+
+**3. Scope**
+- **Included:** `ProjectPage` (in `AdaptiveLayout`); `ProjectSummaryCard` (also reused by P1.9 browse and profiles in P1.7); full sections; `MediaGallery` (images via signed URLs, lightbox, lazy loading with width/height per PERF-04); `DocumentList` (download via signed URL, `attachment`); `ProjectSignInPrompt` (visitor + 404 → same prompt for all cases; sign-in link with `next`); `ProjectPrivateNotice` (403 `PROJECT_PRIVATE`); member + 404 → NotFound page; `FollowButton` reuse (P1.5) for projects; "Archived" banner; Edit button for team; `PageMeta` title for viewable projects; `<meta robots noindex>` unless the response is a published `public_summary` project; placeholders "Team" (P1.7) and "Updates" (P1.8); no badge or investment elements anywhere (UI review checklist in the PR template, PRJ-14/15).
+- **Excluded:** team and updates content (P1.7, P1.8); share button (P2.6).
+- **Behavior after:** each viewer sees exactly their projection; private projects reveal nothing.
+- **Edge cases:** signed URL expired while the page is open → images re-request URLs on error; deleted project visited by its owner → NotFound with a link to My projects › Deleted; blocked owner → NotFound.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/projects/pages/ProjectPage.tsx` | New | Page | Plan file table |
+| `apps/web/src/features/projects/components/{ProjectSummaryCard, ProjectPrivateNotice, ProjectSignInPrompt, MediaGallery, DocumentList, ProjectDetails}.tsx` | New | Rendering | Plan + your decisions |
+| `apps/web/src/features/network/components/FollowButton.tsx` | Existing (PP1.5-S04) | Project target support | NET-04 |
+| `apps/web/src/features/projects/api.ts`, `hooks.ts` | Existing | Media URL calls | Wiring |
+| `apps/web/src/app/router.tsx` | Existing | `/projects/:id` | Wiring |
+| `packages/shared/locales/en/projects.json` | Existing | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `ProjectPage.tsx` | New | 75 |
+| Six components | New | 185 |
+| `FollowButton.tsx` | Modified | 8 |
+| `api.ts`, `hooks.ts` | Modified | 20 |
+| `router.tsx` | Modified | 5 |
+| `projects.json` | Modified | 37 |
+| **Total** | | **~330** |
+
+**6. Implementation steps:** E2E `private-project.spec.ts` and page component tests → components → page and route → strings → axe and `en-XA`.
+
+**7. Testing plan**
+- **E2E (full stack):** SRS scenario: Liya's project set to Invited; Abel (signed in, not invited) opens the link → "This project is private", and the network response contains no project details (asserted on the API response); visitor opens the same link → "Sign in to view this project"; after signing in as Abel → returned to the link → private notice; visitor on a Public summary project → summary only (no details, no documents); member → full page with gallery and documents (signed URLs); follow/unfollow the project; archived label.
+- **Unit:** rendering per projection; no forbidden UI elements (snapshot of action buttons).
+- **Accessibility:** gallery keyboard navigation and alt texts (filename fallback); axe passes.
+
+**8. Acceptance criteria**
+- The page shows exactly the viewer's projection; "This project is private" shows no details, and visitors can't tell non-public projects from nonexistent ones (PRJ-06, SRS scenario).
+- Media are displayed and downloaded only via signed URLs; no badge or investment UI appears (PRJ-14, PRJ-15).
+
+**9. Dependencies and integration**
+- **Prerequisites:** S02, S03, S04; P1.5-S04 (`FollowButton`).
+- **Contracts provided:** `ProjectSummaryCard` (P1.7 profile project lists, P1.9 browse), page placeholders for P1.7/P1.8.
+- **Downstream:** P1.7, P1.8, P1.9, P2.6.
+- **Parallel:** no; last slice.
+- **Unresolved:** none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+## 5. Slice dependency graph
+
+```
+P1.3 (skills, pickers, upload, Cache, middleware) + P1.5 (follows, BlockQuery, socialAction) + P1.4 + P1.1
+   └──▶ PP1.6-S01 (model, vocab, policy)
+           └──▶ PP1.6-S02 (authoring API)
+                   ├──▶ PP1.6-S03 (publish + lifecycle API) ──┐
+                   │                                          ├──▶ PP1.6-S04 (media + previews)
+                   └──▶ PP1.6-S05 (create/edit form)          │
+                            ├──▶ PP1.6-S06 (autosave, conflicts, media manager) ◀── S04
+                            └──▶ PP1.6-S07 (publish + lifecycle UI) ◀── S03
+   S02 + S03 + S04 ──▶ PP1.6-S08 (project page)
+```
+
+- S01: P1.1, P1.3, P1.4, P1.5
+- S02: S01
+- S03: S02
+- S04: S02, S03
+- S05: S02 (P1.3-S05, P1.5-S04)
+- S06: S04, S05
+- S07: S03, S05
+- S08: S02, S03, S04
+
+No cycles.
+
+---
+
+## 6. Parallelizable slices and required execution order
+
+**Recommended order:** S01 → S02 → S03 → S05 → S04 → S06 → S07 → S08.
+
+| Window | Slices in parallel | Condition |
+|---|---|---|
+| After S02 | S03, S05 | — |
+| After S03 | S04, S07 (needs S05) | — |
+| After S04 + S05 | S06 | — |
+| After S04 | S08 | — |
+
+**Critical path:** S01 → S02 → S03 → S04 → S06.
+
+---
+
+## 7. Requirement-to-slice traceability matrix
+
+| Requirement | Part | Slice(s) |
+|---|---|---|
+| PRJ-01 | Required fields; verified; draft until published | S01 (schema, rules), S02 (create), S03 (publish), S05 (form) |
+| PRJ-02 / PRJ-03 | Types; stages with disclaimer | S01 (vocab), S05 (StageSelect), S08 (display) |
+| PRJ-04 | Details, location, evidence, links, impact tags | S01, S02, S05, S08 |
+| PRJ-04 | Media ≤ 10 images / 3 documents / 10 MB | S04 (API), S06 (manager), S08 (gallery) |
+| PRJ-05 | Support needed | S01, S05 |
+| PRJ-06 | Four levels; only permitted content | S01 (policy), S02 (projection, identical visitor responses, no-field private), S03 (changes immediate), S04 (signed URLs, previews only for public), S08 (UI) |
+| PRJ-07 | IP notice and guidance link | S01 (rule), S03 (acks with notice version), S07 (dialog) |
+| PRJ-13 | Version history (R2) | S02 (append-only revisions now); UI in P2.6 |
+| PRJ-14 / PRJ-15 | No badges; no investment UI | S01/S02 (DTO allow-list), S08 (UI checklist) |
+| UI-05 | Inline validation; keep data; autosave 30 s | S05, S06 |
+| ACC-03 | Publish blocked when unverified | S02/S03 (`socialAction`), S07 (SRS wording) |
+| SI-03 | Private storage with signed URLs | S04 |
+| NET-04 | Follow projects | S02 (`ProjectVisibilityQuery` enables follows), S08 (button) |
+
+| Plan task | Slice(s) |
+|---|---|
+| T1: vocab, schemas | S01 |
+| T2: migration | S01 (+ IP acks, revisions, section versions, primary sector) |
+| T3: projection table, publish rules, media rules | S01 |
+| T4: create/update/publish/unpublish/archive/delete/get; events | S02 (create/update/get), S03 (rest) |
+| T5: media service, signed URLs | S04 |
+| T6: routes, mapper, DTO allow-list | S02, S03, S04 |
+| T7: web create/edit/autosave/IndexedDB/publish/unverified/page/private screen | S05, S06, S07, S08 |
+| T8: enable project follows | S02 |
+
+| Plan test / DoD | Verified in |
+|---|---|
+| Unit: projection table, publish rules, DTO allow-list | S01, S02 |
+| [PRJ-01], [PRJ-02/03], [PRJ-05] | S02 |
+| [PRJ-04] media limits and types | S04 |
+| [PRJ-06] Liya/Abel scenario; visitor rules; signed URL refused | S02, S04, S08 |
+| [PRJ-07] ack rules | S03 |
+| Editor cannot change visibility; second-user edit | S02, S03 (matrix with seeded roles) |
+| E2E UC-01 | S05 + S06 + S07 + S08 |
+| E2E unverified publish | S07 |
+| E2E private project | S08 |
+| DoD: signed URLs enforced | S04 |
+
+---
+
+## 8. Shared contracts and integration boundaries
+
+| Contract | Defined in | Consumed by |
+|---|---|---|
+| Project vocabularies, `limits.project`, schemas, DTO allow-list | S01 | Web; P1.9 filters; P2.4 scanning |
+| Projection policy and permission matrix (`view`, `canEdit`, `canPublish`, `canArchive`, `canDelete`) | S01 | P1.7 supplies `membership`/`hasInvite`, admins/editors |
+| `ProjectVisibilityQuery` (`canView`, `visibleProjectIds`) | S02 | P1.5 follows (enabled), P1.8 feed, P1.9 search, P3.11 |
+| Section versions + `EDIT_CONFLICT` payload | S02 | S06; P1.7 editors |
+| Revisions (append-only; IDs for media) | S02 | P2.6 history UI (team only) |
+| Lifecycle events (`ProjectPublished`, `ProjectUpdated`, `ProjectVisibilityChanged`, `ProjectUnpublished`, `ProjectArchived`/`Unarchived`, `ProjectDeleted`, `ProjectRestored`) | S02, S03 | S04 (preview cache), P1.7 (profile lists), P1.8 (feed), P1.9 (index), P1.13 (metrics) |
+| `ModerationHoldQuery` port (stub) | S03 | P1.11 implements |
+| `project_ip_acks` with notice version | S03 | Audit trail for PRJ-07; P1.12 export |
+| Notification types `project.archived/deleted/restored` | S03 | P1.4 registry; S07 keys |
+| Media API, signed-URL rule, document validator, image processor | S04 | P1.8 updates media, P3.2 Lab files |
+| Project meta / OG-image endpoints and edge pattern | S04 | P2.6 sharing |
+| `useAutosave`, `ConflictReviewDialog` | S06 | P3.2 Lab documents |
+| `ProjectSummaryCard` | S08 | P1.7 profiles, P1.9 browse |
+
+**Boundary with P1.7:** adds team members (admin, editor, member), invitations (`hasInvite`) and join requests; extends `GET /me/projects` to team projects, the project followers list to admins, team notifications to real recipients, and the NDA tip when inviting people outside the team; deletes invitations/join requests on `UserBlocked`.
+**Boundary with P1.11:** implements `ModerationHoldQuery`, sets `moderationStatus`, and adds report actions; hidden/removed projects follow the policy's `none` for non-team.
+**Boundary with P1.12:** account deletion handles owned projects (transfer or delete — decided in P1.12) and includes IP acks and revisions in exports.
+
+---
+
+## 9. LOC budget summary and exceptions
+
+| Slice | Estimate | In 300–500 range? |
+|---|---|---|
+| S01 | ~470 | Yes |
+| S02 | ~470 | Yes |
+| S03 | ~380 | Yes |
+| S04 | ~350 | Yes |
+| S05 | ~420 | Yes |
+| S06 | ~450 | Yes |
+| S07 | ~400 | Yes |
+| S08 | ~330 | Yes |
+| **Total** | **~3,270** | All in range; no exceptions |
+
+---
+
+## 10. Risks, unresolved questions and assumptions
+
+**Decisions you made for this document (2026-10-17):**
+- D-a: target phase P1.6; same conventions; 300–500 LOC sizing.
+- D-b: plan visibility table + identical visitor sign-in prompt for all non-public/nonexistent projects, return after sign-in, `noindex`/no OG for non-public, no fields at all in "private" responses.
+- D-c: drafts always private; visibility chosen at publish with nothing preselected; level and timestamp recorded; lowering immediate with cache invalidation.
+- D-d: IP rule: Private none; Invited information + NDA tip on invite; Members/Public summary notice + required recorded ack (with notice version; re-ask only at the next change after a version change).
+- D-e: one primary sector + up to 2 extra, same list as profiles, server-enforced.
+- D-f: link previews for public-summary projects in P1.6 with the stated fields and safeguards.
+- D-g: per-section version check, autosave stops on conflict, side-by-side review with three actions, local draft kept; presence notice deferred; every saved change recorded.
+- D-h: revisions recorded now (append-only, text + media IDs, purged with the project, kept on restore, team-only when the UI arrives).
+- D-i: archive read-only and visible per visibility (owner/admin), delete owner-only with typed name, 30-day restore (config), team notified, profiles show archived/hide deleted, moderation hold blocks purge, purge removes media.
+
+**Assumptions (please confirm or correct):**
+- **A-1:** project URLs are `/projects/:id` (UUID); like profiles, the route is designed so slugs could be added later without breaking ID links.
+- **A-2:** caps not given by the plan: impact tags ≤ 5, skills needed ≤ 20, support needed ≤ 11 (the whole list).
+- **A-3:** per-section versions are stored in one opaque `sectionVersions` JSON column, read and written whole under a row lock (portable; never queried by content, plan §2.2).
+- **A-4:** unpublishing returns the project to draft but keeps the chosen visibility as the default for the next publish (the publish dialog still requires confirming a level).
+- **A-5:** the identical visitor response is a constant 404 body produced after a normal id lookup and policy evaluation, so timing does not depend on why the project is hidden.
+- **A-6:** revision rows are appended on checkpoint saves (manual save, section blur, route leave, publish) and on autosaves when the editor's last revision of that section is older than 10 minutes; other autosaves update the project without a revision (keeps the log append-only without a row every 30 s).
+- **A-7:** in P1.6 the team is only the owner, so archive/delete/restore notifications reach nobody until P1.7 adds members; the handlers and tests (with seeded members) are in place now.
+- **A-8:** macro-enabled Office formats (`.docm`, `.xlsm`, `.pptm`) are rejected; documents are always served with `Content-Disposition: attachment` and never rendered inline.
+- **A-9:** preview meta resolves vocabulary labels (sector, stage) in English for scrapers.
+- **A-10:** Open Graph tags use a stable API URL (`/projects/:id/og-image`) that redirects to a fresh signed cover URL or the default image, because signed URLs expire in 10 minutes.
+- **A-11:** "My projects" lives at the web route `/projects/mine` (the API is `GET /me/projects`).
+
+**Risks:**
+- **R-1:** autosave + per-section versions + IndexedDB add client complexity; mitigated by unit tests with fake timers and the conflict E2E.
+- **R-2:** OOXML validation edge cases (e.g. files saved by non-Microsoft tools); validator checks the main content type only; false rejections show a clear 415 message.
+- **R-3:** the revision table grows with editing activity; checkpoint-based appends keep it moderate; purge removes it with the project.
+- **R-4:** scrapers following the OG-image redirect to a signed URL must accept redirects (common); fallback is the default image.
+
+**Gaps:** **G-1** team, invitations, join requests (P1.7); **G-2** updates and feed (P1.8); **G-3** search/browse (P1.9); **G-4** history UI (P2.6); **G-5** presence ("also editing") notice — deferred until realtime exists (your decision); **G-6** real IP guidance and notice texts (PM0.4-S02).
+
+**Unresolved questions:** none block S01–S08. A-1 to A-11 are open for your confirmation.
+
+---
+
+## 11. Final completeness audit
+
+| Check | Result |
+|---|---|
+| Every Phase P1.6 requirement mapped | Yes: PRJ-01–07, PRJ-14, PRJ-15, UI-05, ACC-03, SI-03, NET-04 (projects), PRJ-13 data (§7) |
+| Every plan task T1–T8 mapped | Yes (§7) |
+| Every plan test and DoD item verified | Yes (§7) |
+| Your decisions D-b to D-i reflected | Yes: S01 (table, IP rule, sectors), S02 (identical responses, conflicts, revisions), S03 (default private, acks, lifecycle), S04 (previews), S06 (conflict UI), S07 (publish dialog, delete/restore), S08 (prompts) |
+| One cohesive feature per slice; 300–500 LOC | Yes (§9) |
+| Clear scope boundaries | Yes |
+| LOC excludes tests, fixtures, generated SQL, content | Yes |
+| Valid dependency order | Yes (§5) |
+| No reliance on unimplemented functionality | Yes; `ModerationHoldQuery` stub until P1.11; team-only owner until P1.7 |
+| Observable acceptance criteria | Yes |
+| No scope leakage | Yes; teams, updates, search, reports, history UI and presence excluded |

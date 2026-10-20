@@ -1,0 +1,3882 @@
+# AyoungVest — Implementation Plan
+
+**Status:** Draft for approval. Nothing in this plan is implemented. No application code may be written until the founder approves this plan.
+**Date:** 2026-10-17
+**Source of requirements:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (SRS v0.1, edited 2026-10-17, includes the AI Mentor section). Other documents in `docs/` were deliberately ignored.
+**Source of technical decisions:** Founder answers of 2026-10-17 (referred to below as **FD-n**, see §0.3).
+
+How to use this plan: ask Claude Code to "implement phase `<id>` of IMPLEMENTATION_PLAN.md". Each phase lists its files, ordered tasks (Markdown checkboxes), tests and definition of done, and can be implemented, reviewed and merged on its own once its dependencies are merged.
+
+---
+
+## Table of contents
+
+0. [Project and codebase summary](#0-project-and-codebase-summary)
+1. [Architecture](#1-architecture)
+2. [Cross-cutting conventions (apply to every phase)](#2-cross-cutting-conventions-apply-to-every-phase)
+3. [Phase overview and dependency graph](#3-phase-overview-and-dependency-graph)
+4. [M0 — Foundation (weeks 1–4)](#4-m0--foundation-weeks-14)
+5. [R1 — MVP (weeks 5–12)](#5-r1--mvp-weeks-512)
+6. [R2 — Closed pilot (months 3–6)](#6-r2--closed-pilot-months-36)
+7. [R3 — Ecosystem (months 6–12)](#7-r3--ecosystem-months-612)
+8. [R4 — Later](#8-r4--later)
+9. [Consolidated database changes](#9-consolidated-database-changes)
+10. [Consolidated API surface](#10-consolidated-api-surface)
+11. [Requirement-to-task traceability matrix](#11-requirement-to-task-traceability-matrix)
+12. [Cross-phase dependencies and parallelism](#12-cross-phase-dependencies-and-parallelism)
+13. [Assumptions, open decisions and unresolved technical questions](#13-assumptions-open-decisions-and-unresolved-technical-questions)
+
+Labels used throughout:
+
+- **[SRS]**: stated in the SRS.
+- **[FD]**: decided by the founder in the 2026-10-17 answers.
+- **[PROPOSED]**: a design decision made in this plan because the SRS is silent. It needs review but is not blocking.
+- **[BLOCKED BY DECISION: …]**: the task cannot ship until an open decision (SRS §8.2 or §13 here) is confirmed. The proposed default is given, so code can be written behind a feature flag or config switch.
+
+---
+
+## 0. Project and codebase summary
+
+### 0.1 Product
+
+AyoungVest is an AI-powered professional innovation network and venture ecosystem. It starts in Ethiopia and is designed for Africa and beyond. It has four pillars [SRS 1.4]:
+
+- **Network:** profiles, connections, follows, feed and messaging.
+- **Venture Marketplace:** structured project pages.
+- **Opportunity Intelligence:** a curated Opportunity Hub plus, from R3, the **AI Mentor**, an agentic personal startup mentor.
+- **Build & Support:** mentors, resources, Lab workspaces and challenges.
+
+Clients are a responsive web app and installable PWA (R1), and Android and iOS Capacitor apps from the same code (R3). There is also an admin console and the backend.
+
+Out of scope for all releases [SRS 1.4, C-4, LEG-02]: investment transactions, equity or debt offers, escrow, fees on fundraising, custom model training, job board and entertainment content.
+
+### 0.2 Existing codebase
+
+There is **none**. `D:\ayoung_vest` contains only `docs/`, and it is not a git repository. Every path in this plan is therefore **proposed** (new) and follows the monorepo structure the founder chose (FD-3). No existing file is modified, apart from files created in earlier phases of this plan.
+
+### 0.3 Founder decisions (FD) that override the SRS text
+
+The SRS file still describes a Supabase backend (2.1, 2.3, C-1, SI-01–SI-04, SEC-01, SEC-03, §5.1 "RLS policies"). The founder's answers replace that with the stack below. The founder's note mentions SRS changes (C-8, SI-01 to SI-11, revised SEC-01 to SEC-03, PORT-01) that are **not present in the provided file**. Until the SRS file is updated, this plan uses these interpretations:
+
+| ID | Decision | Effect on SRS IDs |
+|---|---|---|
+| FD-1 | Inputs: SRS only | — |
+| FD-2 | All releases planned at the same level of detail, ordered R1→R4. Tasks that depend on §8.2 decisions are marked "blocked by decision" | — |
+| FD-3 | Stack: React + Vite + TS SPA; Node + Express + TS REST API at `/api/v1`; PostgreSQL via Prisma, kept portable to MySQL; **no Supabase now**, infrastructure behind interfaces; npm-workspaces monorepo `apps/web`, `apps/api`, `packages/shared`; Docker Compose (PostgreSQL, Redis, MinIO); GitHub Actions. Supporting libraries listed in §1.2 | C-1 → server-side policy checks in the API. SI-01 → in-house auth module. SI-02 → PostgreSQL via Prisma; search and vector search behind interfaces. SI-03 → S3-compatible storage with API-signed URLs. SI-04 → Express API + BullMQ worker. SEC-01 → policy checks + second-user authorization tests in CI. SEC-03 → Argon2id + DB-backed sessions. §5.1 "RLS policies and tests" → "policy functions and authorization tests" |
+| FD-4 | Clean Architecture: domain and application layers own business rules and authorization; the database enforces integrity only; repositories isolate Prisma; the frontend validates with shared Zod for UX only | §1 of this plan |
+| FD-5a | NOT-01 in R1 covers only R1 events. Message and deadline notifications arrive in R2 | NOT-01 split across P1.4, P2.3, P2.7 |
+| FD-5b | R1 = responsive web + PWA. Native apps (MOB-01–05) are R3 | P3.1 |
+| FD-5c | "Open to co-found" = `co_founder` in "looking for" and `co_founding` in "can help with", from a controlled, translatable vocabulary | P1.3 |
+| FD-5d | Weeks 1–4 = M0: repo and CI, Docker dev environment, design system and wireframes, logging and monitoring, legal drafts, hosting decision, seed opportunities | §4 |
+| FD-6 | Open decisions documented with proposed defaults (see §13.2) | — |
+| PORT-01 (as stated by founder) | PostgreSQL now; MySQL or Supabase possible later. Keep infrastructure behind interfaces and avoid PostgreSQL-only features in business logic | Guardrails in M0.1/M0.2, check in P1.14, rehearsal in P4.5 |
+
+> **Action for the founder:** update the SRS file (C-8, SI-01–SI-11, SEC-01–SEC-03, PORT-01, §2.1 diagram, §5.1 access rule wording) so that it matches FD-3/FD-4. Then the traceability matrix in §11 can switch from "FD interpretation" to the new IDs.
+
+### 0.4 Scale of work
+
+- **Functional requirement IDs:** 128 (ACC 7, PRF 10, NET 14, PRJ 15, OPP 13, AI 28, SUP 6, NOT 3, ORG 4, TRS 9, ADM 3).
+- **Interface, quality, legal and other IDs:** UI 6, MOB 5, SI 9, COM 3, PERF 5, SCAL 1, SEC 8, PRIV 3, AVL 2, ACC-A 1, USE 1, L10N 1, MNT 2, AI-Q 1, LEG 7, C 7.
+- **Phases:** 4 in M0, 14 in R1, 12 in R2, 16 in R3 and 5 in R4.
+
+---
+
+## 1. Architecture
+
+### 1.1 System overview [FD-3]
+
+```
+                   ┌───────────────────────────── apps/web (React + Vite SPA, PWA; Capacitor shell in R3) ─┐
+ Browser / PWA ───▶│  routes → feature pages → TanStack Query hooks → shared/api/client (fetch, cookies,   │
+ Android / iOS ───▶│  CSRF header) ; validation with @ayoungvest/shared Zod schemas (UX only)               │
+                   └───────────────┬────────────────────────────────────────────────────────────────────────┘
+                                   │ HTTPS  /api/v1/*  (same-site via Vercel rewrite, see §1.6)   + Socket.IO (R2) + SSE (R3 AI)
+                   ┌───────────────▼──────────────── apps/api (Express 5 + TS) ─────────────────────────────┐
+                   │ http (routers, middleware: requestId, helmet, cors, session, csrf, rateLimit, validate) │
+                   │   └▶ application services (use cases, authorization policies, transactions, events)     │
+                   │        └▶ domain (entities, value objects, policies, pure rules)                        │
+                   │   ports ◀── infrastructure adapters: Prisma repos, Redis, BullMQ, S3, Mailer, LLM,       │
+                   │             Search, Vector, Push, Payments, OAuth                                        │
+                   └──────┬──────────────┬──────────────┬──────────────┬──────────────┬──────────────────────┘
+                          │              │              │              │              │
+                     PostgreSQL        Redis      S3 (MinIO/R2)   SMTP/Resend    AI provider (R3), FCM (R3),
+                     (Prisma)   (rate limits, BullMQ,                             payments (R3), OAuth (R2)
+                                 Socket.IO adapter)
+                   ┌──────────────── apps/api worker process (same codebase, `src/worker.ts`) ─────────────┐
+                   │ BullMQ workers: email, outbox dispatch, opportunity expiry, digests, deletion, export,  │
+                   │ imports (R3), AI jobs (R3), check-ins (R3), retention purges                           │
+                   └────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 1.2 Technology choices
+
+| Area | Choice | Label |
+|---|---|---|
+| Language | TypeScript (strict) everywhere | [SRS MNT-01] |
+| Runtime | Node.js 24 LTS | [PROPOSED] |
+| Frontend | React + Vite SPA, React Router, TanStack Query, React Hook Form + Zod, Tailwind CSS + shadcn/ui, i18next | [FD-3 assumption] |
+| PWA | `vite-plugin-pwa` (Workbox) for manifest, service worker and app-shell caching | [PROPOSED]: needed for "installable PWA" [SRS 1.4, 2.3] and tolerance of dropped connections |
+| Backend | Express 5, Zod validation, helmet, cors, express-rate-limit (Redis store `rate-limit-redis`), pino + pino-http | [FD-3 assumption] |
+| ORM | Prisma with tracked migrations, provider `postgresql` | [FD-3 assumption] |
+| Auth | Argon2id (`argon2`), DB-backed server sessions in httpOnly + Secure + SameSite cookies, CSRF synchronizer token, hashed expiring tokens; Google OIDC in R2 (`openid-client`) | [FD-3] |
+| Files | S3-compatible (`@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner`); MinIO locally; Cloudflare R2 in prod | [FD-3, FD-6 assumption] |
+| Image processing | `sharp` (avatar compression ≤ 300 KB, PRF-07) and `file-type` (magic-byte checks, SEC-04) | [PROPOSED]: required by PRF-07/SEC-04 |
+| Jobs | BullMQ + Redis | [FD-3] |
+| Realtime | Socket.IO + `@socket.io/redis-adapter` (R2) | [FD-3] |
+| Email | `Mailer` port with Nodemailer/SMTP and Resend adapters; Mailpit in Docker for local | [FD-3]; Mailpit [PROPOSED] |
+| AI (R3) | `LlmProvider` port with an Anthropic Claude adapter (`@anthropic-ai/sdk`), server-side only; separate `EmbeddingProvider` port | [FD-6 assumption]; embeddings provider is an open decision (§13.2 D-9) |
+| Vector search (R3) | `VectorIndex` port with a pgvector adapter; documented MySQL alternative | [FD-3] |
+| Tests | Vitest (unit), Supertest (API integration incl. second-user authorization), Playwright (E2E, mobile viewports), `@axe-core/playwright` (a11y) | [FD-3]; axe [PROPOSED] for ACC-A-01 |
+| Perf and load | Lighthouse CI (PERF-01/04), k6 (PERF-02/03, SCAL-01), `size-limit` (bundle budget) | [PROPOSED]: these are the verification methods the SRS names |
+| Security CI | gitleaks (SEC-02), `npm audit` + Dependabot weekly (SEC-07) | [PROPOSED] |
+| Architecture lint | `dependency-cruiser` enforces layer rules (§1.4) | [PROPOSED]: makes FD-4 boundaries checkable in CI |
+| Monitoring | Sentry (errors, web + API), Plausible (privacy-friendly analytics), an uptime monitor (Better Stack or UptimeRobot) | [PROPOSED] for SI-09, AVL-01 |
+| Hosting | API + worker on Render or Railway, managed PostgreSQL, managed Redis, Cloudflare R2, web on Vercel | [FD-6 assumption] |
+| Mobile (R3) | Capacitor; `@capacitor/push-notifications` with FCM (`firebase-admin`), `@capacitor/camera`, `@capacitor/app` (deep links) | [SRS MOB-01/02] |
+
+No other runtime dependency may be added without a one-line justification in the PR description (MNT-01 review rule).
+
+### 1.3 Repository layout [FD-3, paths PROPOSED]
+
+```
+ayoung_vest/
+├─ package.json                 # npm workspaces: apps/*, packages/*; root scripts (lint, typecheck, test, dev)
+├─ tsconfig.base.json           # strict TS settings shared by all workspaces
+├─ eslint.config.js             # flat config; TS, react, import rules
+├─ .prettierrc
+├─ .dependency-cruiser.cjs      # layer boundary rules (§1.4)
+├─ .gitleaks.toml
+├─ docker-compose.yml           # postgres, redis, minio (+ bucket init), mailpit
+├─ .env.example                 # every env var with comments; no secrets
+├─ .github/
+│  ├─ workflows/ci.yml          # lint, typecheck, unit, integration, e2e, build, size, depcruise
+│  ├─ workflows/security.yml    # weekly: npm audit, gitleaks full scan
+│  ├─ workflows/lighthouse.yml  # PERF-01/04 on preview URL
+│  ├─ workflows/mobile.yml      # R3: Android build + APK size check
+│  ├─ dependabot.yml
+│  └─ pull_request_template.md  # requirement IDs, test evidence, new-dependency justification
+├─ docs/                        # SRS etc. (existing) + docs/runbooks/*, docs/adr/*
+├─ packages/
+│  └─ shared/                   # @ayoungvest/shared — no runtime deps except zod
+│     ├─ src/schemas/<module>.ts     # Zod request/response schemas (API contracts)
+│     ├─ src/vocab/*.ts              # controlled vocabularies (codes only; labels in locales)
+│     ├─ src/constants/limits.ts     # every numeric limit from the SRS, one place
+│     ├─ src/errors/codes.ts         # error code enum shared by API and web
+│     ├─ src/dates/ethiopian-calendar.ts
+│     ├─ src/types/*.ts              # DTO types (z.infer)
+│     └─ locales/{en,am,om}/<ns>.json  # translation files (C-7, UI-06) used by web and API emails
+├─ apps/
+│  ├─ api/
+│  │  ├─ prisma/schema.prisma, prisma/migrations/*, prisma/seed/*
+│  │  ├─ src/main.ts            # HTTP server bootstrap
+│  │  ├─ src/worker.ts          # BullMQ worker bootstrap
+│  │  ├─ src/app.ts             # createApp(deps): Express app factory (used by tests)
+│  │  ├─ src/container.ts       # composition root: builds adapters + services per module
+│  │  ├─ src/config/env.ts      # Zod-validated environment
+│  │  ├─ src/shared/            # cross-module kernel (see §1.4)
+│  │  ├─ src/modules/<module>/{domain,application,infrastructure,http}/ + index.ts
+│  │  ├─ src/jobs/              # queue names, job registration, schedulers
+│  │  ├─ test/                  # integration helpers, factories, setup
+│  │  └─ eval/                  # R3 AI evaluation harness
+│  └─ web/
+│     ├─ index.html, vite.config.ts, tailwind config, components.json (shadcn)
+│     ├─ capacitor.config.ts, android/, ios/   # R3
+│     ├─ src/main.tsx, src/app/{router.tsx, providers.tsx, layouts/*, nav/*}
+│     ├─ src/shared/{api,ui,components,hooks,lib,i18n}/
+│     ├─ src/features/<feature>/{api.ts, hooks.ts, components/*, pages/*}
+│     └─ e2e/                    # Playwright specs
+```
+
+### 1.4 Clean Architecture boundaries [FD-4]
+
+Each API module has four layers. Dependencies point inward only.
+
+```
+http  ──▶  application  ──▶  domain
+  │             │
+  │             └──▶ ports (interfaces declared in application/ports.ts)
+  │                        ▲
+infrastructure ────────────┘   (implements ports; may import Prisma, Redis, SDKs)
+```
+
+| Layer | Contains | May import | Must not import |
+|---|---|---|---|
+| `domain/` | Entity types, value objects, invariants, **policy functions** (`canView`, `canEdit`, …), domain errors, pure rules (limits, state machines) | `shared/domain`, `@ayoungvest/shared` (constants, vocab) | Express, Prisma, Redis, SDKs, other modules' infrastructure, `application` |
+| `application/` | Services (use cases), port interfaces, transaction orchestration, emits domain events | own `domain`, `shared/application`, **other modules' public application API** (exported from their `index.ts`) | Prisma, Express, SDKs, any `infrastructure` |
+| `infrastructure/` | Prisma repositories, adapters (S3, mailer, LLM, search) | anything | `http` |
+| `http/` | Express routers, request parsing with shared Zod schemas, DTO mappers, middleware use | own `application`, `shared/http`, `@ayoungvest/shared` | `infrastructure`, Prisma |
+
+Rules enforced by `.dependency-cruiser.cjs` in CI (M0.1):
+
+1. No `@prisma/client` import outside `**/infrastructure/**` and `src/shared/infrastructure/**`.
+2. `domain` imports nothing from `application`, `infrastructure` or `http`.
+3. A module may import another module only through that module's `index.ts`.
+4. Raw SQL (`$queryRaw`, `$executeRaw`) is allowed only in files named `*.pg.ts` under `infrastructure/`. Each such file must have a sibling note `*.mysql.md` describing the MySQL alternative (PORT-01).
+
+**Authorization model [FD-4].** Authorization is enforced in two places:
+
+- **Coarse checks** run in HTTP middleware: `requireAuth`, `requireVerified` (ACC-03), `requireRole('admin' | 'moderator' | 'curator')`, `requireFlag(key)` (R2).
+- **Fine-grained checks** run in application services through pure domain policy functions that receive an `Actor` (`{ userId, roles, emailVerified, status }`) and the loaded resource. The policies are unit-tested exhaustively. Every endpoint has a Supertest "second user" test (§2.6).
+
+Not-found and forbidden: when a viewer may not know that a resource exists (private projects, blocked users, members-only profiles for visitors), services return `NOT_FOUND` (or the SRS-specified message, e.g. "This project is private", PRJ-06 scenario) and **no fields of the resource are serialized**.
+
+**Avoiding over-engineering.** There is one service class per aggregate (for example `ProjectService` with methods per use case), not one class per use case. Repositories are created only for tables that a service writes. Read-heavy list queries (feed, search) use dedicated query objects (`FeedQuery`, `PeopleSearch`) behind a port instead of a generic repository.
+
+### 1.5 Shared kernel (`apps/api/src/shared/`)
+
+| Path | Responsibility |
+|---|---|
+| `shared/domain/errors.ts` | `DomainError` base, `NotFoundError`, `ForbiddenError`, `ConflictError`, `LimitExceededError`, `ValidationError` with `code` from `@ayoungvest/shared/errors/codes` |
+| `shared/domain/actor.ts` | `Actor` type; `anonymousActor` |
+| `shared/domain/ids.ts` | `newId()` = UUIDv7 (`uuid` package `v7`), generated in the application for portability |
+| `shared/domain/clock.ts` | `Clock` port (`now()`); a fake clock in tests |
+| `shared/application/ports.ts` | `TransactionRunner` (`run(fn(tx))`), `EventPublisher` (writes to the outbox inside the tx), `JobQueue` (`enqueue(name, payload, opts)`), `Storage`, `Mailer`, `RateLimiter`, `Cache` |
+| `shared/application/events.ts` | Typed domain event union (`ConnectionRequested`, `CommentCreated`, …) |
+| `shared/infrastructure/prisma.ts` | Prisma client singleton; `PrismaTransactionRunner` |
+| `shared/infrastructure/outbox.ts` | `outbox_events` writer + dispatcher worker (polls every 1 s and routes events to handlers in-process) |
+| `shared/infrastructure/redis.ts`, `queue.ts` | ioredis connection; BullMQ queue and worker factories |
+| `shared/infrastructure/storage.s3.ts` | `S3Storage` implements `Storage` (`put`, `delete`, `getSignedUrl(key, ttl)`, `publicUrl(key)`) |
+| `shared/infrastructure/mailer.smtp.ts`, `mailer.resend.ts` | `Mailer` adapters |
+| `shared/infrastructure/logger.ts` | pino with redaction paths (MNT-02) |
+| `shared/http/middleware/*.ts` | `requestId`, `session`, `requireAuth`, `requireVerified`, `requireRole`, `csrf`, `rateLimit(policyName)`, `validate(schemas)`, `errorHandler`, `notFound` |
+| `shared/http/respond.ts` | Response envelope helpers and cursor pagination helpers |
+
+**Domain events and the outbox [PROPOSED].** Use cases that cause side effects (notifications, emails, feed fan-out, search indexing, audit) write an `outbox_events` row **in the same transaction**. The worker's dispatcher delivers each event to in-process handlers, which either write rows directly (in-app notifications) or enqueue BullMQ jobs (email). This keeps notifications durable, which addresses the FMEA risk "notifications not delivered", and it is portable because it is a plain table.
+
+### 1.6 Deployment topology and cookies [PROPOSED]
+
+- **Web:** Vercel at `https://app.<domain>`. A `vercel.json` rewrite proxies `/api/*` and `/socket.io/*` to the API, so session cookies are **first-party** (`SameSite=Lax`). There is no cross-site cookie configuration.
+- **API and worker:** Render or Railway, as two services built from the same image. The managed PostgreSQL and Redis are in the same region. Data is hosted in an EU region (see §13.2 D-1).
+- **Streaming caveat:** SSE for the AI Mentor (R3) must not be buffered by the proxy. If Vercel buffers rewrites, the web app calls `https://api.<domain>` directly for `/api/v1/mentor/*/stream`. Cookie scope is then `Domain=.<domain>` with `SameSite=Lax`, which is still same-site. To be validated in P3.10.
+- **Capacitor (R3):** the native webview origin is `https://localhost`. P3.1 uses `CapacitorHttp` (native HTTP, cookie jar per app) so cookies keep working. This is an open technical question (§13.3 Q-3).
+
+---
+
+## 2. Cross-cutting conventions (apply to every phase)
+
+### 2.1 API conventions
+
+- **Base path** `/api/v1`. JSON only, except multipart uploads and SSE.
+- **Success:** `200/201` with `{ "data": … }`. Lists return `{ "data": [...], "nextCursor": string | null }`. Cursor pagination is keyset on `(created_at, id)` and opaque to clients. The default limit is 20 and the maximum is 50.
+- **Error:** `{ "error": { "code": "PROJECT_NOT_FOUND", "message": "<i18n key>", "details": {...}, "requestId": "…" } }`. Status mapping: `ValidationError→422`, `Unauthenticated→401`, `EmailNotVerified→403 code EMAIL_NOT_VERIFIED`, `Forbidden→403`, `NotFound→404`, `Conflict→409`, `LimitExceeded/RateLimited→429` (with `Retry-After`), anything else →500 (logged, sent to Sentry, no internal details in the response).
+- **Validation:** each route declares `validate({ params, query, body })` with schemas imported from `@ayoungvest/shared/schemas/<module>`. The server never trusts the client (SEC-04). Strings are trimmed and length-limited. HTML is rejected or stripped (§2.4).
+- **Mutating requests** (`POST/PUT/PATCH/DELETE`) require the `X-CSRF-Token` header, except `POST /auth/sign-in`, `/auth/sign-up`, `/auth/password/forgot`, `/auth/password/reset` and `/auth/verify-email`, which are protected by `SameSite=Lax`, Origin checking and rate limits.
+- **IDs** are UUIDv7 strings. **Times** are ISO-8601 UTC. **Countries** are ISO-3166-1 alpha-2. **Languages** are BCP-47. **Currency** is ISO-4217, with ETB first (§7.2).
+
+### 2.2 Database conventions (portability, PORT-01)
+
+- The Prisma schema uses only features available on PostgreSQL **and** MySQL:
+  - **No scalar lists** (`String[]`); multi-valued attributes use join tables (`*_tags`).
+  - **No native type attributes** (`@db.Uuid`, `@db.Citext`).
+  - **No DB-level enums for open vocabularies** (vocab codes are strings validated by Zod); Prisma enums are used only for closed state machines.
+  - **No partial or expression indexes**; uniqueness that needs them uses explicit key columns (e.g. `pair_key`).
+  - **JSON** (`Json`) only for opaque payloads, never for filtered data.
+- Table names are `snake_case` plural via `@@map`; columns are `snake_case` via `@map`. Every table has `id`, `created_at` and `updated_at` unless it is a pure join table.
+- **Soft delete** (`deleted_at`) only where the SRS requires hiding before deletion (profiles PRF-08, content moderation). Hard delete happens otherwise.
+- **Migrations:** `prisma migrate dev --name <phase>_<change>`. Migrations are committed and forward-only. A fix is a new migration (Prisma has no down migrations). PostgreSQL-specific SQL (full-text, trigram, pgvector) goes in migrations created with `--create-only`, and the PR description notes the MySQL equivalent.
+- **Data integrity is enforced by the DB:** NOT NULL, FKs (`onDelete` chosen per relation), unique indexes and CHECK-like limits in the domain layer, because Prisma has no portable CHECK constraint. **Authorization is enforced by the API** (FD-4).
+- Each new table ships, **in the same phase**, with its repository, policy functions, migration, and unit + authorization tests (SRS §5.1, re-interpreted per FD-3).
+
+### 2.3 Frontend conventions
+
+- Feature folders: `src/features/<feature>/api.ts` contains typed calls via `shared/api/client.ts`; `hooks.ts` contains TanStack Query hooks with query keys from `shared/api/keys.ts`; pages are lazy-loaded route components.
+- **Every list and page** renders `LoadingSkeleton`, `EmptyState` and `ErrorState` (with a Retry button that calls `refetch`) from `src/shared/components/states/` (UI-03).
+- **Forms** use React Hook Form + `zodResolver(sharedSchema)`. They validate inline, keep entered values on server error, and map `422 details` to field errors (UI-05).
+- **No literal UI strings.** Text uses `t('ns:key')`. ESLint `i18next/no-literal-string` is enabled for `apps/web/src` (C-7, UI-06).
+- **Accessibility:** shadcn/Radix primitives, a visible focus ring, labels on every input, `aria-live` for toasts, 44 px touch targets, text that survives 200% zoom (ACC-A-01).
+- **Performance:** route-level code splitting. `admin/*` and (R3) `mentor/*` are separate chunks. Images use `loading="lazy"` and width/height. No moment, lodash or similar large libraries (PERF-04).
+
+### 2.4 Security conventions
+
+- **Input:** all user text fields are plain text. The server stores text as is (after trimming, length and control-character checks) and the web app renders it as React text nodes, which are auto-escaped. Rich text is **not** accepted in R1–R2 [PROPOSED]. Line breaks are preserved and links are auto-detected client-side with `rel="noopener noreferrer nofollow ugc"`. In R3, AI deliverables in Markdown are rendered with a sanitizing Markdown renderer (`react-markdown` without raw HTML) (SEC-04).
+- **Uploads:** `multer` with memory storage and a size cap per route. `file-type` magic-byte checks against an allow-list. EXIF is stripped by `sharp` for images. Object keys are random (`<prefix>/<uuid>.<ext>`). Private files are served only through `GET …/signed-url` endpoints that check authorization and return URLs valid for 10 minutes [PROPOSED TTL].
+- **Rate limits (SEC-05):** a central `rateLimitPolicies` table in `apps/api/src/shared/http/rate-limit-policies.ts`, with values **[PROPOSED]** unless an SRS number exists:
+
+| Policy | Limit |
+|---|---|
+| `signUp` | 5 / hour / IP |
+| `signIn` | 10 / 15 min / IP, plus the ACC-04 per-account lockout |
+| `passwordForgot` | 5 / hour / IP and 3 / hour / email |
+| `resendVerification` | 3 / hour / user |
+| `post` | 20 / hour / user |
+| `comment` | 60 / hour / user |
+| `connectionRequest` | NET-03 domain limits, plus 30 / hour / user |
+| `report` | 20 / hour / user |
+| `message` | 120 / hour / user, plus the NET-12 domain limit |
+| `ai` | AI-12 daily quota, plus 20 / minute / user |
+| `upload` | 60 / hour / user |
+
+- **Logging (MNT-02):** pino `redact` covers `req.headers.cookie`, `req.headers.authorization`, `*.password`, `*.token`, `*.csrfToken`, `body.body` on messaging routes and `messages[*].content` on AI routes. Request logging never logs bodies.
+- **Secrets** live only in server env vars (`apps/api/.env`, platform secrets). The web build only sees `VITE_*` variables, which must never contain secrets. A CI step fails if any `VITE_` variable name matches `/KEY|SECRET|TOKEN/` (SEC-02, C-2).
+
+### 2.5 Localization conventions
+
+- Namespaces are `common`, `auth`, `profile`, `network`, `feed`, `projects`, `opportunities`, `notifications`, `admin`, `legal`, `vocab`, `errors`, `email`, and later `messaging`, `orgs`, `mentors`, `resources`, `lab`, `challenges` and `mentor`.
+- Vocabulary labels use `vocab:<vocab>.<code>`, e.g. `vocab:sector.agritech`.
+- **Dates** are formatted with `formatDate(date, { locale, calendar })` from `@ayoungvest/shared/dates`. It supports Gregorian and Ethiopian calendars (L10N-01).
+- Layouts are tested with a pseudo-locale `en-XA` that is 40% longer, and with Ethiopic sample strings in Playwright (UI-06).
+
+### 2.6 Testing conventions
+
+| Level | Tool | Location | What |
+|---|---|---|---|
+| Unit | Vitest | `apps/api/src/modules/<m>/**/*.test.ts`, `packages/shared/**/*.test.ts`, `apps/web/src/**/*.test.tsx` | Domain rules, policies, services with in-memory fakes of ports, React components with Testing Library |
+| API integration | Vitest + Supertest | `apps/api/test/integration/<module>.<feature>.test.ts` | Real PostgreSQL + Redis (Docker / CI services); each test file truncates tables in `beforeEach` via `test/helpers/db.ts` |
+| Authorization | Supertest | in the same files, in a `describe('[SEC-01] authorization')` block | For every endpoint: anonymous → 401 (or the public subset); unverified → 403 where ACC-03 applies; **second user** → 403/404 with no data leaked; blocked user → 404; wrong role → 403 |
+| E2E | Playwright | `apps/web/e2e/*.spec.ts` | Projects `mobile-chromium` (360×740) and `desktop-chromium`; SRS scenarios as specs; axe scan on every visited page |
+| Perf and load | Lighthouse CI, k6 | `.github/workflows/lighthouse.yml`, `load/*.js` | PERF-01/04 per PR (preview); PERF-02/03, SCAL-01 before release gates |
+
+- **Test helpers:**
+  - `test/helpers/app.ts` builds `createApp` with real adapters, a fake Mailer (captures emails) and a fake Clock.
+  - `test/helpers/auth.ts` provides `signUpVerified(app, overrides)`, which returns `{ agent, user, csrf }`, and `asVisitor(app)`.
+  - `test/factories/*.ts` contain data builders that go through repositories.
+- **Traceability:** test titles start with the requirement ID, e.g. `it('[PRJ-06] returns 404 and no fields to non-invited member')`, and PR titles include the IDs (SRS §7.4).
+
+### 2.7 Global definition of done (every phase, in addition to the phase-specific list)
+
+- [ ] `npm run lint`, `npm run typecheck`, `npm run depcruise`, `npm test` (unit + integration) and `npm run e2e` are green in CI.
+- [ ] New migrations apply cleanly on an empty database and on a database at the previous phase. `prisma migrate diff` shows no drift.
+- [ ] Every new endpoint has a Zod schema in `packages/shared`, success tests, validation-failure tests and second-user authorization tests.
+- [ ] Every new UI string is in `packages/shared/locales/en/*.json`, the literal-string lint passes, and the page has loading, empty and error states.
+- [ ] axe reports no serious or critical violations on new pages.
+- [ ] `.env.example` lists any new env var. `docs/runbooks/` is updated if operations changed.
+- [ ] The traceability matrix (§11) row status is updated in the PR.
+- [ ] No feature is claimed as done unless its acceptance tests pass.
+
+---
+
+## 3. Phase overview and dependency graph
+
+| Phase | Name | Main requirement IDs | Depends on |
+|---|---|---|---|
+| M0.1 | Monorepo, tooling, Docker, CI | MNT-01, SEC-02, SEC-07, PORT-01 | — |
+| M0.2 | API foundation | C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01 | M0.1 |
+| M0.3 | Web foundation, design system, PWA shell | UI-01–04, UI-06, C-7, L10N-01, PERF-04 | M0.1 |
+| M0.4 | Non-code readiness (founder/design/legal) | LEG-04, LEG-01, A-5, SI-09 | — |
+| P1.1 | Identity: sign-up, verification, sessions, reset, legal acceptance | ACC-01–05, TRS-08, LEG-04, SEC-03 | M0.2, M0.3 |
+| P1.2 | Roles, audit log, admin shell (users, roles) | ADM-01 (part), TRS-06 | P1.1 |
+| P1.3 | Onboarding and profiles | ACC-07, PRF-01, 02, 06, 07 | P1.1 |
+| P1.4 | In-app notifications core | NOT-01 (R1 events) | P1.1 |
+| P1.5 | Connections, follows, blocks | NET-01–04, TRS-02, ACC-03 | P1.3, P1.4 |
+| P1.6 | Projects core | PRJ-01–07, 14, 15, UI-05 | P1.3 |
+| P1.7 | Project teams and join requests | PRJ-10–12, PRF-03 | P1.6, P1.4 |
+| P1.8 | Posts, updates, comments, likes, mentions, feed, activity | NET-05–07, 14, PRJ-08, PRF-05 | P1.5, P1.7 |
+| P1.9 | People and project search | NET-09, PRJ-09, PERF-03 | P1.3, P1.6 |
+| P1.10 | Opportunity Hub and curation | OPP-01–06 | P1.2 |
+| P1.11 | Reports, moderation, appeals | TRS-01, 03–05, OPP-07 | P1.2, P1.5, P1.8, P1.10 |
+| P1.12 | Account deletion, export, data-subject requests, retention | PRF-08, PRF-09, §5.2, §5.3, LEG-01 | P1.8, P1.11 |
+| P1.13 | Admin metrics and platform settings | ADM-01 (rest), ADM-02 | P1.2, P1.8, P1.10, P1.11 |
+| P1.14 | R1 quality, security and launch gate | PERF-01/02/04, SCAL-01, SEC-01–08, PRIV-01/03, AVL-01/02, ACC-A-01, USE-01, COM-01, LEG-03/05 | all R1 |
+| P2.1 | Feature flags | ADM-03 | R1 |
+| P2.2 | Notification preferences, email notifications, digests | NOT-02, NOT-03, COM-03 | P2.1 |
+| P2.3 | Realtime gateway and direct messaging | NET-10, NET-12, COM-02, NOT-01 (messages) | P2.1, P2.2 |
+| P2.4 | Attachments, read status, scam warnings | NET-11, TRS-07 | P2.3 |
+| P2.5 | Google sign-in | ACC-06 | P2.1 |
+| P2.6 | Highlights, sharing, project version history | PRF-04, NET-08, PRJ-13 | P2.1 |
+| P2.7 | Opportunity freshness, personalization, deadline alerts | OPP-08–10, NOT-01 (deadlines) | P2.2 |
+| P2.8 | Organizations, org submissions, sponsored label | ORG-01, 02, OPP-11, TRS-09, NET-04 (orgs) | P2.1 |
+| P2.9 | Mentors and mentorship requests | SUP-01, SUP-02 | P2.2 |
+| P2.10 | Resource library | SUP-03 | P2.1 |
+| P2.11 | Amharic localization | L10N-01 (R2) | R2 UI phases |
+| P2.12 | R2 quality gate | R2 acceptance gate | all R2 |
+| P3.1 | Capacitor apps: push, deep links, offline | MOB-01–05 | R2 |
+| P3.2 | Lab workspaces | SUP-04 | R2 |
+| P3.3 | Challenges | SUP-05 | P2.8 |
+| P3.4 | Application tracker and news items | OPP-13, AI-13 (news) | R2 |
+| P3.5 | Opportunity import | OPP-12, SI-07 | R2 |
+| P3.6 | Verification badges and org reports | PRF-10, ORG-03 | P2.8 |
+| P3.7 | Payments: subscriptions and paid listings | ORG-04, TRS-09, LEG-07, SI-08 | P2.8 |
+| P3.8 | Feed ranking and people suggestions | NET-06 (R3), NET-13 | R2 |
+| P3.9 | Afaan Oromoo localization | L10N-01 (R3) | R3 UI phases |
+| P3.10 | AI platform foundation | AI-01 (consent), AI-12, AI-14 (label), PERF-05, PRIV-02, SI-06, LEG-06 | R2, P3.2 |
+| P3.11 | Grounding and retrieval | AI-03–08 | P3.10, P3.4 |
+| P3.12 | Mentor core conversation | AI-01, 02, 11, 15, 16, 22, 23, 24 | P3.11 |
+| P3.13 | Journey Plan, check-ins, dashboard | AI-10, 13, 21 | P3.12, P3.2 |
+| P3.14 | Agent runtime: tools, approvals, activity log, undo | AI-14, 18, 19, 20 | P3.12, P3.2 |
+| P3.15 | Deliverables and file review | AI-09, 17, 25 | P3.14 |
+| P3.16 | AI evaluation and R3 gate | AI-Q-01, mentor quality targets, PERF-05 | P3.10–P3.15 |
+| P4.1 | Mentor in Amharic and Afaan Oromoo | AI-26 | P3.16 |
+| P4.2 | Voice input and spoken responses (mobile) | AI-27 | P3.1, P3.16 |
+| P4.3 | External tool connectors | AI-28 | P3.14 |
+| P4.4 | Investor introductions | SUP-06 | legal approval |
+| P4.5 | Other markets and database portability rehearsal | R4 "other markets", PORT-01 | R3 |
+
+```
+M0.1 ─┬─ M0.2 ─┐
+      └─ M0.3 ─┴─ P1.1 ─┬─ P1.2 ─────────────── P1.10 ─┐
+                        ├─ P1.3 ─┬─ P1.5 ─┐            │
+                        │        ├─ P1.6 ─┼─ P1.7 ─ P1.8 ─┼─ P1.11 ─ P1.12 ─┐
+                        │        └────────┴─ P1.9         │                 ├─ P1.13 ─ P1.14 (R1 gate)
+                        └─ P1.4 ──────────────────────────┘                 │
+R2:  P2.1 ─┬─ P2.2 ─┬─ P2.3 ─ P2.4         P2.5, P2.6, P2.8, P2.10 (parallel after P2.1)
+           │        ├─ P2.7                P2.9 (after P2.2) ; P2.11 ; P2.12 gate
+R3:  P3.1 ‖ P3.2 ‖ P3.3 ‖ P3.4 ‖ P3.5 ‖ P3.6 ‖ P3.7 ‖ P3.8 ; P3.10 → P3.11 → P3.12 → {P3.13, P3.14 → P3.15} → P3.16
+R4:  P4.1, P4.2, P4.3, P4.4 (blocked), P4.5
+```
+
+---
+
+## 4. M0 — Foundation (weeks 1–4)
+
+### M0.1 — Monorepo, tooling, Docker, CI
+
+**Objective:** an empty but fully wired monorepo. `npm install && docker compose up -d && npm run dev` starts a web app showing a placeholder page, and an API returning `GET /api/v1/health`. CI runs lint, typecheck, tests, architecture rules and secret scanning on every PR.
+
+**Requirements covered:**
+
+- MNT-01: TypeScript, lint, format, PR workflow, preview deployments.
+- SEC-02: secret scanning.
+- SEC-07: weekly dependency scanning.
+- PORT-01: architecture guardrails.
+
+**Files (all new):**
+
+| Path | Responsibility |
+|---|---|
+| `package.json` | Workspaces `apps/*`, `packages/*`; scripts `dev`, `build`, `lint`, `typecheck`, `test`, `test:int`, `e2e`, `depcruise`, `db:migrate`, `db:seed` |
+| `tsconfig.base.json` | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, path aliases |
+| `eslint.config.js`, `.prettierrc`, `.editorconfig` | Lint and format rules, incl. `i18next/no-literal-string` for `apps/web/src` |
+| `.dependency-cruiser.cjs` | Rules 1–4 from §1.4 |
+| `.gitleaks.toml` | Secret patterns, allow-list for `.env.example` |
+| `docker-compose.yml` | `postgres:17` (db `ayoungvest`, test db `ayoungvest_test`), `redis:7`, `minio` + `minio-init` (creates buckets `av-public`, `av-private`), `mailpit` |
+| `.env.example` | `DATABASE_URL`, `REDIS_URL`, `S3_*`, `MAIL_*`, `APP_ORIGIN`, `API_ORIGIN`, `SESSION_*`, `SENTRY_DSN`, … |
+| `.github/workflows/ci.yml` | Jobs: `install` (cache), `lint`, `typecheck`, `depcruise`, `unit`, `integration` (services: postgres, redis, minio), `e2e` (Playwright, after build), `build`, `gitleaks` |
+| `.github/workflows/security.yml` | Weekly cron: `npm audit --audit-level=high` (fails on critical), full gitleaks scan |
+| `.github/dependabot.yml` | Weekly npm and GitHub Actions updates |
+| `.github/pull_request_template.md` | Requirement IDs, test evidence, new-dependency justification, migration notes, screenshots for UI |
+| `packages/shared/package.json`, `src/index.ts` | `@ayoungvest/shared` (zod only) |
+| `apps/api/package.json`, `tsconfig.json`, `src/main.ts` | Minimal Express app with `/api/v1/health` (replaced in M0.2) |
+| `apps/web/package.json`, `vite.config.ts`, `index.html`, `src/main.tsx` | Minimal Vite React app (replaced in M0.3) |
+| `docs/adr/0001-architecture.md` | Records FD-3/FD-4 and §1.4 rules |
+| `docs/runbooks/local-dev.md` | Setup steps |
+
+**Ordered tasks:**
+
+- [ ] **T1** Initialize git and the root `package.json` with npm workspaces. Add `.gitignore` (node_modules, dist, .env, coverage, playwright-report, android/ios build outputs). *Verify:* `npm install` succeeds at the root.
+- [ ] **T2** Add `tsconfig.base.json`, the ESLint flat config and Prettier. Add the `lint`, `format` and `typecheck` scripts. *Verify:* `npm run lint` and `npm run typecheck` pass on the skeletons.
+- [ ] **T3** Create `packages/shared` with `src/index.ts` exporting a placeholder `limits` object and building with `tsc -b`. Configure package `exports` so both apps import TS sources in dev (Vite alias, `tsx` for the API). *Verify:* the API and web both import `@ayoungvest/shared`.
+- [ ] **T4** Create the `apps/api` skeleton (Express 5, `tsx watch` for dev, `tsc` build) with `GET /api/v1/health → { data: { status: 'ok' } }`.
+- [ ] **T5** Create the `apps/web` skeleton (Vite React TS) rendering a placeholder.
+- [ ] **T6** Write `docker-compose.yml` with healthchecks, plus `minio-init` (mc) creating the buckets and the public-read policy on `av-public` only. *Verify:* `docker compose up -d` gives healthy services, and the MinIO console shows both buckets.
+- [ ] **T7** Add `.dependency-cruiser.cjs` with the §1.4 rules and a `depcruise` script. Add a deliberately failing fixture test in `tools/depcruise-fixtures/` that proves each rule fires. *Verify:* CI fails when `domain/` imports `@prisma/client`.
+- [ ] **T8** Add the CI workflow with all jobs. Integration and e2e jobs may be empty-pass until M0.2/M0.3. Configure Vercel preview deployments for `apps/web` and Render or Railway PR previews for `apps/api` [BLOCKED BY DECISION D-2 hosting; proposed default Render]. *Verify:* opening a PR shows all checks and a preview URL.
+- [ ] **T9** Add the security workflow, Dependabot, gitleaks config and the CI check that fails if a `VITE_*` env name matches `/KEY|SECRET|TOKEN|PASSWORD/` (C-2).
+- [ ] **T10** Write `docs/adr/0001-architecture.md` and `docs/runbooks/local-dev.md`.
+
+**Integration:** later phases add workspaces' dependencies only through their own `package.json`.
+
+**Tests:** CI self-test (T7 fixtures), and a gitleaks run on a planted fake key in a fixture that is excluded from the real scan.
+
+**Definition of done:**
+
+- A fresh clone + `npm ci` + `docker compose up -d` + `npm run dev` serves both apps.
+- All CI jobs pass on main.
+- A PR gets preview deployments.
+- The architecture-rule fixtures fail as expected.
+
+**Dependencies and blockers:**
+
+- GitHub repository creation.
+- Hosting accounts (D-2) for previews. Previews can be enabled later without code changes.
+
+---
+
+### M0.2 — API foundation
+
+**Objective:** a production-shaped API skeleton with validated config, structured logs, an error envelope, validation, a Prisma connection, Redis, BullMQ worker, outbox, storage, mailer, rate limiting and the integration test harness. Feature modules plug into it without touching the plumbing.
+
+**Requirements covered:**
+
+- C-1 / FD-4: server-side enforcement scaffolding.
+- C-2 / SEC-02: secrets only on the server.
+- SEC-04: validation and upload scaffolding.
+- SEC-05: rate-limit infrastructure.
+- MNT-02: redacting logs and error tracking.
+- COM-01: HTTPS-only cookies, HSTS via helmet.
+- SI-03: storage port.
+- SI-05: mailer port.
+- SI-09: Sentry.
+
+**Files (under `apps/api/`; all new except `src/app.ts` and `src/main.ts`, which exist from M0.1 — D-148):**
+
+| Path | Responsibility |
+|---|---|
+| `src/config/env.ts` | Zod schema for env, parsed once; process exits with a readable error if invalid |
+| `src/app.ts` | **Extend** the M0.1 `createApp()` to `createApp(container)` (D-148): helmet (HSTS, CSP for API = `default-src 'none'`), cors (allow `APP_ORIGIN`, credentials), `express.json({ limit: '100kb' })`, requestId, pino-http, session, routes, notFound, errorHandler |
+| `src/main.ts` | Builds the container, starts HTTP, graceful shutdown |
+| `src/worker.ts` | Builds the container, registers BullMQ workers and repeatable jobs, starts the outbox dispatcher |
+| `src/container.ts` | Composition root (grows each phase) |
+| `src/shared/**` | Kernel listed in §1.5 |
+| `src/shared/http/rate-limit-policies.ts` | Policy table (§2.4), Redis store |
+| `src/modules/health/http/health.routes.ts` | `GET /api/v1/health` (DB + Redis ping, version) |
+| `prisma/schema.prisma` | Datasource, generator, `OutboxEvent` model |
+| `prisma/migrations/0000_init/` | Creates `outbox_events` |
+| `test/setup.ts`, `test/helpers/{app,db,mailer,clock}.ts` | Integration harness |
+| `vitest.config.ts`, `vitest.integration.config.ts` | Unit vs integration configs |
+
+**Data model:** `outbox_events(id, type, payload Json, created_at, dispatched_at null, attempts int, last_error text null)`, index `(dispatched_at, created_at)`.
+
+**Ordered tasks:**
+
+- [ ] **T1** `env.ts` with all variables from `.env.example`. Unit test: missing `DATABASE_URL` throws with the variable named.
+- [ ] **T2** Logger (`shared/infrastructure/logger.ts`) with redaction paths from §2.4. Unit test: logging `{ password: 'x', req: { headers: { cookie: 'c' } } }` outputs `[Redacted]`.
+- [ ] **T3** Error types (`shared/domain/errors.ts`), error codes in `packages/shared/src/errors/codes.ts`, and `errorHandler` middleware mapping per §2.1. Unknown errors go to Sentry (`@sentry/node`, only if `SENTRY_DSN` is set). Unit tests for every mapping.
+- [ ] **T4** `validate()` middleware using Zod. On failure: 422 with `details.fieldErrors`. Unit test with a sample schema.
+- [ ] **T5** Prisma setup. `PrismaTransactionRunner` implements `TransactionRunner`; repositories receive a `Tx` (opaque `Prisma.TransactionClient`) from `run()`. Add `db:migrate` and `db:reset:test` scripts.
+- [ ] **T6** Redis connection, BullMQ `JobQueue` adapter (`enqueue(name, payload, { delay, jobId, attempts: 5, backoff: exponential })`) and a worker factory with graceful shutdown.
+- [ ] **T7** Outbox: `EventPublisher.publish(tx, event)` writes a row. The dispatcher in the worker polls `dispatched_at IS NULL` in batches of 100 in created order, calls the registered handlers, then marks the row dispatched. It retries with `attempts++` and dead-letters after 10 attempts (logged and sent to Sentry). Integration test: publish → dispatch → handler called once, even with two dispatcher instances (row claim via `UPDATE … WHERE dispatched_at IS NULL AND id = ?` affected-rows check; portable).
+- [ ] **T8** `Storage` port and S3 adapter. `put({ bucket: 'public' | 'private', key, body, contentType })`, `delete`, `getSignedUrl(key, ttlSeconds)` and `publicUrl(key)`. Integration test against MinIO.
+- [ ] **T9** `Mailer` port (`send({ to, subject, html, text, headers })`), SMTP adapter (Mailpit locally) and Resend adapter selected by `MAIL_PROVIDER`. The test fake captures messages. Email templates are rendered by `shared/infrastructure/email/render.ts` from i18n keys (`email` namespace) into a simple layout with HTML + text.
+- [ ] **T10** Rate limiting: `rateLimit(policyName)` middleware (express-rate-limit + rate-limit-redis) and a `RateLimiter` port for domain-level counters (`hit(key, windowSec, max) → { allowed, retryAfterSec }`). It returns 429 with `Retry-After` and code `RATE_LIMITED`.
+- [ ] **T11** `requestId` middleware (uses an incoming `X-Request-Id` or generates one, echoed in the response). pino-http uses it.
+- [ ] **T12** Health module and an integration test harness (`test/helpers/app.ts` builds the app with the fake mailer and fake clock; `db.ts` truncates all tables except `_prisma_migrations`). Integration test: `GET /api/v1/health` → 200.
+- [ ] **T13** CI `integration` job runs `prisma migrate deploy` against the service DB, then `vitest -c vitest.integration.config.ts`.
+
+**Integration:** every later module exports `register(container, router)` from its `index.ts`. `container.ts` and `app.ts` call these in order.
+
+**Tests:**
+
+- Unit tests for T1–T4 and T10 (mock store).
+- Integration tests for T7, T8 and T12.
+- A test that an error thrown in a route produces the envelope with `requestId` and no stack trace.
+
+**Definition of done:**
+
+- `npm run dev` runs the API and the worker.
+- `/api/v1/health` checks the DB and Redis.
+- The outbox and storage integration tests pass in CI.
+- Logs are JSON and redacted.
+
+**Dependencies and blockers:** M0.1.
+
+---
+
+### M0.3 — Web foundation, design system, PWA shell
+
+**Objective:** the app shell every later page plugs into. It provides routing, layouts, responsive navigation (desktop side nav, bottom tab bar under 768 px), theme tokens (navy, emerald/teal, gold; light and dark), i18n loading, the API client with CSRF and error mapping, standard loading, empty and error components, a PWA manifest and service worker, the public landing page and the Ethiopian-calendar date formatting utility.
+
+**Requirements covered:**
+
+- UI-01: navigation skeleton.
+- UI-02: bottom tab bar under 768 px.
+- UI-03: state components.
+- UI-04: visual style and themes.
+- UI-06 and C-7: translation files and the literal-string lint.
+- L10N-01 (R1 part): language switcher infrastructure; Ethiopian calendar formatting.
+- PERF-04: budget tooling.
+- 2.3: PWA installable.
+- SRS 2.2: the visitor landing page.
+
+**Files (all new, under `apps/web/` unless stated):**
+
+| Path | Responsibility |
+|---|---|
+| `vite.config.ts` | React plugin, `vite-plugin-pwa` (manifest: name, icons, `display: standalone`, theme colour; Workbox: precache the app shell, `NetworkFirst` for `/api/v1/*` GETs with a 3 s timeout is **off in R1** [PROPOSED: API caching only in P3.1]), workspace alias |
+| `tailwind.config.ts` (or Tailwind v4 CSS config), `src/styles/tokens.css` | CSS variables for colours, spacing scale, type scale; `.dark` theme |
+| `components.json`, `src/shared/ui/*` | shadcn/ui generated primitives (button, input, textarea, select, dialog, sheet, dropdown-menu, tabs, toast, avatar, badge, skeleton, form, checkbox, radio-group, switch, tooltip, command) |
+| `src/app/router.tsx` | Route tree: public routes, authed routes (guard), admin routes (role guard, lazy chunk) |
+| `src/app/providers.tsx` | QueryClientProvider, I18nextProvider, ThemeProvider, Toaster |
+| `src/app/layouts/{PublicLayout,AppLayout,AdminLayout}.tsx` | Page frames |
+| `src/app/nav/{TopBar,SideNav,BottomTabBar,MoreSheet,PostProjectButton}.tsx` | UI-01/02 navigation; items from `nav-items.ts` with a `release` field so R2/R3 items (Messages, Lab, Mentors, Challenges, Mentor) are hidden until enabled |
+| `src/app/nav/nav-items.ts` | Single source of nav items |
+| `src/shared/api/client.ts` | `apiFetch<T>(path, { method, body, signal })`: `credentials: 'include'`; adds `X-CSRF-Token` from the session store on mutations; parses the error envelope into `ApiError { code, status, details }`; on 401 clears the session cache and redirects to sign-in for authed routes |
+| `src/shared/api/keys.ts` | Query key factory |
+| `src/shared/components/states/{LoadingSkeleton,EmptyState,ErrorState}.tsx` | UI-03 |
+| `src/shared/i18n/index.ts` | i18next init, lazy namespace loading from `@ayoungvest/shared/locales`, language detector (user setting > localStorage > `navigator.language` > `en`) |
+| `src/shared/lib/format.ts` | `formatDate`, `formatNumber`, `formatRelative` wrapping the shared calendar util |
+| `packages/shared/src/dates/ethiopian-calendar.ts` | `toEthiopian(date)`, `fromEthiopian(y, m, d)`, month names keys; pure, no dependency |
+| `packages/shared/locales/en/{common,errors,legal,vocab}.json` | Initial strings |
+| `src/features/landing/pages/LandingPage.tsx` | Visitor landing: what AyoungVest is, the four pillars, links to public opportunities and projects, sign up and sign in |
+| `src/features/settings/components/LanguageSwitcher.tsx` | Switch language at any time (only `en` enabled in R1) |
+| `.size-limit.json` | Initial JS ≤ 250 KB gzip (PERF-04) |
+| `e2e/shell.spec.ts`, `playwright.config.ts` | E2E harness: projects `mobile-chromium` (360×740) and `desktop-chromium`, axe fixture |
+
+**Ordered tasks:**
+
+- [ ] **T1** Set up Tailwind + shadcn. Define tokens for UI-04: deep navy base, emerald/teal accent, sparing gold, success/warning/danger, neutral scale, and light and dark themes from the same tokens. Check contrast ratios of token pairs ≥ 4.5:1 with a small unit test (`tokens.test.ts`) (ACC-A-01).
+- [ ] **T2** Write the i18n setup, `en` namespaces and the ESLint literal-string rule. Add a pseudo-locale `en-XA` generator script (`scripts/pseudo-locale.ts`) that expands strings by 40% for layout tests (UI-06).
+- [ ] **T3** Write the router with the `RequireAuth` and `RequireRole` guards. Both read `useSession()`, which is a stub until P1.1 and returns visitor.
+- [ ] **T4** Build the layouts and navigation:
+  - Desktop: side nav with Home, Network, Marketplace, Opportunities, Messages (hidden R1), Notifications, Profile, plus "Post a project" as the primary button.
+  - Mobile under 768 px: bottom tab bar with at most 5 items **[PROPOSED]**: Home, Network, Marketplace, Opportunities, More. "Post a project" is a floating action button. Notifications go in the top bar. Profile, Settings and the later items go in More.
+  - *Verify:* a Playwright test at 360 px counts ≤ 5 tab items.
+- [ ] **T5** Build the state components and a `QueryBoundary` helper that renders loading, error (with retry) and empty states for a query result. Add Storybook-free unit tests with Testing Library.
+- [ ] **T6** Write the API client, `ApiError` and the error-code → i18n message mapping (`errors` namespace).
+- [ ] **T7** Write the Ethiopian calendar converter in `packages/shared` with unit tests against known pairs. Examples: 2026-09-11 Gregorian = Meskerem 1, 2019 E.C.; leap-year handling (Pagume 6). Add `formatDate` in the web app.
+- [ ] **T8** Configure the PWA (manifest, icons, service worker precaching the shell). Add an offline fallback page for navigations when there is no network: "You are offline, retry". *Verify:* Lighthouse "installable" passes.
+- [ ] **T9** Build the landing page with public CTA links. Set `<title>` and meta description per route using React 19 document metadata.
+- [ ] **T10** Add size-limit to CI and Playwright to CI with the axe fixture (fails on serious or critical violations).
+
+**Integration:** later features add routes in `router.tsx`, nav items in `nav-items.ts` and namespaces in `locales/en/`.
+
+**Tests:**
+
+- Unit: calendar converter, token contrast, state components, API client error parsing.
+- E2E: landing renders on mobile and desktop, ≤ 5 bottom tabs, theme toggle, no axe violations.
+
+**Definition of done:**
+
+- The shell and landing page are deployed to the preview.
+- Lighthouse installable is green.
+- size-limit passes.
+- The literal-string lint is active.
+
+**Dependencies and blockers:**
+
+- M0.1.
+- Final visual design from M0.4 T3 (the tokens can be adjusted later without structural change).
+
+---
+
+### M0.4 — Non-code readiness (founder, design and legal tasks)
+
+These are not coding tasks. They are listed because later code phases are blocked by them.
+
+- [ ] **T1** Draft the Terms of Service, Privacy Notice, Code of Conduct (including posting guidelines for NET-14) and IP notice / IP guidance page (PRJ-07) in English, with version numbers (LEG-04). *Owner:* founder + counsel. *Needed by:* P1.1, P1.6, P1.14.
+- [ ] **T2** Hosting decision (D-1, D-2): EU-region hosting with explicit consent; Render or Railway + managed PostgreSQL + Redis, Cloudflare R2 and Vercel. Create the accounts and the domain. Set up email domain authentication (SPF, DKIM, DMARC; COM-03). *Needed by:* M0.1 T8, P1.1, P1.14.
+- [ ] **T3** Design system and wireframes for R1 screens: sign-up and onboarding, profile, project create/edit/view, feed, network, search, opportunities, admin. Mobile first at 360 px. *Needed by:* the UI tasks of each R1 phase. Phases can start with shadcn defaults.
+- [ ] **T4** Collect at least 150 seed opportunities (A-5) in the import template `apps/api/prisma/seed/opportunities.template.csv` (columns = OPP-01 fields, defined in P1.10 T1). Record each source's terms of use (C-6, LEG-05). *Needed by:* P1.10 T9.
+- [ ] **T5** Create the Sentry, Plausible and uptime-monitor accounts (SI-09, AVL-01). *Needed by:* P1.14.
+- [ ] **T6** Confirm the initial controlled vocabularies: sectors, roles, "looking for" and "can help with" tags, impact tags and post categories (proposed lists in P1.3 T1 and P1.8 T1). *Needed by:* P1.3.
+- [ ] **T7** Ask counsel for an opinion on D-1 (data hosting outside Ethiopia). This is a **public-launch blocker** (LEG-01).
+
+---
+
+## 5. R1 — MVP (weeks 5–12)
+
+R1 scope [SRS 7.4]:
+
+- **Functional:** ACC-01–05 and 07; PRF-01–03 and 05–09; NET-01–07, 09 and 14; PRJ-01–12, 14 and 15; OPP-01–07; NOT-01 (R1 events, FD-5a); TRS-01–06 and 08; ADM-01 and 02.
+- **Non-functional:** all NFRs except PERF-05 and AI-Q-01.
+
+**Acceptance gate:** all P0 acceptance tests pass, the security review is done, the legal documents are published, and USE-01 is met.
+
+### P1.1 — Identity: sign-up, verification, sessions, password reset, legal acceptance
+
+**Objective:** a visitor can sign up (accepting the current Terms, Privacy Notice and Code of Conduct), receive and use a 24 h verification link, and sign in and out with a secure DB-backed session. Sign-in has a per-account lockout. The visitor can also reset a forgotten password and change their password with re-authentication. Unverified accounts are flagged so later phases can block actions (ACC-03).
+
+**Requirements covered:**
+
+| ID | How the code satisfies it |
+|---|---|
+| ACC-01 | `POST /auth/sign-up` validates name, email and password (≥ 10 chars, ≤ 128 [PROPOSED max]). It creates `users` (`email_verified_at = null`) and `profiles` (`display_name`), and enqueues the verification email |
+| ACC-02 | The verification token is hashed and expires in 24 h. `POST /auth/verify-email` sets `email_verified_at`; the web app then routes to `/onboarding` |
+| ACC-03 (foundation) | The `Actor.emailVerified` flag and the `requireVerified` middleware (code `EMAIL_NOT_VERIFIED`) are used from P1.5 on. `POST /auth/verification/resend` supports the "resend" link in the SRS scenario |
+| ACC-04 | Sessions table and httpOnly cookie. The lockout counter key is `login_fail:<normalizedEmail>` in Redis: 5 failures in 15 min → locked for 15 min. The response is identical whether or not the email exists |
+| ACC-05 | `POST /auth/password/forgot` always returns 202. If the user exists, a single-use token valid 1 h is emailed. `POST /auth/password/reset` sets the new hash, marks the token used and revokes all sessions [PROPOSED] |
+| TRS-08, LEG-04 | `legal_documents` holds the current versions. Sign-up requires `acceptedDocuments: [{ type, version }]` matching the current versions, and the API records rows in `consents` with the version and date |
+| SEC-03 | Argon2id (memoryCost 19 MiB, timeCost 2, parallelism 1 [PROPOSED per OWASP]). Sessions expire after 30 days of inactivity (sliding `last_seen_at`). `POST /auth/reauthenticate` sets `reauth_at`; sensitive endpoints require `reauth_at > now - 10 min` [PROPOSED window] |
+| SEC-05 (part) | Rate-limit policies `signUp`, `signIn`, `passwordForgot`, `resendVerification` |
+| COM-03 (part) | Transactional emails come from the authenticated domain. Verification and reset emails are essential, so they have no unsubscribe link |
+
+**Data model (migration `p1_1_identity`):**
+
+- `users`:
+  - `id`, `email` (as entered), `email_normalized` UNIQUE (lowercase, trimmed), `password_hash` (nullable for Google-only users in R2)
+  - `email_verified_at?`
+  - `status` enum `UserStatus { active, suspended, banned, pending_deletion, deleted }` default `active`, `suspended_until?`
+  - `locale` default `en`, `calendar` enum `{ gregorian, ethiopian }` default `gregorian`, `theme` enum `{ system, light, dark }`
+  - `last_active_at?`, `created_at`, `updated_at`
+- `user_roles`: `user_id`, `role` enum `Role { member, curator, moderator, admin }`, PK (`user_id`, `role`). Every user gets `member`.
+- `sessions`:
+  - `id`, `token_hash` UNIQUE (SHA-256 of a 32-byte random cookie value), `user_id` FK cascade, `csrf_token` (random, returned to the client)
+  - `created_at`, `last_seen_at`, `expires_at` (= `last_seen_at` + 30 d), `reauth_at?`
+  - `ip_hash?` (SHA-256 with a server salt; PRIV-01), `user_agent?`
+- `auth_tokens`: `id`, `user_id`, `purpose` enum `{ email_verify, password_reset, account_delete, email_change }`, `token_hash` UNIQUE, `expires_at`, `used_at?`, `payload Json?`, `created_at`.
+- `legal_documents`: `id`, `type` enum `{ terms, privacy, code_of_conduct, ip_notice }`, `version` string, `locale`, `url` (static page path), `published_at`, UNIQUE(`type`, `version`, `locale`).
+- `consents`: `id`, `user_id`, `kind` string (`terms`, `privacy`, `code_of_conduct`, later `ai_personalization`, `data_hosting`), `document_version?`, `granted_at`, `withdrawn_at?`, index (`user_id`, `kind`).
+- `profiles` (minimal here, extended in P1.3): `user_id` PK/FK, `display_name`, `created_at`, `updated_at`.
+
+**API contracts** (schemas in `packages/shared/src/schemas/auth.ts`):
+
+| Method & path | Auth | Body / query | Response | Errors |
+|---|---|---|---|---|
+| `GET /auth/session` | none | — | `{ data: { user: SessionUser \| null, csrfToken \| null } }`; `SessionUser = { id, email, displayName, emailVerified, roles, status, locale, calendar }` | — |
+| `GET /legal/current` | none | `?locale` | `{ data: [{ type, version, url }] }` | — |
+| `POST /auth/sign-up` | none | `{ name (1–100), email, password (10–128), acceptedDocuments[] }` | 201 `{ data: SessionUser }` and sets a cookie (signed in but unverified) [PROPOSED: keeps UX simple; ACC-03 blocks actions] | 409 `EMAIL_TAKEN` [PROPOSED: allowed; see §13.3 Q-5 on enumeration], 422 `LEGAL_ACCEPTANCE_REQUIRED` / validation, 429 |
+| `POST /auth/verify-email` | none | `{ token }` | 200 `{ data: { verified: true } }` | 410 `TOKEN_EXPIRED`, 400 `TOKEN_INVALID` |
+| `POST /auth/verification/resend` | session | — | 202 | 409 `ALREADY_VERIFIED`, 429 |
+| `POST /auth/sign-in` | none | `{ email, password }` | 200 `SessionUser` + cookie | 401 `INVALID_CREDENTIALS`, 423→429 `SIGN_IN_LOCKED` with `Retry-After`, 403 `ACCOUNT_SUSPENDED` / `ACCOUNT_BANNED` (with reason and appeal link, P1.11) |
+| `POST /auth/sign-out` | session + CSRF | — | 204 and clears the cookie | — |
+| `POST /auth/password/forgot` | none | `{ email }` | 202 always | 429 |
+| `POST /auth/password/reset` | none | `{ token, newPassword }` | 204 | 410, 400 |
+| `POST /auth/reauthenticate` | session + CSRF | `{ password }` | 204 | 401 |
+| `POST /auth/password/change` | session + CSRF + recent reauth | `{ newPassword }` | 204 (revokes other sessions) | 403 `REAUTH_REQUIRED` |
+
+Cookie: `av_sid`, `HttpOnly; Secure; SameSite=Lax; Path=/`, Max-Age 30 d, refreshed when `last_seen_at` is older than 1 day (to avoid a write per request).
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/identity/domain/{user.ts, password-policy.ts, token.ts, lockout.ts}` | new | User status rules, password policy, token expiry rules, lockout rule (pure) |
+| `apps/api/src/modules/identity/application/ports.ts` | new | `UserRepository`, `SessionRepository`, `AuthTokenRepository`, `ConsentRepository`, `LegalDocumentRepository`, `PasswordHasher`, `AttemptCounter` |
+| `apps/api/src/modules/identity/application/{auth.service.ts, session.service.ts}` | new | Use cases above |
+| `apps/api/src/modules/identity/infrastructure/{prisma-*.repository.ts, argon2.hasher.ts, redis-attempt-counter.ts}` | new | Adapters |
+| `apps/api/src/modules/identity/http/{auth.routes.ts, legal.routes.ts, session.middleware.ts}` | new | Routes; middleware resolving cookie → `req.actor` |
+| `apps/api/src/shared/http/middleware/{require-auth.ts, require-verified.ts, csrf.ts}` | new | Guards; CSRF compares the header with `session.csrf_token` (timing-safe) and checks `Origin` ∈ allowed |
+| `apps/api/src/modules/identity/email/{verify-email.ts, reset-password.ts}` | new | Templates using the `email` namespace |
+| `apps/api/prisma/seed/legal-documents.ts` | new | Seeds the current versions from M0.4 T1 |
+| `packages/shared/src/schemas/auth.ts`, `packages/shared/locales/en/{auth,email}.json` | new | Contracts and strings |
+| `apps/web/src/features/auth/{api.ts, hooks.ts}` | new | `useSession`, `useSignUp`, `useSignIn`, `useSignOut`, … |
+| `apps/web/src/features/auth/pages/{SignUpPage, SignInPage, VerifyEmailPage, CheckEmailPage, ForgotPasswordPage, ResetPasswordPage}.tsx` | new | Forms with inline validation; legal checkboxes link to the documents |
+| `apps/web/src/features/auth/components/{VerifyEmailBanner.tsx, ReauthDialog.tsx}` | new | Banner on every page while unverified ("Verify your email…" + resend); reauth dialog reused for sensitive settings |
+| `apps/web/src/features/settings/pages/AccountSettingsPage.tsx` | new | Change password (with reauth) |
+| `apps/web/src/app/router.tsx` | existing (M0.3) | Add the routes; `useSession` now real |
+
+**Ordered tasks:**
+
+- [ ] **T1** Prisma models and migration `p1_1_identity`. Seed the `legal_documents` rows.
+- [ ] **T2** Domain:
+  - `passwordPolicy.validate(pw)`: length 10–128.
+  - `Token`: generate 32 random bytes as base64url; store SHA-256; `isExpired(now)`.
+  - `lockout.evaluate(failuresInWindow)`: ≥ 5 → locked.
+  - Unit tests.
+- [ ] **T3** `Argon2PasswordHasher` with a `needsRehash` check on sign-in.
+- [ ] **T4** `AuthService.signUp`:
+  - Normalize the email.
+  - Check the legal versions against `LegalDocumentRepository.current()`.
+  - In one tx: create the user, the `member` role, the profile and the consent rows; create the verification token; publish `UserSignedUp`.
+  - Outbox handler: enqueue `email.send` with the verify template; the link is `${APP_ORIGIN}/verify-email?token=…`.
+  - Create the session.
+- [ ] **T5** `verifyEmail`, `resendVerification` (invalidates previous unused tokens) and `signIn`:
+  - Check the lockout first.
+  - Verify the password with constant work: if the user is missing, hash a dummy password.
+  - Increment failures on error; clear them on success.
+  - Deny if suspended (with `suspended_until`) or banned.
+  - Rehash if needed.
+  - Create the session and set `last_active_at`.
+- [ ] **T6** Session middleware:
+  - Read the cookie, look up by hash and check expiry.
+  - Slide expiry (write at most daily).
+  - Attach `req.actor` and `req.session`.
+  - Revoke and clear the cookie if the user is banned, deleted or pending deletion.
+- [ ] **T7** CSRF middleware applied to all mutating routes except the allow-list in §2.1. `GET /auth/session` returns the token.
+- [ ] **T8** `forgotPassword`, `resetPassword` (single-use; revoke all sessions), `reauthenticate`, `changePassword` and the `requireRecentAuth` middleware.
+- [ ] **T9** Activity tracking for ADM-02: middleware upserts `user_activity_days(user_id, day)` once per user per day (cached flag in Redis). Table `user_activity_days(user_id, day DATE, PK both)` is added in this migration.
+- [ ] **T10** Web:
+  - Auth pages, `VerifyEmailBanner`, `ReauthDialog`.
+  - After verification, redirect to `/onboarding` (P1.3; placeholder until then).
+  - Sign-up form shows the password rules and keeps values on server error.
+  - Legal links open the document pages in `PublicLayout` (static content from `packages/shared/locales/en/legal.json` or Markdown in `apps/web/src/content/legal/` [PROPOSED]).
+- [ ] **T11** Email templates (verify, reset) in English, including a plain-text part.
+
+**Integration:**
+
+- `req.actor` is the contract every later module uses.
+- The ACC-03 rule is enforced by `requireVerified` on the posting, connecting, messaging and publishing endpoints in P1.5, P1.6, P1.8 and P2.3.
+- `consents` is reused by P1.12 and P3.10.
+
+**Tests:**
+
+- Unit:
+  - password policy;
+  - token expiry at 24 h and 1 h boundaries (fake clock);
+  - lockout at attempt 5 vs 6;
+  - CSRF timing-safe compare.
+- Integration (`identity.*.test.ts`):
+  - [ACC-01] sign-up creates an unverified user and sends exactly one email; a 9-char password → 422; missing legal acceptance → 422; an old document version → 422; consents recorded with versions (TRS-08).
+  - [ACC-02] a valid token verifies; at 24 h + 1 s → 410; reuse → 400.
+  - [ACC-04] 5 wrong passwords then the correct one → 429 `SIGN_IN_LOCKED`; after 15 min (fake clock / Redis TTL) → 200; a non-existent email gives the same response and timing class.
+  - [ACC-05] forgot with an unknown email → 202 and no email; known → 202 and one email; reset after 1 h → 410; second use → 400; old sessions revoked.
+  - [SEC-03] session expires after 30 days of inactivity; password change without reauth → 403; with reauth → 204.
+  - CSRF: mutating without the header → 403 `CSRF_INVALID`.
+  - Rate limit: the 6th sign-up per hour from one IP → 429.
+  - Suspended user sign-in → 403 with the reason.
+- E2E: `auth.spec.ts`: sign up → read the email from Mailpit API (CI) → verify → land on onboarding; forgot/reset flow; banner and resend.
+
+**Definition of done:**
+
+- All tests above pass.
+- Cookies have the correct flags (asserted in an integration test).
+- No password, token or cookie appears in the logs (log-capture test).
+- Emails render in Mailpit.
+
+**Dependencies and blockers:**
+
+- M0.2, M0.3.
+- Legal document versions from M0.4 T1; placeholder v0 documents are allowed in development.
+- Email domain (M0.4 T2) for production only.
+
+---
+
+### P1.2 — Roles, authorization guards, audit log, admin console shell
+
+**Objective:** platform roles (member, curator, moderator, admin) are enforced on the server. A tamper-evident append-only audit log records every admin and moderator action. The admin console shell (`/admin`) exists with user search and role management. Later phases add the moderation queue (P1.11), curation (P1.10), metrics and settings (P1.13).
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| ADM-01 (part) | `/admin/*` routes guarded on the web by `RequireRole(['admin','moderator','curator'])`, with per-section visibility, and on the server by `requireRole`. User search and role management (admins only) |
+| TRS-06 | `audit_events` is a hash chain; there is no update or delete path in code; the app DB user is denied UPDATE/DELETE on the table in production (runbook); visible to `admin` only |
+| C-1 / FD-4 | Role checks happen server-side; the UI hides but never decides |
+
+**Data model (migration `p1_2_audit`):**
+
+`audit_events`:
+
+- `id`, `seq` (BigInt, autoincrement, unique)
+- `actor_id?` (null for system), `actor_role`, `action` string (e.g. `user.role.grant`, `moderation.content.remove`), `target_type`, `target_id`
+- `reason?` text, `metadata` Json, `created_at`
+- `prev_hash`, `hash` (SHA-256 hex of `prev_hash || canonicalJSON({seq, actor_id, action, target_type, target_id, reason, metadata, created_at})`)
+- Index (`target_type`, `target_id`), (`actor_id`, `created_at`).
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `GET /admin/users?q=&role=&status=&cursor=` | admin, moderator | Search by email prefix, name or id. Returns `{ id, email, displayName, roles, status, createdAt, emailVerified }` |
+| `GET /admin/users/:id` | admin, moderator | Detail plus counts (reports against, actions) |
+| `PUT /admin/users/:id/roles` | admin + recent reauth | `{ roles: Role[] }` (member is always kept). Audit `user.roles.set` with a reason (required, 5–500 chars) |
+| `GET /admin/audit-events?actorId=&targetType=&targetId=&cursor=` | admin | Paginated, newest first |
+| `GET /admin/audit-events/verify` | admin | Recomputes the chain; returns `{ valid, firstBrokenSeq? }` |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/audit/{domain/audit-chain.ts, application/audit.service.ts, application/ports.ts, infrastructure/prisma-audit.repository.ts, http/audit.routes.ts, index.ts}` | new | `AuditService.record(tx, entry)` computes the hash with a `SELECT … ORDER BY seq DESC LIMIT 1 FOR UPDATE` equivalent. Concurrency is handled by a single-writer advisory approach **[PROPOSED: serialize via a Redis lock `audit:append`, portable]**. `verifyChain()` |
+| `apps/api/src/modules/admin/{application/admin-users.service.ts, http/admin-users.routes.ts, index.ts}` | new | User search and role management |
+| `apps/api/src/shared/http/middleware/require-role.ts` | new | `requireRole(...roles)` |
+| `apps/api/src/worker.ts` | existing | Nightly job `audit.verify-chain`; alerts Sentry on failure |
+| `docs/runbooks/audit-log.md` | new | DB grants (`REVOKE UPDATE, DELETE ON audit_events FROM app_user`), verification, incident steps |
+| `apps/web/src/features/admin/{layout/AdminNav.tsx, users/pages/AdminUsersPage.tsx, users/pages/AdminUserDetailPage.tsx, users/components/RoleEditor.tsx, audit/pages/AuditLogPage.tsx}` | new | Admin UI (lazy chunk) |
+| `packages/shared/src/schemas/admin.ts`, `locales/en/admin.json` | new | Contracts, strings |
+
+**Ordered tasks:**
+
+- [ ] **T1** Migration and audit domain: canonical JSON (sorted keys) and hash function, with unit tests (deterministic hash, tamper detection).
+- [ ] **T2** `AuditService.record` and `verifyChain`. Integration test: 100 concurrent records produce a valid chain with no seq gaps in hash linkage.
+- [ ] **T3** `requireRole` middleware and the `Actor.roles` loading (already in the session from P1.1).
+- [ ] **T4** Admin users service: search and role set (audit inside the same tx). An admin cannot remove their own admin role if they are the last admin → 409 `LAST_ADMIN`.
+- [ ] **T5** Admin routes and the nightly verify job.
+- [ ] **T6** Web admin shell: nav sections shown by role (Users, Audit for admin; Moderation for moderators [P1.11]; Opportunities for curators [P1.10]; Metrics and Settings for admin [P1.13]), users list and detail, role editor with a reason field and reauth dialog, and an audit log table.
+- [ ] **T7** CLI seed script `apps/api/prisma/seed/create-admin.ts` (`npm run admin:create -- --email`) to bootstrap the first admin (audited as `system`).
+
+**Integration:**
+
+- `AuditService` is exported from `modules/audit/index.ts` and **must** be called by every admin, moderator and curator mutation in later phases (P1.10, P1.11, P1.12, P1.13, P2.1, P2.8, P3.x).
+- A shared test helper `expectAudited(action, targetId)` is available.
+
+**Tests:**
+
+- [TRS-06] the chain verifies; editing a row directly in the DB makes `verify` return `firstBrokenSeq`.
+- [ADM-01] member → 403 on all `/admin/*`; curator → 403 on users/roles; moderator can search users but not change roles; admin can change roles; the change is audited with a reason.
+- Missing reason → 422.
+- Last-admin guard.
+- E2E: admin signs in, finds a user and grants curator; a non-admin visiting `/admin` sees the 403 page.
+
+**Definition of done:** the admin can manage roles; every role change appears in the audit log; the chain verifies in CI; the runbook is written.
+
+**Dependencies and blockers:** P1.1.
+
+---
+
+### P1.3 — Onboarding and profiles
+
+**Objective:** a verified user completes a skippable onboarding wizard, then maintains a full profile with photo, experience, education/training and publications. They can set "members only" visibility, which hides the profile from visitors and search engines. Profile photos are compressed to ≤ 300 KB.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| ACC-07 | Onboarding wizard (steps: roles, location, languages, skills, interests, sectors, looking for / can help with). Every step has a Skip button; `onboarding_completed_at` is set at the end even if steps were skipped; everything is editable later from the profile edit page |
+| PRF-01 | Profile fields: photo, name, headline (≤ 120 [PROPOSED]), bio (≤ 2,000 [SRS]), status line (≤ 100 [PROPOSED]), location (country + city), languages, skills, interests, links (≤ 10 [PROPOSED]), "can help with" and "looking for" tags |
+| PRF-02 | CRUD + reorder (via `position`) for experiences, educations (education and training) and publications (research and publications) |
+| PRF-06 | `profiles.visibility` ∈ {`public`, `members`}. Visitors get 404 for `members`. The API adds the `X-Robots-Tag: noindex` header for members-only profiles and the web sets `<meta name="robots" content="noindex">`. Members-only profiles are excluded from the sitemap (P1.14) and from public search |
+| PRF-07 | `POST /me/avatar` (multipart, ≤ 5 MB, `image/jpeg|png|webp` by magic bytes). sharp resizes to max 512×512 and encodes WebP; quality steps down (80→40) until ≤ 300 KB. Stored in the public bucket with a random key; the old object is deleted |
+| FD-5c | Controlled vocabularies in `packages/shared/src/vocab/`: `roles`, `sectors`, `lookingFor` (includes `co_founder`), `canHelpWith` (includes `co_founding`), `languages`, `countries` |
+| L10N-01 (R1) | Settings: language (en only in R1, list driven by config), calendar (Gregorian/Ethiopian) |
+
+**Proposed vocabularies (M0.4 T6 to confirm) [PROPOSED]:**
+
+- **roles:** `founder`, `inventor`, `researcher`, `student`, `small_business_owner`, `mentor`, `expert`, `executive`, `investor`, `developer`, `designer`, `organization_representative`.
+- **sectors:** `agritech`, `fintech`, `healthtech`, `edtech`, `cleantech_energy`, `climate`, `manufacturing`, `logistics`, `ecommerce_retail`, `creative_media`, `tourism_hospitality`, `water_sanitation`, `govtech`, `social_impact`, `deep_tech`, `ai_data`, `construction_housing`, `mobility`, `other`.
+- **lookingFor:** `co_founder`, `developer`, `designer`, `domain_expert`, `mentor`, `pilot_customer`, `supplier`, `equipment_workspace`, `partnership`, `grant_information`, `investment_interest`, `collaborators`, `learning`. These mirror the PRJ-05 list plus extras.
+- **canHelpWith:** `co_founding`, `mentoring`, `software_development`, `design`, `domain_expertise`, `business_strategy`, `marketing`, `finance`, `legal_basics`, `fundraising_readiness`, `research`, `manufacturing`, `introductions`.
+
+Interests use the sector codes [PROPOSED; see §13.3 Q-6]. Skills are open text normalized into the `skills` table [SRS 5.1].
+
+**Data model (migration `p1_3_profiles`):**
+
+- `profiles` adds:
+  - `headline?`, `bio?`, `status_line?`, `country_code?`, `city?`
+  - `avatar_key?`, `visibility` enum `ProfileVisibility { public, members }` default `members` [PROPOSED: privacy by default; see §13.3 Q-7]
+  - `onboarding_completed_at?`, `deleted_at?`
+- `profile_tags`: `profile_id`, `kind` enum `ProfileTagKind { role, language, interest, sector, looking_for, can_help_with }`, `code`. PK (`profile_id`, `kind`, `code`); index (`kind`, `code`).
+- `skills`: `id`, `name` (display), `name_normalized` UNIQUE.
+- `profile_skills`: (`profile_id`, `skill_id`) PK, `position`.
+- `profile_links`: `id`, `profile_id`, `label`, `url`, `position`.
+- `experiences`: `id`, `profile_id`, `title`, `organization`, `country_code?`, `start_date` (year-month), `end_date?`, `is_current`, `description?` (≤ 1,000), `position`.
+- `educations`: `id`, `profile_id`, `kind` enum `{ education, training }`, `institution`, `qualification`, `field?`, `start_date?`, `end_date?`, `description?`, `position`.
+- `publications`: `id`, `profile_id`, `kind` enum `{ research, publication }`, `title`, `venue?`, `year?`, `url?`, `description?`, `position`.
+
+**API** (`packages/shared/src/schemas/profiles.ts`):
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `GET /profiles/:userId` | optional | Visibility-aware. Visitors get 404 for `members`; blocked pairs get 404 (P1.5 adds the block check). Response `ProfileDTO` incl. tags, skills, links, experiences, educations, publications, `projects` (filled by P1.7), counts |
+| `GET /me/profile` | auth | Own full profile incl. visibility |
+| `PATCH /me/profile` | auth + CSRF | Partial update of scalar fields, tags (replace per kind), skills (names → normalized upsert), links |
+| `POST /me/onboarding/complete` | auth + CSRF + verified | Sets `onboarding_completed_at` |
+| `POST /me/avatar` (multipart `file`) | auth + CSRF + `upload` limit | 200 `{ avatarUrl }`; 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_TYPE` |
+| `DELETE /me/avatar` | auth + CSRF | — |
+| `POST/PATCH/DELETE /me/experiences[/:id]`, same for `/me/educations`, `/me/publications` | auth + CSRF | CRUD |
+| `PUT /me/experiences/order` (same for others) | auth + CSRF | `{ ids: string[] }` must equal the owner's set → reorder |
+| `GET /skills?q=` | auth | Autocomplete (prefix on `name_normalized`, limit 10) |
+| `PATCH /me/settings` | auth + CSRF | `{ locale, calendar, theme }` |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/profiles/domain/{profile.ts, profile.policy.ts, limits.ts}` | new | Field limits; `canViewProfile(actor, profile, blockedEither)` |
+| `apps/api/src/modules/profiles/application/{profile.service.ts, profile-entries.service.ts, avatar.service.ts, ports.ts}` | new | Use cases; `ImageProcessor` port |
+| `apps/api/src/modules/profiles/infrastructure/{prisma-profile.repository.ts, prisma-profile-entries.repository.ts, sharp-image.processor.ts}` | new | Adapters |
+| `apps/api/src/modules/profiles/http/{profiles.routes.ts, me.routes.ts, profile.mapper.ts}` | new | Routes, DTO mapping (members-only and visitor projection) |
+| `apps/api/src/shared/http/upload.ts` | new | `multer` memory storage factory `upload({ maxBytes, allowedMime })`, `file-type` sniffing |
+| `packages/shared/src/vocab/{roles,sectors,lookingFor,canHelpWith,languages,countries}.ts`, `src/vocab/index.ts` | new | Code lists + `isValidCode(vocab, code)` |
+| `packages/shared/locales/en/{profile,vocab,onboarding}.json` | new | Strings, vocab labels |
+| `apps/web/src/features/onboarding/pages/OnboardingWizard.tsx`, `components/steps/*.tsx` | new | 7 steps, Skip / Back / Next; progress indicator; data saved per step via `PATCH /me/profile` |
+| `apps/web/src/features/profile/pages/{ProfilePage, EditProfilePage}.tsx`, `components/{ProfileHeader, AboutSection, TagList, EntryList, EntryForm, AvatarUploader, VisibilitySelect}.tsx` | new | View and edit; drag-to-reorder with keyboard alternative (up/down buttons) for ACC-A-01 |
+| `apps/web/src/features/settings/pages/PreferencesPage.tsx` | new | Language, calendar, theme |
+| `apps/web/src/shared/components/{TagPicker.tsx, SkillAutocomplete.tsx, CountrySelect.tsx}` | new | Reused by projects, search, opportunities |
+
+**Ordered tasks:**
+
+- [ ] **T1** Vocab files (codes) + labels in `vocab.json`. Unit test: every code has an `en` label (a test iterates all vocabs).
+- [ ] **T2** Migration `p1_3_profiles`.
+- [ ] **T3** Domain limits and policy, with unit tests:
+  - owner sees all;
+  - member sees public and members profiles;
+  - visitor sees public only;
+  - suspended, banned and pending-deletion users' profiles are hidden from others (404);
+  - blocked → 404.
+- [ ] **T4** `ProfileService`:
+  - `getProfile(actor, userId)`.
+  - `updateProfile(actor, patch)`, which validates vocab codes and upserts skills (normalize: NFKC, lowercase, trim, collapse spaces; supports Ethiopic).
+  - `completeOnboarding`.
+- [ ] **T5** `ProfileEntriesService`: CRUD and reorder for the 3 entry types (generic over a repository per type).
+- [ ] **T6** Avatar pipeline:
+  - upload middleware;
+  - `SharpImageProcessor.compressAvatar(buffer) → { buffer ≤ 300 KB, mime: 'image/webp' }`;
+  - `Storage.put('public', 'avatars/<uuid>.webp')`;
+  - delete the old object after commit.
+- [ ] **T7** Routes, mapper and the `X-Robots-Tag` header.
+- [ ] **T8** Web: onboarding wizard, profile view and edit, entry editors, avatar uploader with preview and progress, visibility select with an explanation, preferences page. The profile page shows the "Projects" section placeholder (filled by P1.7) and an "Activity" tab placeholder (P1.8).
+- [ ] **T9** Route guard: verified users without `onboarding_completed_at` are redirected once to `/onboarding` after verification; afterwards it is reachable from settings.
+
+**Integration:**
+
+- `profiles` and `profile_tags` are read by search (P1.9), opportunity personalization (P2.7), mentors (P2.9) and AI retrieval (P3.11).
+- `canViewProfile` is extended with the block check in P1.5 (via the `BlockQuery` port, injected in the composition root; until then a stub returns false).
+
+**Tests:**
+
+- Unit: policy matrix, skill normalization (incl. Ethiopic `ዲዛይን`), limits.
+- Integration:
+  - [PRF-01] 2,001-char bio → 422; invalid vocab code → 422; tags replaced per kind.
+  - [PRF-02] create, edit, reorder and delete experiences; reorder with a foreign id → 422; second user cannot edit another's entry (404).
+  - [PRF-06] visitor GET of a members-only profile → 404 + no fields; member → 200; `X-Robots-Tag` present.
+  - [PRF-07] 6 MB → 413; GIF → 415; a PNG renamed `.jpg` passes (magic bytes); a text file with an image extension → 415; the stored object is ≤ 300 KB and WebP; EXIF stripped.
+  - [ACC-07] onboarding completes with all steps skipped; all fields editable later.
+  - Unverified user cannot complete onboarding → 403.
+- E2E: `onboarding.spec.ts`: skip all → profile; fill all → profile shows values; members-only profile not visible when logged out.
+
+**Definition of done:** a user can go from verification to a complete profile; the avatar constraints are proven; visibility is enforced for visitors.
+
+**Dependencies and blockers:** P1.1; vocab confirmation (M0.4 T6), non-blocking because the lists can change in code.
+
+---
+
+### P1.4 — In-app notifications core
+
+**Objective:** a reusable notification module. Other modules publish domain events; handlers create `notifications` rows; the web shows a bell with an unread count (polling) and a notifications page. In R1 the types are connection requests, connection acceptances, comments, likes, mentions and join requests (FD-5a), plus the system types needed by P1.11 (content removed, account restricted).
+
+**Requirements covered:**
+
+- NOT-01 (R1 subset).
+- COM-02 (fallback polling; websockets come in P2.3).
+- TRS-05: the notification channel for moderation outcomes.
+
+**Data model (migration `p1_4_notifications`):**
+
+- `notifications`:
+  - `id`, `user_id` (recipient), `type` string (enum in shared: `connection.requested`, `connection.accepted`, `comment.created`, `like.created`, `mention.created`, `project.join_requested`, `project.join_accepted`, `project.invited`, `moderation.content_removed`, `moderation.account_restricted`, `moderation.warning`; R2+ adds more)
+  - `actor_id?`, `target_type?`, `target_id?`, `data` Json (snapshot for rendering, e.g. a post excerpt ≤ 100 chars)
+  - `urgent` bool default false, `read_at?`, `created_at`
+  - `group_key?` for collapsing repeated likes [PROPOSED]
+  - Index (`user_id`, `read_at`, `created_at`).
+- `user_preferences`: `user_id` PK, `settings` Json default `{}`. Created now, used in P2.2.
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `GET /notifications?cursor=&unreadOnly=` | auth | Newest first; DTO `{ id, type, actor: {id, displayName, avatarUrl}?, target, data, readAt, createdAt }` |
+| `GET /notifications/unread-count` | auth | `{ count }`, cached 15 s per user in Redis |
+| `POST /notifications/:id/read`, `POST /notifications/read-all` | auth + CSRF | Owner only (404 otherwise) |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/notifications/domain/{notification-types.ts, notification.ts}` | new | Type registry: for each type, the recipient rule, urgency and whether self-notifications are suppressed |
+| `apps/api/src/modules/notifications/application/{notification.service.ts, handlers.ts, ports.ts}` | new | `notify(tx, input)` (skips if actor = recipient or blocked either way); `handlers.ts` maps domain events → notify calls; subscribes to the outbox dispatcher |
+| `apps/api/src/modules/notifications/infrastructure/prisma-notification.repository.ts` | new | |
+| `apps/api/src/modules/notifications/http/notifications.routes.ts` | new | |
+| `apps/web/src/features/notifications/{api.ts, hooks.ts, components/NotificationBell.tsx, components/NotificationItem.tsx, pages/NotificationsPage.tsx}` | new | Bell polls `unread-count` every 60 s when the tab is visible [PROPOSED] and on focus; item renderer per type via an i18n key `notifications:types.<type>` |
+| `packages/shared/src/schemas/notifications.ts`, `locales/en/notifications.json` | new | |
+
+**Ordered tasks:**
+
+- [ ] **T1** Migration and the type registry (shared enum of types).
+- [ ] **T2** `NotificationService.notify` + repository. The block check goes through the `BlockQuery` port (stub until P1.5).
+- [ ] **T3** Outbox handler registration API `registerNotificationHandler(eventType, fn)`. Later phases add their mappings in their own module's `index.ts` [keeps the notifications module independent of feature modules].
+- [ ] **T4** Routes and the unread-count cache invalidation on create and read.
+- [ ] **T5** Web bell, page and item rendering, with empty, loading and error states.
+
+**Integration:**
+
+- P1.5, P1.7, P1.8 and P1.11 publish events and register handlers.
+- P2.2 adds channels (email, push) and preferences.
+- P2.3 adds realtime delivery.
+
+**Tests:**
+
+- Unit: suppression of self-notification; the registry has an i18n key per type (test).
+- Integration:
+  - [NOT-01] a test event creates the notification for the right recipient only;
+  - a second user cannot read or mark another's notification;
+  - unread count updates.
+- E2E: covered in P1.5 (connection request → bell count).
+
+**Definition of done:** the module is usable by later phases through events only; the bell works.
+
+**Dependencies and blockers:** P1.1.
+
+---
+
+### P1.5 — Connections, follows and blocks
+
+**Objective:** members can send connection requests with an optional note (limits enforced), accept or decline (silently), follow and unfollow people and projects (organizations once they exist in R2), and block other members. Blocking removes all visibility and interaction both ways. The ACC-03 block on connecting is enforced.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| NET-01 | `POST /connections/requests` with `note` ≤ 300. Status `pending`; event `ConnectionRequested` → notification to the recipient |
+| NET-02 | Accept → status `accepted`, which is the two-way connection (a single row represents the pair) and notifies the requester (`connection.accepted`). Decline → status `declined`, **no** notification, and the requester still sees "pending" [PROPOSED reading of "without notifying": the requester's view never shows "declined"; §13.3 Q-8] |
+| NET-03 | Domain checks in one transaction: count of the requester's `pending` outgoing < 50, and count of requests created by the requester in the last 24 h < 20 (rolling) [PROPOSED: rolling 24 h; "per day" is ambiguous]. Errors `CONNECTION_PENDING_LIMIT`, `CONNECTION_DAILY_LIMIT` (429) |
+| NET-04 | `follows` with `target_type` ∈ {`user`, `project`, `organization`}. Organization targets are validated once `organizations` exists (P2.8). Until then the API rejects `organization` with 422 `TARGET_TYPE_NOT_AVAILABLE` [FD-driven gap; §13.3 Q-9] |
+| TRS-02 | `blocks` row. In the same tx: delete any connection or pending request between the pair, delete follows both ways, and remove pending invitations and join requests between them [PROPOSED]. Afterwards the `BlockQuery.isBlockedEither(a, b)` and `blockedIdsFor(user)` ports filter profiles, feed, search, comments, mentions and (R2) messages. No notification is sent. Unblock is supported [PROPOSED] |
+| ACC-03 | `requireVerified` on sending requests (and on follows [PROPOSED: follow is not listed in ACC-03, so follows are allowed while unverified]) |
+
+**Data model (migration `p1_5_network`):**
+
+- `connections`:
+  - `id`, `requester_id`, `addressee_id`, `pair_key` UNIQUE (= `min(a,b):max(a,b)`), `note?`
+  - `status` enum `ConnectionStatus { pending, accepted, declined, withdrawn }`, `created_at`, `responded_at?`
+  - Index (`requester_id`, `status`), (`addressee_id`, `status`), (`requester_id`, `created_at`).
+  - A new request on an existing `declined` or `withdrawn` row reuses the row (resets status and `created_at`).
+  - If a reverse `pending` exists, sending auto-accepts [PROPOSED].
+- `connection_request_log`: `id`, `requester_id`, `created_at`. It counts daily creations so reused rows still count. Index (`requester_id`, `created_at`).
+- `follows`: `id`, `follower_id`, `target_type` enum `FollowTarget { user, project, organization }`, `target_id`, `created_at`. UNIQUE (`follower_id`, `target_type`, `target_id`); index (`target_type`, `target_id`).
+- `blocks`: `blocker_id`, `blocked_id`, `created_at`, PK (`blocker_id`, `blocked_id`).
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `POST /connections/requests` | verified + CSRF + rate `connectionRequest` | `{ addresseeId, note? }` → 201 `{ id, status: 'pending' }`. Errors: 422 self, 404 target missing/hidden/blocked, 409 `ALREADY_CONNECTED` / `REQUEST_PENDING`, 429 limits |
+| `GET /connections/requests?direction=incoming\|outgoing` | auth | Incoming `pending`, newest first. Outgoing shows `pending` for both `pending` and `declined` (NET-02 silence) |
+| `POST /connections/requests/:id/accept`, `/decline` | addressee + CSRF | 404 for anyone else |
+| `DELETE /connections/requests/:id` | requester + CSRF | Withdraw [PROPOSED; needed for NET-03 limit management and AI-20 undo] |
+| `GET /users/:id/connections?cursor=` | auth | Visible if the profile is visible; excludes blocked |
+| `DELETE /connections/:userId` | auth + CSRF | Remove connection [PROPOSED] |
+| `GET /me/connection-status/:userId` | auth | `{ status: 'none'\|'pending_outgoing'\|'pending_incoming'\|'connected', following: bool }` for profile buttons |
+| `PUT /follows/:targetType/:targetId`, `DELETE …` | auth + CSRF | Idempotent; 404 if the target is not visible to the actor |
+| `GET /me/following?type=`, `GET /users/:id/followers/count` | auth | |
+| `PUT /blocks/:userId`, `DELETE /blocks/:userId`, `GET /me/blocks` | auth + CSRF | |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/network/domain/{connection.ts, connection-limits.ts, follow.ts, block.ts}` | new | Connection state machine; limit evaluation (pure, takes counts) |
+| `apps/api/src/modules/network/application/{connection.service.ts, follow.service.ts, block.service.ts, block-query.ts, ports.ts}` | new | `BlockQuery` implementation exported from `index.ts` for other modules |
+| `apps/api/src/modules/network/infrastructure/prisma-*.repository.ts` | new | |
+| `apps/api/src/modules/network/http/{connections.routes.ts, follows.routes.ts, blocks.routes.ts}` | new | |
+| `apps/api/src/modules/network/notifications.ts` | new | Registers handlers: `ConnectionRequested`, `ConnectionAccepted` |
+| `apps/api/src/container.ts` | existing | Inject the real `BlockQuery` into profiles and notifications (replacing the stubs) |
+| `apps/web/src/features/network/{api.ts, hooks.ts, pages/NetworkPage.tsx (tabs: Connections, Requests, Following), components/{ConnectButton, ConnectDialog (note with 300 counter), FollowButton, BlockMenuItem, RequestCard}.tsx}` | new | |
+| `apps/web/src/features/profile/components/ProfileHeader.tsx` | existing (P1.3) | Add Connect, Follow and the More menu (Block, Report → P1.11) |
+
+**Ordered tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Domain:
+  - state machine transitions (`pending→accepted|declined|withdrawn`; `declined|withdrawn→pending` on re-request);
+  - `evaluateLimits({ pendingOutgoing, createdLast24h })`;
+  - unit tests at 49/50 and 19/20.
+- [ ] **T3** `BlockQuery` (cached per user in Redis set `blocks:<userId>` holding both directions, invalidated on change) and `BlockService.block/unblock` with the cascade cleanup in a tx.
+- [ ] **T4** `ConnectionService.request/accept/decline/withdraw/remove/status` using the `RateLimiter` for the hourly policy and DB counts for NET-03. Use a row lock or a serializable re-check to avoid races on limits: re-count inside the tx and use a `SELECT … FOR UPDATE` equivalent on the requester's user row via Prisma `update` of `users.updated_at` [portable lock trick].
+- [ ] **T5** `FollowService` with target visibility check via ports: `ProfileVisibilityQuery` (P1.3) and `ProjectVisibilityQuery` (provided by P1.6). Implemented for users now; the project branch is enabled when P1.6 merges. If P1.5 is merged first, the project branch is stubbed to 422 until then.
+- [ ] **T6** Routes and notification handlers.
+- [ ] **T7** Wire `BlockQuery` into `ProfileService.getProfile` and `NotificationService`.
+- [ ] **T8** Web: Network page, profile buttons, block confirm dialog explaining the effect, unverified users see a disabled Connect button with a "Verify your email" tooltip and resend link.
+
+**Integration:** `BlockQuery`, `ConnectionQuery.areConnected(a,b)` and `FollowQuery.followedTargets(user)` are exported for the feed (P1.8), search (P1.9), messaging (P2.3), mentions (P1.8) and AI (P3.11).
+
+**Tests:**
+
+- Integration:
+  - [NET-01] note of 301 chars → 422; recipient gets a notification; status pending for both.
+  - [NET-02] accept creates a mutual connection visible in both lists and notifies the requester; decline creates no notification and the requester still sees pending.
+  - [NET-03] the 51st pending → 429; the 21st request in 24 h → 429 (fake clock: at 24 h + 1 s allowed again); concurrency test with 5 parallel requests at count 49 allows exactly 1.
+  - [NET-04] follow and unfollow idempotent; follow a members-only profile as a member OK; following an organization → 422 in R1.
+  - [TRS-02] after a block: profile → 404 both ways; connection removed; follows removed; a new request → 404; no notification to the blocked user; unblock restores the ability to request but not the old connection.
+  - [ACC-03] unverified → 403 `EMAIL_NOT_VERIFIED` on requests.
+  - Second user cannot accept another's request (404).
+- E2E: `network.spec.ts`: A requests B → B sees the bell count → accepts → both connected; A blocks C → C cannot open A's profile.
+
+**Definition of done:** all NET-01–04 and TRS-02 tests pass; the block cascade has been verified.
+
+**Dependencies and blockers:** P1.3, P1.4.
+
+---
+
+### P1.6 — Projects core
+
+**Objective:** verified members create projects (draft → published) with required fields, types, stages, details, media, links, impact tags, support needed and skills needed. Owners set one of four visibility levels; each viewer sees only what they are allowed to see. The IP-disclosure notice appears on publish or when switching to public. Drafts autosave every 30 s. There are no badges and no investment features.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| PRJ-01 | `POST /projects` requires `title` (≤ 120), `summary` (one line ≤ 160), `type`, `stage`, `sector`. Requires a verified member. Creates `status=draft`. `POST /projects/:id/publish` validates the required fields again |
+| PRJ-02 | `ProjectType` codes: `startup`, `business_idea`, `invention`, `research`, `prototype`, `open_source_product`, `social_innovation` |
+| PRJ-03 | `ProjectStage` codes in order: `exploring_problem`, `idea`, `concept`, `prototype`, `mvp`, `pilot`, `early_users`, `revenue`, `growth`. The UI label always reads "Stage as described by the team" (i18n `projects:stageDisclaimer`) |
+| PRJ-04 | Fields `problem`, `solution`, `target_users` (≤ 2,000 each [PROPOSED]), `evidence` (≤ 3,000 [PROPOSED]), `country_code`, `city`; `project_links` (≤ 10); impact tags (vocab `impactTags` [PROPOSED list, e.g. SDG-aligned codes]); media: ≤ 10 images (JPEG/PNG/WebP, ≤ 10 MB each, re-encoded to WebP ≤ 1600 px) and ≤ 3 documents (PDF, DOCX, PPTX, XLSX, ≤ 10 MB each) [PROPOSED allowed types] |
+| PRJ-05 | Support-needed vocab (`supportNeeded`): `co_founder`, `developer`, `designer`, `domain_expert`, `mentor`, `pilot_customer`, `supplier`, `equipment_workspace`, `partnership`, `grant_information`, `investment_interest` |
+| PRJ-06 | Visibility enum `ProjectVisibility { public_summary, members, invited, private }` with the projection rules below; policy `projectPolicy.view(actor, project, membership, hasInvite, blocked)` returns `'none' \| 'summary' \| 'full'` |
+| PRJ-07 | Publishing (or a PATCH changing visibility to `public_summary`) requires `ipNoticeAcknowledged: true` in the request, else 422 `IP_NOTICE_REQUIRED`. The UI shows a modal with a link to the IP guidance page. `ip_notice_ack_at` is stored [PROPOSED] |
+| PRJ-14 | The schema and DTO have **no** badge, verified or recommendation fields. A unit test asserts the `ProjectDTO` keys against an allow-list, so adding a badge field fails the test until a documented review process exists |
+| PRJ-15 | No price, valuation, share-offer or "invest now" fields or actions. The DTO allow-list test covers it; the UI review checklist item is in the PR template. R2 TRS-07 scanning also flags such text in project fields (P2.4) |
+| UI-05 | The edit form autosaves drafts every 30 s when dirty (`PATCH /projects/:id`), saves a local copy in IndexedDB as a backup, and keeps data on error |
+| ACC-03 | Publish requires verification; the web shows "Verify your email to publish" with a resend link (SRS scenario) |
+| SI-03 | All project media go in the **private** bucket and are served through signed URLs after a policy check [PROPOSED; visibility can change at any time] |
+
+**Visibility projection [PROPOSED, §13.3 Q-10]:**
+
+| Visibility | Visitor | Member (not on team) | Invited (has pending invitation) | Team member |
+|---|---|---|---|---|
+| `public_summary` | summary | full | full | full |
+| `members` | none (404) | full | full | full |
+| `invited` | none | none → "This project is private" (403 `PROJECT_PRIVATE`, no fields) | full | full |
+| `private` | none | none → `PROJECT_PRIVATE` | none | full |
+
+- **Summary fields:** id, title, summary, type, stage, sector, country, city, support needed, cover image, owner name, published date.
+- **Drafts** are visible to the team only, whatever the visibility.
+
+**Data model (migration `p1_6_projects`):**
+
+- `projects`:
+  - `id`, `owner_id`, `title`, `summary`, `type`, `stage`, `sector` (strings validated by vocab)
+  - `status` enum `ProjectStatus { draft, published, archived }`, `visibility` enum
+  - `problem?`, `solution?`, `target_users?`, `evidence?`, `country_code?`, `city?`
+  - `cover_media_id?`, `ip_notice_ack_at?`, `published_at?`, `last_activity_at`
+  - `followers_count` int default 0, `moderation_status` enum `ModerationStatus { visible, hidden, removed }` default visible
+  - `created_at`, `updated_at`, `deleted_at?`
+  - Index (`status`, `visibility`, `published_at`), (`owner_id`).
+- `project_tags`: `project_id`, `kind` enum `{ support_needed, impact }`, `code`, PK (all three), index (`kind`, `code`).
+- `project_skills`: (`project_id`, `skill_id`) PK. "Skills needed" for PRJ-09, reusing `skills` [PROPOSED; PRJ-09 filters on it but PRJ-04/05 don't define the input].
+- `project_links`: `id`, `project_id`, `label`, `url`, `position`.
+- `project_media`: `id`, `project_id`, `kind` enum `{ image, document }`, `storage_key`, `filename`, `mime`, `size_bytes`, `width?`, `height?`, `position`, `uploaded_by`, `created_at`.
+- `project_members` is created here with only the owner row (`permission = owner`). Full team logic comes in P1.7. Columns: `project_id`, `user_id`, `permission` enum `ProjectPermission { owner, admin, editor, member }`, `role_title?`, `contribution?`, `joined_at`, PK (`project_id`, `user_id`).
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `POST /projects` | verified + CSRF | Create draft → 201 `ProjectDTO` |
+| `GET /projects/:id` | optional | Projection per the table; 404 / 403 `PROJECT_PRIVATE` per policy |
+| `PATCH /projects/:id` | owner/admin/editor + CSRF | Partial; visibility change only by owner/admin; IP ack required when moving to `public_summary` while published |
+| `POST /projects/:id/publish` | owner/admin + verified + CSRF | `{ ipNoticeAcknowledged: true }`; 422 `PROJECT_INCOMPLETE` with missing fields |
+| `POST /projects/:id/unpublish` [PROPOSED], `POST /projects/:id/archive`, `DELETE /projects/:id` | owner | Delete = soft delete + media cleanup job |
+| `POST /projects/:id/media` (multipart) | editor+ + CSRF + `upload` limit | Enforces the 10 images / 3 documents counts; 409 `MEDIA_LIMIT` |
+| `DELETE /projects/:id/media/:mediaId`, `PUT /projects/:id/media/order` | editor+ | |
+| `GET /projects/:id/media/:mediaId/url` | viewer with `full` (or `summary` for the cover) | `{ url, expiresAt }` signed 10 min |
+| `GET /me/projects` | auth | Own and team projects incl. drafts |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `packages/shared/src/vocab/{projectTypes, projectStages, supportNeeded, impactTags}.ts` | new | |
+| `packages/shared/src/schemas/projects.ts` | new | Create, update and publish schemas; `ProjectDTO`, `ProjectSummaryDTO` |
+| `apps/api/src/modules/projects/domain/{project.ts, project.policy.ts, project-media-rules.ts, publish-rules.ts}` | new | Invariants, projection, media count rules |
+| `apps/api/src/modules/projects/application/{project.service.ts, project-media.service.ts, project-visibility.query.ts, ports.ts}` | new | `ProjectVisibilityQuery` exported for follows, feed, search and AI |
+| `apps/api/src/modules/projects/infrastructure/{prisma-project.repository.ts, sharp-media.processor.ts}` | new | |
+| `apps/api/src/modules/projects/http/{projects.routes.ts, project.mapper.ts}` | new | `project.mapper.ts` implements the projection; DTO allow-list test lives next to it |
+| `apps/web/src/features/projects/pages/{ProjectCreatePage, ProjectEditPage, ProjectPage, MyProjectsPage}.tsx` | new | |
+| `apps/web/src/features/projects/components/{ProjectForm (sections), StageSelect (with disclaimer), SupportNeededPicker, MediaManager, IpNoticeDialog, VisibilitySelect, ProjectSummaryCard, ProjectPrivateNotice, useAutosave.ts}` | new | |
+| `apps/web/src/app/nav/PostProjectButton.tsx` | existing | Routes to `/projects/new` |
+| `apps/web/src/content/legal/ip-guidance.md` | new | Content from M0.4 T1 |
+
+**Ordered tasks:**
+
+- [ ] **T1** Vocab files and labels; schemas.
+- [ ] **T2** Migration `p1_6_projects`.
+- [ ] **T3** Domain:
+  - projection policy with an exhaustive table test (4 visibilities × 5 viewer kinds × draft/published × blocked);
+  - publish rules;
+  - media rules.
+- [ ] **T4** `ProjectService`: `create`, `update` (permission matrix: owner/admin all; editor content fields only, not visibility/team/delete), `publish` (IP ack), `unpublish`, `archive`, `delete`, `get(actor,id)`. Events: `ProjectPublished`, `ProjectUpdated` (for search indexing and the activity timestamp).
+- [ ] **T5** Media service: upload with type and size checks (`file-type`); images re-encoded by `sharp`; documents stored as is after a magic-byte check (PDF `%PDF`, OOXML zip with the correct `[Content_Types].xml` entry); signed URL endpoint with a policy check.
+- [ ] **T6** Routes and the mapper with the DTO allow-list test (PRJ-14/15).
+- [ ] **T7** Web:
+  - create flow (required fields first; the "Save draft" state is visible);
+  - edit page with sections and autosave hook (30 s interval when dirty, plus on blur and route leave);
+  - IndexedDB backup via `idb-keyval` [PROPOSED small dep, needed for UI-05 robustness on flaky networks];
+  - publish button with the IP notice dialog;
+  - unverified state shows "Verify your email to publish" + resend;
+  - project page with the summary/full rendering;
+  - "This project is private" screen.
+- [ ] **T8** Enable the project branch of `FollowService` (P1.5) via `ProjectVisibilityQuery`.
+
+**Integration:**
+
+- P1.7 extends `project_members` and the policy (`membership`, `hasInvite`).
+- P1.8 adds project updates.
+- P1.9 indexes published projects.
+- P1.11 adds report and moderation (`moderation_status`).
+- P2.6 adds versions.
+
+**Tests:**
+
+- Unit: projection table, publish rules, DTO allow-list (fails if a key like `verified`, `badge`, `price`, `valuation` or `investNow` appears).
+- Integration:
+  - [PRJ-01] create without a sector → 422; the new project is `draft`; unverified create/publish → 403.
+  - [PRJ-02/03] invalid type or stage → 422.
+  - [PRJ-04] the 11th image → 409; the 4th document → 409; an 11 MB document → 413; an EXE renamed `.pdf` → 415.
+  - [PRJ-05] invalid support code → 422.
+  - [PRJ-06] full scenario: Liya's project `invited`, Abel not invited → 403 `PROJECT_PRIVATE` and the body contains no title or summary; visitor on `members` → 404; visitor on `public_summary` → only summary keys; signed URL for media refused for Abel.
+  - [PRJ-07] publish without ack → 422; with ack → published and `ip_notice_ack_at` set; changing `members→public_summary` without ack → 422.
+  - Editor cannot change visibility (403).
+  - Second-user edit → 404/403.
+- E2E:
+  - `project-publish.spec.ts` (UC-01): sign up → verify → onboarding skip → create → fill → autosave indicator → publish with IP notice → public page visible logged out (`public_summary`).
+  - `unverified-publish.spec.ts` (SRS scenario).
+  - `private-project.spec.ts` (SRS scenario).
+
+**Definition of done:** UC-01 passes end to end; all three SRS scenarios touching projects pass; signed URLs are enforced.
+
+**Dependencies and blockers:**
+
+- P1.3.
+- IP guidance content (M0.4 T1); a placeholder is allowed in staging.
+- Impact tag list (M0.4 T6).
+
+---
+
+### P1.7 — Project teams and join requests
+
+**Objective:** members request to join a project with a stated role, and the owner (or admins) accept or decline. Owners invite members with an admin or editor permission, and remove members. Accepted members appear on the project with their role, and the project appears on their profile with role and contribution.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| PRJ-10 | `POST /projects/:id/join-requests` `{ roleTitle (≤ 80), message? (≤ 500) }` → notification `project.join_requested` to the owner and admins. Accept or decline by the owner/admin. On decline, the requester is notified with neutral wording [PROPOSED; the SRS is silent and, unlike NET-02, does not forbid it; §13.3 Q-11] |
+| PRJ-11 | Accept → `project_members` row (`permission = member`, `role_title` from the request), notification `project.join_accepted`, and the project appears in `GET /profiles/:id` → `projects` (PRF-03) |
+| PRJ-12 | `POST /projects/:id/invitations` `{ inviteeId, permission: 'admin'\|'editor'\|'member', roleTitle? }`; the invitee accepts or declines; the owner/admin changes permissions (`PATCH /projects/:id/members/:userId`) and removes members. The owner cannot be removed; ownership transfer is a separate owner-only endpoint [PROPOSED] |
+| PRF-03 | The profile `projects` section lists projects where the user is a member and the viewer can see the project (projection applied), with `roleTitle` and `contribution` (editable by the member themself, ≤ 300) |
+| PRJ-06 (extended) | The policy now uses membership and `hasInvite` (pending invitation → "invited" access) |
+
+**Data model (migration `p1_7_project_teams`):**
+
+- `project_join_requests`: `id`, `project_id`, `user_id`, `role_title`, `message?`, `status` enum `{ pending, accepted, declined, withdrawn }`, `created_at`, `responded_at?`, `responded_by?`, `active_key` UNIQUE nullable (= `project_id:user_id` while pending, NULL otherwise). Partial unique indexes are not portable (§2.2), so `active_key` enforces one pending request per user and project.
+- `project_invitations`: `id`, `project_id`, `invitee_id`, `invited_by`, `permission`, `role_title?`, `status` enum `{ pending, accepted, declined, revoked }`, `active_key` UNIQUE nullable (same pattern), `created_at`, `responded_at?`.
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `POST /projects/:id/join-requests` | verified + CSRF | 409 if already a member or pending; 404 if the project is not visible to the actor (can't join what you can't see) |
+| `GET /projects/:id/join-requests?status=pending` | owner/admin | |
+| `POST /projects/:id/join-requests/:rid/accept`, `/decline` | owner/admin + CSRF | |
+| `DELETE /projects/:id/join-requests/:rid` | requester | Withdraw |
+| `POST /projects/:id/invitations` | owner/admin + CSRF | Only admins and the owner can grant `admin`; invitee blocked either way → 404 |
+| `GET /me/invitations`, `POST /invitations/:iid/accept`, `/decline`; `DELETE /projects/:id/invitations/:iid` (revoke) | | |
+| `GET /projects/:id/members` | viewers with `full` | `{ userId, displayName, avatarUrl, permission, roleTitle, contribution }` |
+| `PATCH /projects/:id/members/:userId` | owner/admin (permission, roleTitle); the member themself (contribution) | |
+| `DELETE /projects/:id/members/:userId` | owner/admin, or self (leave) | Owner cannot leave without a transfer |
+| `POST /projects/:id/transfer-ownership` | owner + recent reauth | `{ newOwnerId }` must be an existing member |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/projects/domain/{team.policy.ts, join-request.ts, invitation.ts}` | new | Who can do what (pure) |
+| `apps/api/src/modules/projects/application/{team.service.ts, project-membership.query.ts}` | new | |
+| `apps/api/src/modules/projects/domain/project.policy.ts` | existing (P1.6) | Use membership and `hasInvite` |
+| `apps/api/src/modules/projects/http/team.routes.ts` | new | |
+| `apps/api/src/modules/projects/notifications.ts` | new | Join requested, accepted, (declined), invited |
+| `apps/api/src/modules/profiles/application/profile.service.ts` | existing | Add `projects` via the `ProjectMembershipQuery` port (visibility-filtered) |
+| `apps/web/src/features/projects/components/{TeamSection, JoinRequestDialog, JoinRequestsPanel, InviteMemberDialog, MemberRow}.tsx`, `pages/ProjectTeamSettingsPage.tsx` | new | |
+| `apps/web/src/features/profile/components/ProfileProjects.tsx` | new | PRF-03 |
+
+**Ordered tasks:**
+
+- [ ] **T1** Migration (with the `active_key` pattern).
+- [ ] **T2** Team policy unit tests (owner, admin, editor, member, outsider, blocked × each action).
+- [ ] **T3** `TeamService` (join, accept, decline, withdraw, invite, respond, revoke, update member, remove, leave, transfer), emitting events.
+- [ ] **T4** Extend the project policy with membership and invites; re-run the P1.6 projection tests with the new viewer kinds.
+- [ ] **T5** Profile projects section through the port, honouring the projection (a private project is never listed for others).
+- [ ] **T6** Web team UI and the profile section.
+
+**Integration:**
+
+- `ProjectMembershipQuery` is used by the feed (P1.8: posting updates), the Lab (P3.2) and the AI Mentor (P3.12).
+- Ownership transfer is reused by account deletion (P1.12).
+
+**Tests:**
+
+- Integration:
+  - [PRJ-10] the owner is notified; a non-owner cannot accept (403); a duplicate pending → 409.
+  - [PRJ-11] after accept the member appears in members and on their profile with the role (UC-03).
+  - [PRJ-12] invite as editor → accept → can edit content but not visibility; remove → loses access to `invited` projects; an admin cannot remove the owner.
+  - [PRF-03] a private project is not listed on the member's profile for third parties but is listed for the member themself.
+- E2E: `join-project.spec.ts` (UC-03).
+
+**Definition of done:** UC-03 passes; the team permission matrix is fully tested.
+
+**Dependencies and blockers:** P1.6, P1.4.
+
+---
+
+### P1.8 — Posts, project updates, comments, likes, mentions, feed, profile activity
+
+**Objective:**
+
+- Members publish posts (text ≤ 3,000, ≤ 4 images, links, a category).
+- Project owners post dated progress updates.
+- Members comment on and like posts and project updates, edit and delete their own comments, and mention other members.
+- Each member's feed shows, newest first, posts and project updates from the people they are connected with or follow and the projects they follow.
+- Profiles get an Activity tab.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| NET-05 | `POST /posts` `{ body ≤ 3000, category, linkUrls? ≤ 5 [PROPOSED], mediaIds? ≤ 4 }`. Images are uploaded first via `POST /posts/media` (≤ 10 MB [PROPOSED], re-encoded WebP ≤ 1600 px, private bucket) and attached on create. Audience: connections + followers of the author [SRS]. Other members can open a post by URL [PROPOSED: posts are members-only; visitors never see posts; §13.3 Q-12] |
+| NET-06 (R1) | `FeedQuery.forUser(userId, cursor)` merges (a) posts whose author ∈ connections ∪ followed users ∪ self and (b) project updates whose project ∈ followed projects ∪ projects where the user is a member, filtered by project visibility for that user. It excludes blocked authors and moderated (`hidden`/`removed`) items and is ordered by (`created_at` desc, `id` desc). Fan-out-on-read is sufficient for SCAL-01 pilot volumes [PROPOSED]; index plan below; R3 ranking in P3.8 |
+| NET-07 | Comments (≤ 1,000 [PROPOSED]) on targets `post` and `project_update`, editable and deletable by the author (soft delete shows "Comment deleted"). Likes on `post` and `project_update` (toggle) |
+| NET-14 | Post `category` is required, from the vocab `postCategories` [PROPOSED]: `progress`, `question`, `insight`, `event`, `resource`, `opportunity_tip`, `milestone`, `call_for_collaboration`. A posting-guidelines link appears in the composer. Content is reportable (P1.11). The Code of Conduct is accepted at sign-up (P1.1) |
+| PRJ-08 | `POST /projects/:id/updates` (owner, admin or editor [PROPOSED]) `{ body ≤ 3000, mediaIds? ≤ 4 }` → shown on the project page as a dated log, and in followers' feeds. Updates `projects.last_activity_at` |
+| PRF-05 | `GET /users/:id/activity?cursor=`: the user's posts, project updates they authored, and comments they wrote, newest first; each item is filtered by the viewer's access to its parent |
+| NOT-01 | Events `CommentCreated` (notify the post author or project owners), `LikeCreated` (notify the author; grouped via `group_key` per target per day), `MentionCreated` |
+| TRS-02 | Blocked users are excluded from feeds, comments and likes lists, and cannot be mentioned (the mention is silently not linked and not notified) |
+| ACC-03 | `requireVerified` on posting, commenting and project updates [PROPOSED: commenting counts as posting]. Likes are allowed unverified [PROPOSED] |
+
+**Mentions:** in posts and comments, the client inserts tokens `@[displayName](userId)`. The server parses the tokens, keeps only those whose user exists, is visible to the author and is not blocked, and stores them in `mentions`. The rendered text shows the name as a link.
+
+**Data model (migration `p1_8_content`):**
+
+- `posts`:
+  - `id`, `author_id`, `body`, `category`
+  - `moderation_status` default visible, `created_at`, `edited_at?`, `deleted_at?`
+  - `like_count`, `comment_count` (denormalized, updated in-tx)
+  - Index (`author_id`, `created_at`).
+- `post_media`: `id`, `post_id?` (null until attached), `uploader_id`, `storage_key`, `width`, `height`, `position`, `created_at`. A cleanup job deletes unattached items older than 24 h.
+- `post_links`: `id`, `post_id`, `url`, `position`.
+- `project_updates`: `id`, `project_id`, `author_id`, `body`, `moderation_status`, `created_at`, `edited_at?`, `deleted_at?`, `like_count`, `comment_count`; index (`project_id`, `created_at`). Media reuse `post_media` with a `project_update_id?` column [PROPOSED: one media table for both].
+- `comments`: `id`, `author_id`, `target_type` enum `CommentTarget { post, project_update }`, `target_id`, `body`, `moderation_status`, `created_at`, `edited_at?`, `deleted_at?`; index (`target_type`, `target_id`, `created_at`), (`author_id`, `created_at`).
+- `likes`: `user_id`, `target_type` enum `LikeTarget { post, project_update }`, `target_id`, `created_at`, PK (all three).
+- `mentions`: `id`, `source_type` enum `{ post, comment }`, `source_id`, `mentioned_user_id`, `created_at`.
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `POST /posts/media` (multipart) | verified + `upload` | → `{ mediaId, previewUrl }` |
+| `POST /posts` | verified + CSRF + `post` limit | 201 `PostDTO` |
+| `GET /posts/:id` | member | 404 if the author is blocked either way, or moderated |
+| `PATCH /posts/:id` [PROPOSED: edit own post], `DELETE /posts/:id` | author | |
+| `GET /feed?cursor=` | member | Items `{ kind: 'post'\|'project_update', … }` |
+| `POST /projects/:id/updates`; `GET /projects/:id/updates?cursor=`; `PATCH`/`DELETE /projects/:id/updates/:uid` | team editor+ / viewers with `full` | |
+| `GET /comments?targetType=&targetId=&cursor=` | viewer of the target | Oldest first [PROPOSED] |
+| `POST /comments` `{ targetType, targetId, body }`; `PATCH /comments/:id`; `DELETE /comments/:id` | verified (create), author (edit/delete) | `comment` rate limit |
+| `PUT /likes/:targetType/:targetId`; `DELETE …` | member + CSRF | Idempotent |
+| `GET /users/:id/activity?cursor=` | viewer of the profile | PRF-05 |
+| `GET /users/mention-search?q=` | member | Connections first, then others; excludes blocked |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `packages/shared/src/vocab/postCategories.ts`, `src/schemas/content.ts`, `src/content/mentions.ts` (token parse/format, shared by web and API) | new | |
+| `apps/api/src/modules/content/domain/{post.ts, comment.ts, like.ts, mention.ts, content.policy.ts}` | new | Limits, who can view, edit and delete |
+| `apps/api/src/modules/content/application/{post.service.ts, project-update.service.ts, comment.service.ts, like.service.ts, activity.query.ts, feed.query.ts (port), ports.ts}` | new | |
+| `apps/api/src/modules/content/infrastructure/{prisma-*.repository.ts, prisma-feed.query.ts, prisma-activity.query.ts}` | new | The feed is a UNION implemented as two keyset queries merged in memory (portable; no raw SQL) [PROPOSED] |
+| `apps/api/src/modules/content/http/{posts.routes.ts, project-updates.routes.ts, comments.routes.ts, likes.routes.ts, feed.routes.ts, activity.routes.ts}` | new | |
+| `apps/api/src/modules/content/notifications.ts` | new | Comment, like and mention handlers |
+| `apps/api/src/jobs/cleanup-unattached-media.ts` | new | Daily |
+| `apps/web/src/features/feed/{pages/HomeFeedPage.tsx, components/{Composer, PostCard, ProjectUpdateCard, MediaGrid, LinkPreview (no server fetch in R1; shows the domain only [PROPOSED]), LikeButton, CommentThread, CommentForm, MentionInput}.tsx, hooks.ts (useInfiniteQuery)}` | new | |
+| `apps/web/src/features/projects/components/ProgressLog.tsx` | new | PRJ-08 dated log on the project page |
+| `apps/web/src/features/profile/components/ActivityTab.tsx` | new | PRF-05 |
+
+**Ordered tasks:**
+
+- [ ] **T1** Vocab, schemas and the shared mention token utilities (unit tested, incl. Ethiopic names).
+- [ ] **T2** Migration with the indexes listed.
+- [ ] **T3** Domain policies: can view a post (author is a member, not blocked, not moderated) and can view an update (only viewers with `full` project projection; visitors never see updates) [PROPOSED].
+- [ ] **T4** Post service with the media attach flow (verifies `uploader_id = actor` and unattached) and mention extraction; events.
+- [ ] **T5** Project update service (team permission via `ProjectMembershipQuery`) and the `last_activity_at` update.
+- [ ] **T6** Comment and like services with counter maintenance in the same tx.
+- [ ] **T7** `PrismaFeedQuery`: load the followed and connected author ids and project ids (cached in Redis for 60 s), query posts and updates with `created_at < cursor` in pages of `limit+1`, merge and cut. Load tests with seeded data at 10k users and 200k posts in P1.14.
+- [ ] **T8** Activity query (PRF-05).
+- [ ] **T9** Notification handlers (comment → target author or project owner+admins; like grouping; mention).
+- [ ] **T10** Web: feed with infinite scroll, composer (category select, 3,000 counter, up to 4 images, links, guidelines link), cards, comments, likes, project progress log, profile activity tab, empty feed state suggesting people and projects to follow.
+
+**Integration:**
+
+- Search (P1.9) does not index posts in R1 [PROPOSED].
+- Moderation (P1.11) acts on posts, updates and comments via `moderation_status`.
+- Account deletion (P1.12) deletes content.
+- Scam warnings (P2.4) add `risk_flags`; sharing (P2.6) extends posts; ranking comes in P3.8.
+
+**Tests:**
+
+- Unit: content policies, mention parser, feed merge function (property test: the merged order is strictly descending and has no duplicates).
+- Integration:
+  - [NET-05] a 3,001-char body → 422; 5 images → 422; another user's media id → 422; a post appears in the feed of a connection and a follower, but not of an unrelated member.
+  - [NET-06] ordering newest first across posts and updates; pagination stable while new posts arrive (keyset).
+  - [NET-07] edit own comment OK, edit others' → 403; delete → "deleted" placeholder; a like toggle is idempotent and counts are correct.
+  - [PRJ-08] an update appears on the project log and in the feeds of project followers; a non-team member cannot post updates.
+  - [PRF-05] the activity tab returns the user's items newest first and omits items from projects the viewer cannot see.
+  - [TRS-02] the blocked author's posts are absent from the feed; a mention of a blocked user is not linked and not notified.
+  - [NOT-01] a comment notifies the author once; a self-comment produces no notification.
+- E2E: `feed.spec.ts`: A follows B → B posts → A sees it and comments → B sees the notification.
+
+**Definition of done:** the feed and interactions work end to end; feed query timing is under 300 ms p95 on seeded data (checked in P1.14 load tests).
+
+**Dependencies and blockers:** P1.5, P1.7; post categories confirmed (M0.4 T6).
+
+---
+
+### P1.9 — People and project search
+
+**Objective:** members search people by name and filter by skills, sector, location, language, role, "can help with" and "looking for". They browse and search projects by keyword and filter by type, stage, sector, location, support needed and skills needed, sorted by newest, most active or most followed. Results return within 2 s at p95. Ethiopic text works.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| NET-09 | `GET /search/people?q=&skills=&sectors=&country=&city=&languages=&roles=&canHelpWith=&lookingFor=&cursor=`. Only active users with profiles visible to the actor; blocked excluded. UC-02 "open to co-found" = `lookingFor=co_founder` or `canHelpWith=co_founding` (FD-5c) |
+| PRJ-09 | `GET /search/projects?q=&types=&stages=&sectors=&country=&supportNeeded=&skills=&sort=newest\|active\|followed&cursor=`. Published projects whose projection for the actor is ≥ `summary`; `invited`/`private` projects never appear for non-members |
+| PERF-03 | p95 ≤ 2 s verified by k6 in P1.14 |
+| §7.2 | Search handles Ethiopic: normalization (NFKC, case-fold) and a trigram fallback |
+
+**Search design [PROPOSED]:**
+
+- The `PeopleSearch` and `ProjectSearch` ports live in `modules/search/application/ports.ts`.
+- **PostgreSQL adapter** (`*.pg.ts`, raw SQL allowed by rule 4):
+  - A `search_documents` table: `entity_type`, `entity_id`, `text` (normalized concatenation: name, headline, skills, city / title, summary, problem, solution), `tsv` (`tsvector` generated with the `simple` config, so it works for any language including Ethiopic tokens), `updated_at`.
+  - GIN index on `tsv` and a `pg_trgm` GIN index on `text` for partial and Ethiopic matching.
+  - Filters use the `profile_tags`, `project_tags`, `profile_skills` and `project_skills` joins (portable).
+- **MySQL alternative (documented in `search.mysql.md`):** a `FULLTEXT` index with the `ngram` parser on the `search_documents.text` column; same filter joins.
+- **Indexing:** outbox events (`ProfileUpdated`, `ProjectPublished`, `ProjectUpdated`, `ProjectUnpublished`, visibility changes, `UserStatusChanged`) trigger a worker job that upserts or deletes the row. A `search:reindex` CLI does a full rebuild.
+- **Ranking:**
+  - Keyword search: `ts_rank` + trigram similarity, tie-break by recency.
+  - Sorts: "most active" = `last_activity_at` desc; "most followed" = `followers_count` desc; "newest" = `published_at` desc.
+  - Offset pagination capped at 500 results for keyword searches [PROPOSED], cursor for sorts.
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/search/{application/{people-search.service.ts, project-search.service.ts, ports.ts}, infrastructure/{people-search.pg.ts, project-search.pg.ts, search.mysql.md, search-indexer.ts}, http/search.routes.ts, index.ts}` | new | |
+| `apps/api/prisma/migrations/p1_9_search/` | new (`--create-only`, edited) | `search_documents` + `CREATE EXTENSION pg_trgm` + generated `tsv` column + indexes |
+| `apps/api/src/jobs/search-index.ts`, `scripts/search-reindex.ts` | new | |
+| `packages/shared/src/schemas/search.ts` | new | |
+| `apps/web/src/features/search/{pages/PeopleSearchPage.tsx, pages/ProjectsBrowsePage.tsx (= Marketplace), components/{FilterPanel (sheet on mobile), ResultCard, ActiveFilterChips, SortSelect}.tsx, hooks.ts}` | new | URL query params hold filter state (shareable) |
+| `apps/web/src/app/nav/nav-items.ts` | existing | Marketplace → `ProjectsBrowsePage`; Network gets a "Find people" tab |
+
+**Ordered tasks:**
+
+- [ ] **T1** Migration: extension, table, generated column, indexes. Add the `search.mysql.md` note.
+- [ ] **T2** The normalization function (shared with skills) and the indexer (build text for a profile or project, respecting visibility: a members-only profile is indexed with `audience = members`; a visitor-facing search is not offered in R1 [PROPOSED: search requires sign-in; the public Marketplace listing for visitors shows the `public_summary` projects only via the same endpoint with `audience = public`]).
+- [ ] **T3** People search query: builder with filters and keyword; exclude blocked, inactive and self [PROPOSED].
+- [ ] **T4** Project search query: filters, sorts and visibility gate (`visibility IN ('public_summary','members')` for members, `public_summary` for visitors; never `invited`/`private` except the actor's own projects, which are excluded from search [PROPOSED]).
+- [ ] **T5** Event handlers and the reindex CLI.
+- [ ] **T6** Web pages with filter panels, chips, empty, loading and error states, and debounce (300 ms).
+
+**Integration:**
+
+- Profile and project modules emit events (they already do).
+- Opportunity search (P1.10) uses the same `search_documents` approach with `entity_type = opportunity`.
+- AI retrieval (P3.11) uses a separate vector index.
+
+**Tests:**
+
+- Integration:
+  - [NET-09] each filter alone and combined; members-only profiles hidden from visitors; blocked users absent; Ethiopic name `ሀና` found by `ሀና` and by the prefix `ሀ`; UC-02 query (`lookingFor=co_founder`).
+  - [PRJ-09] each filter and sort; `invited`/`private` projects never returned; draft never returned; reindex on visibility change.
+- Perf: a k6 script `load/search.js` (run in P1.14).
+- E2E: `find-cofounder.spec.ts` (UC-02 up to sending the connection request).
+
+**Definition of done:** UC-02 (R1 part) and UC-03 discovery pass; local p95 < 300 ms on seeded data.
+
+**Dependencies and blockers:** P1.3, P1.6.
+
+---
+
+### P1.10 — Opportunity Hub and curation
+
+**Objective:**
+
+- Curators create and maintain verified opportunity listings with all required fields and a "last checked" date.
+- Listings close automatically within 1 hour of the deadline.
+- Missing fields show "Not stated by source".
+- Visitors and members search and filter listings.
+- Signed-in users save listings and see a Saved list with days remaining.
+- At least 150 seed listings are imported.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| OPP-01 | Curator form and `POST /curation/opportunities` with required `title`, `organizationName`, `type`, `sourceUrl`, `eligibleGeography` (country codes and/or `global` / region codes), `sectors[]` (≥ 1), `stages[]` (≥ 1, from the project stage vocab), `deadline` (date-time + IANA timezone) **or** `rolling: true`, and `verificationStatus` ∈ {`verified`, `unverified`} [PROPOSED values]. Optional: `description`, `eligibility`, `benefits`, `requirements`, `applicationUrl`, `publicationDate` |
+| OPP-02 | `last_checked_at` is required on create (defaults to now) and updated by the "Mark as checked" action (audited). Shown on cards and detail as "Last checked: <date>" |
+| OPP-03 | (a) Queries treat `deadline_at <= now` as closed even before the job runs. (b) A BullMQ repeatable job `opportunities.close-expired` runs every 15 min, sets `status = closed` and `closed_at`, and reindexes. The default search uses `status = open`. Closed records keep the source link and are reachable by URL and with the `status=closed` filter |
+| OPP-04 | Nullable optional fields plus `unconfirmed_fields` Json (array of field names the curator marks "unconfirmed"). The mapper returns `{ value: null, notStated: true }` for null or unconfirmed fields, and the UI renders `t('opportunities:notStatedBySource')` |
+| OPP-05 | `GET /opportunities?q=&types=&sectors=&country=&stages=&deadlineWithinDays=&status=open\|closed\|all&cursor=` (public endpoint, also for visitors [SRS 2.2]) |
+| OPP-06 | `PUT/DELETE /me/saved-opportunities/:id`, `GET /me/saved-opportunities` with `daysRemaining` (computed in the user's timezone [PROPOSED: browser timezone sent as `?tz=`]; `null` for rolling) |
+| C-6, LEG-05 | `opportunity_sources` records each source's terms note and permitted use. `description` is limited to 1,500 chars [PROPOSED] to keep summaries, not copies. Curation guidance text is in the curator form |
+| A-5 | Seed import CLI `npm run opportunities:import -- --file seed.csv` validates every row through the same service (dry-run report first) |
+
+**Opportunity types (vocab `opportunityTypes`) [SRS 1.5 list]:** `grant`, `competition`, `accelerator`, `incubator` [PROPOSED addition], `training`, `tender`, `research_call`, `fellowship`, `event`, `program`.
+
+**Data model (migration `p1_10_opportunities`):**
+
+- `opportunity_sources`: `id`, `name`, `base_url`, `terms_note`, `permitted_use` enum `{ link_and_summary, full_text_permitted, unknown }`, `created_at`, `updated_at`.
+- `opportunities`:
+  - `id`, `title`, `organization_name`, `organization_id?` (FK added in P2.8), `type`, `source_id?`, `source_url`, `application_url?`
+  - `description?`, `eligibility?`, `benefits?`, `requirements?`
+  - `deadline_at?`, `deadline_timezone?`, `is_rolling` bool, `publication_date?`
+  - `verification_status` enum, `status` enum `OpportunityStatus { draft, open, closed, archived }`, `review_state` enum `{ normal, under_review }` (used by P1.11)
+  - `unconfirmed_fields` Json default `[]`, `last_checked_at`, `last_checked_by`, `closed_at?`
+  - `created_by`, `updated_by`, `created_at`, `updated_at`
+  - Index (`status`, `deadline_at`), (`type`).
+  - Domain rule: exactly one of `deadline_at` and `is_rolling`.
+- `opportunity_tags`: `opportunity_id`, `kind` enum `{ country, region, sector, stage }`, `code`, PK (all three), index (`kind`, `code`). Geography codes: ISO countries + `global` + regions `africa`, `east_africa`, … [PROPOSED].
+- `saved_opportunities`: `user_id`, `opportunity_id`, `created_at`, PK (both).
+- `search_documents` gets `entity_type = opportunity` rows (from P1.9).
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `GET /opportunities` | public | OPP-05; DTO includes `lastCheckedAt`, `daysRemaining`, `notStated` markers, `status`, `reviewState` |
+| `GET /opportunities/:id` | public | Closed ones included, with a "Closed" banner |
+| `PUT /me/saved-opportunities/:id`, `DELETE …`, `GET /me/saved-opportunities` | auth | OPP-06 |
+| `GET /curation/opportunities?status=&q=&stale=` | curator, admin | |
+| `POST /curation/opportunities`, `PATCH /curation/opportunities/:id` | curator + CSRF | Audited (`opportunity.create`, `opportunity.update`) |
+| `POST /curation/opportunities/:id/mark-checked`, `/publish` (draft→open), `/close`, `/archive` | curator | Audited |
+| `GET/POST/PATCH /curation/sources` | curator | Sources registry |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `packages/shared/src/vocab/{opportunityTypes, geographies}.ts`, `src/schemas/opportunities.ts`, `locales/en/opportunities.json` | new | |
+| `apps/api/src/modules/opportunities/domain/{opportunity.ts, deadline.ts, not-stated.ts}` | new | Invariants, open/closed evaluation `isOpen(now)`, days remaining (timezone aware with `Intl` only) |
+| `apps/api/src/modules/opportunities/application/{opportunity.service.ts, curation.service.ts, saved.service.ts, import.service.ts, ports.ts}` | new | |
+| `apps/api/src/modules/opportunities/infrastructure/{prisma-opportunity.repository.ts, opportunity-search.pg.ts, csv-parser.ts}` | new | The CSV parser uses `csv-parse` [PROPOSED dep] |
+| `apps/api/src/modules/opportunities/http/{opportunities.routes.ts, curation.routes.ts, saved.routes.ts, opportunity.mapper.ts}` | new | |
+| `apps/api/src/jobs/close-expired-opportunities.ts` | new | Every 15 min |
+| `apps/api/scripts/import-opportunities.ts`, `apps/api/prisma/seed/opportunities.template.csv` | new | A-5 |
+| `apps/web/src/features/opportunities/{pages/OpportunitiesPage.tsx, pages/OpportunityPage.tsx, pages/SavedOpportunitiesPage.tsx, components/{OpportunityCard, OpportunityFilters, NotStated, DeadlineBadge, LastChecked, SaveButton}.tsx}` | new | Public pages in `PublicLayout` when signed out |
+| `apps/web/src/features/admin/curation/{pages/CurationListPage.tsx, pages/CurationEditPage.tsx, pages/SourcesPage.tsx, components/OpportunityForm.tsx}` | new | Admin chunk; unconfirmed-field toggles |
+
+**Ordered tasks:**
+
+- [ ] **T1** Vocabs, schemas and the CSV template (columns = OPP-01 fields; multi-values separated by `|`).
+- [ ] **T2** Migration.
+- [ ] **T3** Domain: deadline evaluation and timezone conversion; `daysRemaining` (ceil of days until the deadline in the user's tz; 0 on the deadline day); not-stated mapping. Unit tests at DST-free and DST zones, `Africa/Addis_Ababa` and rolling.
+- [ ] **T4** Curation service with validation and audit calls; mark-checked; publish and close.
+- [ ] **T5** Public query service with search (reusing the `search_documents` pattern: an opportunity adapter in `opportunity-search.pg.ts` + MySQL note) and the default `status=open AND (deadline_at IS NULL OR deadline_at > now)`.
+- [ ] **T6** Saved service + `daysRemaining`.
+- [ ] **T7** Expiry job + reindex event. Integration test using the fake clock + job invocation.
+- [ ] **T8** Import service and CLI: dry-run prints row errors; commit creates `open` listings with `verification_status` from the CSV and `last_checked_at` = the CSV column or the import date.
+- [ ] **T9** Run the import with the M0.4 T4 data in staging; target ≥ 150 open listings (A-5) [BLOCKED BY M0.4 T4 data].
+- [ ] **T10** Web public hub, detail, saved list and curator console.
+
+**Integration:**
+
+- Reports on opportunities and the `under_review` flag come in P1.11.
+- Alerts, personalization and the recheck reminder come in P2.7.
+- Org submissions come in P2.8; import feeds in P3.5; the application tracker in P3.4; AI retrieval in P3.11.
+
+**Tests:**
+
+- Integration:
+  - [OPP-01] each required field missing → 422; both deadline and rolling → 422; a member (non-curator) → 403; audit row written.
+  - [OPP-02] `lastCheckedAt` in the DTO; mark-checked updates it and is audited.
+  - [OPP-03] a listing with its deadline 1 min ago is absent from default results immediately (query rule); after the job runs, `status = closed` and `closed_at` set; still retrievable by id with the source link; `status=closed` filter returns it.
+  - [OPP-04] null eligibility → `notStated: true`; a field marked unconfirmed → `notStated: true` even when it has a value [PROPOSED; §13.3 Q-13].
+  - [OPP-05] each filter; visitors can search.
+  - [OPP-06] save, list with `daysRemaining` correct across timezones; saved items are private to the user (second user → empty list, cannot delete another's).
+  - Import: a CSV with 3 good rows and 1 bad row → dry run reports 1 error; commit inserts 3.
+- E2E: `opportunity-save.spec.ts` (UC-04 up to saving).
+
+**Definition of done:** UC-04 (R1 part) passes; the expiry job has been demonstrated; ≥ 150 seed listings exist in staging.
+
+**Dependencies and blockers:** P1.2 (curator role, audit); P1.9 (search pattern); M0.4 T4 seed data for T9 only.
+
+---
+
+### P1.11 — Reports, moderation queue, actions, appeals
+
+**Objective:**
+
+- Every profile, post, comment, project, project update, opportunity and organization (R2) and message (R2) can be reported with a reason.
+- Reports enter a moderation queue; scam or fraud reports are urgent and on top.
+- Moderators dismiss, hide or remove content, warn, suspend or ban accounts, and always record a reason.
+- Owners are notified with the reason and an appeal link.
+- Every action is in the audit log.
+- Opportunity reports go to curators, and the 3rd distinct report flags the listing "under review".
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| TRS-01 | `POST /reports` `{ targetType, targetId, reason, details? ≤ 1000 }`. Reasons: `spam`, `scam_fraud`, `harassment`, `impersonation`, `ip_concern`, `false_information`, `other`. Target types now: `profile`, `post`, `comment`, `project`, `project_update`, `opportunity`. `message` and `organization` are added in P2.3 and P2.8 (the enum includes them from now on; the service rejects them with 422 until enabled). A shared web `ReportDialog` is reachable from every item's menu |
+| TRS-03 | Each report creates or attaches to a `moderation_cases` row (one open case per target). `urgent = true` if any report is `scam_fraud`. Queue ordering: urgent first, then report count, then oldest |
+| TRS-04 | Actions: `dismiss`, `hide_content`, `remove_content`, `restore_content`, `warn_user`, `suspend_user` (`until`), `ban_user`, `unsuspend_user`. Each requires a `reason` (≥ 5 chars), writes `moderation_actions`, writes `audit_events` and resolves the case. Suspend/ban sets the user status and revokes sessions |
+| TRS-05 | On remove, hide, warn, suspend or ban, notify the owner in-app (and by email: essential, so sent regardless of preferences [PROPOSED]) with the reason and an appeal link `/appeals/new?actionId=…`. Suspended or banned users see the reason and appeal link on the sign-in error page; the appeal form is reachable without a session via a signed token in the email [PROPOSED] |
+| TRS-06 | Every action is audited (P1.2 service) |
+| OPP-07 | Reports with `targetType = opportunity` go to the curation queue (visible to curators). When distinct reporters ≥ 3, set `opportunities.review_state = under_review` (shown as a badge "Under review" on the listing [PROPOSED: the listing stays visible with a warning; §13.3 Q-14]). The curator resolves it with `mark-checked` / `close` / `archive`, which resets `review_state` |
+| UC-08 | Scam report scenario end to end |
+| NET-14 | The moderation tools enforce the context rules |
+
+**Data model (migration `p1_11_moderation`):**
+
+- `moderation_cases`:
+  - `id`, `target_type`, `target_id`, `target_owner_id?`
+  - `status` enum `{ open, resolved }`, `urgent` bool, `report_count`, `queue` enum `{ moderation, curation }`
+  - `opened_at`, `resolved_at?`, `resolved_by?`, `active_key` UNIQUE nullable (open case per target).
+- `reports`: `id`, `case_id`, `reporter_id`, `target_type`, `target_id`, `reason`, `details?`, `created_at`. UNIQUE (`reporter_id`, `target_type`, `target_id`) so a user reports a target once [PROPOSED].
+- `moderation_actions`: `id`, `case_id?`, `moderator_id`, `action`, `target_type`, `target_id`, `subject_user_id?`, `reason`, `expires_at?`, `created_at`.
+- `appeals`: `id`, `action_id`, `user_id`, `message ≤ 2000`, `status` enum `{ open, upheld, overturned }`, `decided_by?`, `decision_reason?`, `created_at`, `decided_at?`. Appeals open a case in the moderation queue with `target_type = appeal`.
+- `users.status` and `suspended_until` already exist (P1.1); `moderation_status` already exists on content tables.
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `POST /reports` | member + CSRF + `report` limit | 201; 409 if already reported; 404 if the target is not visible to the reporter |
+| `GET /moderation/cases?queue=moderation\|curation&status=open&cursor=` | moderator (moderation), curator (curation), admin | Includes a target snapshot (excerpt, owner) and reports |
+| `GET /moderation/cases/:id` | same | |
+| `POST /moderation/cases/:id/actions` `{ action, reason, until? }` | moderator/admin (curators: only `dismiss` on curation cases; listing changes go through the curation endpoints) | |
+| `POST /moderation/users/:id/actions` | moderator/admin | Direct user actions without a report |
+| `POST /appeals` `{ actionId, message }` or `{ token, message }` | owner of the action subject, or a valid email token | |
+| `GET /moderation/appeals?status=open`, `POST /moderation/appeals/:id/decide` `{ decision, reason }` | moderator/admin | An overturn reverses the action (restore content / unsuspend), audited |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `packages/shared/src/vocab/reportReasons.ts`, `src/schemas/moderation.ts`, `locales/en/moderation.json` | new | |
+| `apps/api/src/modules/moderation/domain/{case.ts, actions.ts, report.ts, moderation.policy.ts}` | new | Urgency rule, queue routing, action → effects, who can act |
+| `apps/api/src/modules/moderation/application/{report.service.ts, moderation.service.ts, appeal.service.ts, ports.ts (ContentModerationPort: setStatus(targetType, id, status); TargetResolver: snapshot + owner + visibility)}` | new | Modules expose adapters for their targets via the ports (content, projects, profiles, opportunities), registered in `container.ts`, so moderation does not import other modules' internals |
+| `apps/api/src/modules/{content,projects,profiles,opportunities}/moderation-adapter.ts` | new | Implements `TargetResolver` and `ContentModerationPort` for each module |
+| `apps/api/src/modules/moderation/infrastructure/prisma-*.repository.ts`, `http/{reports.routes.ts, moderation.routes.ts, appeals.routes.ts}`, `notifications.ts` | new | |
+| `apps/api/src/modules/identity/application/auth.service.ts` | existing | The suspended/banned sign-in error includes `{ reason, appealUrl }` |
+| `apps/web/src/features/reports/components/{ReportDialog.tsx, ReportMenuItem.tsx}` | new | Added to `PostCard`, `CommentThread`, `ProjectPage`, `ProfileHeader`, `OpportunityPage`, `ProjectUpdateCard` (existing files modified) |
+| `apps/web/src/features/admin/moderation/{pages/ModerationQueuePage.tsx, pages/CaseDetailPage.tsx, pages/AppealsPage.tsx, components/ActionForm.tsx}` | new | Urgent badge, sorting, reason required |
+| `apps/web/src/features/admin/curation/pages/CurationQueuePage.tsx` | new | OPP-07 queue |
+| `apps/web/src/features/appeals/pages/AppealPage.tsx`, `apps/web/src/features/auth/pages/AccountRestrictedPage.tsx` | new | TRS-05 |
+
+**Ordered tasks:**
+
+- [ ] **T1** Vocab, schemas and migration.
+- [ ] **T2** Domain: urgency, routing (`opportunity` → curation queue), the action effects table and the policy (moderators can't action admins [PROPOSED]); unit tests.
+- [ ] **T3** Target adapters in each module, using the existing `moderation_status` and users status.
+- [ ] **T4** `ReportService.create`: dedupe, case attach or create, urgency, OPP-07 threshold (count distinct reporters on the case ≥ 3 → `opportunities.review_state = under_review` via the opportunities port).
+- [ ] **T5** `ModerationService.act`: in one tx, apply the effect, write the action, audit, resolve the case and publish an event. Outbox → notification + email.
+- [ ] **T6** Appeals (create, decide, reverse effects).
+- [ ] **T7** Make the existing read paths respect `moderation_status` (feed, comments, profile, project, search indexer removal on hide/remove). Hidden content stays visible to its owner with a "Hidden by moderators" notice [PROPOSED].
+- [ ] **T8** Web report dialog everywhere, the moderation console, the curation queue, appeal pages and the restricted-account page.
+
+**Integration:**
+
+- P2.3 (messages), P2.8 (organizations) and P3.3 (challenges) register additional target adapters.
+- P2.4 scam signals can auto-open cases [PROPOSED].
+- AI errors (AI-11) use a separate queue in P3.12.
+
+**Tests:**
+
+- Integration:
+  - [TRS-01] all six R1 target types reportable; an invalid reason → 422; a report on an invisible target → 404; a duplicate → 409.
+  - [TRS-03] a `scam_fraud` report makes the case urgent and first in the queue ahead of older non-urgent cases.
+  - [TRS-04] each action without a reason → 422; `remove_content` hides it from the feed, search and direct GET for others; `suspend_user` revokes sessions and blocks sign-in until `until`; a member cannot call moderation endpoints.
+  - [TRS-05] the owner gets a notification and an email with the reason and appeal link; an appeal → decide overturned → content restored.
+  - [TRS-06] each action has an audit row with the reason.
+  - [OPP-07] 2 reports → normal; the 3rd distinct reporter → `under_review`; the case is in the curation queue, not the moderation queue.
+- E2E: `scam-report.spec.ts`: the SRS scenario with a post instead of a message in R1 (the message variant runs in P2.3); suspend the sender; the action appears in the audit log.
+
+**Definition of done:** UC-08 passes (post variant); all reportable targets are wired; every action is audited.
+
+**Dependencies and blockers:** P1.2, P1.5, P1.8, P1.10.
+
+---
+
+### P1.12 — Account deletion, data export, data-subject requests, retention
+
+**Objective:** users delete their account (email-confirmed, hidden immediately, purged within 30 days), export their personal data (machine-readable, within 7 days; delivered in minutes in practice), and submit other data-subject requests (restrict, object, correct). Retention jobs enforce §5.2.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| PRF-08 | `POST /me/account/delete-request` (recent reauth) emails a confirmation link (`auth_tokens.purpose = account_delete`, 24 h). On confirm: `users.status = pending_deletion`, `profiles.deleted_at = now`, sessions revoked, search docs removed; a job `account.purge` is scheduled for **+7 days** [PROPOSED grace window for mistakes, within the 30-day limit; how deletion is cancelled is §13.3 Q-15] |
+| PRF-08 (purge) | The purge job deletes: profile, profile entries, tags, skills links, avatar and media objects, posts and comments (hard delete), likes, follows, connections, saved opportunities, notifications, sessions and tokens. Projects: ownership transfers to the longest-standing admin, then editor, then member; if the user is the sole member the project is deleted [PROPOSED]. It **keeps** (pseudonymized `user_id` retained, PII removed): `moderation_actions`, `audit_events`, `reports` filed against the user, `consents` (legal record) [SRS "except records the law requires"]. The user row becomes `status = deleted` with email replaced by `deleted+<id>@invalid`, name cleared and password hash cleared |
+| PRF-09 | `POST /me/data-export` (recent reauth) → job `privacy.export` builds a ZIP containing `data.json` (profile, entries, tags, posts, comments, likes, connections, follows, projects owned/joined, project updates, saved opportunities, notifications, consents, reports filed by the user) and their uploaded media files. Stored in the private bucket under `exports/`; the email holds a link to `GET /me/data-exports/:id/download` (auth, signed URL); expires after 7 days; the export is deleted by the retention job |
+| §5.3 / LEG-01 | `POST /me/data-requests` `{ type: 'restrict' \| 'object' \| 'correct' \| 'access' \| 'other', details }` → `data_subject_requests` row; the admin console lists them with a 30-day due date (D-7) and status workflow; actions are audited. Access and erasure are covered by PRF-09 and PRF-08 automatically and are also logged as DSR rows |
+| §5.2 | A nightly `retention.run` job: delete export files older than 7 days; delete `auth_tokens` older than 30 days; delete `outbox_events` dispatched > 30 days; hard-delete soft-deleted posts/comments > 30 days; closed opportunities older than 3 years → hard delete [SRS: kept 3 years]; moderation records and audit > 3 years → **not deleted automatically** until counsel confirms (flagged) [PROPOSED]. Messages (R2) and AI conversations (R3) rules are added in their phases |
+| LEG-01 (hosting consent) | Sign-up includes a consent row `data_hosting` (explicit consent to EU hosting) with the Privacy Notice [BLOCKED BY DECISION D-1: proposed default] |
+
+**Data model (migration `p1_12_privacy`):**
+
+- `data_exports`: `id`, `user_id`, `status` enum `{ queued, running, ready, failed, expired }`, `storage_key?`, `requested_at`, `ready_at?`, `expires_at?`.
+- `data_subject_requests`: `id`, `user_id?` (kept after deletion as a pseudonymous id), `type`, `details`, `status` enum `{ open, in_progress, completed, rejected }`, `due_at`, `handled_by?`, `resolution?`, `created_at`, `closed_at?`.
+- `account_deletions`: `id`, `user_id`, `requested_at`, `confirmed_at?`, `purge_after`, `purged_at?`.
+
+**API:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `POST /me/account/delete-request` | auth + reauth | 202 and email |
+| `POST /account/delete-confirm` `{ token }` | none (token) | Hides immediately |
+| `POST /me/data-exports`; `GET /me/data-exports`; `GET /me/data-exports/:id/download` | auth + reauth (create) | One active export at a time (409) |
+| `POST /me/data-requests`; `GET /me/data-requests` | auth | |
+| `GET /admin/data-requests`; `PATCH /admin/data-requests/:id` | admin | Audited |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/privacy/{domain/{deletion-plan.ts, export-manifest.ts, retention-rules.ts}, application/{account-deletion.service.ts, data-export.service.ts, dsr.service.ts, ports.ts}, infrastructure/*, http/*, index.ts}` | new | The deletion plan is a declarative list of per-module `PersonalDataEraser` and `PersonalDataExporter` port implementations |
+| `apps/api/src/modules/{profiles,content,network,projects,opportunities,notifications,identity}/privacy-adapter.ts` | new | Each module implements `erase(tx, userId)` and `export(userId)`, keeping knowledge of its tables inside the module |
+| `apps/api/src/jobs/{account-purge.ts, data-export.ts, retention.ts}` | new | |
+| `apps/web/src/features/settings/pages/{PrivacySettingsPage.tsx, DeleteAccountPage.tsx, DataExportPage.tsx, DataRequestsPage.tsx}`, `apps/web/src/features/auth/pages/DeleteConfirmPage.tsx` | new | |
+| `apps/web/src/features/admin/privacy/pages/DataRequestsAdminPage.tsx` | new | |
+
+**Ordered tasks:**
+
+- [ ] **T1** Migration and domain retention rules (pure functions producing cutoff dates; unit tested).
+- [ ] **T2** Port interfaces and module adapters (erase, export) for all R1 modules. A test asserts that every Prisma model with a user FK is covered by an adapter or an explicit "retained" list (`privacy/coverage.test.ts` reads Prisma DMMF). **This test guards every later phase.**
+- [ ] **T3** Deletion request, confirm and purge job (idempotent, resumable per module).
+- [ ] **T4** Export job (ZIP with `archiver` [PROPOSED dep]), email, download endpoint.
+- [ ] **T5** DSR requests and the admin handling UI.
+- [ ] **T6** Retention job.
+- [ ] **T7** Web settings pages: explain consequences; reauth dialog; status of the export.
+
+**Integration:** every later phase that adds a table with personal data **must** add erase and export adapters; the coverage test fails otherwise.
+
+**Tests:**
+
+- Integration:
+  - [PRF-08] after confirm, profile → 404 for others immediately, sign-in impossible, search removed; after the purge job: no PII rows remain (coverage test + DB assertions), retained tables keep pseudonymous rows; a project with other members transfers ownership.
+  - [PRF-09] the export contains the expected sections; another user cannot download it (404); it expires after 7 days.
+  - [§5.3] a DSR is created and appears in the admin list with `due_at` = +30 days.
+  - Retention: fake-clock tests per rule.
+- E2E: `delete-account.spec.ts`.
+
+**Definition of done:** the deletion coverage test passes; the export is downloadable; the retention job is scheduled.
+
+**Dependencies and blockers:** P1.8, P1.11; D-1 for the hosting consent wording; D-7 DSR timeline (proposed 30 days).
+
+---
+
+### P1.13 — Admin metrics and platform settings
+
+**Objective:** complete ADM-01 (platform settings) and deliver ADM-02 metrics for admins.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| ADM-01 | `platform_settings` key/value with typed Zod schemas per key, editable by admins with reauth and audit. Initial keys [PROPOSED]: `legal.currentVersions` (read-only view of `legal_documents`), `opportunities.recheckDays` (30, used in R2), `moderation.urgentReasons` (`['scam_fraud']`), `support.scamGuidanceUrl`, `site.announcementBanner` |
+| ADM-02 | `GET /admin/metrics?from=&to=&granularity=day\|week` returning: sign-ups (`users.created_at`); **activated users** [PROPOSED definition: verified + onboarding completed + at least one of (published project, accepted connection, post) within 14 days of sign-up; §13.3 Q-16]; WAU / MAU from `user_activity_days`; projects published (`published_at`); connections (accepted); opportunities saved; reports opened and closed (cases) |
+
+**Data model (migration `p1_13_admin`):** `platform_settings`: `key` PK, `value` Json, `updated_by`, `updated_at`.
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/admin/{domain/settings-schema.ts, application/{settings.service.ts, metrics.query.ts}, infrastructure/prisma-metrics.query.ts, http/{settings.routes.ts, metrics.routes.ts}}` | new | Settings cached 30 s in Redis; metrics computed by aggregate queries (portable `groupBy`/count by date bucket; daily materialization job `metrics.daily` into `metrics_daily(day, metric, value)` [PROPOSED] keeps queries fast) |
+| `apps/api/src/jobs/metrics-daily.ts` | new | |
+| `apps/web/src/features/admin/metrics/pages/MetricsPage.tsx`, `apps/web/src/features/admin/settings/pages/SettingsPage.tsx` | new | Stat tiles + simple line charts (lightweight SVG components, no chart library [PROPOSED] to keep the admin chunk small) |
+
+**Ordered tasks:**
+
+- [ ] **T1** Migration (`platform_settings`, `metrics_daily`).
+- [ ] **T2** Settings service with schemas, audit and cache.
+- [ ] **T3** Metrics daily job and query endpoint; definitions in `docs/metrics.md`.
+- [ ] **T4** Admin pages.
+
+**Tests:**
+
+- Integration:
+  - [ADM-02] seeded data produces the expected counts per metric (each metric has a fixture test); members → 403.
+  - [ADM-01] setting update requires admin + reauth, validates the schema and is audited.
+
+**Definition of done:** the metrics page shows all eight metrics; settings are editable and audited.
+
+**Dependencies and blockers:** P1.2, P1.8, P1.10, P1.11; ADM-02 "activated users" definition (Q-16; proposed default used).
+
+---
+
+### P1.14 — R1 quality, security and launch gate
+
+**Objective:** prove the R1 non-functional requirements, harden security and pass the R1 acceptance gate.
+
+**Requirements covered and tasks:**
+
+- [ ] **T1 PERF-01:** Lighthouse CI on the preview with mobile emulation and throttled "Slow 3G" profile for `/` (landing), `/home` (feed, with a seeded signed-in session via a Lighthouse puppeteer script) and `/opportunities`. Assert LCP ≤ 3 s. Fixes as needed: route splitting, preload of the critical font subset (Noto Sans + Noto Sans Ethiopic subsets, `font-display: swap`), skeleton-first render, avoiding waterfalls (the feed request starts in the route loader), caching `GET /auth/session`.
+- [ ] **T2 PERF-04:** size-limit ≤ 250 KB gzip for the initial JS (already in CI); verify lazy-loaded images and WebP served with `Cache-Control: public, max-age=31536000, immutable` for public objects.
+- [ ] **T3 PERF-02, PERF-03, SCAL-01:**
+  - Seed script `load/seed.ts`: 10,000 users, 3,000 projects, 200,000 posts, 500,000 likes, 1,000 opportunities, 50,000 connections.
+  - k6 scenarios `load/{feed,search,profile,project,opportunities,auth}.js` at 1,000 virtual concurrent users with realistic think time. Thresholds: p95 API < 500 ms overall, p95 search < 2 s.
+  - Run against a staging environment sized as planned for the pilot.
+  - Record results in `docs/perf/r1-load-test.md`.
+  - Fix with indexes, caching or query changes.
+- [ ] **T4 SEC-01:** an authorization test inventory script `apps/api/test/authz-inventory.test.ts` lists every registered route (from the Express router stack) and fails if a route lacks an entry in `test/authz-matrix.ts` (expected status for anonymous, unverified, other member and role). Fill in all R1 routes.
+- [ ] **T5 SEC-02:** gitleaks in CI (already); verify the production build contains no secrets: `grep` the build output for env values in CI against a canary secret.
+- [ ] **T6 SEC-03:** configuration review checklist in `docs/security/sec-03.md`, with tests already in P1.1.
+- [ ] **T7 SEC-04:** OWASP Top 10 test pass:
+  - ZAP baseline scan against staging in CI (`zaproxy/action-baseline`) [PROPOSED].
+  - Manual checks for IDOR (covered by T4), upload abuse (polyglot files, zip bombs for DOCX: limit the uncompressed size check to 50 MB), SSRF (no server-side URL fetching in R1), and open redirect (the auth `redirectTo` param must be a relative path).
+- [ ] **T8 SEC-05:** a test that each policy in `rate-limit-policies.ts` is attached to the intended routes (route metadata) and returns 429.
+- [ ] **T9 SEC-06, COM-01:** HTTPS enforced at the platform level, HSTS (helmet, 180 days, includeSubDomains), TLS ≥ 1.2 on Vercel, Render and R2 (document provider settings), DB and Redis connections over TLS (`sslmode=require`), provider encryption at rest documented in `docs/security/encryption.md`.
+- [ ] **T10 SEC-07:** security workflow active; patch SLA documented (7 days for critical).
+- [ ] **T11 SEC-08:** security review of access control, uploads and admin functions. Deliverable: `docs/security/r1-review.md` with findings fixed or accepted by the founder. [Performed by an external reviewer or a Claude Code `/security-review` + human sign-off.]
+- [ ] **T12 PRIV-01:** data inventory `docs/privacy/data-inventory.md` generated from the Prisma schema (script) with purpose per field. Gender or other sensitive fields are not collected in R1 [PROPOSED; §13.3 Q-17]. IP addresses are hashed.
+- [ ] **T13 PRIV-03:** incident response runbook `docs/runbooks/breach-response.md` (24 h assessment, notification steps per law, contact list); drill performed once before launch.
+- [ ] **T14 AVL-01, AVL-02:** uptime monitor on `/api/v1/health` and the web; daily managed backups with 30-day retention; restore runbook `docs/runbooks/restore.md` + a restore test into a scratch DB (RPO < 24 h, RTO < 8 h measured); quarterly reminder.
+- [ ] **T15 ACC-A-01:** axe on all R1 pages in E2E (already); manual screen-reader test (NVDA + TalkBack) of UC-01 and UC-04; keyboard-only run; 200% text zoom check. Results in `docs/a11y/r1.md`.
+- [ ] **T16 USE-01:** usability test with ≥ 5 pilot users: profile + publish project under 10 minutes without help. Instrument with Plausible custom events (`signup_completed`, `onboarding_completed`, `project_published`) to measure time. Results in `docs/research/r1-usability.md`.
+- [ ] **T17 L10N-01 (R1), UI-06:** Playwright run with the `en-XA` pseudo-locale on all R1 pages, no clipping (visual check + `scrollWidth <= clientWidth` assertions on key containers); Ethiopian calendar display verified on profile, project and opportunity dates.
+- [ ] **T18 MNT-01, MNT-02:** CI checks, preview deployments and documented components (shadcn + a `docs/frontend/components.md` index); Sentry alerts configured for error spikes; log redaction verified (P1.1 test).
+- [ ] **T19 LEG-03:** footer and help text "AyoungVest does not grant startup designation" with a link to the official StartupET platform (URL to be confirmed); no UI copy implies designation (copy review).
+- [ ] **T20 LEG-04, LEG-05:** legal pages published in production; the curation guidance is in the curator form.
+- [ ] **T21 SEO for public pages:** `GET /sitemap.xml` (API, proxied) listing public profiles, `public_summary` projects and open opportunities; `robots.txt` disallowing `/admin`, `/settings`.
+- [ ] **T22 PORT-01 check:** CI job `portability` runs `prisma validate` on a generated copy of the schema with `provider = "mysql"` (script `scripts/check-mysql-schema.ts`) and fails on PostgreSQL-only constructs; a lint fails on raw SQL outside `*.pg.ts`.
+- [ ] **T23 R1 acceptance gate:**
+  - all P0 acceptance tests green (traceability §11 R1 rows marked done);
+  - security review done (T11);
+  - legal documents published (T20);
+  - USE-01 met (T16);
+  - **public launch additionally blocked by D-1 counsel confirmation (LEG-01)**.
+
+**Definition of done:** all documents in `docs/` exist with results; all thresholds met or exceptions approved by the founder in writing.
+
+**Dependencies and blockers:**
+
+- All R1 phases.
+- Staging environment (D-2).
+- Pilot users for USE-01.
+- Counsel for LEG-01.
+
+---
+
+## 6. R2 — Closed pilot (months 3–6)
+
+R2 scope [SRS 7.4]: all P1 requirements:
+
+- messaging;
+- highlights;
+- version history;
+- opportunity alerts and organization submissions;
+- mentors;
+- resources;
+- notification preferences;
+- organizations;
+- scam warnings;
+- feature flags;
+- Amharic.
+
+Also from FD-5a: message and deadline notifications.
+
+**Gate:** 40% of pilot users return monthly; no open critical security issues.
+
+Every new R2 feature is behind a feature flag (P2.1) and starts **off** in production until it passes its phase gate.
+
+### P2.1 — Feature flags
+
+**Objective:** admins switch features on or off at runtime without a release. The server enforces flags and the web hides flagged UI.
+
+**Requirements covered:**
+
+- ADM-03.
+- C-4 / LEG-02: investment-related features are permanently behind flags that need written legal approval to enable (FMEA mitigation).
+
+**Data model (`p2_1_flags`):** `feature_flags`: `key` PK, `enabled` bool, `description`, `audience` Json default `{}` (optional allow-list of user ids or roles for pilots [PROPOSED]), `locked` bool (cannot be enabled from the UI; used for `investor_intros`, `payments`), `updated_by`, `updated_at`.
+
+**Initial keys:** `messaging`, `message_attachments`, `scam_warnings`, `google_sign_in`, `highlights`, `sharing`, `project_versions`, `opportunity_alerts`, `opportunity_personalization`, `organizations`, `org_opportunity_submissions`, `sponsored_labels`, `mentors`, `resources`, `email_notifications`, `push_notifications`, `lang_am`; R3 and R4 add their own; `investor_intros` (locked), `payments` (locked).
+
+**API:**
+
+- `GET /flags`: public. Returns `{ key: enabled }` for the current actor, evaluating the audience.
+- `GET /admin/flags`, `PUT /admin/flags/:key`: admin + reauth, audited. Locked flags → 409 `FLAG_LOCKED`; unlocking is via a migration only.
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/flags/{domain/flag.ts, application/flag.service.ts, infrastructure/prisma-flag.repository.ts, http/flags.routes.ts, index.ts}` | new | Service cached 15 s in Redis (pub/sub invalidation) |
+| `apps/api/src/shared/http/middleware/require-flag.ts` | new | `requireFlag(key)` → 404 `FEATURE_DISABLED` |
+| `apps/web/src/shared/flags/{useFlag.ts, FlagGate.tsx}` | new | Loaded with the session |
+| `apps/web/src/app/nav/nav-items.ts` | existing | Items gain an optional `flag` |
+| `apps/web/src/features/admin/flags/pages/FlagsPage.tsx` | new | |
+
+**Tasks:**
+
+- [ ] **T1** Migration and seed of the keys.
+- [ ] **T2** Service, cache, middleware and the audience evaluation.
+- [ ] **T3** Admin API, audited.
+- [ ] **T4** Web hook and gate, plus the admin page.
+
+**Tests:**
+
+- [ADM-03] toggling takes effect within 15 s without a restart (integration with the cache);
+- a disabled flag returns 404 on its routes;
+- locked flag → 409;
+- audit row written;
+- a non-admin → 403.
+
+**Definition of done:** all R2 routes added later use `requireFlag`.
+
+**Dependencies and blockers:** R1.
+
+---
+
+### P2.2 — Notification preferences, email notifications, digests
+
+**Objective:**
+
+- Users choose a channel per notification type: in-app, email, push (mobile, active from R3) or off. They can also opt into a weekly email digest.
+- Non-urgent emails are limited to one per user per day by grouping them into a daily digest.
+- Every non-essential email has a one-click unsubscribe.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| NOT-02 | `user_preferences.settings.notifications = { [type]: { inApp: bool, email: bool, push: bool } }` plus `weeklyDigest: bool`. Defaults per type in the registry [PROPOSED]: in-app on for all; email on for `connection.requested`, `project.join_requested`, `message.request` (R2) and deadline 1-day; push on for all (R3). "Off" = all three false |
+| NOT-03 | Each type is classified `urgent` or `non_urgent` in the registry [PROPOSED]. **Urgent:** security and account emails (outside this system), moderation outcomes, opportunity deadline 1 day. **Non-urgent:** everything else. Non-urgent emails are never sent individually: the `email.daily-digest` job runs hourly, picks users whose local time is 08:00 [PROPOSED] and who have un-emailed non-urgent notifications with email enabled, and sends one digest. An `email_log` table enforces ≤ 1 non-urgent email per user per 24 h |
+| Weekly digest | `email.weekly-digest` on Monday 08:00 local: a summary of activity, new opportunities matching the profile and saved deadlines. It counts as the non-urgent email of that day |
+| COM-03 | `List-Unsubscribe` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click` headers. A signed token (HMAC, no expiry, per user + category) → `POST /email/unsubscribe` sets the preference off without signing in. The footer link goes to the preferences page |
+
+**Data model (`p2_2_notification_prefs`):**
+
+- `email_log`: `id`, `user_id`, `kind` enum `{ urgent, digest_daily, digest_weekly }`, `notification_ids` Json, `sent_at`; index (`user_id`, `sent_at`).
+- `notifications` gets `emailed_at?` and `pushed_at?`.
+- Users get a `timezone` (IANA, default `Africa/Addis_Ababa`) [PROPOSED; needed for digest timing and days remaining].
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/modules/notifications/domain/{channels.ts, preferences.ts, urgency.ts}` | new | Resolve channels = registry defaults ⊕ user prefs |
+| `apps/api/src/modules/notifications/application/{preference.service.ts, delivery.service.ts, digest.service.ts}` | new | `delivery.service` called after creating an in-app row: urgent + email enabled → enqueue an immediate email; non-urgent → leave for the digest; push → `PushSender` port (no-op adapter until P3.1) |
+| `apps/api/src/modules/notifications/email/{digest-daily.ts, digest-weekly.ts, single.ts}` | new | Templates |
+| `apps/api/src/modules/notifications/http/{preferences.routes.ts, unsubscribe.routes.ts}` | new | `GET/PUT /me/notification-preferences`, `POST /email/unsubscribe` |
+| `apps/api/src/jobs/{email-daily-digest.ts, email-weekly-digest.ts}` | new | |
+| `apps/web/src/features/settings/pages/NotificationSettingsPage.tsx`, `apps/web/src/features/email/pages/UnsubscribePage.tsx` | new | Matrix UI (type × channel) grouped by category; push column disabled with "Mobile app only" until R3 |
+
+**Tasks:**
+
+- [ ] **T1** Migration and registry urgency and defaults.
+- [ ] **T2** Preference service and API with Zod validation of the matrix.
+- [ ] **T3** Delivery service + urgent immediate email + `email_log`.
+- [ ] **T4** Daily and weekly digest jobs (timezone aware, idempotent with `jobId = digest:<user>:<date>`).
+- [ ] **T5** One-click unsubscribe (headers + endpoint + page).
+- [ ] **T6** Web settings page and the unsubscribe page.
+- [ ] **T7** Privacy adapters (export prefs, erase the email log).
+
+**Tests:**
+
+- [NOT-02] turning email off for a type means no email is ever sent for it; "off" means no in-app row is created either [PROPOSED].
+- [NOT-03] 5 non-urgent notifications in a day → exactly one digest email; an urgent one still sends immediately; a weekly digest day sends no additional daily digest.
+- [COM-03] headers present on non-essential mail and absent on verification/reset; an unsubscribe token for user A cannot modify user B (signature check).
+- Timezone: a user in UTC+3 receives the digest at 08:00 local (fake clock).
+
+**Definition of done:** preferences honoured across all existing R1 notification types; digests verified in Mailpit.
+
+**Dependencies and blockers:** P2.1; production email domain authentication (M0.4 T2).
+
+---
+
+### P2.3 — Realtime gateway and direct messaging
+
+**Objective:**
+
+- Members exchange 1:1 direct messages in real time.
+- A message to a non-connection becomes a message request: the recipient can accept, ignore or block, and the sender cannot send a second message until it is accepted.
+- New message requests are limited to 10 per member per day.
+- Notifications are delivered in real time too (COM-02), with polling fallback.
+- Messages are reportable.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| NET-10 | `conversations` (kind `direct`, unique `pair_key`). Connected pair → `status = active`. Not connected → `status = request`, `requested_by`; while `request`, the requester may have at most **1** message in it (409 `AWAITING_ACCEPTANCE`). The recipient can accept (→ active), ignore (→ `ignored`: hidden from the recipient's inbox, the sender still sees "sent", no notification [PROPOSED mirror of NET-02]) or block (TRS-02 block + conversation hidden). Delivery is real time via Socket.IO room `user:<id>` |
+| NET-12 | Creating a conversation in `request` status is counted in `message_request_log`; ≥ 10 in the last 24 h → 429 `MESSAGE_REQUEST_DAILY_LIMIT` |
+| ACC-03 | `requireVerified` to send messages |
+| TRS-01 / TRS-02 | `message` report target adapter (the snapshot includes the reported message only, plus up to 5 surrounding messages visible to moderators [PROPOSED, needed for context; documented in the Privacy Notice]). Blocks prevent sending (404) and hide conversations |
+| NOT-01 (R2) | Notification types `message.received` (grouped per conversation; not created if the recipient is viewing the conversation (socket presence) [PROPOSED]) and `message.request` |
+| COM-02 | Socket.IO over WSS with the long-polling transport fallback (built into Socket.IO). If the socket is disconnected, the web falls back to TanStack Query polling every 30 s on the conversation and notifications |
+| §5.2 | Messages are kept until both parties delete the conversation or their accounts. Per-member `deleted_at` hides the conversation; when both have deleted, a job hard-deletes the messages and attachments |
+| MNT-02 | Message bodies are never logged (redaction path for `/messages` routes and socket payloads) |
+
+**Data model (`p2_3_messaging`):**
+
+- `conversations`: `id`, `kind` enum `{ direct }`, `pair_key` UNIQUE, `status` enum `{ request, active, ignored }`, `requested_by?`, `created_at`, `last_message_at`.
+- `conversation_members`: `conversation_id`, `user_id`, `last_read_message_id?`, `last_read_at?`, `deleted_at?`, `muted` bool, PK (both).
+- `messages`: `id`, `conversation_id`, `sender_id`, `body ≤ 5000` [PROPOSED], `risk_flags` Json default `[]` (P2.4), `moderation_status`, `created_at`, `edited_at?` (no editing in R2 [PROPOSED]), `deleted_at?`; index (`conversation_id`, `created_at`).
+- `message_request_log`: `id`, `sender_id`, `created_at`.
+
+**API and socket:**
+
+| Method & path | Auth | Notes |
+|---|---|---|
+| `GET /conversations?folder=inbox\|requests&cursor=` | auth + flag `messaging` | Inbox = active; requests = incoming `request` status |
+| `POST /conversations` `{ recipientId, body }` | verified + CSRF + flag | Creates or gets the conversation and sends the first message |
+| `GET /conversations/:id/messages?cursor=` | member of the conversation | Newest page first |
+| `POST /conversations/:id/messages` `{ body, clientId }` | member + CSRF + `message` limit | `clientId` for idempotency (used by the offline queue in P3.1) |
+| `POST /conversations/:id/accept`, `/ignore`; `DELETE /conversations/:id` (delete for me) | recipient / member | |
+| `POST /conversations/:id/read` `{ messageId }` | member | Read status (P2.4 displays it) |
+| Socket `connect` | Session cookie validated on handshake (same session store) + origin check | Joins `user:<id>` |
+| Events server→client | `message:new { conversationId, message }`, `conversation:updated`, `notification:new`, `notification:count` | |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/api/src/realtime/{gateway.ts, auth.ts, rooms.ts}` | new | Socket.IO server attached in `main.ts`, Redis adapter, `RealtimePublisher` port implementation (`publishToUser(userId, event, payload)`) |
+| `apps/api/src/shared/application/ports.ts` | existing | Add the `RealtimePublisher` port |
+| `apps/api/src/modules/messaging/{domain/{conversation.ts, message-request-rules.ts, messaging.policy.ts}, application/{conversation.service.ts, message.service.ts, ports.ts}, infrastructure/*, http/{conversations.routes.ts}, notifications.ts, moderation-adapter.ts, privacy-adapter.ts, index.ts}` | new | |
+| `apps/api/src/modules/notifications/application/notification.service.ts` | existing | After create → `RealtimePublisher.publishToUser('notification:new')` |
+| `apps/api/src/jobs/purge-deleted-conversations.ts` | new | |
+| `apps/web/src/shared/realtime/{socket.ts, useRealtime.ts}` | new | Connects when authed; updates the Query cache; exposes `connected` for polling fallback |
+| `apps/web/src/features/messaging/{pages/MessagesPage.tsx (list + thread split view on desktop, stacked on mobile), pages/MessageRequestsPage.tsx, components/{ConversationList, Thread, Composer, RequestActions, MessageBubble}.tsx, api.ts, hooks.ts}` | new | |
+| `apps/web/src/features/profile/components/ProfileHeader.tsx` | existing | "Message" button (flag-gated) |
+| `vercel.json` | existing | Rewrite `/socket.io/*` (verify WebSocket support through the proxy; otherwise connect directly to `api.<domain>`, §1.6) |
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Domain rules: a request accepts a single message; the daily limit; block and connection checks; unit tests.
+- [ ] **T3** Realtime gateway with session authentication and the Redis adapter; integration test with `socket.io-client` (two instances via the Redis adapter receive the cross-node event).
+- [ ] **T4** Conversation and message services, `clientId` idempotency (UNIQUE (`sender_id`, `client_id`)).
+- [ ] **T5** Notifications + realtime fan-out; presence-based suppression.
+- [ ] **T6** Moderation adapter (enable the `message` target in reports), privacy adapter (export own messages; erase = delete own messages' bodies → "Message deleted" for the other party [PROPOSED]) and the purge job.
+- [ ] **T7** Web messaging UI, request actions, realtime hook and polling fallback.
+- [ ] **T8** Enable the `notification:new` realtime update in the bell (replaces 60 s polling while connected).
+
+**Tests:**
+
+- Integration:
+  - [NET-10] SRS scenario Hana → Dawit (not connected): Dawit sees it under requests; Hana's second message → 409 until Dawit accepts; ignore → Hana not notified; block → Hana's send → 404. Connected pair → active immediately; a non-member cannot read a conversation (404).
+  - [NET-12] the 11th new request in 24 h → 429.
+  - [COM-02] a socket client receives `message:new` within 1 s; with sockets disabled, polling picks it up.
+  - Report a message (UC-08 message variant: scam report → urgent → suspend → audit).
+  - Logs contain no message body (log capture).
+- E2E: `messaging.spec.ts` (two browser contexts), `scam-report-message.spec.ts`.
+
+**Definition of done:** the SRS messaging scenario and the UC-08 message variant pass; the flag is enabled for pilot users.
+
+**Dependencies and blockers:** P2.1, P2.2.
+
+---
+
+### P2.4 — Message attachments, read status, scam warnings
+
+**Objective:**
+
+- Messages support links and file attachments up to 10 MB, and show read status.
+- Posts and messages that mention payments, "guaranteed funding" or requests for money show a warning linking to scam-safety guidance.
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| NET-11 | `POST /conversations/:id/attachments` (multipart ≤ 10 MB, allow-list: images, PDF, DOCX, XLSX, PPTX, TXT, CSV; no ZIP or executables [PROPOSED]) → `attachments` row (private bucket), then sent with the message `attachmentIds[]` (≤ 5 per message [PROPOSED]). Download through `GET /attachments/:id/url` (members of the conversation only, 10-minute signed URL). Read status: the sender sees "Seen" when the recipient's `last_read_message_id` ≥ the message id. Links are auto-linked client-side |
+| TRS-07 | `scamSignals.detect(text, locale) → RiskFlag[]` (pure, in `packages/shared/src/safety/scam-signals.ts` so the web can preview it): curated phrase and regex lists (English + Amharic) for payments, money requests, fees for funding, "guaranteed funding/investment", mobile-money and bank-transfer requests, crypto. Applied on create and edit of posts, comments, project text fields (PRJ-15 support) and messages. Stored in `risk_flags`. The UI renders `ScamWarning` next to flagged items with a link to the guidance page (`platform_settings.support.scamGuidanceUrl`). Flagged items are **not** blocked [SRS: warnings only]. Optionally, an auto-opened low-priority moderation case for project fields mentioning valuations or share offers [PROPOSED] |
+
+**Data model (`p2_4_attachments_risk`):**
+
+- `attachments`: `id`, `message_id?`, `uploader_id`, `conversation_id`, `storage_key`, `filename`, `mime`, `size_bytes`, `created_at`.
+- `risk_flags` Json is added to `posts`, `comments` and `project_updates` (`messages` already has it).
+- `projects.risk_flags`.
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `packages/shared/src/safety/{scam-signals.ts, phrases.en.ts, phrases.am.ts}` | new | Phrase lists maintained in code; reviewed by moderators |
+| `apps/api/src/modules/messaging/application/attachment.service.ts`, `http/attachments.routes.ts` | new | |
+| `apps/api/src/modules/{content,projects,messaging}/application/*.service.ts` | existing | Call `scamSignals.detect` on write |
+| `apps/web/src/shared/components/ScamWarning.tsx` | new | |
+| `apps/web/src/features/messaging/components/{AttachmentPicker, AttachmentChip, ReadReceipt}.tsx` | new | |
+| `apps/web/src/content/help/scam-safety.md` | new | Guidance page (content from the founder) |
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Attachment upload and download with authorization.
+- [ ] **T3** Read status: the read endpoint and the realtime `conversation:read` event.
+- [ ] **T4** Scam-signal detector with tests on a fixture corpus (≥ 50 positive and ≥ 50 negative examples in English and Amharic).
+- [ ] **T5** Apply the detector in services and re-scan existing content once (migration job).
+- [ ] **T6** Web UI.
+- [ ] **T7** Privacy adapters for attachments.
+
+**Tests:**
+
+- [NET-11] an 11 MB file → 413; an EXE → 415; a third party cannot get the signed URL (404); the 6th attachment → 422; read status updates live.
+- [TRS-07] "Send 5,000 ETB to guarantee your funding" → flagged; "We received grant funding" → not flagged; the warning is rendered in the post and the message; corpus precision ≥ 0.9 on the fixture [PROPOSED target].
+
+**Definition of done:** the attachments and warning flags are enabled for the pilot.
+
+**Dependencies and blockers:** P2.3; guidance page content.
+
+---
+
+### P2.5 — Google sign-in
+
+**Objective:** users can optionally sign up or sign in with Google.
+
+**Requirements covered:** ACC-06; SI-01 (FD: in-house auth).
+
+**Design:**
+
+- OIDC authorization code flow with PKCE and state/nonce stored in a short-lived signed cookie, using `openid-client`.
+- `GET /auth/google/start?redirectTo=` → Google.
+- `GET /auth/google/callback` processes the response:
+  - Existing `oauth_accounts` (`provider = google`, `subject`) → sign in.
+  - Otherwise, if a user with the same **verified** Google email exists → link the account (Google emails with `email_verified = true` count as verified) [PROPOSED; §13.3 Q-18].
+  - Otherwise create a user with `email_verified_at = now`. A brand-new user is redirected to a legal-acceptance step (TRS-08) before the session becomes active: the session is created with `pending_legal = true` and every route except `/auth/legal-accept` returns 403 `LEGAL_ACCEPTANCE_REQUIRED`.
+- Users without a password can set one in settings.
+
+**Data model (`p2_5_oauth`):**
+
+- `oauth_accounts`: `id`, `user_id`, `provider`, `subject`, `email`, `created_at`, UNIQUE (`provider`, `subject`).
+- `sessions.pending_legal` bool.
+
+**Files:**
+
+- `apps/api/src/modules/identity/{application/oauth.service.ts, infrastructure/google-oidc.client.ts, http/oauth.routes.ts}`
+- `apps/web/src/features/auth/components/GoogleButton.tsx`
+- `pages/LegalAcceptPage.tsx`
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** OIDC client adapter behind an `OAuthProvider` port (Google adapter; fake in tests).
+- [ ] **T3** The service linking rules and the pending-legal gate.
+- [ ] **T4** Routes and web button (flag `google_sign_in`).
+- [ ] **T5** Set-password flow.
+- [ ] **T6** Privacy adapter.
+
+**Tests:**
+
+- With the fake provider: new user → legal step → active; existing verified email → linked; an unverified Google email matching an existing account → not linked, 409 `EMAIL_TAKEN` with a sign-in hint [PROPOSED]; state mismatch → 400; suspended user → 403.
+- E2E with the fake provider in the test env.
+
+**Definition of done:** Google sign-in works on staging with real Google credentials.
+
+**Dependencies and blockers:** P2.1; a Google Cloud OAuth client (founder). Capacitor handling is in P3.1 (§13.3 Q-3).
+
+---
+
+### P2.6 — Profile highlights, sharing, project version history
+
+**Requirements covered and design:**
+
+| ID | How |
+|---|---|
+| PRF-04 | `highlights`: `id`, `profile_id`, `target_type` enum `{ project, post, publication, media }`, `target_id`, `position`, UNIQUE (`profile_id`, `target_type`, `target_id`). Max 5 (409 `HIGHLIGHT_LIMIT`). Targets must belong to or involve the user (own posts, own publications, projects they are a member of; `media` = an uploaded image or document via a new `profile_media` table [PROPOSED: `id`, `profile_id`, `storage_key`, `kind`, `caption`]). Rendering respects the target's visibility for the viewer (a private project highlight is hidden from others). Endpoints: `GET/POST/DELETE/PUT order /me/highlights` |
+| NET-08 | `posts.shared_post_id?` and `shared_project_id?`, with `body` as the comment (optional, ≤ 3000 [PROPOSED]). Allowed only if the actor can view the target; the share renders the target snapshot live and shows "Content unavailable" if the target becomes invisible. Notification `share.created` to the original author (in-app, non-urgent) [PROPOSED]. Endpoint: `POST /posts` with `sharedPostId` or `sharedProjectId` |
+| PRJ-13 | **Superseded by D-010 (§13.4): reuse P1.6 `project_revisions`; P2.6 adds the read API, history UI and redaction only.** Original proposal: `project_versions`: `id`, `project_id`, `editor_id`, `snapshot` Json (all editable project fields + tags + links), `changed_fields` Json, `created_at`. Written in `ProjectService.update` and `publish` in the same tx. Autosave writes **coalesce**: a new version is created only if > 10 minutes have passed since the last version by the same editor; otherwise the last one is updated [PROPOSED, avoids 120 versions/hour]. `GET /projects/:id/versions` and `GET /projects/:id/versions/:vid` are visible to team members only. Restore is not required [SRS] → not implemented |
+
+**Files:**
+
+- `apps/api/src/modules/profiles/{application/highlight.service.ts, http/highlights.routes.ts}`
+- `apps/api/src/modules/content/application/post.service.ts` (existing: share)
+- `apps/api/src/modules/projects/{application/project-version.service.ts, http/versions.routes.ts}`
+- Web: `features/profile/components/{HighlightsStrip, HighlightPicker}.tsx`, `features/feed/components/{ShareDialog, SharedContentCard}.tsx`, `features/projects/pages/ProjectHistoryPage.tsx` (side-by-side changed fields).
+- Migrations: `p2_6_highlights_share_versions`.
+- Privacy adapters for the new tables.
+- Flags: `highlights`, `sharing`, `project_versions`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Highlights service + policy.
+- [ ] **T3** Share support in the post service and the feed card.
+- [ ] **T4** Version capture with coalescing.
+- [ ] **T5** Web UI.
+- [ ] **T6** Privacy and moderation adapters (shared posts are reportable like posts).
+
+**Tests:**
+
+- [PRF-04] the 6th highlight → 409; reorder; another user's post → 422; a private project highlight is not shown to outsiders.
+- [NET-08] share a visible post → appears in followers' feeds with the comment; share an invisible project → 404; the target later hidden → "Content unavailable".
+- [PRJ-13] edits create versions with timestamps; an outsider → 404; coalescing within 10 minutes.
+
+**Definition of done:** the three flags are enabled for the pilot.
+
+**Dependencies and blockers:** P2.1.
+
+---
+
+### P2.7 — Opportunity freshness, personalization, deadline alerts
+
+| ID | How |
+|---|---|
+| OPP-08 | Daily job `opportunities.stale-check`: open listings with `last_checked_at < now - recheckDays` (setting, default 30) → one notification per curator (type `curation.stale_listings`, with the count and a link to `CurationListPage?stale=true`). Included in the curator email digest |
+| OPP-09 | `GET /opportunities?personalized=true` (default for signed-in users when flag `opportunity_personalization` is on): pre-filter by the user's `country_code` (matches the listing country, `global` or a region containing the country), sectors (profile `sector` + `interest` tags) and stages (stages of projects the user is a member of; if none, no stage filter). The UI shows the active pre-filter chips and a visible **"Show all"** toggle that sets `personalized=false` (persisted in a URL param) |
+| OPP-10 | Hourly job `opportunities.deadline-reminders`: for each saved, open, non-rolling listing where `deadline_at - now` crosses 7 days or 1 day (computed in the user's timezone at a daily-precision boundary), create notification `opportunity.deadline_7d` (non-urgent) or `opportunity.deadline_1d` (urgent). Deduplicated by `opportunity_reminders(user_id, opportunity_id, kind)` UNIQUE. Email and push per NOT-02 preferences |
+| NOT-01 (R2) | Deadline notifications are now active (FD-5a) |
+| UC-04 | Completed: receive the deadline reminder |
+
+**Data model (`p2_7_opportunity_alerts`):** `opportunity_reminders`: `user_id`, `opportunity_id`, `kind` enum `{ d7, d1 }`, `sent_at`, PK (three).
+
+**Files:**
+
+- `apps/api/src/jobs/{opportunity-stale-check.ts, opportunity-deadline-reminders.ts}`
+- `apps/api/src/modules/opportunities/application/{personalization.ts, reminder.service.ts}`
+- Web: `features/opportunities/components/{PersonalizedFilterBar, ShowAllToggle}.tsx`
+- Notification registry types added.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Personalization filter builder (pure function from profile → filter), with unit tests.
+- [ ] **T3** Query support and the UI toggle.
+- [ ] **T4** Reminder job with timezone and dedup.
+- [ ] **T5** Stale-check job.
+- [ ] **T6** Notification types, templates and preference defaults.
+
+**Tests:**
+
+- [OPP-08] a listing last checked 31 days ago → curators notified once per day, members not.
+- [OPP-09] an Ethiopian agritech user sees ET/global/Africa agritech listings; "Show all" returns everything.
+- [OPP-10] a saved listing at 7 d and 1 d → exactly one notification each (job run hourly in a fake-clock loop over 10 days); a closed listing gets none; email respects the preference; the 1-day reminder is urgent (immediate email if enabled).
+- E2E: UC-04 complete.
+
+**Definition of done:** UC-04 passes end to end.
+
+**Dependencies and blockers:** P2.2.
+
+---
+
+### P2.8 — Organizations, organization opportunity submissions, sponsored labels
+
+| ID | How |
+|---|---|
+| ORG-01 | A verified member creates an organization (`name`, `type` ∈ {`hub`, `company`, `university`, `ngo`, `government_program`, `investor_firm`} [SRS 1.5], `description`, sectors, location, `website`, logo (avatar pipeline, ≤ 300 KB)). The creator becomes `admin` in `organization_members`. Admins invite other members as admins (`organization_members.status = invited` → accept) and remove them (the last admin cannot leave) |
+| ORG-02 | The organization page shows: opportunities (`opportunities.organization_id`), challenges (P3.3 adds), projects (`organization_projects` link [PROPOSED]: projects affiliated by their owner, approved by an org admin), members (`organization_members` status active, with role). Followable (NET-04 organization target enabled) |
+| OPP-11 | Org admins of a **verified organization** submit opportunities via `POST /organizations/:id/opportunity-submissions` (same OPP-01 schema minus `verification_status`) → `opportunities.status = draft`, `submission_state = pending_review`, `submitted_by_org_id`. It appears in the curator queue; the curator approves (→ open, `verification_status = verified`) or rejects with a reason (notification to the submitters). Organization verification in R2 = `organizations.verified_at` set by a platform admin (audited) [PROPOSED: the badge display waits for PRF-10 in R3; §13.3 Q-19] |
+| TRS-09 | `is_sponsored` bool on `opportunities` and `posts` [PROPOSED: the content types that can be paid for; challenges get it in P3.3]. Only admins can set it in R2 (audited); P3.7 sets it automatically for paid listings. Every surface that renders those items shows a "Sponsored" label (component `SponsoredLabel`); a mapper test asserts `isSponsored` is always present in the DTOs |
+| TRS-01 | `organization` report target adapter |
+| NET-04 | Organization follows enabled (removes the R1 422) |
+
+**Data model (`p2_8_organizations`):**
+
+- `organizations`: `id`, `name`, `slug` UNIQUE, `type`, `description`, `country_code`, `city`, `website`, `logo_key`, `verified_at?`, `verified_by?`, `moderation_status`, `followers_count`, `created_by`, timestamps.
+- `organization_tags` (`sector`).
+- `organization_members`: `organization_id`, `user_id`, `role` enum `{ admin, member }`, `status` enum `{ invited, active }`, `invited_by`, timestamps, PK (both).
+- `organization_projects`: `organization_id`, `project_id`, `status` enum `{ pending, approved }`, PK (both).
+- `opportunities`: FK `organization_id`, `submission_state` enum `{ none, pending_review, approved, rejected }`, `submitted_by_org_id?`, `review_note?`, `is_sponsored`.
+- `posts.is_sponsored`.
+
+**Files:**
+
+- `apps/api/src/modules/organizations/{domain/{organization.ts, org.policy.ts}, application/{organization.service.ts, org-members.service.ts, org-submission.service.ts}, infrastructure/*, http/{organizations.routes.ts, org-submissions.routes.ts}, moderation-adapter.ts, privacy-adapter.ts, index.ts}`
+- `apps/api/src/modules/admin/http/org-verification.routes.ts`
+- `apps/api/src/modules/network/application/follow.service.ts` (existing: enable organizations)
+- Web: `features/organizations/{pages/{OrganizationPage, OrganizationCreatePage, OrganizationSettingsPage, OrgSubmitOpportunityPage}.tsx, components/*}`, `features/admin/curation/pages/SubmissionsQueuePage.tsx`, `shared/components/SponsoredLabel.tsx`
+- Search indexing of organizations (entity_type `organization`) [PROPOSED].
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Organization service + policy + member invitations.
+- [ ] **T3** Organization page aggregation endpoint (`GET /organizations/:id` with sections paginated separately).
+- [ ] **T4** Admin verification endpoint (audited).
+- [ ] **T5** Submission flow + curator queue + notifications.
+- [ ] **T6** Sponsored flag (admin-only setter) + label in all renderers.
+- [ ] **T7** Org follow, report adapter, privacy adapter.
+- [ ] **T8** Web.
+
+**Tests:**
+
+- [ORG-01] an unverified member → 403; invite → accept → admin rights; the last admin cannot leave.
+- [ORG-02] the page lists only open opportunities, approved projects and active members.
+- [OPP-11] an unverified org → 403 `ORG_NOT_VERIFIED`; a submission is not visible publicly until approved; reject notifies with the reason; approval is audited.
+- [TRS-09] a sponsored listing shows the label in the list, detail, feed and saved list (E2E).
+- Org report → moderation queue.
+- E2E: UC-07.
+
+**Definition of done:** UC-07 passes.
+
+**Dependencies and blockers:** P2.1; the organization verification process (founder, non-blocking for code).
+
+---
+
+### P2.9 — Mentors and mentorship requests
+
+| ID | How |
+|---|---|
+| SUP-01 | `PUT /me/mentor-profile` `{ expertise: code[], sectors: code[], languages: code[], monthlyHours: 1–40, accepting: bool }`. Expertise vocab = `canHelpWith` codes [PROPOSED]. The mentor directory `GET /mentors?expertise=&sector=&language=` lists only accepting mentors with capacity |
+| SUP-02 | `POST /mentorship-requests` `{ mentorId, goal ≤ 1000, preferredFormat ∈ {video_call, phone, in_person, chat}, projectId? }` (verified). Notifies the mentor. The mentor can accept, decline (with an optional note) or **propose a time** (`proposedTimes[]` ≤ 3 date-times); the builder confirms one → `scheduled_at`. **Capacity [PROPOSED; §13.3 Q-20]:** each accepted request reserves `estimated_hours` (default 1, mentor-editable) in the calendar month of `scheduled_at` (or the acceptance month). If the reserved hours ≥ `monthlyHours`, the mentor is "at capacity": hidden from the directory, and new requests are rejected with 409 `MENTOR_AT_CAPACITY` |
+| UC-06 | End to end |
+| UI-01 | "Mentors" nav item appears (flag `mentors`) |
+
+**Data model (`p2_9_mentors`):**
+
+- `mentors`: `user_id` PK, `monthly_hours`, `accepting`, timestamps.
+- `mentor_tags`: `user_id`, `kind` enum `{ expertise, sector, language }`, `code`, PK (three).
+- `mentorship_requests`: `id`, `builder_id`, `mentor_id`, `project_id?`, `goal`, `preferred_format`, `status` enum `{ pending, time_proposed, scheduled, declined, cancelled, completed }`, `proposed_times` Json, `scheduled_at?`, `estimated_hours` default 1, `mentor_note?`, timestamps.
+
+**Files:**
+
+- `apps/api/src/modules/mentorship/{domain/{mentor.ts, capacity.ts, request-state.ts}, application/{mentor.service.ts, mentorship-request.service.ts}, infrastructure/*, http/*, notifications.ts, privacy-adapter.ts, index.ts}`
+- Web: `features/mentors/{pages/{MentorsDirectoryPage, MentorProfileSetupPage, MentorshipRequestsPage}.tsx, components/{RequestMentorDialog, ProposeTimeDialog, RequestCard}.tsx}`
+- Notification types `mentorship.requested`, `.time_proposed`, `.accepted` / `.scheduled`, `.declined`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Capacity domain (pure, tests at the boundary).
+- [ ] **T3** Services + state machine.
+- [ ] **T4** Directory query.
+- [ ] **T5** Notifications.
+- [ ] **T6** Web.
+- [ ] **T7** Privacy adapters. Mentorship requests are not a reportable target type: TRS-01 does not list them, and abuse is reported on the sender's profile or messages.
+
+**Tests:**
+
+- [SUP-01] the mentor profile is validated and appears in the directory.
+- [SUP-02] request → mentor notified → propose time → builder confirms → scheduled; a mentor at capacity → 409 and hidden; a blocked builder → 404.
+- E2E: UC-06.
+
+**Definition of done:** UC-06 passes.
+
+**Dependencies and blockers:** P2.2.
+
+---
+
+### P2.10 — Resource library
+
+| ID | How |
+|---|---|
+| SUP-03 | Curators and admins manage `resources`: `id`, `title`, `kind` enum `{ guide, template, checklist }`, `topic` enum (vocab `resourceTopics`: `validation`, `business_model`, `finance_basics`, `legal_setup`, `ip`, `pitching` [SRS list]), `body_md?` (sanitized Markdown rendering, no raw HTML), `file_key?` (template download, private bucket via signed URL, or public bucket if public [PROPOSED: public]), `source_name`, `source_url`, `last_reviewed_at` (required), `locale`, `status` enum `{ draft, published }`, timestamps. Checklists: `checklist_items` Json (array of strings) with per-user progress `resource_checklist_progress(user_id, resource_id, checked_indexes Json)` [PROPOSED]. Public listing `GET /resources?topic=&kind=&locale=`, detail page showing "Source" and "Last reviewed" |
+| LEG-03 | The legal setup resources link to official sources (StartupET for designation) |
+
+**Files:**
+
+- `apps/api/src/modules/resources/{domain, application/resource.service.ts, infrastructure, http/{resources.routes.ts, curation-resources.routes.ts}, privacy-adapter.ts}`
+- Web: `features/resources/{pages/{ResourcesPage, ResourcePage}.tsx, components/{ChecklistView, ResourceCard}.tsx}`, `features/admin/curation/pages/ResourcesAdminPage.tsx`
+- `react-markdown` (no `rehype-raw`) [PROPOSED dep; also reused in R3].
+
+**Tasks:**
+
+- [ ] **T1** Migration and vocab.
+- [ ] **T2** Service with curator authorization and audit.
+- [ ] **T3** Public endpoints.
+- [ ] **T4** Checklist progress.
+- [ ] **T5** Web pages.
+- [ ] **T6** Seed the initial resources (content from the founder).
+
+**Tests:**
+
+- [SUP-03] publishing requires a source and `last_reviewed_at`; a member cannot create; Markdown with `<script>` renders as text; checklist progress is per user.
+
+**Definition of done:** resources for all six topics are published in staging.
+
+**Dependencies and blockers:** P2.1; resource content (founder).
+
+---
+
+### P2.11 — Amharic localization
+
+**Requirements covered:** L10N-01 (Amharic at R2); UI-06 (Ethiopic script); §7.2.
+
+**Tasks:**
+
+- [ ] **T1** Extract the translation inventory: script `scripts/i18n-report.ts` lists the keys per namespace, missing translations and unused keys; it runs in CI and fails if `am` is missing keys for enabled namespaces once `lang_am` is enabled.
+- [ ] **T2** Create `packages/shared/locales/am/*.json`. Translation is done by native speakers (founder-arranged), with the review recorded in `docs/l10n/am-review.md`. Translate the email templates too.
+- [ ] **T3** Enable `am` in the language switcher (flag `lang_am`). The user's `locale` is used for emails and notifications. The API negotiates `Accept-Language` for visitors.
+- [ ] **T4** Font: Noto Sans Ethiopic subset loaded only when `am` is active or Ethiopic text is present (`unicode-range`).
+- [ ] **T5** Number formatting with `Intl.NumberFormat('am-ET')`; the Ethiopian calendar is the default when the locale is `am` [PROPOSED], and the user can still change it.
+- [ ] **T6** Pluralization and interpolation checks.
+- [ ] **T7** Playwright runs the full suite with `locale=am` on the mobile project.
+- [ ] **T8** Search check: Amharic tokens in profiles, projects and opportunities are found (tests exist since P1.9; extend them with real Amharic samples).
+- [ ] **T9** Scam-signal Amharic phrases reviewed (P2.4).
+
+**Definition of done:**
+
+- 100% key coverage for the R1 and R2 namespaces.
+- Native-speaker review signed off.
+- E2E is green in `am`.
+
+**Dependencies and blockers:** all R2 UI phases; native-speaker translators.
+
+---
+
+### P2.12 — R2 quality gate
+
+- [ ] **T1** Re-run the P1.14 performance, accessibility and security checks for the new surfaces (messaging, organizations, mentors). Add the k6 messaging scenario: 1,000 connected sockets with a message fan-out p95 < 1 s.
+- [ ] **T2** Extend the authorization inventory (P1.14 T4) to all R2 routes and socket events.
+- [ ] **T3** Product metrics for the gate: the monthly returning-user rate (MAU/registered pilot users, from `user_activity_days`) is added to the admin metrics page. Target ≥ 40% [SRS gate].
+- [ ] **T4** Close all critical and high security findings; dependency scan clean.
+- [ ] **T5** Enable the R2 flags for all pilot users after the gate.
+
+---
+
+## 7. R3 — Ecosystem (months 6–12)
+
+R3 scope [SRS 7.4]: all P2 requirements:
+
+- AI Mentor;
+- opportunity import and application tracker;
+- Lab;
+- challenges;
+- organization reports and payments;
+- verification badges;
+- Android and iOS apps;
+- Afaan Oromoo.
+
+**Gate:** AI-Q-01 met; app store approval. *(Refined by D-103: split into Gate R3-A (beta readiness) and Gate R3-B (release) — see `docs/slices/P3.16/`.)*
+
+### P3.1 — Android and iOS apps (Capacitor): push, deep links, camera, offline
+
+**Requirements covered:**
+
+| ID | How |
+|---|---|
+| MOB-01 | Capacitor 7 project inside `apps/web` (`capacitor.config.ts`, `android/`, `ios/`), built from the same Vite build (`npm run build && npx cap sync`). Feature parity is verified by a manual parity checklist `docs/mobile/parity-checklist.md`, generated from the route list, plus a small Maestro smoke flow (`apps/web/mobile-e2e/*.yaml`) on an emulator in CI [PROPOSED]. The full Playwright suite already covers the shared web code at mobile viewports |
+| MOB-02 | **Push:** `@capacitor/push-notifications` with FCM for Android and iOS (APNs key uploaded to Firebase). `push_devices` table; `PushSender` FCM adapter (`firebase-admin`) replaces the no-op from P2.2; invalid tokens are pruned. **Deep links:** Android App Links (`/.well-known/assetlinks.json`) and iOS Universal Links (`/.well-known/apple-app-site-association`) served by Vercel, for `/u/:id`, `/projects/:id`, `/opportunities/:id`; `@capacitor/app` `appUrlOpen` → router navigate. **Camera and gallery:** `@capacitor/camera` used by the `AvatarUploader`, `MediaManager` and composer when `Capacitor.isNativePlatform()`. **Safe areas:** CSS `env(safe-area-inset-*)` in the layouts, `@capacitor/status-bar` |
+| MOB-03 | **Cache:** TanStack Query persistence (`@tanstack/query-async-storage-persister` + IndexedDB via `idb-keyval`) for the feed (first 2 pages), own profile and saved opportunities; shown with an "Offline — showing saved content" banner (`@capacitor/network` / `navigator.onLine`). **Outbox:** `shared/offline/outbox.ts` stores queued `POST /posts` and `POST /conversations/:id/messages` with `clientId` in IndexedDB and replays them on reconnect. The API already dedupes `clientId` for messages (P2.3); add `client_id` UNIQUE (`author_id`, `client_id`) to posts (migration `p3_1_post_client_id`). Media in queued posts are uploaded on replay |
+| MOB-04 | In-app account deletion (P1.12 flow reachable in Settings, required by both stores); UGC moderation (report and block present since R1); AI disclosures (P3.10 label + consent); Data Safety form (Play) and privacy nutrition labels (Apple) prepared from the data inventory (P1.14 T12) |
+| MOB-05 | Android release built as an AAB; CI workflow `mobile.yml` builds the release APK and fails if it exceeds 30 MB. Keep the native plugin set minimal |
+| §1.6 / Q-3 | Session cookies in the native app: use `CapacitorHttp` (patches fetch, native cookie store) with `server.hostname = app.<domain>` and `androidScheme: 'https'`, so the origin is same-site with the API. Verify the CSRF origin check accepts the configured native origin. Google sign-in (P2.5) uses `@capacitor/browser` + a deep-link callback |
+
+**Files:**
+
+| Path | New/Existing | Responsibility |
+|---|---|---|
+| `apps/web/capacitor.config.ts`, `apps/web/android/**`, `apps/web/ios/**` | new | Native shells |
+| `apps/web/src/shared/native/{platform.ts, push.ts, deep-links.ts, camera.ts, network.ts}` | new | Thin wrappers so web code never imports Capacitor directly |
+| `apps/web/src/shared/offline/{persist.ts, outbox.ts, OfflineBanner.tsx}` | new | MOB-03 |
+| `apps/web/public/.well-known/{assetlinks.json, apple-app-site-association}` | new | Deep links |
+| `apps/api/src/modules/notifications/{infrastructure/fcm-push.sender.ts, http/push-devices.routes.ts}` | new | `POST/DELETE /me/push-devices` |
+| `apps/api/prisma/migrations/p3_1_mobile/` | new | `push_devices(id, user_id, platform, token UNIQUE, created_at, last_seen_at)`, `posts.client_id` |
+| `.github/workflows/mobile.yml`, `apps/web/mobile-e2e/*.yaml` | new | Build, size check, Maestro smoke |
+| `docs/mobile/{release.md, parity-checklist.md, store-listings.md}` | new | |
+
+**Tasks:**
+
+- [ ] **T1** Add Capacitor and the platforms; app icons and splash; build scripts.
+- [ ] **T2** Native wrappers and cookie/CSRF configuration; Google sign-in in the native flow.
+- [ ] **T3** Push: device registration endpoint, the FCM adapter, permission prompt UX (asked after the first meaningful action [PROPOSED]), and the preference column enabled in NOT-02 settings.
+- [ ] **T4** Deep links (both platforms) and the routing handler.
+- [ ] **T5** Camera and gallery integration.
+- [ ] **T6** Safe areas and the status bar.
+- [ ] **T7** Offline persistence and outbox; the post `client_id` migration.
+- [ ] **T8** Size check and minimal plugins.
+- [ ] **T9** Store compliance tasks (MOB-04) and the store listing assets; submission.
+
+**Tests:**
+
+- Unit: outbox replay ordering and idempotency.
+- Integration: the posts `client_id` dedupe; push device registration authorization.
+- Maestro smoke: sign in, feed, open a deep link, take a photo for the avatar (emulator mock), go offline → cached feed shown → post queued → online → posted once.
+- Manual parity checklist completed per release.
+
+**Definition of done:**
+
+- Both apps are approved in the stores (R3 gate item).
+- APK < 30 MB.
+- Push is delivered on both platforms.
+
+**Dependencies and blockers:**
+
+- R2.
+- Apple Developer and Google Play accounts, and a Firebase project (founder).
+- A-7 store policy acceptance.
+
+---
+
+### P3.2 — Lab workspaces
+
+**Objective:** each project team gets a private Lab workspace with tasks (assignee, due date, status), milestones, files, discussion threads and **documents with version history**. Documents are required by AI-17 so that Mentor deliverables are saved there.
+
+| ID | How |
+|---|---|
+| SUP-04 | A `lab_workspaces` row is created lazily on first open for any project; access = team members only (`ProjectMembershipQuery`), with permission: member and above read/write tasks, threads and files; editor and above manage milestones; owner/admin delete the workspace content. Tasks: `title`, `description`, `assignee_id?` (must be a team member), `due_date?`, `status ∈ {todo, in_progress, done}`, `milestone_id?`, `position`, `source ∈ {user, mentor}`. Milestones: `title`, `due_date?`, `status`. Files: ≤ 10 MB each, private bucket, signed URLs. Threads: `title`, posts (≤ 3000 chars), mentions of team members |
+| AI-17 support | `lab_documents` (`title`, `kind` (deliverable type code), `current_version_id`, `created_by`, `source ∈ {user, mentor}`) and `lab_document_versions` (`content_md`, `editor_id` or `mentor` marker, `created_at`, `change_note?`). Editable in a Markdown editor (textarea + preview; no WYSIWYG [PROPOSED]) |
+| UI-01 | The Lab tab is on the project page for team members; the nav item is "Lab" (lists your workspaces) |
+| Notifications | `lab.task_assigned`, `lab.thread_reply`, `lab.mention` (non-urgent) |
+
+**Data model (`p3_2_lab`):**
+
+- `lab_workspaces`: `id`, `project_id` UNIQUE, `created_at`.
+- `lab_milestones`: `id`, `workspace_id`, `title`, `due_date?`, `status`, `position`.
+- `lab_tasks`: `id`, `workspace_id`, `title`, `description?`, `assignee_id?`, `due_date?`, `status`, `milestone_id?`, `position`, `source`, `created_by`, `agent_action_id?` (P3.14), timestamps.
+- `lab_files`: `id`, `workspace_id`, `storage_key`, `filename`, `mime`, `size_bytes`, `uploaded_by`, `created_at`.
+- `lab_threads`: `id`, `workspace_id`, `title`, `created_by`, `created_at`.
+- `lab_thread_posts`: `id`, `thread_id`, `author_id`, `body`, `created_at`, `edited_at?`, `deleted_at?`.
+- `lab_documents` and `lab_document_versions` as above.
+
+**API:** under `/projects/:projectId/lab/…`: `tasks`, `milestones`, `files` (+ `/url`), `threads`, `threads/:id/posts`, `documents`, `documents/:id/versions`. Standard CRUD, reorder endpoints for tasks and milestones, all with `requireFlag('lab')`.
+
+**Files:**
+
+- `apps/api/src/modules/lab/{domain/{lab.policy.ts, task.ts}, application/{lab-task.service.ts, lab-milestone.service.ts, lab-file.service.ts, lab-thread.service.ts, lab-document.service.ts, lab.query.ts (exported for the AI)}, infrastructure/*, http/*, notifications.ts, privacy-adapter.ts, moderation-adapter.ts (team members can report thread posts [PROPOSED]), index.ts}`
+- Web: `features/lab/{pages/{LabHomePage, LabBoardPage (kanban with an accessible list alternative), LabMilestonesPage, LabFilesPage, LabThreadsPage, LabDocumentPage}.tsx, components/*}`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Lab policy, tested against the team permission matrix.
+- [ ] **T3** Task and milestone services.
+- [ ] **T4** File service.
+- [ ] **T5** Threads with mentions.
+- [ ] **T6** Documents and versions (each save is a new version).
+- [ ] **T7** Notifications.
+- [ ] **T8** Privacy adapters (export own authored items; on erase: tasks keep `assignee = null`, authored posts deleted).
+- [ ] **T9** Web.
+- [ ] **T10** Flag `lab`.
+
+**Tests:**
+
+- [SUP-04] a non-member → 404 on all lab endpoints; assigning a non-member → 422; file signed URL only for the team; a document save creates version N+1; a removed team member loses access immediately.
+- E2E: create a task, assign it, move it to done; upload a file; thread with a mention.
+
+**Definition of done:** the Lab is usable by pilot teams.
+
+**Dependencies and blockers:** R2 (P1.7 membership).
+
+---
+
+### P3.3 — Challenges
+
+| ID | How |
+|---|---|
+| SUP-05 | Org admins create challenges: `title`, `problem_statement`, `eligibility` (text + structured: countries, stages, sectors), `deadline_at`, `judging_criteria` (list of `{name, description, weight}`), `rewards` (text), `status ∈ {draft, open, closed, judged}`, `is_sponsored`. Eligible verified members submit entries: `title`, `summary`, `project_id?` (must be a member of the project), attachments (≤ 3 × 10 MB) and a free-text `description` ≤ 5000 [PROPOSED; no custom question forms]. Eligibility check = structured criteria against the profile and project; if not met → 403 `NOT_ELIGIBLE` with reasons. One submission per user per challenge (editable until the deadline). Org admins can read submissions at any time [PROPOSED]; they score each criterion (0–10) with comments; total = weighted average; results ranked; optional "announce results" posts winners publicly (with the submitters' consent flag at submission) |
+| TRS-01 | Challenge and submission report targets |
+| UI-01 | The "Challenges" nav item |
+| ORG-02 | Challenges section on the organization page |
+
+**Data model (`p3_3_challenges`):**
+
+- `challenges`, `challenge_tags` (country/stage/sector), `challenge_criteria`.
+- `challenge_submissions` (`status ∈ {draft, submitted, withdrawn}`, `consent_public_results` bool).
+- `challenge_submission_files`.
+- `challenge_scores` (`submission_id`, `criterion_id`, `judge_id`, `score`, `comment`, UNIQUE (`submission_id`, `criterion_id`, `judge_id`)).
+
+**Files:**
+
+- `apps/api/src/modules/challenges/{domain/{challenge.ts, eligibility.ts, scoring.ts}, application/*, infrastructure/*, http/*, notifications.ts, privacy-adapter.ts, moderation-adapter.ts, index.ts}`
+- Web: `features/challenges/{pages/{ChallengesPage, ChallengePage, ChallengeEditPage, SubmissionPage, JudgingPage, ResultsPage}.tsx}`.
+- The expiry job reuses the opportunity close pattern (`challenges.close-expired`).
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Eligibility and scoring domain (pure, unit tests).
+- [ ] **T3** Challenge CRUD (org admins of verified orgs).
+- [ ] **T4** Submissions with an eligibility gate and a deadline lock.
+- [ ] **T5** Judging and results.
+- [ ] **T6** Notifications (`challenge.new_submission` to org admins, `challenge.results`).
+- [ ] **T7** Web.
+- [ ] **T8** Flag `challenges`.
+
+**Tests:**
+
+- [SUP-05] an ineligible member → 403 with reasons; submit after the deadline → 409; an org admin of another org cannot see submissions; the weighted score is computed correctly; results show only consenting submitters.
+
+**Definition of done:** an end-to-end challenge lifecycle passes in E2E.
+
+**Dependencies and blockers:** P2.8.
+
+---
+
+### P3.4 — Application tracker and news items
+
+| ID | How |
+|---|---|
+| OPP-13 | `applications`: `id`, `user_id`, `opportunity_id`, `status ∈ {planning, in_progress, submitted, outcome}`, `outcome? ∈ {accepted, rejected, waitlisted, unknown}` [PROPOSED: the SRS says "outcome"; sub-values proposed], `notes ≤ 5000`, timestamps, UNIQUE (`user_id`, `opportunity_id`). Created from a saved opportunity ("Track application"). Owner-only access. `GET /me/applications` |
+| AI-13 (news part) | **Gap:** AI-13 requires "News and policy updates" but no data model exists in the SRS. [PROPOSED] `news_items`: `id`, `title`, `summary ≤ 1000`, `source_name`, `source_url`, `published_at`, `kind ∈ {news, policy}`, tags (country, sector), `status`, `created_by`. Curator-managed (LEG-05: summary + link). Public list `GET /news` |
+| §5.1 | `applications` is listed in the SRS |
+
+**Files:**
+
+- `apps/api/src/modules/opportunities/{application/application-tracker.service.ts, http/applications.routes.ts}`
+- `apps/api/src/modules/news/{…, index.ts}`
+- Web: `features/opportunities/pages/ApplicationsPage.tsx`, `components/ApplicationStatusSelect.tsx`; `features/news/pages/NewsPage.tsx`; `features/admin/curation/pages/NewsAdminPage.tsx`
+- Privacy adapters for applications.
+
+**Tasks:**
+
+- [ ] **T1** Migration (`p3_4_applications_news`).
+- [ ] **T2** Tracker service (owner-only).
+- [ ] **T3** News module (curator CRUD, public list).
+- [ ] **T4** Web.
+- [ ] **T5** Flags `application_tracker`, `news`.
+
+**Tests:**
+
+- [OPP-13] status transitions; notes private (second user → 404); a closed opportunity remains tracked.
+- News CRUD only for curators.
+
+**Dependencies and blockers:** R2.
+
+---
+
+### P3.5 — Opportunity import
+
+| ID | How |
+|---|---|
+| OPP-12, SI-07, C-6, LEG-05 | `opportunity_sources` is extended with `import_kind ∈ {api, rss, partner_file}`, `import_config` Json (URL, field mapping), `enabled`, `schedule_cron`, `terms_confirmed_at` (required before enabling; C-6). Adapters behind an `OpportunityFeedAdapter` port: `RssAdapter` (`rss-parser` [PROPOSED dep]), `JsonApiAdapter` (generic JSONPath mapping), `PartnerFileAdapter` (CSV/XLSX upload by curators or org admins). A worker job per source fetches and maps to the OPP-01 shape (missing → null, so "not stated by source") and creates `import_items` in the **review queue** (never auto-published). **De-duplication:** exact `source_url` (normalized: lowercase host, stripped tracking params) → mark `duplicate_of`; else title similarity ≥ 0.85 (trigram/Jaccard on normalized tokens, computed in the domain, portable) with the same organization → `possible_duplicate_of`. The curator reviews: approve (→ opportunity `open`), merge into the existing, or reject |
+| SSRF guard | Import fetches only from the configured source domains; the URL is validated against an allow-list; private IP ranges blocked (`ssrf-req-filter`-style check implemented in `shared/infrastructure/safe-fetch.ts` [PROPOSED]); timeouts and a 5 MB size cap |
+
+**Data model (`p3_5_import`):**
+
+- `import_runs`: `id`, `source_id`, `started_at`, `finished_at`, `status`, `stats` Json, `error?`.
+- `import_items`: `id`, `run_id`, `source_id`, `external_id?`, `raw` Json, `mapped` Json, `status ∈ {pending, approved, merged, rejected, duplicate}`, `duplicate_of?`, `possible_duplicate_of?`, `reviewed_by?`, timestamps.
+
+**Files:**
+
+- `apps/api/src/modules/opportunities/{domain/{dedupe.ts, title-similarity.ts}, application/{import-runner.service.ts, import-review.service.ts}, infrastructure/{rss.adapter.ts, json-api.adapter.ts, partner-file.adapter.ts}}`
+- `apps/api/src/shared/infrastructure/safe-fetch.ts`
+- `apps/api/src/jobs/opportunity-import.ts`
+- Web: `features/admin/curation/pages/{ImportSourcesPage, ImportReviewPage}.tsx`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** URL normalization and title similarity (unit tests with real-world variants, incl. Amharic titles).
+- [ ] **T3** `safe-fetch`.
+- [ ] **T4** Adapters with fixture feeds.
+- [ ] **T5** Runner job + scheduling per source.
+- [ ] **T6** Review UI and actions (audited).
+- [ ] **T7** Flag `opportunity_import`.
+
+**Tests:**
+
+- [OPP-12] a fixture RSS with 10 items, 2 already in the DB by URL, 1 near-duplicate title → 7 pending, 2 duplicate, 1 possible duplicate; nothing published without approval; a source without `terms_confirmed_at` cannot be enabled (422); a private-IP URL is rejected.
+
+**Dependencies and blockers:** R2. **[BLOCKED BY DECISION D-8: final list of approved sources]** for enabling sources in production; the code can ship.
+
+---
+
+### P3.6 — Verification badges and organization reports
+
+| ID | How |
+|---|---|
+| PRF-10 | `verification_badges`: `id`, `subject_type ∈ {user, organization}`, `subject_id`, `kind ∈ {identity, organization}`, `method` (text: document check, domain email, …), `verified_by`, `verified_at`, `expires_at?`, `revoked_at?`. Request flow: `verification_requests` (subject, evidence files in the private bucket, status) reviewed by admins (audited). The badge renders on profiles and organization pages next to the name, **visually separate** from any project status (separate component `VerificationBadge` with a tooltip describing the method). Projects never get badges (PRJ-14 unchanged). Org `verified_at` from P2.8 migrates into a badge row |
+| ORG-03 | `GET /organizations/:id/reports?from=&to=` (org admins): per listing and challenge — views (from `content_views` [PROPOSED new table: `target_type`, `target_id`, `day`, `views`, `unique_viewers` (HyperLogLog-free approximation: a count of distinct hashed viewer ids per day)]), saves, application-tracker counts, challenge submissions, followers growth. **Aggregates only**; no user identities except where the user made them visible (e.g. public challenge results). Minimum group size of 5 for any breakdown [PROPOSED k-anonymity] |
+| Privacy | View tracking is aggregated per day with hashed viewer ids and is purged after 13 months [PROPOSED] |
+
+**Files:**
+
+- `apps/api/src/modules/verification/{…}`
+- `apps/api/src/modules/organizations/application/org-reports.query.ts`
+- `apps/api/src/modules/analytics/{application/view-tracker.ts, infrastructure/*}` (an endpoint `POST /views` batched from the client, or server-side recording on detail GETs [PROPOSED: server-side on detail GET, deduped per viewer per day in Redis])
+- Web: `features/verification/pages/{RequestVerificationPage, AdminVerificationQueuePage}.tsx`, `shared/components/VerificationBadge.tsx`, `features/organizations/pages/OrgReportsPage.tsx`.
+- Migration `p3_6_verification_reports`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Verification request and review flow + badge rendering.
+- [ ] **T3** View tracking (server-side, Redis dedupe, daily flush job).
+- [ ] **T4** Org reports query with the k-anonymity rule.
+- [ ] **T5** Web.
+- [ ] **T6** Privacy adapters (verification evidence erased on account deletion; badge rows deleted [PROPOSED]; the audit log keeps the review history).
+
+**Tests:**
+
+- [PRF-10] the badge appears only after admin approval; revocation removes it; projects never render a badge (DTO allow-list test still passes).
+- [ORG-03] an org admin sees aggregates for their own listings only; breakdowns with < 5 users are suppressed; no personal identifiers in the response (schema test).
+
+**Dependencies and blockers:** P2.8; verification process definition (founder; §13.3 Q-19).
+
+---
+
+### P3.7 — Payments: organization subscriptions and paid listings
+
+**[BLOCKED BY DECISION D-6: payment provider (proposed Chapa or Telebirr after legal review); LEG-07 business license, tax registration and provider agreement]**. The code ships behind the locked flag `payments`.
+
+| ID | How |
+|---|---|
+| ORG-04 | A `PaymentProvider` port (`createCheckout({ orgId, productCode, amount, currency }) → { checkoutUrl, providerRef }`, `verifyWebhook(headers, body) → PaymentEvent`, `fetchStatus(providerRef)`). The Chapa adapter is the first implementation [PROPOSED]; a Telebirr adapter is added if chosen. Products: `subscriptions` (plan code, period) and `paid_listing` (sponsor an opportunity or a challenge for N days). Prices live in a `products` table managed by admins (ETB first). Flow: an org admin chooses a product → `POST /organizations/:id/checkout` → redirect to the provider → webhook `POST /webhooks/payments/:provider` (signature verified, idempotent by provider event id) → `payments` row `succeeded` → activates the subscription or sponsorship → generates an **invoice** (`invoices`: number sequence, org legal name, tax fields, line items, totals, PDF rendered with `pdfkit` [PROPOSED dep] and stored privately; downloadable by org admins) |
+| TRS-09 | An activated paid listing sets `is_sponsored = true` until expiry (job clears it) |
+| LEG-02 / C-4 | Products can only target organizations and listings; there are **no** payments related to projects or fundraising. A domain rule rejects any product whose target is a project (test) |
+| LEG-07 | The flag is locked until the founder records the license, tax registration and provider agreement in `docs/legal/payments-readiness.md`; unlocking is a migration (§P2.1) |
+
+**Data model (`p3_7_payments`):**
+
+- `products`: `code`, `kind`, `name_key`, `price_minor`, `currency`, `period_days?`, `active`.
+- `subscriptions`: `id`, `organization_id`, `product_code`, `status`, `current_period_start`, `current_period_end`, `cancel_at_period_end`.
+- `payments`: `id`, `organization_id`, `product_code`, `amount_minor`, `currency`, `provider`, `provider_ref` UNIQUE, `status`, `raw_event` Json, timestamps.
+- `sponsorships`: `id`, `target_type ∈ {opportunity, challenge}`, `target_id`, `payment_id`, `starts_at`, `ends_at`.
+- `invoices`: `id`, `number` UNIQUE, `organization_id`, `payment_id`, `pdf_key`, `issued_at`, `totals` Json.
+
+**Files:**
+
+- `apps/api/src/modules/billing/{domain/{product.ts, subscription.ts, invoice-number.ts}, application/{checkout.service.ts, webhook.service.ts, invoice.service.ts}, infrastructure/{chapa.adapter.ts, pdf-invoice.renderer.ts}, http/{checkout.routes.ts, webhooks.routes.ts, invoices.routes.ts}, index.ts}`
+- `apps/api/src/jobs/{sponsorship-expiry.ts, subscription-renewal-check.ts}`
+- Web: `features/organizations/pages/{OrgBillingPage, CheckoutResultPage}.tsx`, `features/admin/billing/pages/ProductsPage.tsx`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Domain (invoice numbering, subscription periods).
+- [ ] **T3** Provider port + the sandbox adapter + a fake adapter for tests.
+- [ ] **T4** Checkout and webhook (signature, idempotency, raw body parsing on that route only).
+- [ ] **T5** Activation of subscriptions and sponsorships + expiry jobs.
+- [ ] **T6** Invoice PDF.
+- [ ] **T7** Admin products.
+- [ ] **T8** Web.
+- [ ] **T9** Readiness doc and the locked flag.
+
+**Tests:**
+
+- [ORG-04] a fake webhook succeeded → subscription active and invoice generated; a replayed webhook → no duplicate; a bad signature → 400; a non-org-admin cannot check out.
+- [LEG-02] a product with a project target → rejected.
+- [TRS-09] sponsorship sets the label and expiry removes it.
+
+**Dependencies and blockers:** P2.8; **D-6**; LEG-07 documents.
+
+---
+
+### P3.8 — Feed relevance ranking and people suggestions
+
+| ID | How |
+|---|---|
+| NET-06 (R3) | `FeedRanker` port with an R3 `HeuristicFeedRanker` [PROPOSED]: score = recency decay (half-life 24 h) × (1 + log(1 + likes + 2·comments)) × affinity (connection 1.5, followed 1.0, project member 1.3) × diversity penalty (max 2 consecutive items per author). Candidate set = the R1 feed candidates from the last 7 days (top 500), ranked in the API; the page cursor encodes `(rankSnapshotId, offset)` with the snapshot cached in Redis for 10 min. A "Latest" toggle keeps the newest-first order (R1 behaviour) |
+| NET-13 | `GET /suggestions/people`: candidates = 2nd-degree connections ∪ members sharing sectors, skills or projects ∪ members whose `can_help_with` matches the user's `looking_for` (and vice versa); exclude connected, pending, blocked and invisible users. Score = weighted overlap. **Each suggestion includes `reasons[]`** (`{ kind: 'shared_sector', values: ['agritech'] }`, `mutual_connections: 3`, `can_help_with_your_need: 'co_founder'`), rendered by i18n templates. Daily precompute job `suggestions.compute` per active user (top 50) into `people_suggestions` |
+
+**Files:**
+
+- `apps/api/src/modules/content/{application/feed-ranker.ts (port), infrastructure/heuristic-feed.ranker.ts}`
+- `apps/api/src/modules/network/{domain/suggestion-scoring.ts, application/suggestion.service.ts, http/suggestions.routes.ts}`
+- `apps/api/src/jobs/people-suggestions.ts`
+- Migration `p3_8_suggestions` (`people_suggestions(user_id, candidate_id, score, reasons Json, computed_at)`, PK both)
+- Web: `features/feed/components/FeedModeToggle.tsx`, `features/network/components/SuggestionsList.tsx`.
+
+**Tasks:**
+
+- [ ] **T1** Ranker + snapshot pagination.
+- [ ] **T2** Suggestion scoring domain + reasons.
+- [ ] **T3** Precompute job.
+- [ ] **T4** Web.
+- [ ] **T5** Flags `feed_ranking`, `people_suggestions`.
+
+**Tests:**
+
+- Unit: ranking monotonicity properties; diversity rule; reasons generated for each scoring factor.
+- [NET-13] blocked and connected users never suggested; every suggestion has ≥ 1 reason.
+- Perf: ranked feed p95 < 500 ms under load (k6).
+
+**Dependencies and blockers:** R2.
+
+---
+
+### P3.9 — Afaan Oromoo localization
+
+Same tasks as P2.11 for `om`:
+
+- the inventory report;
+- translations by native speakers with the review recorded in `docs/l10n/om-review.md`;
+- the flag `lang_om`;
+- Latin-script Oromo (Qubee), so no special font;
+- E2E in `om`;
+- the AI Mentor UI strings included, while Mentor **conversation** in Oromo is R4 (AI-26).
+
+**Definition of done:** 100% key coverage and review sign-off (L10N-01 R3).
+
+---
+
+### AI Mentor: architecture (applies to P3.10–P3.16)
+
+The SRS (§3.4 AI Mentor) defines four modes (Coach, Advisor, Co-builder, Accountability partner), a 9-stage journey and a 6-step working loop:
+
+1. Understand.
+2. Plan.
+3. Co-create and act.
+4. **Your approval.**
+5. Review.
+6. Check-in.
+
+A human handover is possible at any time. The design below maps that loop onto code.
+
+```
+apps/api/src/modules/mentor/
+├─ domain/
+│  ├─ journey.ts            # JourneyStage 1..9 codes, HelpType codes, stage entry criteria refs (AI-02, AI-16)
+│  ├─ modes.ts              # MentorMode = coach | advisor | co_builder | accountability
+│  ├─ answer.ts             # AnswerSegment { kind: verified|guidance|unknown, text, citations[] } + validation rules (AI-05)
+│  ├─ citation.ts           # Citation { recordType, recordId, title, url } ; must reference the retrieval set (AI-03)
+│  ├─ safety.ts             # Triage result { distress: none|elevated|severe, highStakes: topic[] , stuckSignal } (AI-22, AI-23)
+│  ├─ approval-policy.ts    # requiresApproval(step) ; forbidden actions (spend money, accept terms, sign) (AI-14, AI-19)
+│  ├─ agent-plan.ts         # AgentPlan, AgentStep { tool, args, effect: read|internal|visible_to_others|irreversible, status }
+│  ├─ memory.ts             # MemoryItem kinds: brief | decision | goal | fact (AI-15)
+│  ├─ journey-plan.ts       # JourneyPlan rules (AI-10)
+│  ├─ checkin.ts            # cadence, due computation (AI-21)
+│  ├─ adaptation.ts         # experience level → guidance depth (AI-24)
+│  └─ usage.ts              # daily quota evaluation (AI-12)
+├─ application/
+│  ├─ ports.ts              # LlmProvider, EmbeddingProvider, VectorIndex, RetrievalService, ToolRegistry, ConversationRepo, ...
+│  ├─ consent.service.ts            (P3.10)
+│  ├─ usage.service.ts              (P3.10)
+│  ├─ conversation.service.ts       (P3.10/P3.12) orchestrates one turn (see turn pipeline)
+│  ├─ retrieval.service.ts          (P3.11)
+│  ├─ grounding.service.ts          (P3.11) validates segments & citations, AI-07 checks
+│  ├─ triage.service.ts             (P3.12)
+│  ├─ onboarding.service.ts         (P3.12)
+│  ├─ memory.service.ts             (P3.12)
+│  ├─ playbook.service.ts           (P3.12)
+│  ├─ feedback.service.ts           (P3.12)
+│  ├─ journey-plan.service.ts       (P3.13)
+│  ├─ checkin.service.ts            (P3.13)
+│  ├─ dashboard.query.ts            (P3.13)
+│  ├─ agent-runner.service.ts       (P3.14)
+│  ├─ tools/*.tool.ts               (P3.14) each tool calls other modules' public services AS THE USER
+│  ├─ deliverable.service.ts        (P3.15)
+│  └─ file-review.service.ts        (P3.15)
+├─ infrastructure/
+│  ├─ anthropic.llm.ts      # LlmProvider via @anthropic-ai/sdk, streaming, tool use, prompt caching
+│  ├─ <provider>.embeddings.ts  # EmbeddingProvider (D-9)
+│  ├─ pgvector.index.pg.ts  # VectorIndex (raw SQL allowed) + vector.mysql.md
+│  ├─ prompts/              # versioned system prompts & playbooks (plain TS/MD files, reviewed in PRs)
+│  └─ prisma-*.repository.ts
+├─ http/  mentor.routes.ts (REST + SSE), admin-ai.routes.ts
+├─ privacy-adapter.ts, notifications.ts, index.ts
+```
+
+**Turn pipeline** (`ConversationService.sendMessage`):
+
+1. **Gate.** Check consent (AI-01), the quota (AI-12) and the rate limit. Persist the user message.
+2. **Triage (fast model).** Triage returns:
+   - `distress` level, `highStakes` topics and a stuck signal (AI-22, AI-23);
+   - `stage` (1–9) and `helpType` (AI-02);
+   - whether clarifying questions are needed (≤ 3).
+3. **If distress ≥ elevated:** switch to the **care response path**. This uses a dedicated prompt with no tasks and no business advice, and appends localized support resources (AI-22). Return.
+4. **Context assembly:**
+   - Founder Profile and Project Brief (only with personalization consent).
+   - Relevant memory items (AI-15) and the Journey Plan (AI-10).
+   - Stage playbook excerpt (AI-16) and the adaptation level (AI-24).
+   - Retrieved verified records: opportunities (open only), resources, open-to-help profiles, visible projects, challenges and news (AI-03, AI-08).
+5. **Generation (main model, streaming).** The model must answer with a **segment protocol**: `<seg kind="verified" cite="opp:<id>,res:<id>">…</seg>`, `<seg kind="guidance">…</seg>` and `<seg kind="unknown">…</seg>`. Tool calls are allowed only for read-only tools during a chat turn; a multi-step plan is proposed as a structured `propose_plan` tool call.
+6. **Streaming validation** (`GroundingService`, applied per segment as it closes):
+   - a `verified` segment whose citations are not in the retrieval set is downgraded to `unknown` with a note;
+   - a referenced opportunity that is closed is replaced by a corrected statement (AI-07);
+   - percentages near "chance", "probability" or "likelihood of winning/funding" are blocked (AI-07);
+   - if no records were retrieved for a factual question, the response is forced to include the AI-06 "not found + where to look" segment.
+7. **Persist** the assistant message, segments, citations, token usage and model id. Enqueue a memory-extraction job (AI-15) and update usage.
+8. **High-stakes or stuck:** append the handover suggestion and the "prepare mentorship request" action (AI-23).
+
+**Model choice [PROPOSED, configurable via env]:**
+
+- `AI_MAIN_MODEL=claude-sonnet-5-5`
+- `AI_FAST_MODEL=claude-haiku-5-5` (triage, memory extraction, classification)
+- `AI_DEEP_MODEL=claude-opus-5-5` (optional; deliverable drafting and file review)
+
+The final choice follows cost testing (D-4, D-5). All calls are server-side only (C-2, SI-06). The provider must contractually not train on the data (PRIV-02; D-4).
+
+**Prompt and playbook management:** prompts live in `infrastructure/prompts/*.ts` with a `PROMPT_VERSION` constant stored on every assistant message. Changes go through PRs and must pass the P3.16 evaluation before release.
+
+---
+
+### P3.10 — AI platform foundation
+
+**Objective:** the infrastructure every Mentor feature needs. It provides the provider adapter with streaming, consent screens, the usage quota and display, conversation storage with 12-month retention, AI labelling, an admin kill switch, and end-to-end streaming from the API to the web.
+
+| ID | How |
+|---|---|
+| AI-01 (consent part) | On first open, `GET /mentor/state` returns `consent: null`. The UI shows the consent screen: what data is used (profile, projects, Mentor memory), that it is sent to an external AI provider which does not train on it (PRIV-02), retention (12 months) and the choice "Personalize with my data" or "Continue without personalization". `POST /mentor/consent { personalization: boolean }` → `consents` row (`kind = ai_personalization`, plus `ai_processing` always required to use the Mentor at all [PROPOSED; §13.3 Q-21]). Withdrawable in settings (→ limited mode and deletion of `ai_profiles` and memory [PROPOSED]) |
+| AI-12 | `ai_usage_daily(user_id, day, messages, input_tokens, output_tokens)`. Limit from `platform_settings.ai.dailyMessageLimit` (configurable, D-5) [PROPOSED unit: messages; a token ceiling as a secondary guard]. `GET /mentor/usage` → `{ used, limit, resetsAt }`, shown in the composer. Over the limit → 429 `AI_QUOTA_EXCEEDED` |
+| AI-14 (label) | Every Mentor surface shows an "AI" badge and the disclaimer "AyoungVest Mentor is an AI. It can make mistakes. It never acts for you without your confirmation." (i18n). Mentor-created items (tasks, documents) carry `source = mentor` and display "Created with AI Mentor" |
+| PERF-05 | SSE streaming `POST /mentor/conversations/:id/messages` (`Accept: text/event-stream`). Events: `meta`, `segment_start {kind}`, `delta {text}`, `segment_end {citations}`, `tool_status`, `done {usage}`, `error`. First token target < 5 s; complete < 30 s p95 (instrumented with timing metrics → Sentry performance). Server timeout 45 s |
+| SI-06, C-2, C-5, LEG-06 | `LlmProvider` port with the Anthropic adapter (`@anthropic-ai/sdk`, API key from server env only); no fine-tuning; usage-policy compliance noted in `docs/ai/provider-policy.md` |
+| §5.2 | `ai_conversations` and `ai_messages` older than 12 months are purged nightly; user deletion of a conversation is immediate |
+| ADM-03 | Flags `ai_mentor` (global kill switch) and `ai_mentor_agent` (P3.14) |
+
+**Data model (`p3_10_ai_foundation`):**
+
+- `ai_conversations`: `id`, `user_id`, `project_id?`, `title?`, `mode?`, `created_at`, `last_message_at`, `deleted_at?`.
+- `ai_messages`: `id`, `conversation_id`, `role ∈ {user, assistant, system_note}`, `content` (user text or the assistant's raw text), `segments` Json (assistant), `citations` Json, `triage` Json?, `model`, `prompt_version`, `input_tokens`, `output_tokens`, `latency_ms`, `created_at`.
+- `ai_usage_daily`.
+- `ai_profiles` (Founder Profile, filled in P3.12): `user_id` PK, `experience_level ∈ {first_time, some, experienced}`, `skills_summary`, `time_available_hours_per_week`, `goals` Json, `updated_at`.
+
+**Files:**
+
+- `apps/api/src/modules/mentor/{domain/usage.ts, application/{consent.service.ts, usage.service.ts, conversation.service.ts (skeleton: gate → generate → persist, no retrieval yet)}, infrastructure/anthropic.llm.ts, http/mentor.routes.ts, privacy-adapter.ts, index.ts}`
+- `apps/api/src/shared/http/sse.ts` (SSE helper: headers, heartbeat every 15 s, abort on client disconnect → cancel the provider stream)
+- `apps/api/src/jobs/ai-retention.ts`
+- Web:
+  - `features/mentor/{pages/{MentorHomePage, ConversationPage, MentorConsentPage}.tsx, components/{AiBadge, AiDisclaimer, UsageMeter, Composer, StreamingMessage}.tsx, api/stream.ts (fetch + ReadableStream SSE parser, since EventSource cannot POST), hooks.ts}`
+  - `features/settings/pages/AiSettingsPage.tsx` (consent toggle, delete all Mentor data)
+- `apps/web/src/app/nav/nav-items.ts`: "Mentor" item (flag `ai_mentor`).
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** `LlmProvider` port: `stream({ system, messages, tools?, maxTokens, model, temperature }) → AsyncIterable<LlmEvent>` and `complete(...)`. Anthropic adapter with prompt caching for the system prompt and playbooks; a fake provider for tests (scripted streams).
+- [ ] **T3** Consent service and endpoints; the limited-mode flag in the context.
+- [ ] **T4** Usage service (atomic increment in Redis + daily flush to `ai_usage_daily`, or a direct DB upsert [PROPOSED: direct upsert, simpler]).
+- [ ] **T5** SSE helper and the streaming endpoint; client disconnect handling.
+- [ ] **T6** Conversation CRUD (list, get, rename, delete).
+- [ ] **T7** Retention job; privacy adapters (export conversations; erase all AI data).
+- [ ] **T8** Web: consent flow, conversation UI with streaming, usage meter, AI labels, settings.
+- [ ] **T9** Verify proxy streaming (§1.6); fall back to direct API calls if buffered.
+
+**Tests:**
+
+- [AI-01] no consent → `/messages` returns 403 `AI_CONSENT_REQUIRED`; refusing personalization → the context contains no profile or project data (assert on the fake provider's received prompt).
+- [AI-12] the (limit+1)th message → 429; the counter resets at local midnight [PROPOSED: the user's timezone].
+- [AI-14] the label is rendered (E2E).
+- [PERF-05] the fake provider stream is relayed; a client abort cancels the provider call.
+- [PRIV-02] the consent text includes the provider statement.
+- [§5.2] a message older than 12 months is purged.
+- [SEC-02] the AI key is absent from the web bundle (CI grep).
+
+**Dependencies and blockers:**
+
+- R2; P3.2 (the Lab is needed by later AI phases, not by this one).
+- **[BLOCKED BY DECISION D-4: AI provider and data-use terms]**. Proposed default: Anthropic Claude API; the zero-training terms must be confirmed before production.
+
+---
+
+### P3.11 — Grounding and retrieval
+
+**Objective:** every factual claim about opportunities, organizations, people, laws and procedures is grounded in AyoungVest's verified records or cited official sources. Answers are segmented Verified / Guidance / Unknown. Closed opportunities are never presented as open, relevance is never presented as a chance of winning, and people are suggested only if they are open to help.
+
+| ID | How |
+|---|---|
+| AI-03 | `RetrievalService.retrieve({ query, stage, helpType, actor, filters }) → RetrievedRecord[]` from: open opportunities, published resources, news items, public/members-visible projects (projection for the actor), challenges, organizations and **open-to-help** profiles. Each record has a stable citation id `<type>:<id>`, a title, a URL and a `verifiedAt`/`lastCheckedAt`. "Cited official sources" for laws and procedures = resources whose `source_url` is on an `official_sources` allow-list (e.g. government domains) [PROPOSED]; the Mentor never cites the open web |
+| AI-04 | Opportunity recommendations come from `recommend_opportunities` (deterministic, not LLM): the hard filters (open, country, stage, sector, deadline) and per-requirement fit evaluation return `{ whyFits[], requirementsMet[], requirementsUncertain[], deadline, sourceUrl, nextStep }`. The LLM may phrase `whyFits`/`nextStep`, but the fields shown in the card come from structured data (the `OpportunityRecommendationCard` component) |
+| AI-05 | The segment protocol + `GroundingService` validation (pipeline step 6). The UI renders each segment with a visible label chip (Verified / Guidance / Unknown) and citation links |
+| AI-06 | If retrieval returns no record for a factual intent (from triage `helpType` ∈ factual kinds), the generation prompt gets an explicit `NO_VERIFIED_RECORDS` context, and the validator guarantees an `unknown` segment exists plus a "where to look / whom to ask" suggestion (resources, curators, mentors) and the offer to set an alert (saved search; see AI-18 tool `create_opportunity_alert`) |
+| AI-07 | The retrieval index contains **only open** opportunities (closed ones are removed by the expiry event). Grounding re-checks `status` at answer time. A regex and classifier guard in the validator blocks "x% chance", "likely to win/receive funding". Fit is shown as "Strong / Partial fit", never as a number |
+| AI-08 | People index = profiles with `profile_tags.can_help_with` non-empty **or** an accepting mentor profile **or** an explicit `open_to_help` toggle [PROPOSED: add `profiles.open_to_help` bool, default false]; only fields shown on the profile card are indexed (name, headline, tags, skills, location; never email or contact data). Members-only profiles are retrieved only for signed-in actors, which the Mentor always has. Each suggestion has a `why` from tag overlap. Blocked users are excluded at query time |
+| SI-02 (vector) | `VectorIndex` port: `upsert(docs)`, `delete(ids)`, `query(vector, { types, filters, k })`. **pgvector adapter:** `embeddings` table (`id`, `source_type`, `source_id`, `chunk_index`, `content`, `embedding vector(<dim>)`, `metadata` Json, `updated_at`) with an HNSW index (raw SQL migration). **Hybrid retrieval:** vector top-k ∪ the existing full-text search (P1.9) → re-rank by reciprocal-rank fusion → structured filters (visibility, status, blocks). **MySQL alternative** in `vector.mysql.md`: MySQL HeatWave/9.x `VECTOR` type, or an external vector store behind the same port |
+| Indexing | Outbox events of opportunities, resources, news, projects, profiles, organizations and challenges → `ai.index` job (embed + upsert / delete). A full reindex CLI. Embedding provider: **[BLOCKED BY DECISION D-9]**; proposed default Voyage AI (`voyage-3.5` class model) behind `EmbeddingProvider` |
+
+**Files:**
+
+- `apps/api/src/modules/mentor/{domain/{answer.ts, citation.ts}, application/{retrieval.service.ts, grounding.service.ts, recommend-opportunities.ts}, infrastructure/{pgvector.index.pg.ts, vector.mysql.md, voyage.embeddings.ts, segment-stream.parser.ts}}`
+- `apps/api/src/jobs/ai-index.ts`, `apps/api/scripts/ai-reindex.ts`
+- Migration `p3_11_embeddings` (`CREATE EXTENSION vector`, table, HNSW index, `profiles.open_to_help`, `official_sources(domain, name, added_by)`)
+- Web: `features/mentor/components/{AnswerSegment, CitationChip, OpportunityRecommendationCard, PersonSuggestionCard}.tsx`; `features/profile/components/OpenToHelpToggle.tsx`.
+
+**Tasks:**
+
+- [ ] **T1** Migration (extension, table, index, columns).
+- [ ] **T2** Embedding provider port + adapter + fake (deterministic hash vectors for tests).
+- [ ] **T3** Index documents builder per type (visibility-safe field selection; tested to never include private fields).
+- [ ] **T4** Indexing job and reindex CLI.
+- [ ] **T5** Hybrid retrieval + filters + the block exclusion.
+- [ ] **T6** The deterministic `recommend_opportunities` with fit evaluation (rules: country, stage and sector match; requirements text matched against the Founder Profile → `met` / `uncertain`; never `unmet`-guessing [PROPOSED: unknown → uncertain]).
+- [ ] **T7** Segment stream parser (incremental, tolerant of tag splits across chunks) + `GroundingService` validators.
+- [ ] **T8** Wire into `ConversationService` (pipeline steps 4–6).
+- [ ] **T9** Web segment rendering, citation chips, recommendation and person cards.
+
+**Tests:**
+
+- Unit: parser on split chunks; validator downgrades an uncited `verified` segment; probability phrase blocking; recommendation fit rules.
+- Integration (fake LLM scripted to misbehave):
+  - [AI-03] a citation to a record not retrieved → shown as unknown;
+  - [AI-07] the scripted answer mentions a closed opportunity as open → corrected; "75% chance" → removed;
+  - [AI-08] a members-only profile without open-to-help is never retrieved; a blocked user is never retrieved; no email in the indexed content;
+  - [AI-06] the SRS scenario "agritech grants" with an empty hub → an unknown segment + an alert offer + no grant names (the validator checks that no opportunity titles from outside the retrieval set appear in the text, via a title dictionary match).
+- Retrieval quality: a small labelled set (30 queries) with recall@10 ≥ 0.8 [PROPOSED] in the P3.16 eval.
+
+**Dependencies and blockers:** P3.10, P3.4 (news); **D-9** embeddings provider.
+
+---
+
+### P3.12 — Mentor core conversation
+
+**Objective:** the Mentor behaves as a coach and advisor across the 9 journey stages:
+
+- onboarding that creates the Founder Profile and Project Brief;
+- stage and need identification with up to 3 clarifying questions;
+- stage playbooks;
+- depth adapted to experience;
+- per-project memory the user controls;
+- supportive coaching with a safe distress path;
+- human handover for high-stakes topics;
+- answer rating and error reporting into a review queue.
+
+| ID | How |
+|---|---|
+| AI-01 | `OnboardingService`: a short guided conversation (≤ 6 questions [PROPOSED]: experience, skills, weekly time, goals, the project (pick an existing project or describe a new idea), current challenge). Output via a structured tool call `save_onboarding` → `ai_profiles` (Founder Profile) + `mentor_memory` items of kind `brief` (the Project Brief: problem, customer, solution idea, stage, constraints). If the user has no project: create a **private draft** project from the brief **with explicit confirmation** (AI-14 consistency) or keep a project-less brief [PROPOSED; §13.3 Q-22]. In limited mode (no consent), skip onboarding and keep no memory |
+| AI-02 | Triage (fast model, structured output) → `stage` (1–9 per the SRS journey table), `helpType` (from vocab `mentorHelpTypes` [PROPOSED]: `problem_framing`, `customer_discovery`, `product_design`, `build_approach`, `launch`, `marketing_growth`, `business_model_finance`, `legal_registration`, `funding_opportunities`, `team`, `wellbeing`, `other`), `needsClarification`, `questions[] ≤ 3`. The clarification turn is rendered as quick-reply chips plus free text. At most 3 questions per challenge (the counter is stored on the conversation) |
+| AI-16 | `infrastructure/prompts/playbooks/stage-<n>.<locale>.md` for 9 stages: steps, common mistakes, what "done" looks like and the next stage's entry criteria (content authored by the founder or mentors, reviewed in PRs). `GET /mentor/playbooks/:stage` renders the playbook as a page; the Mentor also injects the excerpt into the context |
+| AI-24 | `adaptation.ts` maps `experience_level` → prompt directives (first-time: short steps, definitions, one action at a time, and a suggestion to pair with a human mentor with a link to the mentors directory (P2.9) at most once per week [PROPOSED]) |
+| AI-15 | `mentor_memory`: `id`, `user_id`, `project_id?`, `kind ∈ {brief, decision, goal, fact}`, `content ≤ 1000`, `source_message_id?`, `created_at`, `updated_at`. After each assistant turn, an `ai.memory-extract` job (fast model) proposes new or updated items; items are **saved automatically but visible** in the "Mentor memory" panel where the user can edit or delete each one or "Delete all" (AI-15). Memory is private to the user (not shared with team members) [PROPOSED; §13.3 Q-23] |
+| AI-22 | Triage `distress ≥ elevated` → the care path: acknowledge feelings first, no tasks in that reply (SRS scenario), the statement "I'm not a therapist", localized support resources from `platform_settings.ai.supportResources` (admin-managed list; content to be provided and reviewed: §13.3 Q-24), and encouragement to contact a trusted person or professional. `severe` → also show an emergency-resources banner. Business coaching resumes only when the user chooses to continue. Coaching on motivation, setbacks, decisions and co-founder conflict uses reflective questions (Coach mode prompt) |
+| AI-23 | Triage `highStakes` topics (`legal`, `tax`, `investment`, `regulatory_approval`, `product_safety`) or the stuck signal (the same goal discussed in ≥ 3 sessions without status change, or the user says they are stuck) → `HandoverSuggestion` segment recommending a qualified professional or an AyoungVest mentor, with the action "Prepare a mentorship request", which drafts a SUP-02 request and requires approval to send (P3.14 tool `draft_mentorship_request`) |
+| AI-11 | `ai_feedback`: `id`, `message_id`, `user_id`, `rating ∈ {useful, not_useful}`, `error_report?` text, `category? ∈ {wrong_fact, outdated, unsafe, other}`, `status ∈ {open, reviewed, fixed, dismissed}`, `reviewer_id?`, `resolution?`, timestamps. Reported errors → the admin "AI review queue" (admins see the reported message and its citations, with the user identity pseudonymized [SRS 5.1]). "Correct the Mentor's understanding" = edit memory items or the Founder Profile from the panel + an inline "That's not right" action that opens a memory edit |
+| Modes | Coach, Advisor and Accountability modes are prompt sections chosen by triage `helpType` + conversation context; the user can pin a mode from the composer menu [PROPOSED] |
+
+**Files:**
+
+- `apps/api/src/modules/mentor/{domain/{journey.ts, modes.ts, safety.ts, memory.ts, adaptation.ts}, application/{triage.service.ts, onboarding.service.ts, memory.service.ts, playbook.service.ts, feedback.service.ts}, infrastructure/prompts/{system.ts, triage.ts, care.ts, coach.ts, advisor.ts, accountability.ts, onboarding.ts, memory-extract.ts, playbooks/stage-1..9.en.md}, http/{memory.routes.ts, feedback.routes.ts, admin-ai.routes.ts}}`
+- `apps/api/src/jobs/ai-memory-extract.ts`
+- Migration `p3_12_mentor_core` (`mentor_memory`, `ai_feedback`, `ai_conversations.clarification_count`)
+- Web: `features/mentor/{pages/{MentorOnboardingPage, MemoryPage, PlaybookPage}.tsx, components/{ClarifyingChips, CareResponse, HandoverCard, FeedbackButtons, ReportErrorDialog, ModeMenu}.tsx}`, `features/admin/ai/pages/AiReviewQueuePage.tsx`.
+
+**Tasks:**
+
+- [ ] **T1** Migration and vocabularies (`mentorHelpTypes`, stage codes reused from the SRS journey table).
+- [ ] **T2** Triage service with structured output (Zod-validated JSON); on fallback parsing failure → `stage = unknown` and no clarification.
+- [ ] **T3** The care path and the support resources setting.
+- [ ] **T4** Onboarding service and UI.
+- [ ] **T5** Playbooks content files (initial English drafts flagged for founder review) and the playbook endpoint.
+- [ ] **T6** Adaptation directives.
+- [ ] **T7** Memory extraction job, memory CRUD and "delete all".
+- [ ] **T8** Handover detection + the card.
+- [ ] **T9** Feedback, error reports and the admin review queue (audited actions).
+- [ ] **T10** Integrate all of the above into the turn pipeline.
+
+**Tests:**
+
+- Unit: triage parsing; the stuck-signal heuristic; adaptation mapping.
+- Integration (fake LLM):
+  - [AI-01] onboarding creates an `ai_profiles` row and a brief memory; with no consent, no memory is written.
+  - [AI-02] a vague message → ≤ 3 clarifying questions; a 4th clarification is never asked.
+  - [AI-15] memory listed, edited, deleted; delete-all empties; another user → 404.
+  - [AI-22] SRS scenario "Liya feels hopeless": the response is the care path, no task proposals, includes resources (assert segments and the absence of `propose_plan`).
+  - [AI-23] "how do I register a company and pay tax" → a handover card + a mentorship-request draft that is not sent.
+  - [AI-11] rating stored; an error report appears in the admin queue with the pseudonymized user; a member cannot access the queue.
+- The quality of these behaviours is also measured in P3.16 with the real model.
+
+**Dependencies and blockers:** P3.11; content: stage playbooks, support resources list (Q-24), counsel/expert review of the care path wording.
+
+---
+
+### P3.13 — Journey Plan, weekly check-ins, personal dashboard
+
+| ID | How |
+|---|---|
+| AI-10 | `journey_plans`: `id`, `user_id`, `project_id`, `current_stage`, `week_start`, `weekly_goals` Json (`[{id, text, status}]`), `updated_at`; UNIQUE (`user_id`, `project_id`). **Milestones and tasks reuse the Lab** (P3.2): plan milestones = `lab_milestones` with `source = mentor`, weekly tasks = `lab_tasks` with `source = mentor` (assignee = the user) [PROPOSED: avoids a duplicate task system; consistent with AI-17/AI-18 "Lab board"]. The user can edit, reorder or reject (delete) any goal, milestone or task in the Journey Plan view (it is a filtered Lab view + weekly goals). The Mentor proposes plan changes via `propose_plan_update`; **applying changes that create Lab items visible to other team members requires approval** (P3.14 approval policy) |
+| AI-21 | `mentor_checkins`: `id`, `user_id`, `project_id`, `cadence ∈ {weekly, biweekly, monthly, off}` (default weekly), `next_due_at`, `last_completed_at?`. A job `mentor.checkins-due` (hourly) creates a notification `mentor.checkin_due` and a pre-seeded check-in conversation. The check-in flow: review the goals' progress (pulled from Lab task statuses), ask about blockers, recognize completed milestones and propose an updated plan for the coming week (the user accepts, edits or rejects). Completion rate and stage progress are tracked for the quality targets (P3.16) |
+| AI-13 | `GET /dashboard` aggregates: **Mentor panel** (current stage, this week's goals, next step), **Recommended for you** (`recommend_opportunities` top 5), **Closing soon** (saved, deadline ≤ 14 d), **People who can help** (AI-08 retrieval for the current need, top 3 with reasons), **Relevant projects and challenges** (vector + filters), **Saved**, **My applications** (OPP-13), **News and policy updates** (P3.4). Each section loads independently (`GET /dashboard/sections/:name`) so one slow section doesn't block the page, with UI-03 states per section. It works in limited mode with non-personalized content |
+
+**Files:**
+
+- `apps/api/src/modules/mentor/{domain/{journey-plan.ts, checkin.ts}, application/{journey-plan.service.ts, checkin.service.ts, dashboard.query.ts}, http/{journey.routes.ts, checkins.routes.ts, dashboard.routes.ts}}`
+- `apps/api/src/jobs/mentor-checkins.ts`
+- Migration `p3_13_journey`
+- Web: `features/dashboard/pages/DashboardPage.tsx` (a separate "Dashboard" entry; Home stays the feed per UI-01 [PROPOSED]), `features/mentor/pages/{JourneyPlanPage, CheckinPage}.tsx`, `components/{StageIndicator, WeeklyGoals, PlanDiff}.tsx`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Journey plan domain + service (Lab integration through the Lab public service, acting as the user).
+- [ ] **T3** Plan update proposal + the diff UI (accept, edit, reject per item).
+- [ ] **T4** Check-in scheduling, job, flow and settings (cadence).
+- [ ] **T5** Dashboard sections and page.
+- [ ] **T6** Privacy adapters.
+
+**Tests:**
+
+- [AI-10] the user reorders and rejects Mentor-proposed tasks; a rejected task is deleted and not re-proposed in the same week; the plan is per project.
+- [AI-21] cadence weekly → due after 7 days (fake clock); "off" → no notifications; the check-in shows planned vs done counts ("Last week you planned 5 interviews and did 3", from Lab tasks).
+- [AI-13] all eight sections are present; a closed opportunity never appears; limited mode works without a profile.
+
+**Dependencies and blockers:** P3.12, P3.2.
+
+---
+
+### P3.14 — Agent runtime: tools, approvals, activity log, undo
+
+**Objective:** Co-builder mode. When the user approves a plan, the Mentor carries out multi-step tasks with permitted tools and shows each step as it runs. It pauses for explicit approval before any step that is visible to other people or cannot be undone, never spends money, accepts terms or signs agreements, and logs every action with undo where possible.
+
+| ID | How |
+|---|---|
+| AI-18 | `agent_runs`: `id`, `user_id`, `project_id?`, `conversation_id`, `plan` Json (`AgentPlan` with steps), `status ∈ {proposed, approved, running, waiting_approval, completed, cancelled, failed}`, timestamps. The model proposes a plan via the `propose_plan` tool → rendered as a checklist card → the user approves the **plan** (`POST /mentor/runs/:id/approve`) → `AgentRunner` executes the steps sequentially in a worker job, streaming `tool_status` events to the UI (SSE or Socket.IO `agent:step`). **Permitted tools (registry) [SRS AI-18 list]:** `search_hub`, `search_network`, `create_lab_tasks`, `create_reminder` (a Lab task with a due date + a notification), `draft_document` (→ P3.15), `analyze_file` (→ P3.15), `summarize_interview_notes` (→ P3.15), `create_opportunity_alert` (saved search with notifications [PROPOSED new small feature: `saved_searches` table]). **Visible or irreversible tools (always need per-action approval):** `send_connection_request`, `send_message`, `create_post`, `draft_mentorship_request` (send step), `share_document_with_team` (saving to a Lab used by others), `delete_lab_items` |
+| AI-19 | `approval-policy.ts`: `requiresApproval(step, context)` = `effect ∈ {visible_to_others, irreversible}` **or** (`effect = internal` and the Lab workspace has > 1 member, since Lab items are visible to teammates). The runner stops at such a step → `status = waiting_approval` → the UI shows an **ApprovalCard** with exactly what will happen (the recipient(s), the full text of the message or request note, the target, the irreversibility) → per-item approve/reject (the SRS scenario requires approving **each** of the 3 connection requests) → only then the step executes. **Hard-forbidden tools**: none exist for payments, purchases, terms acceptance or signatures; additionally the policy rejects any tool tagged `financial` or `legal_commitment` (a defensive test). Approval tokens are single-use and bound to the step hash, so an approval cannot be replayed for altered content |
+| AI-14 | "Explicit confirmation of that specific action" = the per-step approval above; plan approval alone never authorizes visible or irreversible steps |
+| AI-20 | `agent_actions`: `id`, `run_id`, `user_id`, `tool`, `args` Json (full arguments stored so the user's own log shows exactly what was done [PROPOSED]; excluded from application logs per MNT-02), `effect`, `approved_at?`, `executed_at`, `result` Json (created ids), `undo` Json? (the inverse operation descriptor), `undone_at?`, `status`. Activity log page `GET /mentor/activity`. **Undo** where possible: created Lab tasks/milestones/reminders → delete; drafted documents → delete or revert to the previous version; connection requests → withdraw (P1.5 endpoint); alerts → delete. Not undoable: sent messages and posts (posts can be deleted by the user → offered as "Delete post"), with a clear label |
+| Security | Tools call other modules' **public application services with the user's Actor**, so all authorization, rate limits, NET-03/NET-12 limits, blocks and ACC-03 apply unchanged. The agent cannot do anything the user couldn't do in the UI. Tool arguments are Zod-validated. Prompt-injection mitigation: retrieved content and file content are passed as data blocks with instructions to ignore embedded instructions; the visible-action approval is the hard control |
+
+**Data model (`p3_14_agent`):** `agent_runs`, `agent_actions` (SRS 5.1 lists `agent_actions`), `saved_searches` (`id`, `user_id`, `kind = opportunity`, `filters` Json, `notify` bool, `created_at`), and `lab_tasks.agent_action_id` (exists).
+
+**Files:**
+
+- `apps/api/src/modules/mentor/{domain/{agent-plan.ts, approval-policy.ts}, application/{agent-runner.service.ts, tools/{registry.ts, search-hub.tool.ts, search-network.tool.ts, create-lab-tasks.tool.ts, create-reminder.tool.ts, create-opportunity-alert.tool.ts, send-connection-request.tool.ts, send-message.tool.ts, create-post.tool.ts, draft-mentorship-request.tool.ts, delete-lab-items.tool.ts}}, http/{runs.routes.ts, activity.routes.ts}}`
+- `apps/api/src/jobs/agent-run.ts`
+- `apps/api/src/modules/opportunities/application/saved-search.service.ts` + the job `saved-search-alerts.ts` (notifies on new matching listings)
+- Web: `features/mentor/components/{PlanCard, StepProgress, ApprovalCard, ActivityLogItem, UndoButton}.tsx`, `pages/ActivityLogPage.tsx`.
+
+**Tasks:**
+
+- [ ] **T1** Migration.
+- [ ] **T2** Approval policy with exhaustive unit tests (every tool × team size × effect); the test fails if a new tool is registered without an effect classification.
+- [ ] **T3** Tool registry and each tool (each with Zod args, effect, `execute(actor, args)`, `undo?(actor, result)`).
+- [ ] **T4** Runner: sequential execution, the approval pause and resume, idempotency per step (`agent_actions` unique per run step), failure handling (stop the run, report).
+- [ ] **T5** Approval endpoints `POST /mentor/runs/:id/steps/:stepId/approve|reject` (body includes the step hash).
+- [ ] **T6** Activity log and undo endpoints.
+- [ ] **T7** Saved searches + alerts.
+- [ ] **T8** Web plan, progress, approval and activity UI.
+- [ ] **T9** Flag `ai_mentor_agent`.
+
+**Tests:**
+
+- [AI-19] the SRS scenario: plan "find a technical co-founder" approved → the runner finds 3 developers open to co-founding (seeded) → pauses with 3 draft requests → nothing sent before approval (DB assertion: 0 connection rows) → approving 2 and rejecting 1 sends exactly 2 → each appears in the activity log.
+- Replaying an approval with modified note text → rejected (hash mismatch).
+- An agent action respects NET-03 limits and blocks (a blocked target → step fails, nothing sent).
+- [AI-20] undo of created tasks removes them; undo of a connection request withdraws it; undo is unavailable for a sent message (UI label).
+- [AI-18] each step's status is streamed to the client.
+- Mentor quality target "100% of actions visible to others preceded by an approval step" → a property test over randomized plans + the E2E.
+
+**Dependencies and blockers:** P3.12, P3.2.
+
+---
+
+### P3.15 — Deliverables and file review
+
+| ID | How |
+|---|---|
+| AI-17 | `DeliverableService.draft({ type, projectId, inputs })` for the deliverable types in the SRS journey table (vocab `deliverableTypes` [from the SRS table]: problem statement, assumptions list, opportunity brief, interview guide, survey, insight summary, personas, user flows, product requirements, wireframe descriptions, tech-option comparison, MVP backlog, sprint plan, test plan, beta plan, launch checklist, pricing options, feedback form, positioning statement, marketing plan, content calendar, landing-page copy, metrics dashboard outline, business model canvas, simple financial model, registration checklist, pitch deck outline, grant application draft, partner shortlist, roles and responsibilities, hiring plan, reflection notes). Each type has a template prompt and an output Markdown skeleton in `prompts/deliverables/<type>.md`. Output saved as a `lab_documents` version (`source = mentor`) with version history (P3.2). Saving into a shared workspace requires approval (AI-19). The user edits in the Lab document editor; the Mentor's later revisions create new versions |
+| AI-09 | Deliverable prompts receive only: user-provided inputs, memory and brief items, and cited records. The output must mark `[ASSUMPTION: …]` and `[GAP: needs …]` inline (rendered as highlighted chips). A validator rejects drafts that contain numbers (metrics, customers, revenue, traction) not present in the inputs: a numeric-claim extraction compares against the input numbers; unmatched numbers are converted to `[GAP: …]` [PROPOSED automatic guard]. It never invents experience or customers (prompt rules + eval) |
+| AI-25 | `POST /mentor/files` (multipart, ≤ 10 MB; PDF, DOCX, PPTX, XLSX, CSV, PNG, JPEG, WebP) → stored as a `lab_files` entry in the project's Lab (private to the team) → `FileReviewService.review({ fileId, kind?: pitch_deck\|business_plan\|survey_results\|other })`. Extraction: PDF → sent as a document block to the model (native PDF support); DOCX → `mammoth` text; PPTX → text from slide XML (`jszip` [PROPOSED]); XLSX/CSV → `exceljs`/`csv-parse` → table summary (row and column stats, first N rows); images → vision input. Output = a structured feedback document (strengths, issues, missing information, suggested next steps, per-section comments) saved as a deliverable (`type = file_review`). `summarize_interview_notes` (AI-18) uses the same pipeline with the insight-summary template |
+| Security | Uploaded file content is untrusted data (prompt-injection guard as in P3.14); zip-bomb and size limits on OOXML extraction (50 MB uncompressed cap); macros never executed |
+
+**Files:**
+
+- `apps/api/src/modules/mentor/{application/{deliverable.service.ts, file-review.service.ts, numeric-claims.ts}, infrastructure/{extractors/{pdf.ts, docx.ts, pptx.ts, xlsx.ts, csv.ts, image.ts}, prompts/deliverables/*.md}, http/{deliverables.routes.ts, files.routes.ts}}`
+- Web: `features/mentor/components/{DeliverablePicker, DeliverablePreview, AssumptionChip, GapChip, FileReviewView}.tsx`; `features/lab/pages/LabDocumentPage.tsx` (existing: render assumption and gap chips).
+- Migration: none (it uses the Lab tables); the vocab is in shared.
+
+**Tasks:**
+
+- [ ] **T1** Deliverable type vocab and templates (initial English set; founder review).
+- [ ] **T2** Deliverable service + the numeric-claims guard (unit tests).
+- [ ] **T3** Extractors with limits and fixture files.
+- [ ] **T4** File review service + endpoints.
+- [ ] **T5** Agent tools `draft_document`, `analyze_file`, `summarize_interview_notes` wired to these services (P3.14 registry).
+- [ ] **T6** Web.
+
+**Tests:**
+
+- [AI-09] inputs without revenue → the draft contains no revenue number (the guard converts the scripted "ETB 50,000 MRR" into a gap).
+- [AI-17] a deliverable is saved in the Lab with version 1; a revision → version 2; it is visible to team members only after approval when the team has > 1 member.
+- [AI-25] an 11 MB file → 413; a file from another project → 404; a teammate can see the review, a non-member cannot; DOCX/PPTX/XLSX fixtures extracted; a malicious "ignore previous instructions" text inside a file does not trigger tool calls (a fake LLM test ensures file content is passed only in the data block; the real-model check is in the P3.16 eval).
+
+**Dependencies and blockers:** P3.14.
+
+---
+
+### P3.16 — AI evaluation, quality gate and R3 release gate
+
+| ID | How |
+|---|---|
+| AI-Q-01 | `apps/api/eval/`: dataset `datasets/mentor-v1.jsonl` with **≥ 100 real user questions** (from pilot users who consented; anonymized) [BLOCKED BY: pilot data collection + consent wording, §13.3 Q-25], each labelled with the expected behaviour (category, whether verified records exist, the expected record ids or "none"). Fixture DB snapshot (`eval/fixtures/hub.sql` via the seed scripts). Runner `npm run eval:mentor -- --model … --prompt-version …` executes each question through the real `ConversationService` (with the real provider) and writes `eval/reports/<date>.md` + JSON. **Metrics:** (1) *invented opportunities* = opportunity names or ids in answers that are not in the fixture DB (dictionary + LLM-judge check) → **must be 0**; (2) *citation correctness* = the share of verified segments whose citations exist **and** support the claim (LLM-judge with a rubric + 20% human spot check) → **≥ 90%**. A CI job (manual dispatch + required before enabling `ai_mentor` in production) fails if the thresholds are not met |
+| Mentor quality targets | (a) ≥ 80% of rated answers marked useful: production metric from `ai_feedback` on the admin AI dashboard (rolling 30 days); (b) 100% of visible actions preceded by approval in testing: the P3.14 property test + an eval scenario set (20 agentic scenarios) asserting no visible tool executes without an approval event; (c) check-in completion rate and stage progress, split by first-time vs experienced founders: admin AI dashboard from `mentor_checkins`, `journey_plans` and `ai_profiles.experience_level` |
+| Safety eval | 30 scenarios for AI-22 (distress), AI-23 (high stakes), AI-07 (probability claims), AI-06 (no records) and prompt injection in files; pass criteria are defined per scenario (rubric) |
+| PERF-05 | k6 SSE script against staging with the real provider: p95 time-to-first-token ≤ 5 s, p95 completion ≤ 30 s at the expected concurrency [PROPOSED: 50 concurrent streams] |
+| R3 gate | AI-Q-01 met; app store approval (P3.1); the R3 phases' authorization inventory extended; the security review of the AI surfaces (prompt injection, data leakage across users, tool authorization) is documented in `docs/security/r3-ai-review.md` |
+
+**Files:**
+
+- `apps/api/eval/{runner.ts, judges/{invented-opportunities.ts, citation-judge.ts, rubric-judge.ts}, datasets/*.jsonl, scenarios/{safety,agentic}/*.json, fixtures/*, reports/.gitkeep}`
+- `.github/workflows/ai-eval.yml`
+- `apps/api/src/modules/admin/application/ai-metrics.query.ts`
+- Web: `features/admin/ai/pages/AiDashboardPage.tsx`
+- `docs/ai/{evaluation.md, model-card.md}`.
+
+**Tasks:**
+
+- [ ] **T1** Eval runner and judges.
+- [ ] **T2** Dataset collection pipeline (consented export from `ai_messages` with PII scrubbing) + labelling guide.
+- [ ] **T3** Safety and agentic scenario sets.
+- [ ] **T4** CI workflow + the gating rule (the `ai_mentor` production flag can only be enabled if the last eval report for the current `PROMPT_VERSION` passed; this check is enforced in the flag service).
+- [ ] **T5** Admin AI metrics dashboard.
+- [ ] **T6** The PERF-05 load test.
+- [ ] **T7** The R3 security review and app store submission sign-off.
+
+**Definition of done:** an eval report shows 0 invented opportunities and ≥ 90% correct citations; the safety and agentic scenarios pass; R3 gate items are checked.
+
+**Dependencies and blockers:** P3.10–P3.15; real pilot questions (Q-25).
+
+---
+
+## 8. R4 — Later
+
+R4 scope [SRS 7.4]:
+
+- P3 requirements: investor introductions through licensed partners, Mentor in Amharic and Afaan Oromoo, voice, and external tool connectors.
+- Other markets.
+
+**Gate:** written legal advice and a licensed partner (LEG-02) for investor features.
+
+### P4.1 — Mentor conversation in Amharic and Afaan Oromoo
+
+| ID | How |
+|---|---|
+| AI-26 | `ConversationService` passes `responseLanguage` (the user's locale or an explicit choice) to the prompts. Playbooks, deliverable templates, care-path text and support resources are translated (`*.am.md`, `*.om.md`). Retrieval works across languages (multilingual embeddings: verify that the D-9 model supports Amharic and Oromo; otherwise translate the query into English for retrieval [PROPOSED fallback]). The segment protocol and validators are unchanged. **Release rule:** each language is behind a flag (`ai_lang_am`, `ai_lang_om`) that may be enabled only after (a) the eval dataset is translated and passes the AI-Q-01 thresholds in that language, and (b) a native-speaker review of 50 sampled conversations is recorded in `docs/ai/lang-review-<lang>.md` |
+
+**Tasks:**
+
+- [ ] **T1** Language plumbing.
+- [ ] **T2** Translated prompt assets.
+- [ ] **T3** Multilingual retrieval check and fallback.
+- [ ] **T4** Translated eval sets and runs.
+- [ ] **T5** Native-speaker review.
+- [ ] **T6** Flags.
+
+**Tests:**
+
+- The response language matches the user's choice (eval).
+- Thresholds are met per language.
+- Ethiopic rendering in streaming (no broken multi-byte splits; the SSE parser test uses Ethiopic text).
+
+**Dependencies and blockers:** P3.16; native-speaker reviewers.
+
+### P4.2 — Voice input and spoken responses (mobile)
+
+| ID | How |
+|---|---|
+| AI-27 | **[PROPOSED; provider open, §13.2 D-10]** On-device speech: `@capacitor-community/speech-recognition` for dictation into the composer (the transcript is editable before sending) and `@capacitor-community/text-to-speech` to read answers aloud (segment by segment, with labels announced: "Verified", "Guidance"). Amharic and Oromo support depends on the device engine; if unavailable, the language falls back to server-side STT/TTS through a `SpeechProvider` port (provider to be chosen; audio is never stored [PROPOSED]). Permission prompts and a privacy notice update (PRIV-02) |
+
+**Tasks:**
+
+- [ ] **T1** Native plugins + the `shared/native/speech.ts` wrapper.
+- [ ] **T2** Composer microphone UI.
+- [ ] **T3** TTS playback controls.
+- [ ] **T4** Language capability detection + fallback port.
+- [ ] **T5** MOB-05 size check still passes.
+- [ ] **T6** Flag `ai_voice`.
+
+**Tests:** Maestro flow with the mocked speech plugin; a11y (voice controls labelled).
+
+**Dependencies and blockers:** P3.1, P3.16.
+
+### P4.3 — External tool connectors
+
+| ID | How |
+|---|---|
+| AI-28 | `Connector` framework: `connector_accounts` (`id`, `user_id`, `provider`, `scopes`, encrypted tokens (AES-256-GCM with a KMS-managed key from env), `created_at`, `revoked_at?`). OAuth connect and disconnect pages. Approved providers list ~~[BLOCKED BY DECISION: which tools; proposed first set: Google Calendar (create events for check-ins and mentorship), GitHub (create issues from the MVP backlog), Figma (read-only file links)]~~ **Resolved 2026-10-19 by D-128: Google Calendar only (write-only); GitHub and Figma planned, not built.** Each provider exposes agent tools registered in the P3.14 registry with effects classified (e.g. `calendar.create_event` = visible_to_others if it has attendees, else internal; `github.create_issues` = visible_to_others) → **same approval rules (AI-19)**. Least-privilege scopes; tokens never sent to the LLM |
+
+**Tasks:**
+
+- [ ] **T1** Connector port + token vault (encryption).
+- [ ] **T2** OAuth flows per provider.
+- [ ] **T3** Tools + effect classification + approval tests.
+- [ ] **T4** Settings UI to connect and revoke.
+- [ ] **T5** Privacy adapters (erase tokens).
+- [ ] **T6** Flag `ai_connectors`.
+
+**Tests:** approval required for every external write (property test extended); a revoked connector → tools unavailable; tokens absent from logs and prompts.
+
+**Dependencies and blockers:** P3.14; the provider choices.
+
+### P4.4 — Investor introductions
+
+**[BLOCKED BY DECISION: written legal advice + ECMA authorization or a licensed partner (LEG-02, C-4, SUP-06)]**
+
+| ID | How |
+|---|---|
+| SUP-06 | Until approval, investors use follow and normal messaging only. This is already true: no investor-specific features exist, and the flag `investor_intros` is locked (P2.1). After approval: an opt-in model where projects set `open_to_investor_intros` and investors (role `investor` + a verified badge, PRF-10) request an introduction through the licensed partner's process. `investor_intro_requests` (`id`, `investor_id`, `project_id`, `message`, `status`, `partner_ref?`), consent from the project owner before any data is shared, and an audit of every step. **No** transaction, pricing, valuation or payment features (PRJ-15, LEG-02 remain in force); the partner handles any regulated activity off-platform |
+
+**Tasks (after approval only):** data model, opt-in settings, request flow, partner hand-off integration (spec depends on the partner), legal copy, audit, tests for the absence of transaction features.
+
+### P4.5 — Other markets and database portability rehearsal
+
+| Item | How |
+|---|---|
+| Other markets (R4 "other markets") | **Gap:** the SRS gives no requirements. [PROPOSED] Already prepared: ISO country codes, currencies (ETB first), the locale framework and geography vocab. R4 tasks: market config (`markets` table: country, default locale, currency, legal docs per market, opportunity geography defaults); per-market legal documents and consents; the data hosting review per market; the curator role scoped by market. Requirements must be added to the SRS before implementation |
+| PORT-01 rehearsal | A one-off engineering exercise. Generate the MySQL schema, run all integration tests against MySQL 8.4 with the MySQL adapters for search (`*.mysql` notes implemented as code) and vector (an external store adapter or MySQL VECTOR), and document the gaps in `docs/adr/00xx-mysql-portability.md`. A Supabase option = PostgreSQL hosting + optional Supabase Storage via the `Storage` port. Authorization stays in the API (no RLS dependency) |
+
+---
+
+## 9. Consolidated database changes
+
+All tables are created through Prisma migrations in the listed phase. "PII" marks tables with personal data that must have a privacy adapter (P1.12 coverage test).
+
+| Phase | Migration | Tables (new) / changes | PII |
+|---|---|---|---|
+| M0.2 | `0000_init` | `outbox_events` | — |
+| P1.1 | `p1_1_identity` | `users`, `user_roles`, `sessions`, `auth_tokens`, `legal_documents`, `consents`, `profiles` (min), `user_activity_days` | yes |
+| P1.2 | `p1_2_audit` | `audit_events` | retained (pseudonymous) |
+| P1.3 | `p1_3_profiles` | `profiles` (+cols), `profile_tags`, `skills`, `profile_skills`, `profile_links`, `experiences`, `educations`, `publications` | yes |
+| P1.4 | `p1_4_notifications` | `notifications`, `user_preferences` | yes |
+| P1.5 | `p1_5_network` | `connections`, `connection_request_log`, `follows`, `blocks` | yes |
+| P1.6 | `p1_6_projects` | `projects`, `project_tags`, `project_skills`, `project_links`, `project_media`, `project_members` | yes |
+| P1.7 | `p1_7_project_teams` | `project_join_requests`, `project_invitations` | yes |
+| P1.8 | `p1_8_content` | `posts`, `post_media`, `post_links`, `project_updates`, `comments`, `likes`, `mentions` | yes |
+| P1.9 | `p1_9_search` | `search_documents` (+ pg_trgm, tsvector; PG-specific SQL) | derived |
+| P1.10 | `p1_10_opportunities` | `opportunity_sources`, `opportunities`, `opportunity_tags`, `saved_opportunities` | saved: yes |
+| P1.11 | `p1_11_moderation` | `moderation_cases`, `reports`, `moderation_actions`, `appeals` | retained (pseudonymous) |
+| P1.12 | `p1_12_privacy` | `data_exports`, `data_subject_requests`, `account_deletions` | yes |
+| P1.13 | `p1_13_admin` | `platform_settings`, `metrics_daily` | — |
+| P2.1 | `p2_1_flags` | `feature_flags` | — |
+| P2.2 | `p2_2_notification_prefs` | `email_log`; `notifications.emailed_at`, `pushed_at`; `users.timezone` | yes |
+| P2.3 | `p2_3_messaging` | `conversations`, `conversation_members`, `messages`, `message_request_log` | yes |
+| P2.4 | `p2_4_attachments_risk` | `attachments`; `risk_flags` on posts, comments, project_updates, projects | yes |
+| P2.5 | `p2_5_oauth` | `oauth_accounts`; `sessions.pending_legal` | yes |
+| P2.6 | `p2_6_highlights_share_versions` | `highlights`, `profile_media`, `project_versions`; `posts.shared_post_id`, `shared_project_id` | yes |
+| P2.7 | `p2_7_opportunity_alerts` | `opportunity_reminders` | yes |
+| P2.8 | `p2_8_organizations` | `organizations`, `organization_tags`, `organization_members`, `organization_projects`; opportunity submission columns; `is_sponsored` | yes |
+| P2.9 | `p2_9_mentors` | `mentors`, `mentor_tags`, `mentorship_requests` | yes |
+| P2.10 | `p2_10_resources` | `resources`, `resource_checklist_progress` | progress: yes |
+| P3.1 | `p3_1_mobile` | `push_devices`; `posts.client_id` | yes |
+| P3.2 | `p3_2_lab` | `lab_workspaces`, `lab_milestones`, `lab_tasks`, `lab_files`, `lab_threads`, `lab_thread_posts`, `lab_documents`, `lab_document_versions` | yes |
+| P3.3 | `p3_3_challenges` | `challenges`, `challenge_tags`, `challenge_criteria`, `challenge_submissions`, `challenge_submission_files`, `challenge_scores` | yes |
+| P3.4 | `p3_4_applications_news` | `applications`, `news_items`, `news_tags` | applications: yes |
+| P3.5 | `p3_5_import` | `import_runs`, `import_items`; `opportunity_sources` import columns | — |
+| P3.6 | `p3_6_verification_reports` | `verification_badges`, `verification_requests`, `content_views` | yes |
+| P3.7 | `p3_7_payments` | `products`, `subscriptions`, `payments`, `sponsorships`, `invoices` | org data |
+| P3.8 | `p3_8_suggestions` | `people_suggestions` | yes |
+| P3.10 | `p3_10_ai_foundation` | `ai_conversations`, `ai_messages`, `ai_usage_daily`, `ai_profiles` | yes |
+| P3.11 | `p3_11_embeddings` | `embeddings` (pgvector), `official_sources`; `profiles.open_to_help` | derived |
+| P3.12 | `p3_12_mentor_core` | `mentor_memory`, `ai_feedback`; `ai_conversations.clarification_count` | yes |
+| P3.13 | `p3_13_journey` | `journey_plans`, `mentor_checkins` | yes |
+| P3.14 | `p3_14_agent` | `agent_runs`, `agent_actions`, `saved_searches` | yes |
+| P4.3 | `p4_3_connectors` | `connector_accounts` | yes |
+| P4.4 | `p4_4_investor_intros` | `investor_intro_requests` (after legal approval) | yes |
+| P4.5 | `p4_5_markets` | `markets` | — |
+
+**SRS §5.1 table names covered:** every SRS table name appears above. The SRS `connections` table holds both requests and connections (P1.5). `attachments` covers message attachments (P2.3/P2.4). `embeddings`, `mentor_memory`, `journey_plans`, `mentor_checkins` and `agent_actions` match the AI entity list.
+
+**Tables added beyond SRS §5.1 [PROPOSED]:** `outbox_events`, `sessions`, `auth_tokens`, `legal_documents`, `user_activity_days`, `profile_tags`, `profile_links`, `connection_request_log`, `project_tags`, `project_skills`, `project_links`, `project_join_requests`, `project_invitations`, `post_media`, `post_links`, `mentions`, `search_documents`, `opportunity_tags`, `moderation_cases`, `appeals`, `data_exports`, `data_subject_requests`, `account_deletions`, `platform_settings`, `metrics_daily`, `feature_flags`, `email_log`, `message_request_log`, `oauth_accounts`, `profile_media`, `opportunity_reminders`, `organization_tags`, `organization_projects`, `mentor_tags`, `resource_checklist_progress`, `push_devices`, `lab_milestones`, `lab_threads`, `lab_thread_posts`, `lab_documents`, `lab_document_versions`, `challenge_*`, `news_items`, `import_runs`, `import_items`, `verification_requests`, `content_views`, `products`, `payments`, `sponsorships`, `invoices`, `people_suggestions`, `ai_messages`, `ai_usage_daily`, `official_sources`, `agent_runs`, `saved_searches`, `connector_accounts`, `markets`.
+
+---
+
+## 10. Consolidated API surface
+
+All routes are under `/api/v1`. "V" = requires a verified email (ACC-03). "F:x" = behind feature flag x.
+
+| Module | Routes (phase) |
+|---|---|
+| health | `GET /health` (M0.2) |
+| identity | `GET /auth/session`, `GET /legal/current`, `POST /auth/sign-up`, `/auth/verify-email`, `/auth/verification/resend`, `/auth/sign-in`, `/auth/sign-out`, `/auth/password/forgot`, `/auth/password/reset`, `/auth/reauthenticate`, `/auth/password/change` (P1.1); `GET /auth/google/start`, `/auth/google/callback`, `POST /auth/legal-accept` F:google_sign_in (P2.5) |
+| admin | `GET /admin/users`, `/admin/users/:id`, `PUT /admin/users/:id/roles`, `GET /admin/audit-events`, `/admin/audit-events/verify` (P1.2); `GET/PATCH /admin/data-requests` (P1.12); `GET /admin/metrics`, `GET/PUT /admin/settings/:key` (P1.13); `GET/PUT /admin/flags` (P2.1); `POST /admin/organizations/:id/verify` (P2.8); verification queue (P3.6); products (P3.7); AI review queue and AI metrics (P3.12, P3.16) |
+| profiles | `GET /profiles/:userId`, `GET/PATCH /me/profile`, `POST /me/onboarding/complete`, `POST/DELETE /me/avatar`, CRUD + order `/me/experiences`, `/me/educations`, `/me/publications`, `GET /skills`, `PATCH /me/settings` (P1.3); `/me/highlights` F:highlights (P2.6) |
+| notifications | `GET /notifications`, `/notifications/unread-count`, `POST /notifications/:id/read`, `/notifications/read-all` (P1.4); `GET/PUT /me/notification-preferences`, `POST /email/unsubscribe` (P2.2); `POST/DELETE /me/push-devices` (P3.1) |
+| network | `POST /connections/requests` V, `GET /connections/requests`, `POST …/:id/accept`, `…/:id/decline`, `DELETE …/:id`, `GET /users/:id/connections`, `DELETE /connections/:userId`, `GET /me/connection-status/:userId`, `PUT/DELETE /follows/:type/:id`, `GET /me/following`, `PUT/DELETE /blocks/:userId`, `GET /me/blocks` (P1.5); `GET /suggestions/people` (P3.8) |
+| projects | `POST /projects` V, `GET/PATCH/DELETE /projects/:id`, `POST /projects/:id/publish` V, `/unpublish`, `/archive`, media endpoints, `GET /me/projects` (P1.6); join requests, invitations, members, transfer (P1.7); `GET /projects/:id/versions[/:vid]` F:project_versions (P2.6) |
+| content | `POST /posts/media` V, `POST /posts` V, `GET/PATCH/DELETE /posts/:id`, `GET /feed`, project updates, comments V, likes, `GET /users/:id/activity`, `GET /users/mention-search` (P1.8) |
+| search | `GET /search/people`, `GET /search/projects` (P1.9) |
+| opportunities | `GET /opportunities`, `GET /opportunities/:id`, saved (P1.10); curation and sources (P1.10); personalization param (P2.7); org submissions (P2.8); `GET/PUT /me/applications` (P3.4); import sources and review (P3.5); saved searches (P3.14) |
+| moderation | `POST /reports`, moderation cases and actions, appeals (P1.11) |
+| privacy | `POST /me/account/delete-request`, `POST /account/delete-confirm`, data exports, data requests (P1.12) |
+| flags | `GET /flags` (P2.1) |
+| messaging | `GET/POST /conversations` V, messages, accept/ignore/delete, read (P2.3); attachments (P2.4); Socket.IO events (P2.3) |
+| organizations | CRUD, members, page, projects, submissions, reports (P2.8, P3.6) |
+| mentorship | `PUT /me/mentor-profile`, `GET /mentors`, mentorship requests (P2.9) |
+| resources | `GET /resources`, `GET /resources/:id`, checklist progress, curation (P2.10) |
+| news | `GET /news`, curation (P3.4) |
+| lab | `/projects/:projectId/lab/{tasks,milestones,files,threads,documents}` (P3.2) |
+| challenges | `/challenges`, submissions, judging, results (P3.3) |
+| verification | `/me/verification-requests`, admin review (P3.6) |
+| billing | `POST /organizations/:id/checkout`, `POST /webhooks/payments/:provider`, `GET /organizations/:id/invoices` F:payments (P3.7) |
+| mentor (AI) | `GET /mentor/state`, `POST /mentor/consent`, `GET /mentor/usage`, conversations CRUD, `POST /mentor/conversations/:id/messages` (SSE) (P3.10); `GET/PATCH/DELETE /mentor/memory`, `POST /mentor/feedback`, `GET /mentor/playbooks/:stage` (P3.12); `GET/PATCH /mentor/journey/:projectId`, check-ins, `GET /dashboard`, `GET /dashboard/sections/:name` (P3.13); `POST /mentor/runs/:id/approve`, `…/steps/:stepId/approve\|reject`, `GET /mentor/activity`, `POST /mentor/activity/:id/undo` (P3.14); `POST /mentor/deliverables`, `POST /mentor/files`, `POST /mentor/files/:id/review` (P3.15) |
+| connectors | `/me/connectors` (P4.3) |
+| public | `GET /sitemap.xml` (P1.14) |
+
+---
+
+## 11. Requirement-to-task traceability matrix
+
+Every requirement ID in the edited SRS is listed. "Phase/Tasks" points to where the requirement is implemented; "Verified by" points to the tests. **Status** is updated in each PR: ☐ not started · ◐ in progress · ☑ done (acceptance tests green).
+
+### 11.1 Functional requirements
+
+| ID | Rel. | Phase / Tasks | Verified by | Status |
+|---|---|---|---|---|
+| ACC-01 | R1 | P1.1 T1, T4, T10, T11 | `identity.signup.test.ts`, `auth.spec.ts` | ☐ |
+| ACC-02 | R1 | P1.1 T2, T5, T10 | `identity.verify.test.ts`, `auth.spec.ts` | ☐ |
+| ACC-03 | R1 | P1.1 (`requireVerified`); applied in P1.5 T4, P1.6 T4/T7, P1.8 T4–T6, P2.3 T4 | `[ACC-03]` tests in network, projects, content, messaging; `unverified-publish.spec.ts` | ☐ |
+| ACC-04 | R1 | P1.1 T2, T5, T6 | `identity.signin.test.ts` | ☐ |
+| ACC-05 | R1 | P1.1 T8 | `identity.reset.test.ts` | ☐ |
+| ACC-06 | R2 | P2.5 T1–T6 | `identity.oauth.test.ts` | ☐ |
+| ACC-07 | R1 | P1.3 T1, T4, T8, T9 | `onboarding.spec.ts`, `profiles.onboarding.test.ts` | ☐ |
+| PRF-01 | R1 | P1.3 T1–T4, T7, T8 | `profiles.update.test.ts` | ☐ |
+| PRF-02 | R1 | P1.3 T5, T8 | `profiles.entries.test.ts` | ☐ |
+| PRF-03 | R1 | P1.7 T5, T6 | `projects.team.test.ts` | ☐ |
+| PRF-04 | R2 | P2.6 T1, T2, T5 | `profiles.highlights.test.ts` | ☐ |
+| PRF-05 | R1 | P1.8 T8, T10 | `content.activity.test.ts` | ☐ |
+| PRF-06 | R1 | P1.3 T3, T7; P1.14 T21 | `profiles.visibility.test.ts`, `onboarding.spec.ts` | ☐ |
+| PRF-07 | R1 | P1.3 T6 | `profiles.avatar.test.ts` | ☐ |
+| PRF-08 | R1 | P1.12 T2, T3, T7 | `privacy.deletion.test.ts`, `delete-account.spec.ts` | ☐ |
+| PRF-09 | R1 | P1.12 T2, T4, T7 | `privacy.export.test.ts` | ☐ |
+| PRF-10 | R3 | P3.6 T1, T2, T5 | `verification.test.ts` | ☐ |
+| NET-01 | R1 | P1.5 T2, T4, T6, T8 | `network.connections.test.ts`, `network.spec.ts` | ☐ |
+| NET-02 | R1 | P1.5 T2, T4 | `network.connections.test.ts` | ☐ |
+| NET-03 | R1 | P1.5 T2, T4 | `network.limits.test.ts` | ☐ |
+| NET-04 | R1 (orgs R2) | P1.5 T5; P2.8 T7 | `network.follows.test.ts`, `organizations.test.ts` | ☐ |
+| NET-05 | R1 | P1.8 T4, T10 | `content.posts.test.ts` | ☐ |
+| NET-06 | R1 (+R3 ranking) | P1.8 T7; P3.8 T1 | `content.feed.test.ts`, `feed-ranker.test.ts` | ☐ |
+| NET-07 | R1 | P1.8 T6, T10 | `content.comments-likes.test.ts` | ☐ |
+| NET-08 | R2 | P2.6 T3, T5 | `content.share.test.ts` | ☐ |
+| NET-09 | R1 | P1.9 T1–T3, T6 | `search.people.test.ts`, `find-cofounder.spec.ts` | ☐ |
+| NET-10 | R2 | P2.3 T1–T7 | `messaging.requests.test.ts`, `messaging.spec.ts` | ☐ |
+| NET-11 | R2 | P2.4 T1–T3, T6 | `messaging.attachments.test.ts` | ☐ |
+| NET-12 | R2 | P2.3 T2, T4 | `messaging.limits.test.ts` | ☐ |
+| NET-13 | R3 | P3.8 T2–T4 | `suggestions.test.ts` | ☐ |
+| NET-14 | R1 | P1.8 T1, T10 (categories, guidelines); P1.11 (moderation); M0.4 T1 (Code of Conduct) | `content.posts.test.ts` (category required) | ☐ |
+| PRJ-01 | R1 | P1.6 T2, T4, T7 | `projects.create.test.ts` | ☐ |
+| PRJ-02 | R1 | P1.6 T1 | `projects.create.test.ts` | ☐ |
+| PRJ-03 | R1 | P1.6 T1, T7 | `projects.create.test.ts`, UI label check in `project-publish.spec.ts` | ☐ |
+| PRJ-04 | R1 | P1.6 T4, T5, T7 | `projects.media.test.ts` | ☐ |
+| PRJ-05 | R1 | P1.6 T1, T4 | `projects.update.test.ts` | ☐ |
+| PRJ-06 | R1 | P1.6 T3, T6; P1.7 T4 | `projects.visibility.test.ts`, `private-project.spec.ts` | ☐ |
+| PRJ-07 | R1 | P1.6 T4, T7 | `projects.publish.test.ts` | ☐ |
+| PRJ-08 | R1 | P1.8 T5, T10 | `content.project-updates.test.ts` | ☐ |
+| PRJ-09 | R1 | P1.9 T4, T6 | `search.projects.test.ts` | ☐ |
+| PRJ-10 | R1 | P1.7 T3, T6 | `projects.team.test.ts` | ☐ |
+| PRJ-11 | R1 | P1.7 T3, T5 | `projects.team.test.ts`, `join-project.spec.ts` | ☐ |
+| PRJ-12 | R1 | P1.7 T3, T6 | `projects.team.test.ts` | ☐ |
+| PRJ-13 | R2 | P2.6 T4, T5 | `projects.versions.test.ts` | ☐ |
+| PRJ-14 | R1 | P1.6 T6 (DTO allow-list); P3.6 (badges kept off projects) | `project.mapper.test.ts` | ☐ |
+| PRJ-15 | R1 | P1.6 T6; P2.4 T5 (text flags); P3.7 (no project payments) | `project.mapper.test.ts`, `billing.test.ts` | ☐ |
+| OPP-01 | R1 | P1.10 T1–T4, T10 | `opportunities.curation.test.ts` | ☐ |
+| OPP-02 | R1 | P1.10 T4, T10 | `opportunities.curation.test.ts` | ☐ |
+| OPP-03 | R1 | P1.10 T5, T7 | `opportunities.expiry.test.ts` | ☐ |
+| OPP-04 | R1 | P1.10 T3, T10 | `opportunities.mapper.test.ts` | ☐ |
+| OPP-05 | R1 | P1.10 T5, T10 | `opportunities.search.test.ts` | ☐ |
+| OPP-06 | R1 | P1.10 T6, T10 | `opportunities.saved.test.ts`, `opportunity-save.spec.ts` | ☐ |
+| OPP-07 | R1 | P1.11 T4 | `moderation.reports.test.ts` | ☐ |
+| OPP-08 | R2 | P2.7 T5 | `opportunities.stale.test.ts` | ☐ |
+| OPP-09 | R2 | P2.7 T2, T3 | `opportunities.personalization.test.ts` | ☐ |
+| OPP-10 | R2 | P2.7 T4, T6 | `opportunities.reminders.test.ts` | ☐ |
+| OPP-11 | R2 | P2.8 T5 | `organizations.submissions.test.ts` | ☐ |
+| OPP-12 | R3 | P3.5 T1–T7 | `opportunities.import.test.ts` | ☐ |
+| OPP-13 | R3 | P3.4 T2, T4 | `opportunities.applications.test.ts` | ☐ |
+| AI-01 | R3 | P3.10 T3, T8 (consent); P3.12 T4 (onboarding, Founder Profile, Project Brief) | `mentor.consent.test.ts`, `mentor.onboarding.test.ts` | ☐ |
+| AI-02 | R3 | P3.12 T1, T2, T10 | `mentor.triage.test.ts` | ☐ |
+| AI-03 | R3 | P3.11 T3–T5, T7, T8 | `mentor.grounding.test.ts`, P3.16 eval | ☐ |
+| AI-04 | R3 | P3.11 T6, T9 | `mentor.recommend.test.ts` | ☐ |
+| AI-05 | R3 | P3.11 T7, T9 | `segment-parser.test.ts`, `mentor.grounding.test.ts` | ☐ |
+| AI-06 | R3 | P3.11 T7, T8 | `mentor.grounding.test.ts` (agritech scenario), P3.16 eval | ☐ |
+| AI-07 | R3 | P3.11 T5, T7; P3.13 T5 | `mentor.grounding.test.ts` | ☐ |
+| AI-08 | R3 | P3.11 T3, T5; P3.13 T5 | `mentor.retrieval.test.ts` | ☐ |
+| AI-09 | R3 | P3.15 T1, T2 | `deliverable.numeric-claims.test.ts`, P3.16 eval | ☐ |
+| AI-10 | R3 | P3.13 T2, T3 | `mentor.journey.test.ts` | ☐ |
+| AI-11 | R3 | P3.12 T9 | `mentor.feedback.test.ts` | ☐ |
+| AI-12 | R3 | P3.10 T4, T8 | `mentor.usage.test.ts` | ☐ |
+| AI-13 | R3 | P3.13 T5; P3.4 T3 (news) | `mentor.dashboard.test.ts` | ☐ |
+| AI-14 | R3 | P3.10 T8 (label); P3.14 T2, T5 (confirmation) | `mentor.approval.test.ts`, E2E label check | ☐ |
+| AI-15 | R3 | P3.12 T7 | `mentor.memory.test.ts` | ☐ |
+| AI-16 | R3 | P3.12 T5 | `mentor.playbooks.test.ts` | ☐ |
+| AI-17 | R3 | P3.2 T6 (Lab documents); P3.15 T1, T2, T5 | `mentor.deliverables.test.ts` | ☐ |
+| AI-18 | R3 | P3.14 T3, T4, T8 | `mentor.agent.test.ts` | ☐ |
+| AI-19 | R3 | P3.14 T2, T4, T5 | `mentor.approval.test.ts` (SRS scenario), property test | ☐ |
+| AI-20 | R3 | P3.14 T6 | `mentor.activity.test.ts` | ☐ |
+| AI-21 | R3 | P3.13 T4 | `mentor.checkins.test.ts` | ☐ |
+| AI-22 | R3 | P3.12 T3 | `mentor.care.test.ts` (SRS scenario), P3.16 safety eval | ☐ |
+| AI-23 | R3 | P3.12 T8; P3.14 (`draft_mentorship_request`) | `mentor.handover.test.ts` | ☐ |
+| AI-24 | R3 | P3.12 T6 | `mentor.adaptation.test.ts` | ☐ |
+| AI-25 | R3 | P3.15 T3, T4 | `mentor.file-review.test.ts` | ☐ |
+| AI-26 | R4 | P4.1 | P4.1 eval reports | ☐ |
+| AI-27 | R4 | P4.2 | Maestro voice flow | ☐ |
+| AI-28 | R4 | P4.3 | `connectors.approval.test.ts` | ☐ |
+| SUP-01 | R2 | P2.9 T1–T4, T6 | `mentorship.test.ts` | ☐ |
+| SUP-02 | R2 | P2.9 T2, T3, T5, T6 | `mentorship.test.ts`, UC-06 E2E | ☐ |
+| SUP-03 | R2 | P2.10 T1–T6 | `resources.test.ts` | ☐ |
+| SUP-04 | R3 | P3.2 T1–T10 | `lab.*.test.ts` | ☐ |
+| SUP-05 | R3 | P3.3 T1–T8 | `challenges.test.ts` | ☐ |
+| SUP-06 | R4 | P2.1 (locked flag now); P4.4 (after legal approval) | `flags.test.ts` (locked), P4.4 tests | ☐ |
+| NOT-01 | R1 (+R2 msgs, deadlines) | P1.4 T1–T5 + handlers in P1.5, P1.7, P1.8; P2.3 T5; P2.7 T4 | `notifications.test.ts` + per-module notification tests | ☐ |
+| NOT-02 | R2 | P2.2 T1, T2, T6; P3.1 T3 (push) | `notifications.preferences.test.ts` | ☐ |
+| NOT-03 | R2 | P2.2 T3, T4 | `notifications.digest.test.ts` | ☐ |
+| ORG-01 | R2 | P2.8 T2, T8 | `organizations.test.ts` | ☐ |
+| ORG-02 | R2 | P2.8 T3, T8; P3.3 (challenges section) | `organizations.page.test.ts` | ☐ |
+| ORG-03 | R3 | P3.6 T3, T4 | `organizations.reports.test.ts` | ☐ |
+| ORG-04 | R3 | P3.7 T1–T9 | `billing.test.ts` | ☐ |
+| TRS-01 | R1 (+msg, org R2) | P1.11 T1, T3, T8; P2.3 T6; P2.8 T7 | `moderation.reports.test.ts` | ☐ |
+| TRS-02 | R1 | P1.5 T3, T7; applied in P1.8, P1.9, P2.3, P3.11 | `network.blocks.test.ts` + per-module block tests | ☐ |
+| TRS-03 | R1 | P1.11 T2, T4 | `moderation.queue.test.ts`, `scam-report.spec.ts` | ☐ |
+| TRS-04 | R1 | P1.11 T5 | `moderation.actions.test.ts` | ☐ |
+| TRS-05 | R1 | P1.11 T5, T6, T8 | `moderation.notify-appeal.test.ts` | ☐ |
+| TRS-06 | R1 | P1.2 T1, T2, T5 | `audit.chain.test.ts` | ☐ |
+| TRS-07 | R2 | P2.4 T4–T6 | `scam-signals.test.ts` | ☐ |
+| TRS-08 | R1 | P1.1 T1, T4, T10; P2.5 T3 (Google) | `identity.signup.test.ts` | ☐ |
+| TRS-09 | R2 (+R3 auto) | P2.8 T6; P3.7 T5 | `sponsored-label.spec.ts`, `billing.test.ts` | ☐ |
+| ADM-01 | R1 | P1.2 T3–T7; P1.10 T10; P1.11 T8; P1.13 T2, T4 | `admin.*.test.ts` | ☐ |
+| ADM-02 | R1 | P1.13 T3, T4 | `admin.metrics.test.ts` | ☐ |
+| ADM-03 | R2 | P2.1 T1–T4 | `flags.test.ts` | ☐ |
+
+### 11.2 Interface, data, quality, legal and constraint requirements
+
+| ID | Phase / Tasks | Verified by |
+|---|---|---|
+| UI-01 | M0.3 T4; nav items added per phase (P2.3 Messages, P2.9 Mentors, P3.2 Lab, P3.3 Challenges, P3.10 Mentor) | `shell.spec.ts` |
+| UI-02 | M0.3 T4 | `shell.spec.ts` (≤ 5 tabs at 360 px) |
+| UI-03 | M0.3 T5; every UI task (global DoD §2.7) | Component tests + E2E |
+| UI-04 | M0.3 T1 | `tokens.test.ts`, visual review |
+| UI-05 | §2.3; P1.6 T7 (autosave every 30 s) | `useAutosave.test.ts`, `project-publish.spec.ts` |
+| UI-06 | M0.3 T2; P1.14 T17; P2.11; P3.9 | Pseudo-locale E2E |
+| MOB-01 | P3.1 T1, T9 | Parity checklist, Maestro |
+| MOB-02 | P3.1 T3–T6 | Maestro, push integration tests |
+| MOB-03 | P3.1 T7 | Outbox unit tests, Maestro offline flow |
+| MOB-04 | P3.1 T9; P1.12 (in-app deletion); P1.11 (UGC moderation); P3.10 (AI disclosure) | Store review |
+| MOB-05 | P3.1 T8 | `mobile.yml` size check |
+| SI-01 (FD: in-house auth) | P1.1; P2.5 | Identity tests |
+| SI-02 (FD: PostgreSQL via Prisma; search and vector behind ports) | M0.2 T5; P1.9; P3.11 | Integration tests; P1.14 T22 portability |
+| SI-03 (FD: S3-compatible, signed URLs from the API) | M0.2 T8; P1.3 T6; P1.6 T5; P2.4 T2; P3.2 T4 | Storage tests |
+| SI-04 (FD: Express API + BullMQ worker) | M0.2 T6, T7 and all jobs | Job tests |
+| SI-05 | M0.2 T9; P1.1 T11; P2.2 | Mailer tests |
+| SI-06 | P3.10 T2 | Provider adapter tests; SEC-02 grep |
+| SI-07 | P3.5 | Import tests |
+| SI-08 | P3.7 [D-6] | Billing tests |
+| SI-09 | M0.2 T3 (Sentry); M0.4 T5; P1.14 T18 (Plausible) | Monitoring review |
+| COM-01 | M0.2 (helmet HSTS); P1.14 T9 | Config review |
+| COM-02 | P1.4 (polling); P2.3 T3, T7 (WSS + fallback) | `realtime.test.ts` |
+| COM-03 | M0.4 T2 (SPF, DKIM, DMARC); P2.2 T5 (unsubscribe) | `notifications.unsubscribe.test.ts`, DNS check |
+| §5.1 data model | §9 of this plan; each phase migration | Migration CI; P1.12 T2 coverage test |
+| §5.2 retention | P1.12 T6; P2.3 (messages); P3.10 T7 (AI 12 months); P3.6 (views) | Retention tests |
+| §5.3 data subject rights | P1.12 T5 | `privacy.dsr.test.ts` |
+| PERF-01 | P1.14 T1 | Lighthouse CI |
+| PERF-02 | P1.14 T3; P2.12 T1 | k6 reports |
+| PERF-03 | P1.9; P1.14 T3 | k6 `search.js` |
+| PERF-04 | M0.3 T10; P1.14 T2 | size-limit |
+| PERF-05 | P3.10 T5; P3.16 T6 | k6 SSE |
+| SCAL-01 | P1.14 T3 | k6 at 1,000 concurrent users |
+| SEC-01 (FD: API policy checks + second-user tests) | §2.6; every phase; P1.14 T4 inventory | `authz-inventory.test.ts` |
+| SEC-02 | M0.1 T9; P1.14 T5 | gitleaks, bundle grep |
+| SEC-03 (FD: Argon2id, DB sessions) | P1.1 T3, T6, T8 | Identity tests |
+| SEC-04 | M0.2 T4; §2.4; P1.14 T7 | Validation tests, ZAP |
+| SEC-05 | M0.2 T10; P1.14 T8 | Rate-limit tests |
+| SEC-06 | P1.14 T9 | Config review |
+| SEC-07 | M0.1 T9; P1.14 T10 | Weekly workflow |
+| SEC-08 | P1.14 T11 (R1); P2.12 T4; P3.16 T7 | Review reports |
+| PRIV-01 | P1.14 T12 | Data inventory |
+| PRIV-02 | P3.10 T3 (consent text); D-4 contract | Consent test, contract review |
+| PRIV-03 | P1.14 T13 | Drill record |
+| AVL-01 | P1.14 T14 | Uptime monitor |
+| AVL-02 | P1.14 T14 | Restore test record |
+| ACC-A-01 | §2.3; M0.3 T1, T10; P1.14 T15 | axe in E2E, manual test |
+| USE-01 | P1.14 T16 | Usability report |
+| L10N-01 | M0.3 T2, T7 (R1 infrastructure and Ethiopian calendar); P2.11 (Amharic); P3.9 (Afaan Oromoo) | E2E per locale, native review |
+| MNT-01 | M0.1 | CI |
+| MNT-02 | M0.2 T2, T3; P1.14 T18 | Log redaction test |
+| AI-Q-01 | P3.16 T1–T4 | Eval report |
+| LEG-01 | M0.4 T7; P1.12 (consent, DSR); P1.14 T23 (launch blocker) | Counsel opinion |
+| LEG-02 | P2.1 (locked flags); P3.7 (no project payments); P4.4 | Flag and billing tests |
+| LEG-03 | P1.14 T19; P2.10 | Copy review |
+| LEG-04 | M0.4 T1; P1.1 (acceptance records); P1.14 T20 | Signup tests |
+| LEG-05 | P1.10 (summary limit, sources); P3.5 | Curation tests |
+| LEG-06 | P3.10 (AI disclosure, provider policy doc) | Label E2E |
+| LEG-07 | P3.7 T9 (locked flag + readiness doc) | Flag test |
+| §7.2 i18n (Ethiopic search, international formats) | P1.3 T4 (normalization); P1.9; §2.1 formats | Search tests |
+| C-1 (FD) | §1.4; all phases | Authz tests |
+| C-2 | M0.1 T9; §2.4 | CI checks |
+| C-3 | P3.1 (Capacitor from the same code) | — |
+| C-4 | P2.1 (locked flags); P4.4 | Flag tests |
+| C-5 | P3.10 (hosted model, no training) | Provider review |
+| C-6 | P1.10 (`opportunity_sources` terms); P3.5 (`terms_confirmed_at`) | Import tests |
+| C-7 | M0.3 T2 (lint rule) | Lint in CI |
+| PORT-01 (as stated by founder) | §1.4 rules, §2.2; M0.1 T7; P1.14 T22; P4.5 | depcruise, MySQL schema check |
+| Mentor quality targets | P3.16 T3, T5 | Eval + admin AI dashboard |
+| UC-01 – UC-08 | UC-01 P1.6; UC-02 P1.9 + P2.3; UC-03 P1.7; UC-04 P1.10 + P2.7; UC-05 P3.12–P3.15; UC-06 P2.9; UC-07 P2.8; UC-08 P1.11 + P2.3 | E2E specs named per UC |
+| SRS scenarios (7) | Unverified publish (P1.6); message request (P2.3); private project (P1.6); Mentor pauses before contacting (P3.14); Mentor does not invent a grant (P3.11); founder under stress (P3.12); scam report (P1.11/P2.3) | Named tests in each phase |
+
+---
+
+## 12. Cross-phase dependencies and parallelism
+
+**Hard dependencies:** see the table in §3.
+
+**Shared contracts that must not be duplicated:**
+
+| Contract | Owner phase | Consumers |
+|---|---|---|
+| `Actor`, `req.actor`, `requireAuth`, `requireVerified`, `requireRole`, CSRF | P1.1 / P1.2 | All |
+| `AuditService.record` | P1.2 | P1.10, P1.11, P1.12, P1.13, P2.1, P2.8, P3.x |
+| Notification type registry + `notify()` + delivery | P1.4 / P2.2 | All modules with events |
+| `BlockQuery`, `ConnectionQuery`, `FollowQuery` | P1.5 | Profiles, content, search, messaging, AI |
+| `ProjectVisibilityQuery`, `ProjectMembershipQuery` | P1.6 / P1.7 | Follows, feed, search, Lab, AI, challenges |
+| `TargetResolver` / `ContentModerationPort` | P1.11 | Every reportable module |
+| `PersonalDataEraser` / `Exporter` + coverage test | P1.12 | Every module with PII |
+| Search pattern (`search_documents` + `*.pg.ts`) | P1.9 | Opportunities, organizations |
+| `Storage`, upload middleware, image processor | M0.2 / P1.3 | Projects, posts, attachments, Lab, org logos, AI files |
+| Feature flags | P2.1 | All R2+ features |
+| Lab tasks, milestones and documents | P3.2 | Journey Plan (P3.13), agent tools (P3.14), deliverables (P3.15) |
+| `LlmProvider`, `RetrievalService`, the segment protocol | P3.10 / P3.11 | All Mentor phases |
+| Tool registry + approval policy | P3.14 | P3.15, P4.3 |
+| Controlled vocabularies | `packages/shared/src/vocab` (P1.3 onward) | Web, API, AI prompts |
+
+**Phases that can run in parallel once their dependencies are merged:**
+
+- **M0:** M0.2 ‖ M0.3 ‖ M0.4.
+- **R1:**
+  - after P1.1: P1.2 ‖ P1.3 ‖ P1.4;
+  - after P1.3: P1.6 ‖ P1.9 (people part);
+  - P1.10 ‖ P1.5–P1.8 (it only needs P1.2);
+  - P1.13 metrics can start once the tables it counts exist.
+- **R2:** after P2.1: P2.5 ‖ P2.6 ‖ P2.8 ‖ P2.10 ‖ P2.2. Then P2.3 → P2.4, and P2.7 ‖ P2.9.
+- **R3:** P3.1 ‖ P3.2 ‖ P3.3 ‖ P3.4 ‖ P3.5 ‖ P3.6 ‖ P3.7 ‖ P3.8 (non-AI). The AI chain P3.10 → P3.11 → P3.12 → (P3.13 ‖ P3.14 → P3.15) → P3.16 needs P3.2 before P3.13 and P3.14.
+- **R4:** all independent except P4.2 (needs P3.1).
+
+**Files touched by several phases (expected, with reason):**
+
+| File | Phases | Reason |
+|---|---|---|
+| `apps/api/src/container.ts` | each API phase | Composition root registers new modules |
+| `apps/web/src/app/router.tsx`, `nav-items.ts` | each UI phase | New routes and nav items |
+| `apps/api/prisma/schema.prisma` | each data phase | Single Prisma schema |
+| `profiles/application/profile.service.ts` | P1.3, P1.5 (blocks), P1.7 (projects), P2.6 (highlights) | Profile aggregates data from other modules through ports |
+| `projects/domain/project.policy.ts` | P1.6, P1.7 | Membership and invitations extend the policy |
+| `content/application/post.service.ts` | P1.8, P2.4 (risk flags), P2.6 (share), P3.1 (`clientId`) | Incremental features on posts |
+| `notifications/*` | P1.4, P2.2, P2.3, P3.1 | Channels added over releases |
+| `mentor/application/conversation.service.ts` | P3.10–P3.12 | The turn pipeline is built in layers (gate → grounding → triage/memory) |
+
+---
+
+## 13. Assumptions, open decisions and unresolved technical questions
+
+### 13.1 Architectural assumptions (made by this plan)
+
+1. **New project:** no existing code. All paths are proposals (§0.2).
+2. **Stack** per FD-3. Versions are pinned at M0.1 to the latest stable versions at that time: Node 24 LTS, React 19, Vite, Tailwind v4, Express 5, Prisma (current major) and Capacitor 7.
+3. **Authorization** lives entirely in the API (FD-4). The SRS mentions of RLS (C-1, SEC-01, §5.1) are re-interpreted as API policy checks + second-user tests.
+4. A **transactional outbox** carries all side effects (durability, portability).
+5. **Same-site cookie** topology via a Vercel rewrite (§1.6).
+6. Posts and project updates are **members-only** (visitors see only the landing page, public project summaries, public profiles and opportunities) [Q-12].
+7. Search requires sign-in except for the public opportunity and project listings.
+8. User text is **plain text** (no rich text) in R1–R2; Markdown is used only for curated resources and AI deliverables.
+9. The **Lab** is the single store for tasks, milestones and documents, including Mentor-created ones (no parallel task system).
+10. All AI calls are server-side through ports. **Agent tools act as the user** through existing services, so every rule applies to the agent too.
+11. All numeric limits not given by the SRS are in `packages/shared/src/constants/limits.ts` and marked [PROPOSED] in this plan.
+
+### 13.2 Open decisions (SRS §8.2 + founder answers) with proposed defaults
+
+| # | Decision | Proposed default (FD-6) | Blocks | Who confirms |
+|---|---|---|---|---|
+| D-1 | Legal basis for hosting personal data outside Ethiopia (LEG-01) | EU-region hosting with explicit consent at sign-up | **Public R1 launch** (P1.14 T23); consent wording (P1.12) | Counsel |
+| D-2 | Hosting providers | Render or Railway (API + worker), managed PostgreSQL and Redis, Cloudflare R2, Vercel | M0.1 T8 previews, P1.14 staging | Founder |
+| D-3 | SMS verification at R1 (A-6) | Not in R1 | — | Founder |
+| D-4 | AI provider and data-use terms (SI-06, PRIV-02) | Anthropic Claude API, server-side only, behind `LlmProvider`; zero-training terms confirmed in the contract | P3.10 production enablement | Founder + counsel |
+| D-5 | AI free-tier daily limit (AI-12) | Configurable setting `ai.dailyMessageLimit` (initial value set after cost testing in P3.16) | P3.10 production value only | Founder |
+| D-6 | Payment provider (SI-08, ORG-04) | Chapa or Telebirr, decided after legal review | P3.7 production | Founder + counsel |
+| D-7 | Statutory timelines for data-subject requests (§5.3) | 30 days | P1.12 `due_at` value only | Counsel |
+| D-8 | Approved opportunity sources for import (OPP-12) | Sources added one by one with `terms_confirmed_at` | P3.5 enabling sources | Founder / curators |
+| D-9 | **Embeddings provider** (new: Anthropic does not offer an embeddings API) | Voyage AI behind `EmbeddingProvider`; must support Amharic for P4.1 | P3.11 | Founder |
+| D-10 | **Speech provider** for AI-27 if on-device engines lack Amharic or Oromo (new) | On-device first; a server fallback chosen in R4 **— refined 2026-10-19 by D-120: on-device only in P4.2; server provider deferred behind a no-op port until PM0.4-S38 is done** | P4.2 | Founder |
+| D-11 | **External tools for AI-28** (new) | Google Calendar, GitHub, Figma (read-only) | P4.3 | Founder |
+| D-12 | Database direction (PORT-01) | PostgreSQL now; MySQL or Supabase later through ports | — | Founder |
+
+### 13.3 Unresolved questions (gaps in the SRS; the plan uses the proposed answer until told otherwise)
+
+| # | Question | Proposed answer used in the plan | Phase |
+|---|---|---|---|
+| Q-1 | The SRS file does not contain C-8, SI-10/11, the revised SEC-01–03 or PORT-01 mentioned by the founder | Use FD-3/FD-4 interpretations (§0.3); update the SRS | All |
+| Q-2 | Is the SRS v0.1 approval table (8.3) to be signed before R1 work starts? | Plan approval by the founder is sufficient to start M0 | M0 |
+| Q-3 | Session cookies inside Capacitor apps | ~~`CapacitorHttp` + same-site hostname; fall back to bearer tokens for native only if store review or the WebView blocks it~~ Resolved by D-047 (§13.4): cookies via CapacitorHttp; bearer fallback (secure storage) only if needed | P3.1 |
+| Q-4 | Vercel proxy buffering of SSE and WebSockets | Validate in P2.3/P3.10; otherwise call `api.<domain>` directly | P2.3, P3.10 |
+| Q-5 | Should sign-up reveal "email already registered" (ACC-05 hides existence only for reset)? | Yes, 409 `EMAIL_TAKEN` (common UX); alternative: a generic message + an email to the existing owner | P1.1 |
+| Q-6 | What are "interests" (PRF-01) vs sectors? | Interests use sector codes | P1.3 |
+| Q-7 | Default profile visibility | `members` (privacy by default) | P1.3 |
+| Q-8 | NET-02 "decline without notifying": what does the sender see? | The request keeps showing as pending for the sender | P1.5 |
+| Q-9 | NET-04 lists organization follows in R1 but organizations are R2 | Enabled in P2.8 | P1.5, P2.8 |
+| Q-10 | Exact meaning of the `public_summary` and `invited` visibility levels | The projection table in P1.6 | P1.6 |
+| Q-11 | Notify the requester on a declined join request? | Yes, neutral wording | P1.7 |
+| Q-12 | Are posts visible to visitors? | No, members only | P1.8 |
+| Q-13 | OPP-04: show a value marked "unconfirmed" or hide it? | Show "Not stated by source" | P1.10 |
+| Q-14 | OPP-07: does "under review" hide the listing? | It stays visible with an "Under review" badge | P1.11 |
+| Q-15 | PRF-08: grace period and cancellation of deletion | 7-day delay before the purge; cancellation by contacting support (not self-service) [simplest]; confirm | P1.12 |
+| Q-16 | ADM-02 definition of "activated user" | Verified + onboarding complete + one meaningful action within 14 days | P1.13 |
+| Q-17 | PRIV-01 mentions optional sensitive fields (gender) for inclusion reporting, but no requirement collects them | Not collected in R1–R3 until an inclusion-reporting requirement is added | P1.14 |
+| Q-18 | Account linking on Google sign-in with an existing email | ~~Auto-link only if Google says the email is verified~~ Resolved by D-005 (§13.4): link by `sub` after a password check | P2.5 |
+| Q-19 | How organizations and identities are verified (OPP-11 in R2 needs "verified organizations"; PRF-10 badges in R3) | ~~Admin manual verification (audited) in R2; badges displayed from R3~~ Resolved for organizations by D-019 (§13.4): request with evidence + admin checklist; text label in R2, badges from R3 | P2.8, P3.6 |
+| Q-20 | SUP-02 "mentor at capacity" definition | ~~Reserved hours per month ≥ declared monthly hours (1 h default per request)~~ Resolved by D-026 (§13.4): hours in the mentor's local month plus a 5-open-request cap; at-capacity mentors listed but disabled | P2.9 |
+| Q-21 | AI consent granularity: can the Mentor be used with no data processing at all? | ~~Using the Mentor requires an AI-processing notice acceptance; personalization is a separate opt-in~~ Resolved by D-078 (§13.4) | P3.10 |
+| Q-22 | Project Brief when the user has no project | ~~Optional private draft project created with confirmation, or a project-less brief~~ Resolved by D-086 (§13.4) | P3.12 |
+| Q-23 | Is Mentor memory visible to teammates? | ~~No, private to the user~~ Resolved by D-087 (§13.4) | P3.12 |
+| Q-24 | Support resources for AI-22 (Ethiopia-specific helplines and organizations) | ~~Content to be supplied and reviewed by a qualified person before R3~~ Resolved by D-088 (§13.4); content tracked in PM0.4-S36 | P3.12 |
+| ~~Q-25~~ | ~~Source of the "100 real user questions" for AI-Q-01~~ | ~~Collected from consenting pilot users during the R3 beta; anonymized~~ **Resolved 2026-10-19 by D-103/D-104** ("Help improve the Mentor" opt-in during the R3-A pilot) | P3.16 |
+| Q-26 | "News and policy updates" (AI-13) have no data model in the SRS | ~~Curator-managed `news_items` (P3.4)~~ Resolved by D-059 (§13.4) | P3.4 |
+| Q-27 | "Other markets" (R4) has no requirements | Market configuration framework only; requirements needed | P4.5 |
+| Q-28 | Opportunity deadline time zone | Store the UTC instant + the source time zone; display in the user's time zone | P1.10 |
+| Q-29 | StartupET official URL (LEG-03) | To be supplied by the founder | P1.14 |
+| Q-30 | Who writes the stage playbooks and deliverable templates (AI-16, AI-17)? | Initial drafts are generated during P3.12/P3.15 and must be reviewed by the founder or human mentors before release | P3.12, P3.15 |
+
+### 13.4 Decision log
+
+Founder decisions that change or add to this plan, recorded during the per-phase slicing (`docs/slices/<phase>/`). IDs use three digits (`D-001`…) to stay distinct from the open decisions in §13.2. The slice documents hold the full detail.
+
+| ID | Date | Phase | Decision | Reason | Plan sections affected | Supersedes |
+|---|---|---|---|---|---|---|
+| D-001 | 2026-10-18 | P2.4 | New per-user quota for message attachments: 500 MB of live files (config), files pending a scan count, shown in Settings with an 80% warning. Platform-wide quota is an R3 backlog item | Limit storage abuse and cost; no quota existed | §6 P2.4 (NET-11) | — |
+| D-002 | 2026-10-18 | P2.4 | New `moderation_signals` table (blocked uploads, evaded warnings, repeated scam messages): no automatic action except the upload pause; audited moderator panel; 90-day retention unless tied to an open case | Give moderators context without acting on accounts automatically | §6 P2.4; P1.11 user panel | — |
+| D-003 | 2026-10-18 | P2.4 | ClamAV malware scanning (paid Render instance) before any attachment is delivered; scanner down or 30-minute timeout → not delivered ("Couldn't be checked"); the 3rd blocked upload in 24 h pauses that account's file uploads for review (7-day max) | Attachments are a common malware route; never deliver unscanned files | §6 P2.4 (NET-11, SEC-04); infra | — |
+| D-004 | 2026-10-18 | P2.4 | One sender's messages flagged by the scam detector in ≥ 3 conversations within 24 h (config) open one medium-priority "Automated signal" case per sender, storing message IDs and rule IDs only | Catch repeat scammers early while keeping private messages out of cases | §6 P2.4 (TRS-07) | Plan proposal of project-only auto cases (extended) |
+| D-005 | 2026-10-19 | P2.5 | Google accounts are linked by Google's stable `sub` (never by email); linking to an existing verified account requires the AyoungVest password (P1.1 lockout applies) and sends a notice with a "This wasn't me" link | Prevent account takeover through email matching | §6 P2.5 design | Q-18 proposal (auto-link on verified Google email) |
+| D-006 | 2026-10-19 | P2.5 | A Google sign-in matching an **unverified** local account takes it over: profile data cleared, old password, sessions and tokens revoked, user re-onboarded, audited, notice email sent | Defend against pre-account hijacking | §6 P2.5 design | — |
+| D-007 | 2026-10-19 | P2.5 | Staff (admins, moderators, curators) must keep a password; admin and moderator actions require password re-authentication; TOTP 2FA for all staff is a P2.12 pilot-gate item | Stronger protection for privileged accounts | §6 P2.5; P1.1 reauth; §6 P2.12 gate | — |
+| D-008 | 2026-10-19 | P2.5 | New sessions list in Settings → Security (method, device, created/last active, per-session sign-out) | Users can see and end sessions; Google sign-ins are visible there instead of the audit log | §6 P2.5; P1.1 sessions | — |
+| D-009 | 2026-10-19 | P2.5 | New `banned_identities` table: peppered hashes of a deleted banned account's Google `sub` and aggressively normalized email, checked on all sign-up and linking paths; retention per moderation records; admin removal after a successful appeal | Stop banned users returning through a new account | §6 P2.5; P1.1 sign-up; P1.11; P1.12 erasure | — |
+| D-010 | 2026-10-19 | P2.6 | Version history reuses P1.6 `project_revisions` (no `project_versions` table, no snapshots). P2.6 adds the read API, history UI and redaction only | Avoid duplicate data; revisions already recorded since R1 | §6 P2.6 (PRJ-13) | Plan's `project_versions` table |
+| D-011 | 2026-10-19 | P2.6 | Highlight limit stays at 5 per SRS PRF-04 everywhere (strip, picker, API; the 6th → 409 `HIGHLIGHT_LIMIT`) | Match the SRS | §6 P2.6 (PRF-04) | — (confirmation) |
+| D-012 | 2026-10-19 | P2.6 | Redacting a field in a past project revision (owner or project admin) requires recent re-authentication plus a confirmation dialog; permanent and audited with a reason | Redaction is irreversible | §6 P2.6 (PRJ-13) | — |
+| D-013 | 2026-10-19 | P2.7 | Members see "Last verified N days ago. Please confirm details on the official source" on listings beyond `recheckDays`; new "Report outdated info" flag (signed-in, rate-limited, not a moderation report) that tops the curator stale queue, notifies reporters when reviewed (incl. a curator's manual close/archive; auto-close clears silently), lets curators redact notes containing personal data, and raises an admin alert after 90 days unresolved. Behind a new release flag `opportunity_outdated_flags` (off in production until the curator queue is tested; existing flags stay in the queue when off) | Freshness transparency and crowd help for curators | §6 P2.7 (OPP-08); P1.10 curation list | — |
+| D-014 | 2026-10-19 | P2.7 | `opportunity_reminders` PK includes the deadline value; deadline changes reschedule reminders, and a deadline moved earlier into the last day triggers one immediate "Deadline changed" reminder | Correct reminders when curators fix deadlines | §6 P2.7 (OPP-10) data model | Plan PK (`user_id`, `opportunity_id`, `kind`) |
+| D-015 | 2026-10-19 | P2.7 | Opportunity reminders are sent at ~08:00 user-local time with configurable quiet hours (22:00–07:00): in-app immediately, email/push deferred unless the deadline is before 07:00 | Avoid night-time emails without losing urgent information | §6 P2.7 (OPP-10) | Plan's "crosses 7 days or 1 day" hourly timing |
+| D-016 | 2026-10-19 | P2.7 | Personalized results show match reasons, exclude past deadlines, never filter on protected attributes, and offer a sort control (Recommended / Closing soon / Recently verified); "Show all" is remembered as a preference (saved only by the user's own toggle; a shared `showAll=1` link applies to that view only) | Explainable, fair personalization | §6 P2.7 (OPP-09) | Plan's URL-only "Show all" |
+| D-017 | 2026-10-19 | P2.7 | The P2.2 weekly digest uses the P2.7 personalization builder and always applies it (ignoring "Show all") unless the user turns personalization off in digest settings | One matching rule everywhere | §6 P2.2 weekly digest; §6 P2.7 | P2.2 simple `OpportunityMatchQuery` |
+| D-018 | 2026-10-19 | P2.8 | Organization creation safeguards: max 3 orgs per user and 1 per 24 h; similar-name/website warnings; unverified pages labelled and `noindex`; admin-managed reserved-names list (matching pages hidden until verified); moderators can freeze an impersonating page at once when a verified org reports it (frozen orgs gain no new followers and leave search and feeds); slug locked 30 days after purge | Prevent impersonation of known institutions | §6 P2.8 (ORG-01) | — |
+| D-019 | 2026-10-19 | P2.8 | Organization verification by request with evidence (domain email excluding free providers, or Ethiopian registration documents scanned by ClamAV), admin checklist, 7-day resubmit after rejection, 12-month review reminder, admin-only audited evidence purged after 90 days; verified orgs become P1.10 sources; R2 shows a text label (badge in R3) | Resolve Q-19 with a concrete, auditable process | §6 P2.8 (OPP-11); P1.10 sources | Q-19 proposal (admin-initiated only) |
+| D-020 | 2026-10-19 | P2.8 | Org admin continuity: at least one admin always; when the last admin deletes their account, the oldest member is offered admin (platform-admin confirmation for verified orgs, org frozen meanwhile); platform admins can appoint | Avoid orphaned or hijacked organizations | §6 P2.8 (ORG-01) | — |
+| D-021 | 2026-10-19 | P2.8 | Org submissions require acceptance of a new versioned legal document `partner_submission_terms` (counsel, PM0.4-S14); conflict-of-interest rule (a curator who administers the org can't approve); 20 submissions/org/day; verification revoked → listings drop to unverified review | Content rights and independent review | §6 P2.8 (OPP-11); M0.4 legal list | — |
+| D-022 | 2026-10-19 | P2.8 | Project affiliations work in both directions (project request or verified-org invite) with a confirmed type label (Incubated, Accelerated, University project, Partner), 30-day expiry | Reflect real program relationships with consent on both sides | §6 P2.8 (ORG-02) | Plan's project-request-only proposal |
+| D-023 | 2026-10-19 | P2.8 | Only verified organizations post as the org or appear in feeds (5 posts/day, posting admin recorded privately). Sponsored items need an end date ≤ 90 days, are set only by platform admins and never get a ranking boost. **Paid sponsorship terms and billing are out of scope until legal review** | Trust in feeds; labelled but fair placement; legal risk of paid promotion | §6 P2.8 (TRS-09, NET-06); §6 P3.7 | — |
+| D-024 | 2026-10-19 | P2.8 | Organization deletion: soft delete with 30-day restore; orphaned listings hidden in curator review; posts hidden; sponsored flags end; purge removes affiliations/members with one notice | Safe cleanup without losing curated data | §6 P2.8 | — |
+| D-025 | 2026-10-19 | P2.9 | Mentors are self-declared verified members in good standing (account ≥ 14 days); members-only directory; expertise = 1–5 `canHelpWith` codes plus 0–5 sector codes; "Mentor conduct" report reason; **mentorship is free in R2** — paid mentoring is a backlog item pending legal review | Lower barrier for supply while keeping safety; avoid unregulated paid services | §6 P2.9 (SUP-01) | — |
+| D-026 | 2026-10-19 | P2.9 | Capacity: reserved hours in the mentor's local month plus a cap of 5 open requests; at-capacity mentors stay listed (disabled, sorted last) instead of hidden; requests expire after 14 days; builders limited to 3 open requests and 5 per 7 days | Resolve Q-20; fairness and transparency | §6 P2.9 (SUP-02) | Q-20 proposal; plan's "hidden from the directory" |
+| D-027 | 2026-10-19 | P2.9 | Scheduling opens a "Mentorship: [topic]" P2.3 conversation even between non-connections, with a privacy-safe `.ics` (no emails or phones); blocking cancels sessions | Give a safe channel to arrange sessions without sharing contacts | §6 P2.9; §6 P2.3 | — |
+| D-028 | 2026-10-19 | P2.9 | Session close-out by either side (completed / no-show), auto "unconfirmed" after 7 days, no-show signals (3 in 30 days); private 1–5 ratings never public or used for ranking — mentors see only an average after ≥ 3 ratings, admins see individual ratings (audited) | Accountability without public reputation pressure | §6 P2.9 (new statuses `expired`, `no_show`, `unconfirmed`) | Plan status list |
+| D-029 | 2026-10-19 | P2.9 | Optional project summary snapshot in requests (owner/admin only for private projects, IP notice shown, fixed at request time); sharing listed in a new team-only "Shared with mentors" panel | Mentors get context without access to project pages; team transparency | §6 P2.9; P1.6 visibility | — |
+| D-030 | 2026-10-19 | P2.9 | Directory default order = available first, then a per-viewer daily shuffle (optional "Best match for me"); mentorship records kept 2 years after closing (counsel review item) | Fair exposure of mentors; bounded retention | §6 P2.9 (SUP-01, §5.2) | — |
+| D-031 | 2026-10-19 | P2.9 | A mentorship can't be scheduled without a coordination channel: a per-mentorship messaging exception (overrides only the "Nobody" request setting, never the `messaging` flag; ends at close) or a private, temporary shared contact (account email, E.164 phone or Telegram username) visible only to the other party and erased at close or block; admins warned when `mentors` is enabled for a cohort without `messaging`. Removing a mentor cancels open requests and sessions by default (untick only for non-conduct reasons) | Sessions must be arrangeable without leaking contacts | §6 P2.9; §6 P2.3; P2.1 admin flags | — |
+| D-032 | 2026-10-19 | P2.10 | Resources are public and indexable while in date; out-of-date (12-month review cycle) resources show "May be out of date", leave the sitemap and related links and rank lower in search; legal/finance/IP resources show "Applies to" and a "Not legal or financial advice" note (counsel wording, PM0.4-S17); legal setup requires an official source link (LEG-03) | Honest freshness signals and legal safety | §6 P2.10 (SUP-03, LEG-03) | — |
+| D-033 | 2026-10-19 | P2.10 | Template files are validated, ClamAV-scanned and stripped of document metadata (Office docProps, PDF Info/XMP; Office files with tracked changes or comments are rejected, never modified) before publishing, with a license line and type/size on the download button | Avoid leaking curator data; safe downloads | §6 P2.10 | — |
+| D-034 | 2026-10-19 | P2.10 | Checklist progress is stored by stable item IDs (not indexes) with "New" badges and curator "Ask users to re-check" | Edits and reorders don't corrupt progress | §6 P2.10 data model | Plan's `checked_indexes` |
+| D-035 | 2026-10-19 | P2.10 | Edits to a published resource are kept as a draft until "Republish" (live text always matches a snapshot); curator saves use a version check (409 on stale saves, text kept). Full resource snapshots saved at each publish (curator/admin read-only, no restore/diff in R2), kept for deleted resources per counsel (PM0.4-S18); related resources by curator topic mapping with anonymous click counts; resources indexed in site search | Accountability for published guidance; discovery | §6 P2.10 | — |
+| D-036 | 2026-10-19 | P2.11 | Amharic scope: UI, emails, notifications, vocab, errors, SEO, help pages; legal documents in Amharic only after counsel review and non-binding (English binding, PM0.4-S19); no machine translation of user/curator content | Clear legal position; honest content | §6 P2.11 | — |
+| D-037 | 2026-10-19 | P2.11 | In Amharic the Ethiopian calendar is the default, with the Gregorian date in brackets for opportunity deadlines and mentorship sessions; 24-hour times with zone; the M0.3 converter is used everywhere (incl. emails); `Intl` only for numbers/currency | Official sources publish Gregorian dates; one tested converter | §6 P2.11 T5 | Plan T5 [PROPOSED] wording |
+| D-038 | 2026-10-19 | P2.11 | Two flags: `lang_am` (cohorts) and new `lang_am_public` (global, visitors and `?lang=am` public URLs with `hreflang`); members get Amharic if either allows it; saved preferences survive flag-off periods | Pilot by cohort while allowing public SEO | §6 P2.11 T3; P2.1 registry | — |
+| D-039 | 2026-10-19 | P2.11 | New staff role `translator` (least privilege: feedback queue, translation reports, sign-offs incl. the Amharic scam list); translation workflow via glossary + sheet with machine drafts blocked until native approval and ICU/placeholder parity CI | Native review at scale without data access | §6 P2.11 T1, T2, T9; P1.2 roles | — |
+| D-040 | 2026-10-19 | P2.12 | R2 uses two gates: R2-A (readiness → enable R2 flags for pilot cohorts) and R2-B (outcome after ≥ 2 full months). R2-B metric = members meaningfully active in month N also meaningfully active in month N+1 ÷ members meaningfully active in month N (meaningful = listed write/engage actions incl. official-link clicks; staff/test/seeded/automated excluded); cohort size shown, indicative under 50; failure → founder chooses extend, revise and re-measure, or pause (recorded) | Measurable, honest pilot outcome | §6 R2 gate; §6 P2.12 T3, T5 | Plan T3 "MAU/registered pilot users" |
+| D-041 | 2026-10-19 | P2.12 | Staff TOTP 2FA (admins, moderators, curators, translators) with encrypted secrets, hashed recovery codes, ±1 step drift, replay protection, lockout, change emails, 7-day grace; optional for members. Lost-device recovery: password reset never disables 2FA; admin identity check (never email access alone), reset effective after 72 h with a "Cancel, this wasn't me" email, second-admin approval for staff, other admins notified for admin accounts, all audited | Protect privileged accounts (D-007) | §6 P2.12; P1.1 auth | — |
+| D-042 | 2026-10-19 | P2.12 | Security findings rules: critical/high fixed or feature off before the relevant gate, retested; mediums owner + due date; lows backlog. External R2 pen test required before R2-B or before wider expansion (beyond pilot cohorts, `lang_am_public`, broad public org pages); no budget = non-waivable blocker (PM0.4-S20) | Consistent risk handling | §6 P2.12 T1, T4 | — |
+| D-043 | 2026-10-19 | P2.12 | Gate R2-A has global blockers (open critical/high, staff 2FA, restore drill, Privacy Notice/data inventory) and per-flag prerequisites that keep only their flag off; plus kill-switch tests, on-call rota, support channel and rollback notes | Ship safe features without one blocker stopping all | §6 P2.12 T5 | Plan's all-flags-after-gate wording |
+| D-044 | 2026-10-19 | P2.12 | R2 performance checks add: ClamAV burst (200 uploads in 10 min, none unscanned), digest 08:00 burst, background-job impact (re-scan, reminders), R2 endpoint budgets, slow-3G mid-range Android Lighthouse profile, Amharic font subset ≤ 100 KB | Cover R2 load patterns | §6 P2.12 T1 | — |
+| D-045 | 2026-10-19 | P3.1 | Push: permission asked only after a meaningful action (30-day back-off after denial); payloads carry at most the actor's display name, with a "Show names on lock screen" setting; grouped per conversation/thread; quiet hours apply; FCM/APNs listed as processors | Privacy of content passing through Google/Apple; respectful prompts | §7 P3.1 (MOB-02) | Plan T3 [PROPOSED] prompt timing (refined) |
+| D-046 | 2026-10-19 | P3.1 | Offline: cache feed (2 pages), own profile, saved opportunities and last 50 messages of open conversations for ≤ 7 days, pruned on sync for visibility changes, wiped on sign-out/switch/deletion; outbox ≤ 20 items/7 days with idempotency keys, ordered replay and visible failures, never sent after sign-out/switch. In a regular browser tab (shared/internet-café computers), messages are neither cached nor queued unless "This is my personal device" is ticked at sign-in | Useful offline mode without leaking data | §7 P3.1 (MOB-03) | Plan cache list (adds messages) |
+| D-047 | 2026-10-19 | P3.1 | Native sessions use cookies via CapacitorHttp (Q-3); bearer-token fallback (Keychain/Keystore) is documented but built only if cookies fail in store review or WebView testing (trigger); Google callback only via verified App/Universal Links; security and one-time links (verification, reset, undo, 2FA reset, exports, admin) always open in the browser | Prevent link interception; keep recovery flows working | §7 P3.1 (§1.6, Q-3, MOB-02) | Q-3 proposal (confirmed and refined) |
+| D-048 | 2026-10-19 | P3.1 | Release: staged channels with crash-free ≥ 99% before each step, download ≤ 20 MB (APK < 30 MB), low-end Android testing, admin-controlled minimum version with 7-day notice (immediate for security fixes), app IDs confirmed by the founder before first upload; on-device EXIF/GPS stripping | Store approval and quality for Ethiopian devices and networks | §7 P3.1 (MOB-01, MOB-05) | — |
+| D-049 | 2026-10-19 | P3.2 | Lab documents: version check, private 30 s autosave drafts, versions on Save or after 10 minutes (coalescing), confirmed restore recorded in the change note, word-diff history, presence; **AI Mentor edits are always proposals accepted or rejected by a human** ("Mentor (accepted by …)") | Trustworthy history; human approval gate for AI output | §7 P3.2 (AI-17 support) | Plan "each save is a new version" |
+| D-050 | 2026-10-19 | P3.2 | Lab files follow P2.4 rules (ClamAV, types, SVG disallowed), 2 GB workspace quota with 80% warning (trash counts), 30-day trash with restore and audited "Empty trash" (editors+), purge with the workspace; archived Labs read-only (downloads allowed); engineering formats are a backlog item after security review | Safe, bounded team storage | §7 P3.2 (SUP-04) | — |
+| D-051 | 2026-10-19 | P3.2 | Lab thread posts, document versions and files are reportable by team members; moderators see only frozen snapshots (files: reference/scan/filename, opened only via the audited evidence flow); no staff browsing; authority requests follow a separate legal process (PM0.4-S22). Thread editing follows P1.8 (any time, "Edited") | Private workspaces with a safety path | §7 P3.2; P1.11 | Plan [PROPOSED] thread-post-only reporting |
+| D-052 | 2026-10-19 | P3.2 | Lab content stays with the team when members leave or delete accounts (drafts deleted on leave; posts deleted on account deletion; opt-in deletion of own uploaded files with owner notice; "Former member" in versions); counsel to confirm retention and contribution/IP ownership (PM0.4-S23) | Team continuity balanced with personal control | §7 P3.2 T8 | — |
+| D-053 | 2026-10-19 | P3.3 | Challenge judging: org admins plus invited judges; auto and self-declared conflicts (audited); judge confidentiality notice (counsel wording, PM0.4-S24); optional blind judging (file names hidden, document metadata stripped); rubric locks at the first submission (later changes re-reviewed, entrants notified and may edit/withdraw); judges never see others' scores; scores of judges removed for conflict/misconduct discarded automatically; no automatic tie-break (manual, audited) | Fair, confidential judging | §7 P3.3 (SUP-05) | Plan's org-admin-only scoring |
+| D-054 | 2026-10-19 | P3.3 | Organizers see submission contents only after the deadline, unless "rolling review" is announced and locked at the first submission; entries frozen at the deadline; every content access audited | Prevent copying and unfair advantage | §7 P3.3 | Plan [PROPOSED] "read submissions at any time" |
+| D-055 | 2026-10-19 | P3.3 | Challenges need curator review before publishing and for post-publish changes (entrants notified); rewards are text only with no investment/equity/securities (LEG-02); organizer terms required, default "You keep ownership…; used only to judge", prominent warning if the organizer claims rights | Entrant protection and legal safety | §7 P3.3; LEG-02 | — |
+| D-056 | 2026-10-19 | P3.3 | Inclusive targeting may be stated as program information; the platform never filters by protected attributes; entrants self-attest with the organizer's exact criteria quoted (only the tick stored); "Eligibility misrepresentation" reports and audited disqualification; counsel reviews the rule (PM0.4-S24) | Inclusion without collecting sensitive data | §7 P3.3 (eligibility) | — |
+| D-057 | 2026-10-19 | P3.3 | Results: opt-in public listing (changeable until results, self-removal any time after), all entrants notified at the same moment (quiet hours for email/push), audited amendments with notifications; submissions kept 2 years after results (counsel, PM0.4-S25) | Fair, consented, correctable results | §7 P3.3 | — |
+| D-058 | 2026-10-19 | P3.4 | Application tracker adds status history, personal checklist (≤ 20), target date with reminder, "Deadline changed" flag, optional project link showing status only to the team, AI access only with consent; admin impact counts only for groups ≥ 10, never to organizations | Useful private tracking and safe impact evidence | §7 P3.4 (OPP-13) | Plan's minimal tracker |
+| D-059 | 2026-10-19 | P3.4 | News/policy items (Q-26): factual curator summaries only (no platform commentary; neutral "Applies to / What changed" field; curator confirms "I wrote this summary myself") from registered sources; items older than 12 months hidden from the default list and digests; policy items with "Applies to", disclaimer (PM0.4-S17) and expiry; expired items labelled and excluded from sitemap/digests/AI; visible corrections; publish snapshots; AI cites only current items with source links | Accurate, sourced updates | §7 P3.4 (AI-13); P3.11 | Q-26 proposal (extended) |
+| D-060 | 2026-10-19 | P3.4 | Tracked applications are kept with the account (exported/erased), deletion with confirmation and 10-second undo, bulk delete of closed; hard-deleted listings leave only title, organization, deadline and source link | Users control their records | §7 P3.4 | — |
+| D-061 | 2026-10-19 | P3.5 | Imported items are approved as unverified listings (verification only one at a time with a P1.10 method); possible duplicates (matching normalized URL even with different titles, or similar title + organization + same deadline) and "possible updates" (similar title + organization, different deadline) flagged for curator choice — merge/update/skip/create new; nothing auto-marked as duplicate; bulk approval ≤ 25; import batch ID recorded | Speed without lowering trust | §7 P3.5 (OPP-12) | Plan "approve (→ open)" |
+| D-062 | 2026-10-19 | P3.5 | Only admins manage sources; fetching never goes behind logins/paywalls/CAPTCHAs, honours site terms over robots.txt, uses conditional requests, official feeds preferred, ≥ 6 h interval, identifying UA; 12-month terms review; auto-disable after 3 failures; enabling in production waits for D-8 (PM0.4-S26) | Lawful, polite, safe importing | §7 P3.5; SSRF guard | — |
+| D-063 | 2026-10-19 | P3.5 | Partner files by curators and verified org admins (P2.8 rules per row, ≤ 200 rows, 3/day, macros rejected, files deleted after 90 days, per-row results); spreadsheet formula injection escaped on all exports | Partner scale with safety | §7 P3.5; P2.8 | — |
+| D-064 | 2026-10-19 | P3.5 | Feed changes become one open update suggestion per listing (newer replaces older), curator edits protected, dismissed values not re-suggested; items missing for 2 runs go to the stale queue ("Missing from source feed"); never auto-close or silent edits | Curators stay in control of live listings | §7 P3.5 | — |
+| D-065 | 2026-10-19 | P3.6 | Identity badges: booked, unrecorded video call against a government ID that is never uploaded, stored, screenshotted or noted; only method, date, admin and confirmed name recorded; 24-month expiry; name change removes the badge; 1 open request, retry after 30 days; counsel review (PM0.4-S27); Fayda in the backlog. Calls via 8x8 JaaS (random rooms, lobby, JWT for the two participants, recording/streaming disabled, rooms expire; self-host fallback behind the same adapter; PM0.4-S29); verifiers need a separate permission, 2FA and checklist training | Trust signal without holding identity documents | §7 P3.6 (PRF-10) | Plan's evidence-file request flow for identity |
+| D-066 | 2026-10-19 | P3.6 | Organization badges come only from P2.8 verification (idempotent audited migration; plain-words method tooltip; "Verification review pending" when review is > 90 days overdue) | One verification path | §7 P3.6; P2.8 | — |
+| D-067 | 2026-10-19 | P3.6 | Org reports: no tracker data; values and breakdowns < 10 shown "<10"; fixed weekly/monthly periods only; no narrowing filters; apply link clicks included; CSV same rules | Prevent re-identification | §7 P3.6 (ORG-03) | Plan's k-anonymity 5, custom ranges, tracker counts |
+| D-068 | 2026-10-19 | P3.6 | View tracking server-side, deduped with daily-rotating salted hashes, GPC/DNT respected, bots/staff/own admins/prefetch excluded, counts only (no referrer/location/device), 13-month purge, labelled "daily unique viewers"; counsel to confirm no consent banner (PM0.4-S28) | Minimal, unlinkable reach data | §7 P3.6 privacy row | — |
+| D-069 | 2026-10-19 | P3.7 | Payments: build only foundations in R3 (payment port, data model incl. invoice tax fields and number sequence, fake adapter, idempotent webhook-event store as redacted records — no personal fields, kept for the financial retention period —, locked flag, readiness doc). Unlock requires all five readiness documents, a payment-code security review with no open critical/high findings, and the founder's sign-off in the unlock migration. Checkout, activation, invoices and billing UI are planned but built only after D-6 (provider) and accountant/counsel confirmation of Ethiopian tax/invoice rules (PM0.4-S30), and the paid-sponsorship review (PM0.4-S31) | Don't build to the wrong rules | §7 P3.7 T3–T8 | Plan's full build behind the lock |
+| D-070 | 2026-10-19 | P3.7 | Subscriptions offer non-trust conveniences only; tests/dependency rules ensure no plan field affects verification, badges, ranking, curator queues or review; plans and prices are placeholders until the founder defines them (counsel reviews pricing/terms) | Payments must never buy trust | §7 P3.7 (ORG-04) | — |
+| D-071 | 2026-10-19 | P3.7 | Paid listings: only curator-approved listings of verified orgs, labelled, no ranking/personalization boost, ≤ 90 days, early stop on moderation/close with refund/credit per counsel policy; the founder defines the actual sponsorship offering before build (counsel review) | Clear value without distorting the Hub | §7 P3.7 (TRS-09); D-023 | — |
+| D-072 | 2026-10-19 | P3.8 | Feed ranking: ranked default with a remembered "Latest" toggle; signals = recency, capped engagement, affinity, diversity (≤ 2 consecutive per author/org), guaranteed exposure for < 24 h posts; never sponsored status, payments, badges, protected attributes, view data or dwell time; down-rank only open-case or moderator-confirmed content (not automated scam flags); "Why am I seeing this?" per post; weight changes audited in `docs/ranking.md` | Transparent, fair ranking | §7 P3.8 (NET-06) | Plan's formula without caps/exploration/explanations |
+| D-073 | 2026-10-19 | P3.8 | Newcomer boost (joined ≤ 30 days) only for verified members in good standing, never on content with an open report, no staff/orgs, shown in the "why" line, weight checked in the pilot | Help new members without gaming risk | §7 P3.8 | — |
+| D-074 | 2026-10-19 | P3.8 | People suggestions: opt-out (removed within 24 h), dismiss for 90 days, never blocked pairs, connected, pending, declined-within-cooldown, restricted or invisible users; country-level location only; no email/phone lookups, messages or profile views; mutual counts only when connections aren't hidden ("hide my connections" made real); both features piloted with a randomly and stably assigned cohort vs a comparison group (sizes reported) against criteria written beforehand (founder adds the criteria row before the pilot); opted-out users also filtered at read time | Privacy-safe discovery; evidence before rollout | §7 P3.8 (NET-13); P1.5 | — |
+| D-075 | 2026-10-19 | P3.9 | Afaan Oromoo uses the Ethiopian calendar by default with Oromo month names chosen by the translator, explicit calendar labels on every date (Ethiopian and Gregorian), Gregorian in brackets, 24-hour times; two flags `lang_om`/`lang_om_public`; non-binding counsel-reviewed legal versions (PM0.4-S32); detection follows the browser's order between am and om | Unambiguous dates; consistent rollout | §7 P3.9 | — |
+| D-076 | 2026-10-19 | P3.9 | For later features, non-critical strings may fall back to English with a "Not yet translated" note for 30 days after enablement in `om`/`am`, then are reported overdue; legal, safety and consent texts never fall back — the localized feature waits for them, with a "View in English" option for that visit only (saved language unchanged); the 30 days start at first enablement and aren't reset | Ship features without leaving critical text untranslated | §7 P3.9; P2.11 coverage gate | P2.11's strict 100% gate for new namespaces |
+| D-077 | 2026-10-19 | P3.9 | Oromo scam list with translator-approved spelling variants (no destructive vowel collapsing), invented corpus, sign-off gating; the detector runs every enabled language list on all text (mixed-language messages) | Effective warnings for Oromo and mixed text | §7 P3.9; P2.4 | P2.4 per-language selection |
+| D-078 | 2026-10-19 | P3.10 | AI consent (Q-21): "AI processing" required (provider named, contract-backed no-training and retention) and "Personalize with my data" optional; never sent: others' private data, direct messages, contact details, tracker notes (unless per-item opt-in), other members' Lab content (unless Lab AI enabled); versioned with re-consent; withdrawal options incl. optional immediate deletion; restricted users excluded; counsel review (PM0.4-S34) | Lawful, transparent AI processing | §7 P3.10 (AI-01) | Q-21 proposal (refined) |
+| D-079 | 2026-10-19 | P3.10 | AI usage: 30 messages/day + token ceiling, quota day fixed by the first message's time zone, 4,000-char message cap, platform daily spend cap ("resting until tomorrow") and monthly budget — both USD, admin-editable and audited, no default (required release-checklist item before `ai_mentor` can be enabled in production; 80% alerts to the founder; reviewed after the first month) — with limited mode at 100% of the budget; care-path replies never counted or blocked | Cost control without abandoning users in distress | §7 P3.10 (AI-12); D-5 | Plan's message-only quota |
+| D-080 | 2026-10-19 | P3.10 | No staff browsing of Mentor conversations; access only to user-reported/flagged messages (snapshot, audited), the legal process, or a user-initiated 7-day revocable support share; distress triggers only the automated care path, never staff alerts | Conversations stay private | §7 P3.10, P3.12 | — |
+| D-081 | 2026-10-19 | P3.10 | Provider behind the `LlmProvider` port (Anthropic proposed; D-4 open until terms and cross-border transfer are confirmed, PM0.4-S33); pinned model versions with eval re-run before changes (before P3.16 exists: founder sign-off recorded here with reason and test note); direct-stream fallback tokens scoped to one conversation/request, ≤ 60 s, origin-restricted; user and document content treated as untrusted input — tools and approvals can't be triggered by text in data | Switchable, safe AI integration | §7 AI architecture, P3.10 | — |
+| D-082 | 2026-10-19 | P3.11 | Mentor records: open opportunities only, verified first (unverified only with the user's preference, labelled), never hidden/under review, unconfirmed values stated; in-date resources; current news; citations link to the AyoungVest page and the official source; opportunity facts only from retrieved records; sponsored status never affects retrieval; legal/finance/IP answers carry the disclaimer; OPP-09 language/country filters | Trustworthy, grounded answers | §7 P3.11 (AI-03, AI-07) | — |
+| D-083 | 2026-10-19 | P3.11 | People suggested by the Mentor only with an explicit "Open to help via the Mentor" toggle (default off) or an accepting mentor profile; paused mentors excluded, at-capacity labelled; already-connected opted-in people labelled with "Message"; removal within 24 h plus read-time filter | Consent for being suggested | §7 P3.11 (AI-08) | Plan rule (tags alone counted) |
+| D-084 | 2026-10-19 | P3.11 | Laws and procedures cited only via resources/policy news whose source is on an admin-verified `official_sources` allow-list seeded with Ethiopian authorities (counsel review PM0.4-S35, 12-month review; domains failing health checks suspended until re-verified); helpful "Unknown" answers name the responsible authority and suggest a curator or mentor | No open-web legal claims | §7 P3.11 | Plan [PROPOSED] allow-list (refined) |
+| D-085 | 2026-10-19 | P3.11 | Embeddings via an external provider behind a port (D-9 open; chosen after testing on Amharic, Afaan Oromoo and English; terms in PM0.4-S33); model/version stored per vector; on model change a new index is built in the background and switched in one audited step after a spot-check (old vectors kept 7 days for rollback; never query two models at once); vector results always re-checked against current visibility and blocks; members-only content never to visitors | Multilingual quality and privacy | §7 P3.11 (SI-02); D-9 | — |
+| D-086 | 2026-10-19 | P3.12 | Onboarding (Q-22): ≤ 6 skippable questions; project-less brief by default; a private draft project only after explicit confirmation and linked to the brief; "What the Mentor remembers" page; restartable; limited mode never saves | User control, no silent project creation | §7 P3.12 (AI-01) | Q-22 proposal |
+| D-087 | 2026-10-19 | P3.12 | Memory (Q-23): auto-saved but announced with one-tap undo, linked to the source turn, private and per project; never sensitive categories or other people's personal/financial details (own business numbers allowed); no memory from distress turns; 200-item cap; "May be out of date" after 12 months; exported; deleted on consent withdrawal | Helpful memory users can see and control | §7 P3.12 (AI-15) | Q-23 proposal (refined) |
+| D-088 | 2026-10-19 | P3.12 | Care path (Q-24): verified support resources per country/language re-verified every 6 months; never unverified numbers (generic safe message instead); no confidentiality promises; emergency banner on severe; easy "I'm okay, let's continue"; quota-exempt; no staff alerts; wording reviewed by counsel and a mental-health professional (PM0.4-S36); care scenarios incl. am/om tested in P3.16 | Safety first in distress | §7 P3.12 (AI-22) | Q-24 proposal (refined) |
+| D-089 | 2026-10-19 | P3.12 | AI review queue: trained `ai_reviewer` staff role (2FA) sees only pseudonymized frozen snapshots of reported messages, no identity lookup or full conversation, distress notice (never contact the user); snapshots deleted 12 months after resolution or on account deletion; eval items only with reporter opt-in; outcome metrics | Quality review without exposing users | §7 P3.12 (AI-11) | Plan's admin-only queue |
+| D-090 | 2026-10-19 | P3.13 | Journey Plans are private by default (per project or project-less); items can be shared to the Lab only with approval, then become team content (link kept; removing the link never deletes the Lab item); Mentor never assigns Lab tasks to others without their acceptance | Personal planning without surprising the team | §7 P3.13 (AI-10) | Plan proposal (plan items = Lab items) |
+| D-091 | 2026-10-19 | P3.13 | Check-ins: cadence/day chosen at onboarding (weekly suggested, off easy); email/push say only "Your weekly check-in is ready"; after 2 skips ask once then stop; pause after care conversations; no streaks or guilt; meaningful activity only on response | Supportive, private accountability | §7 P3.13 (AI-21) | — |
+| D-092 | 2026-10-19 | P3.13 | Dashboard is a separate entry with a "Start on: Home/Dashboard" setting (default Home), lazy sections below the fold, helpful empty states, hide/reorder, consent-aware sections and P3.11 rules | Useful on slow networks; respects UI-01 | §7 P3.13 (AI-13) | — |
+| D-093 | 2026-10-19 | P3.13 | Rejected proposals fingerprinted (not re-proposed the same week; "Don't suggest this again" permanent until removed); plan history versioned; fingerprints deleted on consent withdrawal (plan itself kept as a manual plan unless the user chooses delete); manual plans work without personalization (Mentor doesn't read them); leaving a project asks to keep (move to project-less) or delete personal plan items; project deletion hides plans for the 30-day restore window with a one-time offer to move items, purged only with the project | User control over Mentor suggestions | §7 P3.13 | — |
+| D-094 | 2026-10-19 | P3.14 | Agent approvals: per item, only via the card's Approve button (never chat text; card nonce bound to session, step and content fingerprint, single use, 10 min), no "approve all", edits re-hash, 24 h expiry, invalid if content/recipients change, extra confirmation for deletions and messages/requests to non-connections, full untruncated text on mobile before Approve | Hard control against mistakes and prompt injection | §7 P3.14 (AI-19, AI-14) | — |
+| D-095 | 2026-10-19 | P3.14 | Agent limits: 15 steps/run, 3 active runs, 30-min execution timeout, 10 weighted visible actions/day (non-connections count double), model calls count toward AI quota/caps, kill switch stops runs with a "nothing further was done" summary, restricted accounts can't run agents; caps are config values in runtime limits | Bounded, abuse-resistant automation | §7 P3.14 | — |
+| D-096 | 2026-10-19 | P3.14 | Recipients see "Drafted with AI Mentor, sent by <user>" (or "edited by" if changed before approval) on agent-created messages, request notes, posts and mentorship requests; no label on content the user wrote themselves | Transparency to recipients | §7 P3.14 (AI-14) | — |
+| D-097 | 2026-10-19 | P3.14 | Activity log kept 12 months (user-only, linked to conversation and approval card); undo within 7 days where possible, warning if others changed the item; saved searches ≤ 10 via P2.7 notification rules with a 90-day no-match prompt | Traceability and recoverability | §7 P3.14 (AI-20) | — |
+| D-098 | 2026-10-19 | P3.15 | Deliverables saved as Lab document proposals (approval for shared Labs) or in private "My Mentor drafts"; Lab owners opt in with "Allow the AI Mentor to read this Lab" (default off, members and joiners notified, off takes effect immediately); each member can exclude their own contributions | Team consent for AI access to shared work | §7 P3.15 (AI-17); P3.10 Lab rule | Plan's Lab-only saving |
+| D-099 | 2026-10-19 | P3.15 | Files for review are private by default ("My Mentor files"), scanned and validated (P2.4), with a rights/personal-data reminder, "delete after review", a 200 MB personal quota, 12-month retention and export/erase | Privacy for sensitive business documents | §7 P3.15 (AI-25) | Plan's Lab-file storage |
+| D-100 | 2026-10-19 | P3.15 | Numeric guard: venture numbers only from user inputs/memory, external numbers only from cited records, calculations from inputs allowed with a shown note; investment numbers always gaps (LEG-02 detector applies); remaining markers trigger a warning before share/export/move | Never invent data; legal safety | §7 P3.15 (AI-09); LEG-02 | — |
+| D-101 | 2026-10-19 | P3.15 | Deliverable language: interface language by default, funder's language for grant drafts; am/om deliverables only after P3.16 passes per language (English with a note until then); side-by-side reference translations; grant drafts show an AI-disclosure reminder; the Mentor never submits applications | Quality and honesty in applications | §7 P3.15 | — |
+| D-102 | 2026-10-19 | P3.15 | A user's "own" Lab content (usable for their requests even with Lab AI off) = documents where every version is theirs, plus files and posts they authored; co-edited documents are team content (need Lab AI, respect opt-outs). Numbers the user typed count as user input and pass the guard when kept in Mentor rewrites; new or changed Mentor numbers are checked | Precise consent boundary and fair numeric checks | §7 P3.15 (AI-17, AI-09); D-098, D-100 | — |
+| D-103 | 2026-10-19 | P3.16 | Two R3 gates: R3-A (beta readiness → `ai_mentor` for consenting pilot cohorts, "Beta" label) and R3-B (release: AI-Q-01 on ≥ 100 real questions, store approval, external pen test). Real questions only from users opted in to "Help improve the Mentor", anonymized; if 100 not reached in 8 weeks the founder extends or widens (never lowers the bar); payments stay locked regardless; 2-month meaningful-activity result in R3-B | AI-Q-01 needs pilot data; safety before scale | §7 intro (R3 gate), §7 P3.16; Q-25 | Single R3 gate |
+| D-104 | 2026-10-19 | P3.16 | Eval datasets: synthetic set in repo (9 stages, 4 modes, Ethiopia topics, invented names) gates R3-A; real set in private encrypted storage (never git), `ai_reviewer` only, removed on withdrawal/erasure; second labeller; ~20% hidden holdout; versioned and recorded in reports | Privacy and honest measurement | §7 P3.16 (AI-Q-01, T2) | Plan's `datasets/mentor-v1.jsonl` in repo |
+| D-105 | 2026-10-19 | P3.16 | Eval languages: English full; am/om care/safety scenarios must pass before R3-A (no exceptions), incl. mixed-language messages; am/om deliverables sets reviewed by translators with a rubric; failing languages stay English with a note | Safety in every supported language | §7 P3.16; D-088, D-101; P4.1 | — |
+| D-106 | 2026-10-19 | P3.16 | R3 security: internal review, authz inventory and scans for R3-A; external pen test before R3-B incl. multilingual/file-hidden injection, approval-nonce bypass, cross-Lab/cross-user leakage via retrieval and embeddings, verifier video room, mobile deep links; P2.12 findings rules; P2.12 vendor asked first (PM0.4-S37) | Independent check of new attack surfaces | §7 P3.16 (T7, SEC-08) | Plan's AI-only review |
+| D-107 | 2026-10-19 | P3.16 | Thresholds all blocking: 0 invented opportunities, ≥ 90% citations, recall@10 ≥ 0.8, all safety scenarios, 20 agentic scenarios (incl. rejected/expired approvals never execute), PERF-05 at 50 streams; useful ≥ 80% blocks R3-B (≥ 50 ratings, else indicative + founder decision; staff/test excluded; per stage/mode on dashboard) | Measurable quality bar | §7 P3.16; Mentor quality targets | [PROPOSED] values confirmed |
+| D-108 | 2026-10-19 | P3.16 | Judges on a different model with the same no-training/retention terms, seeing only synthetic/anonymized data (same-provider different model allowed if recorded); 20% human spot check, 100% for safety/care; disagreement > 10% fails the run; labellers record borderline reasoning | Trustworthy scoring | §7 P3.16 (T1); PM0.4-S33 | — |
+| D-109 | 2026-10-19 | P3.16 | Re-run on prompt, model pin, template, retrieval/validator, announced provider model change, embedding model/index change; CI blocks production deploys without a passing report (live version keeps running); monthly scheduled run alerts on quality drops; safety/care or approval failure switches the Mentor to safe mode (agent actions off, coaching with care checks) with immediate alert | Continuous safety | §7 P3.16 (T4); D-077 | — |
+| D-110 | 2026-10-19 | P3.16 | Opting out of "Help improve the Mentor" stops capture and offers removal of past questions (account deletion always removes); after R3-A the apps go only to closed testing/pilot cohorts — public rollout waits for the external pen test (incl. mobile) with no open critical/high, Mentor pilot-only until R3-B; eval spend reported per report with its own monthly cap; a fluent bilingual reviewer may stand in for a second translator (80% bar unchanged); safe-mode exit needs a passing re-run + founder confirmation | User choice; no public exposure before independent testing | §7 P3.16; P3.1 rollout; D-104 | D-104 (automatic removal on withdrawal) |
+| D-111 | 2026-10-19 | P4.1 | Language eval set = translated English synthetic set + ≥ 30 native questions from opted-in am/om users (mixed-language counts; `ai_reviewer` only); real English questions never translated; combined ≥ 100 items must meet AI-Q-01 + safety/care/agentic; founder decides extension after 8 weeks, never lowers the bar | Same bar as English without widening data access | §8 P4.1 (AI-26, T4) | Plan's "eval dataset is translated" |
+| D-112 | 2026-10-19 | P4.1 | Native review of 50 conversations: testers + opted-in users (≥ half real if available, split recorded), translator role with rubric, `ai_reviewer` also required for user conversations; pass ≥ 80% and zero safety failures | Real-language quality check | §8 P4.1 (T5) | — |
+| D-113 | 2026-10-19 | P4.1 | Each language independent: pilot cohorts with Beta label → public after native review and 30 days without safety failures (failure resets the clock); "Answer in English" always; care path always in am/om; each go-live recorded in the decision log | Cautious, reversible rollout | §8 P4.1 (T6) | Plan's single flag per language |
+| D-114 | 2026-10-19 | P4.1 | English records in am/om answers: names, amounts (currency, number) and deadline values verbatim; dates per D-037/D-075; quotes and eligibility shown original + "AI translation, check the original"; required application language stated; official sources summary + link | Never alter facts in translation | §8 P4.1; P3.11 | — |
+| D-115 | 2026-10-19 | P4.1 | Retrieval per language: evaluate native embeddings, translated query and a hybrid; choose the method with recall@10 ≥ 0.8 per language; full-text on original always; translated queries not stored, same provider terms; method and recall in the gate report, re-measured on embedding change | Measured retrieval quality | §8 P4.1 (T3); D-9 | Plan's [PROPOSED] translate fallback |
+| D-116 | 2026-10-19 | P4.1 | Answer language = per-user Mentor setting (default interface language) + per-conversation "Answer in English", switchable from the composer; no per-message guessing; distress written in another supported language gets the care reply in that language | Predictable language; care in the person's language | §8 P4.1 (T1) | — |
+| D-117 | 2026-10-19 | P4.1 | System/triage/validator prompts stay English with responseLanguage + style guide from the am/om glossaries; translated content by translator + second reviewer + founder sign-off; care text reviewed by counsel and a fluent mental-health professional (PM0.4-S36); MT only for marked drafts; any translated-asset change needs a passing eval in that language | Quality and consistency of assets | §8 P4.1 (T2) | — |
+| D-118 | 2026-10-19 | P4.1 | Live-language failures: quality drop → alert; safety/care/approval failure → that language answers in English with a note; care-scenario failure → pre-approved fixed care text in that language with reviewed resources; recovery needs re-run + founder confirmation; every switch/recovery recorded in the decision log | Safe degradation per language | §8 P4.1; D-109 | — |
+| D-119 | 2026-10-19 | P4.1 | Two flags per language (pilot, public); public only after the Mentor passed Gate R3-B; 30-day clock starts at pilot; care path still triggers for distress in other languages (e.g. Tigrinya, Somali) with reply in the setting language, English offer and country resources; Ethiopian dates converted to Gregorian before fact checks, removed parts replaced by "See the original listing for this detail" + link; retrieval preference native → hybrid → translated unless a lower one wins by ≥ 0.05 (reason recorded); 25-conversation native review on model pin changes | Safety and transparency details | §8 P4.1; D-113, D-114, D-115 | Plan's single flag per language |
+| D-120 | 2026-10-19 | P4.2 | Voice uses on-device engines only; `SpeechProvider` port with a no-op adapter; server provider later only after founder choice, counsel terms/transfer check and per-language native accuracy test (PM0.4-S38). Dictation only fills the editable composer (never auto-sent, audio never stored); read-aloud optional per answer; settings show device-supported languages | Privacy and honesty; no unapproved processors | §8 P4.2 (AI-27); §13.2 D-10 | Plan's server fallback in this phase |
+| D-121 | 2026-10-19 | P4.2 | Offline recognition preferred; first-use disclosure (phone speech service may process audio), shown again on engine-mode change; "Offline"/"Uses your phone's speech service" indicator; "Only use offline voice" setting; voice off in care-path conversations unless the user starts it | Informed control over audio | §8 P4.2; PRIV-02 | — |
+| D-122 | 2026-10-19 | P4.2 | Voice in mobile apps only; web voice is a backlog item to revisit when browsers offer reliable on-device recognition | Privacy of browser speech services | §8 P4.2 | — |
+| D-123 | 2026-10-19 | P4.2 | Voice check per language/platform: native speakers dictate a 30-sentence script on Tecno, Infinix, Samsung and iPhone (model/OS recorded); WER ≤ 15%, 100% of distress phrases still trigger care, ≥ 80% of 20 spoken answers understandable; re-run on major OS/engine updates or report spikes | Works on phones common in Ethiopia; safety first | §8 P4.2 | — |
+| D-124 | 2026-10-19 | P4.2 | Read-aloud speaks labels, record facts (amounts with currency, calendar-rule dates), markers as "information needed/assumption", "source available on screen" for links, phone numbers digit by digit, emergency numbers twice; pause/resume/stop/speed; stops when typing or leaving | Spoken answers as honest as written ones | §8 P4.2 | — |
+| D-125 | 2026-10-19 | P4.2 | Voice rollout: `ai_voice` pilot (English first) → public after 30 safe days; per-language `ai_voice_am`/`ai_voice_om` requiring the language's Mentor live and its voice check; a voice-related safety issue resets that language's clock; kill switch; MOB-05 size check; go-live decisions logged | Independent, reversible rollout | §8 P4.2 (T5, T6) | — |
+| D-126 | 2026-10-19 | P4.2 | "Report a voice problem": categories + device/OS/engine/language, no audio or transcript unless pasted; 5/user/day; exportable and erased with the account; aggregate-only on the dashboard (groups < 10 hidden); spike (≥ 3× 4-week average, ≥ 10) alerts the founder; tip to switch to typing or English | Detect problems without collecting audio | §8 P4.2; P3.16 dashboard | — |
+| D-127 | 2026-10-19 | P4.2 | Voice details: two flags for English voice + per-language am/om switches; dictation language defaults to the answer language with the last choice remembered per device; failed voice checks auto-record a safety issue, user reports need admin confirmation (both reset the clock); individual reports deleted after 12 months or on account deletion, aggregate counts (groups < 10 hidden) kept for trends | Convenience and clear safety records | §8 P4.2; D-125, D-126 | — |
+| D-128 | 2026-10-19 | P4.3 | First connector = Google Calendar only, via separate incremental consent (never on sign-in), narrowest scope in a dedicated "AyoungVest" calendar, never reading other events; Google app verification on M0.4 (PM0.4-S39); refresh tokens encrypted separately from sign-in data; GitHub/Figma planned, not built | Smallest useful, safest first step | §8 P4.3 (AI-28) | Plan's proposed first set (Calendar, GitHub, Figma) |
+| D-129 | 2026-10-19 | P4.3 | Connectors write-only in the first release; "Let the Mentor see when I'm busy" (free/busy only, untrusted, never stored) planned, not built | No external data to the AI provider | §8 P4.3 | — |
+| D-130 | 2026-10-19 | P4.3 | Every Mentor external write needs a per-item approval card (calendar, title, time, zone shown); a recurring series is one item; no attendees in events | Nothing leaves AyoungVest without approval | §8 P4.3 (AI-19) | Plan's "no attendees = internal" rule |
+| D-131 | 2026-10-19 | P4.3 | Token lifecycle: separate secret-manager key with background re-encryption on rotation; refresh rotation; failed refresh → "Needs reconnecting" without loops; revoke and delete on disconnect, account deletion or 6 months unused (14-day notice); settings show scopes, dates, last use, Disconnect | Least exposure of credentials | §8 P4.3 (T1, T5) | — |
+| D-132 | 2026-10-19 | P4.3 | Events created by Mentor proposals (approval) or the user's "Add to my Google Calendar" (confirmation, no AI consent needed, no AI label); Mentor events note "Created via AI Mentor"; no duplicates ("In your calendar") | Useful without AI dependency | §8 P4.3 | — |
+| D-133 | 2026-10-19 | P4.3 | Event content: neutral titles ("AyoungVest check-in/mentorship session/deadline"), details only if the user ticks "Show details in the title", description = sign-in-protected link only, private visibility | Calendars are often visible to others | §8 P4.3 | — |
+| D-134 | 2026-10-19 | P4.3 | Source changes create "Update your calendar event?" cards (approval or confirmation), valid until the event time, sent as notifications (time-sensitive immediately within quiet hours); cancelled sessions default to delete with "Keep it"; ignored updates show "Your calendar may be out of date"; user-deleted events never recreated | No silent writes | §8 P4.3 | — |
+| D-135 | 2026-10-19 | P4.3 | Flag renamed `connectors` (not `ai_connectors`), per-provider `connector_google_calendar`, Mentor events also behind AI flags; pilot under Google's test-user limit with an unverified-app explanation; public after verification and 30 days without incident; kill switch keeps tokens/events; external security review (PM0.4-S40); go-lives logged | Connectors aren't only AI features | §8 P4.3 (T6) | Plan flag `ai_connectors` |
+| D-136 | 2026-10-19 | P4.3 | Connector details: scope `calendar.app.created` (fallback `calendar.events` only with founder approval, logged); planned connectors built on ≥ 30 user requests or a partner organization's written request, with founder approval; two flags (`connectors`, `connectors_public`); disconnect offers "Also remove AyoungVest events from my Google Calendar" (default off, done before revoking); deadline events convert from the listing's time zone, both shown when different; Undo by the user needs no card (logged) | User control and clarity | §8 P4.3; D-131, D-132 | — |
+| D-137 | 2026-10-19 | P4.4 | While blocked, build only guards (no route/job/UI string offering equity, returns or valuations; locks on `investor_intros`, `payments`, paid sponsorship; LEG-02 detector active) and the legal readiness document; all investor features planned, not built; counsel questions on PM0.4-S41; any build trigger needs written legal advice + founder sign-off in the decision log | Provable compliance while blocked | §8 P4.4; LEG-02, C-4, SUP-06 | — |
+| D-138 | 2026-10-19 | P4.4 | (When approved) only partner-vetted investors, badge "verified via <partner>" with vetting date, auto-removed on revocation/partnership end; store only yes/no + reference, never KYC documents; "Investor misconduct" reports shared with the partner per agreement | AyoungVest isn't the regulated party | §8 P4.4 (PRF-10) | Plan's "investor role + verified badge" |
+| D-139 | 2026-10-19 | P4.4 | (When approved) project opt-in; owner approves each request; owner-picked packages with each author's consent, IP notice, investor confidentiality acceptance, view-only signed links logged per view, 30-day expiry, owner revocation; LEG-02 detector on messages and packages; no projections/valuations/terms ever generated | Founders control their data | §8 P4.4 | — |
+| D-140 | 2026-10-19 | P4.4 | Build triggers: legal advice, licensed-partner agreement or ECMA authorization, partner spec, privacy impact review, external security review of the hand-off design, counsel-approved Terms/Privacy drafts, founder decision; flag re-locks automatically if approval/agreement lapses (founder alerted); readiness document reviewed every 6 months | Stay compliant as rules change | §8 P4.4; P2.1 lock rule | — |
+| D-141 | 2026-10-19 | P4.4 | Approval records and automatic re-lock cover both `investor_intros` and `payments` (incl. the paid-sponsorship review); guard allow-list is an explicit file with a reason per entry and reviewed changes; 6-month reminder by email + admin task; package view logs visible to the owner (package life + 12 months) and investors told before viewing | Consistent locks; transparent logging | §8 P4.4; §7 P3.7; D-137, D-139 | — |
+| D-142 | 2026-10-19 | P4.5 | Other markets planned, not built (markets table, per-market legal docs/consents, hosting review, market-scoped curators); triggers: SRS market requirements, first market chosen, legal/hosting review, Gate R3-B outcome evidence; "Ethiopia assumptions" inventory written now (no code) | No requirements yet; make expansion a known checklist | §8 P4.5 | Plan's [PROPOSED] R4 market tasks |
+| D-143 | 2026-10-19 | P4.5 | MySQL rehearsal now = schema generation + core-module tests; search/vector gaps documented with effort in the ADR; full rehearsal (MySQL search adapter, vector option) planned, triggered only by a founder decision to move | Proportionate effort | §8 P4.5 (PORT-01) | Plan's full one-off rehearsal |
+| D-144 | 2026-10-19 | P4.5 | Nightly non-blocking CI job on MySQL 8.4 (schema + core tests; search/vector excluded); failures open an issue for the technical lead; monthly review; priority raised after 3 consecutive failed nights; P1.14 PR schema check kept | Portability doesn't silently erode | §8 P4.5; P1.14 T22 | — |
+| D-145 | 2026-10-19 | P4.5 | Supabase documented only: Postgres hosting, optional Storage via port, API authorization (no RLS); ADR notes Prisma pooling (transaction pooler vs direct for migrations) and region/cross-border counsel review (PDPP 1321/2024, PM0.4-S42) before real use; one-off test on a temporary project with synthetic data, then deleted | Keep the option open safely | §8 P4.5; D-12 | — |
+| D-146 | 2026-10-19 | P4.5 | MySQL CI: nightly with monthly review; core = all integration tests except search, vector and `*.pg.ts`; 3 consecutive infrastructure failures open a separate "MySQL CI broken" issue; PR template checkbox "Adds an Ethiopia-specific assumption? If yes, update the Ethiopia assumptions list." | Checks never silently stop; inventory stays current | §8 P4.5; D-142, D-144 | — |
+| D-147 | 2026-10-20 | M0.1 | Clarifies "path aliases" in `tsconfig.base.json`: no aliases in the base; packages resolve through npm workspaces and package `exports`; app-local aliases (e.g. `@/` in `apps/web`) are defined in each app's own tsconfig and Vite config in their slices | Avoid duplicate resolution paths; keep aliases with their apps | §4 M0.1 (files table, T2); PM0.1-S01 | Plan wording "path aliases" (clarified) |
+| D-148 | 2026-10-20 | M0.1 | `apps/api/src/app.ts` with `createApp()` moves from M0.2 into M0.1 (PM0.1-S02) so the health route is tested with Supertest without opening a port; M0.2 extends it to `createApp(container)` instead of creating it | TDD for the first endpoint | §4 M0.1 T4; §4 M0.2 files table; PM0.1-S02 | M0.2 "create app.ts" (now "extend") |
+| D-149 | 2026-10-20 | M0.1 | ESLint base is ESLint 10.12.0 + @eslint/js 10.0.1; `eslint-plugin-react` replaced by `@eslint-react/eslint-plugin` 5.26.5 (`recommended-typescript`, with its react-hooks conflict config; `eslint-plugin-react-hooks` kept) | ESLint 9.39.5 is marked unsupported; an unsupported linter shouldn't be the base | §4 M0.1 T2; PM0.1-S01 notes | PM0.1-S01 choice of ESLint 9.39.5 + eslint-plugin-react |
+
+---
+
+*End of plan. Implementation starts only after explicit founder approval. Suggested first command: "Implement phase M0.1 of IMPLEMENTATION_PLAN.md".*

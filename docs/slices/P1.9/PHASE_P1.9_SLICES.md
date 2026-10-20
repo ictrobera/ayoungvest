@@ -1,0 +1,501 @@
+# Phase P1.9 — People and project search: implementation slices
+
+**Source plan:** `docs/IMPLEMENTATION_PLAN.md` §5 "P1.9 — People and project search" (tasks T1–T6), with §1.4 (rule 4: raw SQL only in `*.pg.ts`), §2.2, §2.4, §2.6, §2.7, §7.2 (SRS Ethiopic search), §12.
+**Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
+**Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.8/` (planned, **not built**; their slice specs are the baseline).
+**Slice ID format:** `PP1.9-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
+**Status:** planning only. No code has been written.
+
+---
+
+## 1. Phase P1.9 scope summary
+
+**Objective (from the plan, refined by your decisions):** signed-in members search people by name and filter by skills, sector, location, language (with an optional minimum level), role, "can help with" and "looking for"; members browse and search projects by keyword with type, stage, sector, location, support-needed and skills-needed filters, sorted by newest, most active or most followed. Visitors browse a public Marketplace of public-summary projects only. Keyword search works for Ethiopic text. Results return within 2 s at p95. Search never reveals text a viewer can't see, is rate-limited in tiers, and logs abuse for P1.11 to act on.
+
+**Commitments from earlier phases that P1.9 fulfils:**
+- **P1.7 A-10:** the invite dialog's temporary lookup is replaced by real people search (and, per your decision, a blind exact-email invite).
+- **P1.6 decision:** archived projects are hidden from browse/search by default.
+- **P1.5:** blocks never appear in search (both directions).
+- **P1.3:** members-only profiles are excluded from public search; profile events drive indexing.
+- **P1.8:** posts are not indexed in R1.
+
+**Requirements in scope:**
+
+| SRS ID | Text (Edited SRS) | P1.9 part |
+|---|---|---|
+| NET-09 | People search by name, filter by skills, sector, location, language, role, "can help with", "looking for" (UC-02 "open to co-found") | People search |
+| PRJ-09 | "… browse and search projects by keyword and filter by type, stage, sector, location, support needed and skills needed, sorted by newest, most active or most followed." | Project search and Marketplace |
+| PERF-03 | "Search results return within 2 seconds for 95% of queries." | Indexed queries; k6 script (run in P1.14); local p95 < 300 ms |
+| SRS §7.2 | "Search shall handle Ethiopic script." | NFKC/case-fold normalization, `simple` tsvector, trigram fallback |
+| PRF-06 / PRJ-06 / TRS-02 | Visibility and blocks | Eligibility and per-audience fields |
+
+**Your decisions for this phase (2026-10-17):**
+
+- **Access:** signed-in members search people and projects; visitors browse the Marketplace (public-summary projects, summary fields, keyword + filters + sorts) and see a sign-in prompt for people search. Visitor browsing is rate-limited per IP more strictly and paginated; visitor project cards show "Sign up to connect with this team"; visitor results never include team names, member counts or contact details.
+- **Archived projects:** an "Include archived" filter, off by default; archived results respect visibility, show "Archived", and hide "Request to join" and "support needed" calls to action.
+- **Email in invites:** normal people search matches names and profile text only, never emails. The invite dialog also accepts an exact email but **never displays a match**: it always shows "Invitation sent if this address belongs to an eligible AyoungVest member"; a matching verified, unblocked member gets the normal in-app invitation, otherwise nothing is sent. Email invites are rate-limited per inviter (20/day, config) and logged.
+- **Anti-scraping:** search endpoints limited (members 60/min and 600/h; visitors per IP lower; new accounts — first 7 days — stricter; all config); results capped at 500 per query with "500+" totals; a translated "You're searching very quickly, please wait a moment" with the retry time; repeated limit hits logged per account and hashed IP (90-day retention, config) and listed for admins.
+- **Per-audience keyword fields:** visitors match only summary fields (title, summary, sectors, stage, location, support needed); members additionally match problem, solution and target users, only on projects whose full details they can see; `invited` and `private` projects never appear for anyone outside the team; evidence and team names are never searchable; snippets and highlights only use fields the viewer can see; tests prove a visitor searching a hidden-field-only word gets no result.
+- **People ordering without a keyword:** more matching filter values first, then shared sectors/interests with the searcher, then mutual connections, then recently active; connected people are labelled "Connected", not removed; no boosting or demoting by gender, ethnicity, religion, age or similar attributes; a small daily-stable shuffle among equal scores avoids the same people always topping results.
+- **Language minimum level:** optional, shown only after a language is chosen, translated levels, each person's level shown next to the language in results.
+- **Abuse actions in P1.11:** P1.9 logs and lists; **P1.11 must add a task and test** for a temporary IP block (expiring, audited) and account search restriction using the "Search abuse" list.
+
+**Phase dependants:** P1.10 (opportunity search reuses `search_documents` with `entity_type = opportunity`), P1.11 (abuse actions; `UserStatusChanged` indexing; moderation-hidden items excluded), P1.12 (deletion removes documents), P1.14 (k6 `load/search.js`, PERF-03), P3.11 (separate vector index).
+
+**Out of scope:** post search, opportunity search (P1.10), saved searches, email invitations to non-members (later phase), people suggestions (NET-13, R3), IP blocking actions (P1.11).
+
+---
+
+## 2. Decomposition principles and LOC methodology
+
+**Principles:** one cohesive feature per slice at 300–500 LOC; the index, normalization, rate-limit tiers and abuse log form the search foundation; people and project queries are separate features; web split by surface (people search + shared filter components + invite dialog; Marketplace + admin abuse list). TDD: unit tests for normalization (Ethiopic), text builders per audience, ordering and shuffle stability; integration tests against real PostgreSQL (with `pg_trgm`) for every filter, sort and visibility rule, incl. hidden-field leak tests; E2E `find-cofounder.spec.ts` (UC-02 to sending a connection request).
+
+**LOC methodology** (unchanged): hand-written migration SQL counts; generated SQL doesn't; `search.mysql.md` is docs. All numbers are **estimates**; measure actual LOC with `npx cloc --vcs=git --not-match-f="\.test\." --exclude-dir=test,e2e,load <changed paths>`.
+
+---
+
+## 3. Slice overview
+
+| Slice ID | Feature | Dependencies | Estimated production LOC | Main deliverable |
+|---|---|---|---|---|
+| PP1.9-S01 | Search index, rate-limit tiers and abuse log | P1.3, P1.6 | ~430 | `search_documents` with per-audience text, `pg_trgm`, normalization, indexer + event handlers, reindex CLI, tiered search limits, abuse log with retention. |
+| PP1.9-S02 | People search API and blind email invites | S01, P1.5, P1.7 | ~410 | `GET /search/people` (filters incl. language minimum, relevance ordering with daily shuffle, connected label), invite-by-email with the constant response. |
+| PP1.9-S03 | Project search and Marketplace API | S01 | ~330 | `GET /search/projects` per audience (visitor summary-only, member full fields), filters, include-archived, sorts, visible-field snippets. |
+| PP1.9-S04 | Web people search and invite search | S02 | ~440 | People search page, shared filter panel/chips/URL state, result cards with levels and Connect, "open to co-found" filter, P1.7 invite dialog on real search + email. |
+| PP1.9-S05 | Web Marketplace and admin search-abuse list | S03, S04 | ~400 | `/projects` browse for members and visitors, sorts, include-archived, visitor CTA, rate-limit message, admin "Search abuse" page. |
+| | **Total** | | **~2,010** | All five in range. |
+
+---
+
+## 4. Detailed slice specifications
+
+### PP1.9-S01 — Search index, rate-limit tiers and abuse log
+
+**1. Identity**
+- **Feature:** a portable search index (`search_documents`) holding normalized text for profiles and projects in two audiences — public text (summary fields only) and member text (adds fields members may see) — with PostgreSQL full-text (`simple` config) and trigram indexes for Ethiopic and partial matching; an indexer driven by outbox events plus a full reindex CLI; tiered rate-limit policies for search (members, new accounts, visitors); and an abuse log of repeated limit hits with hashed IPs and 90-day retention.
+- **Value:** NET-09/PRJ-09 foundation, SRS §7.2, PERF-03, your leak-prevention and anti-scraping decisions.
+
+**2. Traceability**
+- **SRS:** NET-09, PRJ-09, PERF-03, SRS §7.2, PRF-06, PRJ-06.
+- **Plan tasks:** T1 (migration: extension, table, generated column, indexes; `search.mysql.md`), T2 (normalization shared with skills; indexer respecting visibility), T5 (event handlers, reindex CLI).
+- **Inherited acceptance:** "reindex on visibility change"; "Ethiopic name `ሀና` found by `ሀና` and by the prefix `ሀ`" (verified in S02 using this index).
+
+**3. Scope**
+- **Included:**
+  - **Migration `p1_9_search`** (`--create-only`, edited; hand-written SQL in the migration per plan §2.2): `CREATE EXTENSION IF NOT EXISTS pg_trgm`; `search_documents` (`entityType` (`profile`, `project`; later `opportunity`), `entityId`, `audience` (`public` | `members`) — the minimum audience allowed to find the entity, `publicText`, `memberText`, `tsvPublic` and `tsvMember` (generated `to_tsvector('simple', …)`), `sortNewest`, `sortActive`, `sortFollowed` (denormalized sort keys for projects), `archived` (bool), `updatedAt`; PK (`entityType`, `entityId`)); GIN on both tsvectors; trigram GIN on both texts; B-tree on sort keys. `search.mysql.md`: `FULLTEXT` with the `ngram` parser on both text columns; same filter joins.
+  - **Normalization** (`packages/shared/src/text/normalize.ts`): `normalizeSearchText(s)` — NFKC, case-fold, collapse whitespace, strip punctuation except within words; Ethiopic preserved. `normalizeSkillName` (P1.3) delegates to it.
+  - **Indexer** (`search-indexer.ts`, raw upsert in `search-documents.pg.ts`):
+    - Profile → eligible only if the user is active and verified and the profile isn't deleted; `audience = public` if visibility `public`, else `members`; `publicText` = name, headline, city, country name, skills, role/sector/tag labels (only for public profiles; empty otherwise), `memberText` = same set (profile fields are all visible to members). Bio is excluded from search text (A-1).
+    - Project → eligible only if published (or archived), not deleted, moderation visible, visibility `public_summary` or `members` (never `invited`/`private`, your decision); `audience = public` for `public_summary`, else `members`; `publicText` = summary fields only (title, summary, sector labels, stage label, location, support-needed labels) — for `members` projects `publicText` is empty; `memberText` = summary fields + problem + solution + target users; evidence and team names never included; sort keys from `publishedAt`, `lastActivityAt`, `followersCount`; `archived` flag.
+    - Ineligible → row deleted.
+  - **Event handlers:** `ProfileUpdated`, `ProfileVisibilityChanged`, `UserStatusChanged` (published by P1.11 — handler ready, A-2), user deletion (P1.12), `ProjectPublished`, `ProjectUpdated`, `ProjectUnpublished`, `ProjectVisibilityChanged`, `ProjectArchived`, `ProjectUnarchived`, `ProjectDeleted`, `ProjectRestored`, follower count changes (debounced via a 5-minute sort-key refresh job, A-3) → enqueue `search.index` jobs (idempotent, by entity).
+  - **Reindex CLI** `npm run search:reindex -- [--entity profile|project]` (batched, resumable).
+  - **Rate-limit tiers** (M0.2 policy table): `searchMember` (60/min, 600/h per user), `searchNewAccount` (stricter for accounts younger than 7 days, e.g. 20/min, 200/h), `searchVisitor` (per IP, e.g. 20/min, 200/h); a `searchRateLimit()` middleware picks the tier from the actor; all values config. The 429 error code `SEARCH_RATE_LIMITED` maps to the translated message with `retryAfter`.
+  - **Abuse log:** `search_abuse_events` (`id`, `userId?`, `ipHash` (HMAC with `IP_HASH_SALT`), `tier`, `hits`, `windowStart`, `lastHitAt`), upserted on each search 429 per (`userId` or `ipHash`, hour); retention purge job after `SEARCH_ABUSE_RETENTION_DAYS` (90) in batches; `GET /admin/search-abuse?cursor=` (admin) listing accounts/IP hashes with hit counts (used by P1.11 actions and S05's admin page).
+  - Ports `PeopleSearch`, `ProjectSearch` declared in `modules/search/application/ports.ts`.
+- **Excluded:** query services (S02, S03); web.
+- **Behavior after:** the index stays in sync with profile and project changes; search endpoints (S02/S03) can rely on per-audience text and tiered limits.
+- **Edge cases:** a project switched from `members` to `private` → document deleted within one outbox cycle; a profile switched to members-only → `publicText` emptied; reindex while events flow → idempotent upserts; Ethiopic with combining marks normalized consistently.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/prisma/migrations/<ts>_p1_9_search/migration.sql` (+ `schema.prisma` model for `search_abuse_events`) | New (hand-edited) | Extension, table, generated columns, indexes | T1 |
+| `apps/api/src/modules/search/infrastructure/search.mysql.md` | New (docs, 0 LOC) | MySQL alternative | Plan rule 4 |
+| `packages/shared/src/text/normalize.ts` | New | Normalization | T2 |
+| `apps/api/src/modules/search/application/{ports.ts, search-indexer.ts}` | New | Ports; document builders per audience | T2 |
+| `apps/api/src/modules/search/infrastructure/search-documents.pg.ts` (+ `.mysql.md`) | New | Raw upsert/delete | T2 |
+| `apps/api/src/modules/search/application/index-handlers.ts`, `apps/api/src/jobs/search-index.ts`, `scripts/search-reindex.ts` | New | Events, jobs, CLI | T5 |
+| `apps/api/src/shared/http/rate-limit-policies.ts`, `modules/search/http/search-rate-limit.ts` | Existing/new | Tiers | Your decision |
+| `apps/api/src/modules/search/application/search-abuse.ts`, `infrastructure/prisma-search-abuse.repository.ts`, `http/admin-search-abuse.routes.ts`, `jobs/search-abuse-purge.ts` | New | Abuse log, list, purge | Your decision |
+| `apps/api/src/config/env.ts` | Existing | Config values | Your decisions |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Migration SQL (hand-written) + model | New | 50 |
+| `normalize.ts` | New | 20 |
+| `ports.ts`, `search-indexer.ts` | New | 120 |
+| `search-documents.pg.ts` | New | 45 |
+| Handlers, job, CLI | New | 70 |
+| Rate-limit tiers + middleware | New/modified | 40 |
+| Abuse log, repository, route, purge | New | 75 |
+| `env.ts` | Modified | 10 |
+| **Total** | | **~430** |
+
+**6. Implementation steps:** normalization tests (Ethiopic `ሀና`, NFKC width forms, case-fold) → normalization → indexer unit tests (per-audience text; hidden fields never in `publicText`; `invited`/`private` → delete) → migration (verify on PostgreSQL 17 with `pg_trgm`) → `.pg.ts` upsert → handlers, job, CLI → rate-limit tiers → abuse log, admin route, purge.
+
+**7. Testing plan:** unit — normalization; document builders (problem text absent from `publicText`; evidence absent everywhere; team names absent). Integration — events update/delete documents (visibility change, archive, delete, unpublish); reindex rebuilds; tier selection (member, new account, visitor) and 429 with retry time; abuse rows upserted per hour with hashed IPs only; purge after 90 days; admin list restricted to admins (`[SEC-01]`).
+
+**8. Acceptance criteria:** the index reflects eligibility and per-audience text within one outbox cycle; search limits apply by tier; abuse hits are logged with hashed IPs and purged on schedule.
+
+**9. Dependencies and integration:** prerequisites P1.3 (profiles, events), P1.6 (project events), P1.2 (admin), M0.2 (outbox, limiter); provides index, normalization, tiers, abuse API; downstream S02–S05, P1.10, P1.11. Unresolved: A-1, A-2, A-3.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.9-S02 — People search API and blind email invites
+
+**1. Identity**
+- **Feature:** `GET /search/people` returns active, verified members whose profiles the searcher can see (members-only included for members), excluding self and blocked users, matched by keyword (full-text + trigram, Ethiopic-safe) and filters (skills, sectors, interests, country, city, languages with an optional minimum level, roles, "can help with", "looking for"), ordered by relevance (with keyword) or by your relevance signals with a daily-stable shuffle (without), with a "Connected" label and visible-field snippets. A blind `POST /projects/:id/invitations/by-email` lets team owners/admins invite an exact email with a constant response.
+- **Value:** NET-09 (UC-02), PERF-03; replaces P1.7's temporary lookup.
+
+**2. Traceability**
+- **SRS:** NET-09, PERF-03, SRS §7.2, TRS-02, PRF-06.
+- **Plan tasks:** T3 (people search query: filters and keyword; exclude blocked, inactive and self). P1.7 A-10 replacement (your decision).
+- **Inherited acceptance:** "[NET-09] each filter alone and combined; members-only profiles hidden from visitors; blocked users absent; Ethiopic name `ሀና` found by `ሀና` and by the prefix `ሀ`; UC-02 query (`lookingFor=co_founder`)".
+
+**3. Scope**
+- **Included:**
+  - `GET /search/people?q=&skills=&sectors=&interests=&country=&city=&languages=&languageMinLevel=&roles=&canHelpWith=&lookingFor=&page=` (auth; `searchRateLimit`): visitors → 401 with a sign-in-required code (people search is members only).
+  - **Query** (`people-search.pg.ts`): eligibility from `search_documents` (`entityType = profile`) joined to profiles/users (active, verified, not deleted) — members see `audience ∈ {public, members}`; excludes self and `BlockQuery.blockedIdsFor(searcher)`; filters via `profile_tags`, `profile_skills`, `profile_languages` (with `proficiency ≥ min` when `languageMinLevel` is set; null proficiency matches only without a minimum); keyword: `tsvMember @@ plainto_tsquery('simple', normalized q)` OR trigram similarity on `memberText` above a threshold (prefix support via `q:*`), ranked by `ts_rank` + similarity, tie-break recently active.
+  - **No-keyword ordering:** score = number of matched filter values → shared sectors/interests with the searcher → mutual connections count (batched via `ConnectionQuery`) → recently active → daily-stable shuffle among equal scores (`hash(searcherId, profileId, YYYY-MM-DD)`); never uses personal attributes beyond the listed signals (your decision).
+  - **Pagination:** offset pages of 20, capped at 500 results; `total` returned exactly up to 500, then `'500+'`.
+  - **Result DTO:** `{ userId, displayName, headline, avatarUrl, location, languages: [{ code, proficiency }], matchedSkills, tags, connectionStatus (incl. 'connected'), snippet? }`; snippets built only from fields in `memberText` (all visible to members) with highlighted terms.
+  - **Blind email invite** `POST /projects/:id/invitations/by-email` (owner/admin per P1.7 policy, `socialAction`, `rateLimit('emailInvite')` 20/day per inviter, config): body `{ email, permission, roleTitle? }`; normalize; if it matches a verified, active member not blocked either way with the inviter and not already on the team → create the normal invitation (P1.7 `TeamService.invite`, incl. cap and owner-only admin rules); otherwise do nothing; **always** 202 `{ status: 'sent_if_eligible' }`; every attempt logged (`email_invite_log`: inviter, project, hashed email, matched bool, time; 90-day retention, A-4); no timing difference beyond normal variance (the non-matching path performs the same lookup).
+  - Removal of P1.7's temporary lookup endpoint.
+- **Excluded:** web (S04); email invitations to non-members (later).
+- **Behavior after:** members find people by any combination of filters and keywords, safely and quickly.
+- **Edge cases:** `q` of 1 character → prefix search only (trigram needs ≥ 2; Ethiopic single character uses `q:*`); unknown vocab code in filters → 422; `languageMinLevel` without `languages` → 422; blocked user found by exact name → absent; members-only profile visible to members.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/search/application/people-search.service.ts` | New | Validation, ordering, DTO | T3 |
+| `apps/api/src/modules/search/infrastructure/people-search.pg.ts` (+ `.mysql.md`) | New | Query | T3 |
+| `apps/api/src/modules/search/http/search.routes.ts` | New | `GET /search/people` | Plan |
+| `packages/shared/src/schemas/search.ts` | New | Contracts | Plan |
+| `apps/api/src/modules/projects/application/team.service.ts`, `http/team.routes.ts` | Existing (PP1.7-S03) | Invite by email; remove temporary lookup | Your decision |
+| `apps/api/prisma/schema.prisma` | Existing | `email_invite_log` | Your decision |
+| `apps/api/src/shared/http/rate-limit-policies.ts` | Existing | `emailInvite` | Your decision |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `people-search.service.ts` | New | 110 |
+| `people-search.pg.ts` | New | 120 |
+| `search.routes.ts` | New | 25 |
+| `schemas/search.ts` | New | 55 |
+| Email invite (service + route + log model + policy) | New/modified | 85 |
+| Remove temporary lookup | Modified | 15 |
+| **Total** | | **~410** |
+
+**6. Implementation steps:** seed fixture (≈ 200 profiles incl. Ethiopic names, tags, languages with levels, blocks) → integration tests → query → service and ordering → route → email invite with timing-neutral path → remove the old lookup and update P1.7 tests.
+
+**7. Testing plan:** [NET-09] each filter alone and combined; members-only profiles found by members (visitors get 401); blocked users absent in both directions; `ሀና` found by `ሀና` and by `ሀ`; UC-02 `lookingFor=co_founder` returns the expected people; language minimum (fluent excludes basic; unstated proficiency only without minimum); no-keyword ordering follows the signals; same order on repeated calls the same day, different shuffle among ties the next day (fake clock); 500 cap and `'500+'`; email invite: matching verified member → invitation created; unknown email, unverified, blocked or existing member → nothing created; identical responses in all cases; 21st email invite per day → 429; logs stored with hashed emails. Performance: local p95 < 300 ms on the seeded set.
+
+**8. Acceptance criteria:** people search returns only eligible, visible, unblocked members with correct filters, ordering and Ethiopic matching (NET-09); the email invite never reveals whether an address is registered.
+
+**9. Dependencies and integration:** prerequisites S01, P1.5 (`BlockQuery`, `ConnectionQuery`), P1.7 (`TeamService.invite`); provides people search API, blind invite; downstream S04, P1.14. Unresolved: A-4.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.9-S03 — Project search and Marketplace API
+
+**1. Identity**
+- **Feature:** `GET /search/projects` serves both members and visitors. Members find `public_summary` and `members` projects by keyword (summary fields plus problem, solution, target users) and filters; visitors find only `public_summary` projects by summary fields, receive summary-only results without team names, member counts or contact details, and are rate-limited per IP. Filters: types, stages, sectors (any of primary + extras), country/city, support needed, skills needed, include archived (off by default). Sorts: newest, most active, most followed (cursor), or relevance for keywords (offset, capped). Snippets only from fields the viewer can see.
+- **Value:** PRJ-09, PRJ-06 (no leaks), PERF-03.
+
+**2. Traceability**
+- **SRS:** PRJ-09, PRJ-06, PERF-03, SRS §7.2.
+- **Plan tasks:** T4 (filters, sorts, visibility gate).
+- **Inherited acceptance:** "[PRJ-09] each filter and sort; `invited`/`private` projects never returned; draft never returned; reindex on visibility change".
+
+**3. Scope**
+- **Included:**
+  - `GET /search/projects?q=&types=&stages=&sectors=&country=&city=&supportNeeded=&skills=&includeArchived=&sort=newest|active|followed|relevance&cursor=&page=` (optional auth; `searchRateLimit` picks visitor tier per IP).
+  - **Query** (`project-search.pg.ts`): visitor → `audience = public` only, keyword on `tsvPublic`/`publicText`; member → `audience ∈ {public, members}`, keyword on `tsvMember`/`memberText` (members can see full details of both levels, so member text is visible to them, your rule); `invited`/`private`/drafts/deleted/moderated never indexed (S01); `archived = false` unless `includeArchived=true`; blocked owners excluded for members (`BlockQuery`); filters via `project_tags` (support needed, sector extras) + `projects.primarySector`, `project_skills`, type/stage columns, country/city.
+  - **Sorting:** `newest` (`publishedAt` desc), `active` (`lastActivityAt` desc), `followed` (`followersCount` desc) with keyset cursors; `relevance` (default when `q` present): `ts_rank` + trigram similarity, tie-break newest; offset pagination capped at 500.
+  - **DTOs:** visitor → `ProjectSearchVisitorDTO` (summary fields only: id, title, summary, type, stage, sectors, location, support needed, cover image via the OG-image route or signed cover URL rule, published date; **no** owner/team names, member counts, contacts); member → `ProjectSummaryDTO` (+ owner display name, followers count, archived flag); `archived` results flagged so the UI hides join/support CTAs; snippets built only from the text column the viewer queried.
+- **Excluded:** web (S05).
+- **Behavior after:** members and visitors browse and search projects without any leakage.
+- **Edge cases:** a word only in `problem` → member finds the project, visitor doesn't (test); a `members` project → never in visitor results; project switched to `invited` → gone after reindex; sector filter matching an extra sector; `includeArchived` for visitors applies to `public_summary` archived only.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/search/application/project-search.service.ts` | New | Audience rules, DTOs, sorting | T4 |
+| `apps/api/src/modules/search/infrastructure/project-search.pg.ts` (+ `.mysql.md`) | New | Query | T4 |
+| `apps/api/src/modules/search/http/search.routes.ts` | Existing (S02) | `GET /search/projects` | Plan |
+| `packages/shared/src/schemas/search.ts` | Existing (S02) | Contracts | Plan |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `project-search.service.ts` | New | 120 |
+| `project-search.pg.ts` | New | 130 |
+| `search.routes.ts` | Modified | 20 |
+| `schemas/search.ts` | Modified | 60 |
+| **Total** | | **~330** |
+
+**6. Implementation steps:** seeded projects fixture (all visibilities, statuses, archived, sectors, Ethiopic titles) → integration tests incl. leak tests → query → service and DTOs → route.
+
+**7. Testing plan:** [PRJ-09] each filter and each sort (cursor stability); `invited`/`private` never returned (plan); draft never returned (plan); reindex on visibility change (plan); visitor sees only `public_summary` with summary-only DTO (no team names, counts, contacts); **a visitor searching a word that appears only in a hidden field gets no result for that project** (your decision); member finds it; snippets contain only visible-field text; include-archived off by default; blocked owner's projects absent for the member; visitor rate limit per IP; Ethiopic title search; 500 cap. Local p95 < 300 ms.
+
+**8. Acceptance criteria:** projects are searchable per audience with all filters and sorts (PRJ-09), never revealing hidden text or non-public projects (PRJ-06).
+
+**9. Dependencies and integration:** prerequisites S01, P1.5 (`BlockQuery`), P1.6 (projects); provides project search API; downstream S05, P1.14. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.9-S04 — Web people search and invite search
+
+**1. Identity**
+- **Feature:** a people search page (Network › "Find people") with keyword input (300 ms debounce), a filter panel (sheet on mobile) using the P1.3 pickers (skills, sectors, interests, roles, can-help-with, looking-for, country/city, languages with a minimum level that appears after choosing a language), an "Open to co-found" quick filter, active filter chips, shareable URL state, result cards (avatar, name, headline, location, languages with levels, matched skills, "Connected" label, Connect/Follow buttons), states and the rate-limit message. The P1.7 invite dialog switches to people search plus the blind exact-email invite.
+- **Value:** NET-09 and UC-02 in the UI; P1.7 commitment.
+
+**2. Traceability**
+- **SRS:** NET-09, UI-03, UI-05, ACC-A-01.
+- **Plan tasks:** T6 (people page with filter panel, chips, states, debounce), `nav-items.ts` ("Network gets a 'Find people' tab").
+- **Inherited acceptance:** E2E `find-cofounder.spec.ts` (UC-02 up to sending the connection request).
+
+**3. Scope**
+- **Included:** `PeopleSearchPage` (`/network?tab=find`, also `/search/people` redirect); shared `FilterPanel`, `ActiveFilterChips`, `useSearchParamsState` (URL ↔ filters), `SortSelect` (used by S05); `PeopleFilters` composition; `PersonResultCard` (P1.5 `PersonRow` + `ConnectButton` + language levels); "Open to co-found" toggle (`lookingFor=co_founder` OR `canHelpWith=co_founding`, FD-5c); results list with "500+" display and page navigation; `SearchRateLimitNotice` (translated with retry time); visitor → sign-in prompt; P1.7 `InviteMemberDialog` updated: search members via `GET /search/people`, plus an "Invite by email" field that always shows "Invitation sent if this address belongs to an eligible AyoungVest member"; strings `search.json`.
+- **Excluded:** Marketplace (S05).
+- **Behavior after:** members find people and invite teammates via real search.
+- **Edge cases:** filters persisted in the URL survive reload and sharing; clearing all chips resets results; `en-XA` chips wrap; Ethiopic input.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/search/pages/PeopleSearchPage.tsx` | New | Page | Plan file table |
+| `apps/web/src/features/search/components/{FilterPanel, ActiveFilterChips, SortSelect, PeopleFilters, PersonResultCard, SearchRateLimitNotice}.tsx` | New | Components | Plan + decisions |
+| `apps/web/src/features/search/hooks.ts`, `useSearchParamsState.ts`, `api.ts` | New | Queries, URL state | Plan |
+| `apps/web/src/features/projects/components/team/InviteMemberDialog.tsx` | Existing (PP1.7-S06) | Real search + email | Your decision |
+| `apps/web/src/app/nav/nav-items.ts`, `features/network/pages/NetworkPage.tsx` | Existing | "Find people" tab | Plan |
+| `packages/shared/locales/en/search.json` | New | Strings | C-7 |
+| `apps/web/e2e/find-cofounder.spec.ts` | New (test, 0 LOC) | UC-02 | Plan |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `PeopleSearchPage.tsx` | New | 80 |
+| Shared filter components + URL state | New | 140 |
+| `PeopleFilters`, `PersonResultCard`, notice | New | 110 |
+| API/hooks | New | 35 |
+| Invite dialog changes | Modified | 30 |
+| Nav/Network tab | Modified | 10 |
+| `search.json` | New | 35 |
+| **Total** | | **~440** |
+
+**6. Implementation steps:** write `find-cofounder.spec.ts` and component tests → shared filter components → people page and cards → invite dialog → strings.
+
+**7. Testing plan:** E2E (UC-02) — search "Open to co-found" + skill → open a profile → send a connection request with a note; invite dialog: search by name finds members; email invite shows the constant message whether or not the address exists. Unit — URL state round-trip, language minimum appears only after a language, chips, rate-limit notice. Axe passes; `en-XA` no overflow.
+
+**8. Acceptance criteria:** members can find people with all filters and send connection requests (UC-02 R1 part); the invite dialog uses real search and the blind email invite.
+
+**9. Dependencies and integration:** prerequisites S02; P1.3 pickers, P1.5 buttons, P1.7 dialog; provides shared filter components; downstream S05. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.9-S05 — Web Marketplace and admin search-abuse list
+
+**1. Identity**
+- **Feature:** `/projects` becomes the Marketplace: members and visitors browse projects with keyword search, filters (type, stage, sector, location, support needed, skills needed), "Include archived", and sorts (newest, most active, most followed, relevance). Visitor cards show summary fields only and "Sign up to connect with this team"; archived cards show "Archived" without join or support-needed CTAs. A small admin page lists search-abuse logs for P1.11's actions.
+- **Value:** PRJ-09 in the UI (UC-03 discovery), your visitor and archived rules.
+
+**2. Traceability**
+- **SRS:** PRJ-09, PRJ-06, UI-03, ACC-A-01.
+- **Plan tasks:** T6 (projects page = Marketplace), `nav-items.ts` ("Marketplace → `ProjectsBrowsePage`").
+- **Inherited acceptance:** DoD "UC-03 discovery".
+
+**3. Scope**
+- **Included:** `ProjectsBrowsePage` (replaces "Coming soon" at `/projects`, `AdaptiveLayout`); `ProjectFilters` (reusing S04's `FilterPanel`, chips, URL state, `SortSelect`); results via `ProjectSummaryCard` (P1.6) with variants: visitor (summary only + sign-up CTA), archived (label, no CTAs); snippets with highlights; infinite list for sorts, paged for relevance; empty, loading, error and rate-limit states; `AdminSearchAbusePage` (`/admin/search-abuse`, admin section registry): table of accounts/IP hashes, hit counts, last hit, links to user detail; strings.
+- **Excluded:** IP blocking actions (P1.11).
+- **Behavior after:** UC-03 discovery works (filter by skills needed → open project → request to join).
+- **Edge cases:** visitor applying member-only filters (none exist) → same filters available; switching sort resets the cursor; archived toggle preserved in the URL.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/search/pages/ProjectsBrowsePage.tsx` | New | Marketplace | Plan file table |
+| `apps/web/src/features/search/components/{ProjectFilters, ProjectResultCard}.tsx` | New | Filters, card variants | Plan + decisions |
+| `apps/web/src/features/admin/search-abuse/AdminSearchAbusePage.tsx`, `features/admin/sections.ts` | New/existing | Abuse list | Your decision |
+| `apps/web/src/features/search/api.ts`, `hooks.ts` | Existing (S04) | Project queries | Wiring |
+| `apps/web/src/app/nav/nav-items.ts`, `router.tsx` | Existing | Marketplace route | Plan |
+| `packages/shared/locales/en/search.json`, `admin.json` | Existing | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `ProjectsBrowsePage.tsx` | New | 95 |
+| `ProjectFilters.tsx`, `ProjectResultCard.tsx` | New | 140 |
+| `AdminSearchAbusePage.tsx`, `sections.ts` | New/modified | 65 |
+| API/hooks | Modified | 35 |
+| Nav/router | Modified | 10 |
+| Strings | Modified | 55 |
+| **Total** | | **~400** |
+
+**6. Implementation steps:** E2E (UC-03 discovery; visitor browse; archived toggle) and component tests → filters and cards → page → admin page → strings.
+
+**7. Testing plan:** E2E — member filters by skills needed → opens a project → requests to join (UC-03 discovery); visitor browses Marketplace, sees summary-only cards with the sign-up CTA, no team names; archived toggle shows labelled archived projects without join CTA; sorting works; admin sees the abuse list after a test triggers search rate limits. Axe passes.
+
+**8. Acceptance criteria:** members and visitors browse and search projects with all filters and sorts per their audience (PRJ-09); archived and visitor rules hold in the UI; admins see search-abuse logs.
+
+**9. Dependencies and integration:** prerequisites S03, S04, P1.6-S08 (`ProjectSummaryCard`), P1.2 (admin registry); provides Marketplace page, abuse page; downstream P1.11 (actions on the list). Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+## 5. Slice dependency graph
+
+```
+P1.3 + P1.5 + P1.6 + P1.7 (+ P1.2, M0.2)
+   └──▶ PP1.9-S01 (index, tiers, abuse log)
+           ├──▶ PP1.9-S02 (people search API, email invite) ──▶ PP1.9-S04 (web people search, invite)
+           └──▶ PP1.9-S03 (project search API) ───────────────▶ PP1.9-S05 (web Marketplace, admin abuse) ◀── S04
+```
+
+- S01: P1.3, P1.6 (P1.2)
+- S02: S01, P1.5, P1.7
+- S03: S01, P1.5
+- S04: S02
+- S05: S03, S04
+
+No cycles. **Order:** S01 → S02 → S03 → S04 → S05. **Parallel:** S02 ‖ S03 after S01; S04 after S02 (can overlap S03). **Critical path:** S01 → S02 → S04 → S05.
+
+---
+
+## 6. Parallelizable slices and required execution order
+
+| Window | Slices in parallel | Condition |
+|---|---|---|
+| After S01 | S02, S03 | — |
+| After S02 | S04 | — |
+| After S03 + S04 | S05 | Reuses S04's filter components |
+
+---
+
+## 7. Requirement-to-slice traceability matrix
+
+| Requirement | Part | Slice(s) |
+|---|---|---|
+| NET-09 | Name search | S01, S02, S04 |
+| NET-09 | Filters: skills, sector, location, language, role, can help with, looking for | S02, S04 (+ interests, language minimum) |
+| NET-09 / UC-02 | Open to co-found | S02, S04 (FD-5c) |
+| PRJ-09 | Keyword + filters | S01, S03, S05 |
+| PRJ-09 | Sorts: newest, most active, most followed | S03, S05 |
+| PERF-03 | ≤ 2 s p95 | S01 (indexes), S02/S03 (query design; local p95 < 300 ms); k6 in P1.14 |
+| SRS §7.2 | Ethiopic search | S01 (normalization, `simple` tsvector, trigram), S02/S03 tests |
+| PRF-06 / PRJ-06 | Only visible content searchable; no leaks | S01 (per-audience text), S02, S03 (leak tests) |
+| TRS-02 | Blocks excluded | S02, S03 |
+
+| Plan task | Slice(s) |
+|---|---|
+| T1 migration + `search.mysql.md` | S01 |
+| T2 normalization + indexer | S01 (per-audience text, your decision) |
+| T3 people query | S02 |
+| T4 project query | S03 |
+| T5 handlers + reindex CLI | S01 |
+| T6 web pages | S04, S05 |
+
+| Plan test / DoD | Verified in |
+|---|---|
+| [NET-09] filters, visibility, blocks, Ethiopic, UC-02 | S02 |
+| [PRJ-09] filters, sorts, invited/private/draft excluded, reindex | S01, S03 |
+| k6 `load/search.js` | Written in S03 (test code), run in P1.14 |
+| E2E `find-cofounder.spec.ts` | S04 |
+| DoD: UC-02 and UC-03 discovery; local p95 < 300 ms | S02–S05 |
+
+---
+
+## 8. Shared contracts and integration boundaries
+
+| Contract | Defined in | Consumed by |
+|---|---|---|
+| `search_documents` (per-audience text), normalization, indexer pattern | S01 | P1.10 (`entity_type = opportunity`), later entities |
+| Index event handlers (incl. `UserStatusChanged`) | S01 | P1.11 publishes `UserStatusChanged`; P1.12 deletion |
+| Search rate-limit tiers, `SEARCH_RATE_LIMITED` | S01 | P1.10 opportunity search |
+| `search_abuse_events` + admin list | S01, S05 | **P1.11 must implement** temporary IP block (expiring, audited) and account search restriction (task + test, your decision) |
+| People search API | S02 | S04; P2.3 (message recipient search), P2.9 (mentor directory may reuse) |
+| Blind email invite | S02 | S04 (P1.7 dialog) |
+| Project search API | S03 | S05; P2.7 personalization may reuse filters |
+| `FilterPanel`, `ActiveFilterChips`, `SortSelect`, `useSearchParamsState` | S04 | S05; P1.10 opportunity filters |
+
+**Boundary with P1.10:** opportunity search reuses `search_documents`, normalization, rate-limit tiers and the filter components.
+**Boundary with P1.11:** add a P1.11 task and test: "Temporary IP block (expiring, audited) and account search restriction using the 'Search abuse' list"; P1.11 publishes `UserStatusChanged` (suspensions remove profiles from search) and `moderationStatus` changes trigger reindexing (projects).
+**Boundary with P1.12:** account deletion removes the user's documents; abuse logs hold only hashed IPs and expire after 90 days.
+**Boundary with P1.14:** run `load/search.js` (k6) for PERF-03.
+
+---
+
+## 9. LOC budget summary and exceptions
+
+| Slice | Estimate | In 300–500 range? |
+|---|---|---|
+| S01 | ~430 | Yes |
+| S02 | ~410 | Yes |
+| S03 | ~330 | Yes |
+| S04 | ~440 | Yes |
+| S05 | ~400 | Yes |
+| **Total** | **~2,010** | All in range; no exceptions |
+
+---
+
+## 10. Risks, unresolved questions and assumptions
+
+**Decisions you made for this document (2026-10-17):**
+- D-a: target phase P1.9; same conventions; 300–500 LOC sizing.
+- D-b: members search; visitors browse the public Marketplace (stricter per-IP limits, paginated, summary-only cards without team names/counts/contacts, sign-up CTA).
+- D-c: "Include archived" filter off by default; archived results labelled without join/support CTAs.
+- D-d: no email matching in search; blind exact-email invite with a constant message; 20/day per inviter; logged.
+- D-e: tiered rate limits (members, new accounts, visitors), 500-result cap, translated limit message, abuse logging with config values.
+- D-f: per-audience keyword fields; invited/private never searchable; snippets from visible fields only; hidden-field leak tests.
+- D-g: people ordering by listed signals only, no personal-attribute boosting, daily-stable shuffle among equal scores.
+- D-h: optional language minimum level shown after choosing a language; levels shown in results.
+- D-i: abuse logs with hashed IPs and 90-day retention now; P1.11 task and test for IP blocks and account search restriction.
+
+**Assumptions (please confirm or correct):**
+- **A-1:** profile bios are not part of the search text (only name, headline, location, skills and tag labels), to keep people search focused and reduce scraping of free text; members still see bios on profiles.
+- **A-2:** the `UserStatusChanged` handler is built now; until P1.11 publishes the event, suspended users are excluded at query time by the active-status join.
+- **A-3:** follower counts used for "most followed" are refreshed into the index by a job every 5 minutes rather than on every follow.
+- **A-4:** email-invite attempts are logged with a hashed email (HMAC), inviter, project, matched flag and time, kept 90 days (config), visible to admins only.
+- **A-5:** people search results are paged (offset, 20 per page, capped at 500); project sorts use cursors; relevance uses offset pages capped at 500.
+
+**Risks:**
+- **R-1:** trigram matching on large texts can be slow; mitigated by GIN indexes, similarity thresholds and the 500 cap; validated by the P1.14 k6 run.
+- **R-2:** the `simple` text-search configuration has no stemming (English "designer" ≠ "design"); trigram fallback partially compensates; language-aware configs can be added later.
+- **R-3:** keeping index and source in sync relies on outbox events; the reindex CLI repairs drift and is part of the runbook.
+- **R-4:** daily shuffle may confuse users comparing results across days; it only reorders equal scores.
+
+**Gaps:** **G-1** opportunity search (P1.10); **G-2** IP blocking and account search restriction (P1.11); **G-3** email invitations to non-members (later phase); **G-4** post search (not in R1).
+
+**Unresolved questions:** none block S01–S05. A-1 to A-5 are open for your confirmation.
+
+---
+
+## 11. Final completeness audit
+
+| Check | Result |
+|---|---|
+| Every Phase P1.9 requirement mapped | Yes: NET-09, PRJ-09, PERF-03, SRS §7.2, plus visibility/block rules (§7) |
+| Every plan task T1–T6 mapped | Yes (§7) |
+| Every plan test and DoD item verified | Yes (§7); k6 run in P1.14 as planned |
+| Earlier-phase commitments fulfilled | Yes: P1.7 invite lookup replaced; P1.6 archived rule; P1.5 blocks; P1.3 members-only exclusion |
+| Your decisions D-b to D-i reflected | Yes, across S01–S05 |
+| Cross-phase actions recorded | Yes: P1.11 task/test for abuse actions (§8) |
+| One cohesive feature per slice; 300–500 LOC | Yes (§9) |
+| Clear scope boundaries | Yes |
+| LOC methodology | Hand-written SQL counted; tests, k6, docs excluded |
+| Valid dependency order | Yes (§5) |
+| No reliance on unimplemented functionality | Yes; `UserStatusChanged` handled at query time until P1.11 |
+| Observable acceptance criteria | Yes |
+| No scope leakage | Yes; opportunity search, post search, IP blocking and suggestions excluded |

@@ -1,0 +1,479 @@
+# Phase P1.13 — Admin metrics and platform settings: implementation slices
+
+**Source plan:** `docs/IMPLEMENTATION_PLAN.md` §5 "P1.13 — Admin metrics and platform settings" (tasks T1–T4), with §1.4, §2.1, §2.3, §2.6, §2.7, §12, §13.3 (Q-16).
+**Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
+**Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.12/` (planned, **not built**; their slice specs are the baseline).
+**Slice ID format:** `PP1.13-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
+**Status:** planning only. No code has been written.
+
+---
+
+## 1. Phase P1.13 scope summary
+
+**Objective (from the plan, refined by your decisions):** complete ADM-01 with typed, audited platform settings (incl. a scheduled announcement banner, a read-only runtime limits view and the team-cap override UI) and deliver ADM-02 metrics for admins: the eight required metrics plus moderation, deletion and data-request metrics, bucketed in the reporting time zone, with sector/country breakdowns, small-number suppression and aggregate CSV export.
+
+**Commitments from earlier phases fulfilled here:**
+
+| From | Commitment | Slice |
+|---|---|---|
+| P1.1 | `user_activity_days` feeds ADM-02 (extended here with first-seen timestamps and reporting time zone) | S01 |
+| P1.7 (A-8) | Admin UI for the per-project team-cap override | S05 |
+| P1.11 | Metrics count reports opened/closed and actions by type | S02 |
+| P1.12 | Metrics exclude processing-restricted users; count deletions and data-subject requests | S02 |
+| P1.2 | Metrics and Settings sections in the admin registry; settings changes audited | S04, S05 |
+
+**Requirements in scope:**
+
+| SRS ID | Text (Edited SRS) | P1.13 part |
+|---|---|---|
+| ADM-01 (rest) | "… admin console … with … platform settings." | Typed settings, banner, limits view, team-cap UI |
+| ADM-02 | "… key metrics: sign-ups, activated users, weekly and monthly active users, projects published, connections, opportunities saved, reports opened and closed." | Eight metrics + extras, breakdowns, export |
+| TRS-06 | Admin actions audited | Settings changes and exports audited |
+| PRIV-01 | Data minimization | Aggregates only, "<5" suppression, restricted users excluded |
+
+**Your decisions for this phase (2026-10-18):**
+
+- **Activated user** = verified + onboarding completed + within 14 days of sign-up (config) at least one of: published a project, had a connection accepted, posted, joined a project team (accepted), or saved an opportunity. Follows don't count. Each qualifying action type is stored with its timestamp so the metric can be broken down by action and redefined later without losing history.
+- **Reporting time zone:** config `REPORTING_TZ` (default `Africa/Addis_Ababa`); weeks start Monday; timestamps stored in UTC; buckets computed from raw timestamps in `REPORTING_TZ`; the metrics page states the zone ("All dates in EAT, UTC+3"). Activity tracking (P1.1) is changed to record the `REPORTING_TZ` day, the first-seen UTC instant (`firstSeenAt`) and the zone used (`reportingTz`), so days can be recomputed if the zone changes; older rows exist only in dev/test, noted in `docs/metrics.md`.
+- **Settings included:** the plan's five keys (legal versions read-only, opportunity recheck days, urgent report reasons, scam guidance URL, announcement banner), the **team-cap override UI**, and a **read-only runtime limits view**.
+- **Metrics scope:** admins see the eight ADM-02 metrics plus moderation actions by type, account deletions and data-subject requests (open/overdue); moderators see only moderation metrics in their queue view; restricted users excluded; aggregates only, no drill-down to named users; breakdowns show values under 5 as "<5"; overdue data-subject requests also appear as a warning on the admin home.
+- **Breakdowns:** sign-ups, activated users and projects published by sector (primary profile/project sector) and by country; no city breakdown.
+- **Announcement banner:** text per enabled language (English required), level info/warning, optional https link, start and end time, audience (everyone / signed-in), plain text, audited; info banners dismissible, warning banners not dismissible until their end time; dismissals stored on the server for signed-in users and in browser storage for visitors (fails safely); one active banner at a time.
+- **Export:** CSV of the currently shown aggregates (same "<5" suppression), audited.
+
+**Phase dependants:** P1.14 (load tests include the metrics endpoint; launch gate reviews admin functions), P2.1 (feature flags join the settings area), P2.7 (`opportunities.recheckDays` used by OPP-08 alerts).
+
+**Out of scope:** feature flags (P2.1), analytics tooling (Plausible, P1.14 T18), editable runtime limits (view only), per-user drill-downs.
+
+---
+
+## 2. Decomposition principles and LOC methodology
+
+**Principles:** one cohesive feature per slice at 300–500 LOC; data collection (activation events, activity days) separate from computation and API; settings and banner as their own API feature; two web slices (metrics; settings + banner). TDD: fixture tests per metric (plan), time-zone bucketing tests, suppression tests, settings schema/audit tests; `[SEC-01]` (member, moderator, curator, admin).
+
+**LOC methodology** (unchanged); `docs/metrics.md` is docs. All numbers are **estimates**; measure with `npx cloc --vcs=git --not-match-f="\.test\." --exclude-dir=test,e2e <changed paths>`.
+
+---
+
+## 3. Slice overview
+
+| Slice ID | Feature | Dependencies | Estimated production LOC | Main deliverable |
+|---|---|---|---|---|
+| PP1.13-S01 | Metrics data collection and definitions | P1.1, P1.5–P1.8, P1.10 | ~380 | Migration (`platform_settings`, `metrics_daily`, `user_activation_events`), activity-day change (reporting day, `firstSeenAt`, `reportingTz`), activation handlers, metric definitions, `docs/metrics.md`. |
+| PP1.13-S02 | Metrics computation, query and export API | S01, P1.11, P1.12 | ~460 | Daily materialization, WAU/MAU, breakdowns, restricted exclusion, suppression, CSV export, moderator metrics, overdue-DSR signal. |
+| PP1.13-S03 | Platform settings and announcement banner API | P1.2 | ~420 | Typed settings store (cache, reauth, audit), five keys, banner schedule/levels/translations/audience, dismissals, runtime limits view. |
+| PP1.13-S04 | Web metrics page | S02 | ~450 | Stat tiles, SVG line charts, range/granularity, breakdown tables with "<5", time-zone label, CSV export, moderator metrics, admin-home DSR warning. |
+| PP1.13-S05 | Web settings, banner and team-cap UI | S03 | ~430 | Settings page, banner editor and display, runtime limits page, team-cap override UI. |
+| | **Total** | | **~2,140** | All five in range. |
+
+---
+
+## 4. Detailed slice specifications
+
+### PP1.13-S01 — Metrics data collection and definitions
+
+**1. Identity**
+- **Feature:** the data that ADM-02 metrics are computed from: activity days recorded in the reporting time zone with the first-seen timestamp and the zone used; activation events recorded per qualifying action type with timestamps; storage for platform settings and materialized daily metrics; and written metric definitions.
+- **Value:** ADM-02 accuracy and auditability; your activation and time-zone decisions.
+
+**2. Traceability**
+- **SRS:** ADM-02.
+- **Plan tasks:** T1 (migration `platform_settings`, `metrics_daily`), T3 (definitions in `docs/metrics.md`).
+- **Inherited acceptance:** plan Q-16 definition (extended by your decision).
+
+**3. Scope**
+- **Included:**
+  - **Migration `p1_13_admin`:** `platform_settings` (`key` PK, `value` Json, `updatedBy`, `updatedAt`); `metrics_daily` (`day` string `YYYY-MM-DD`, `metric`, `dimension` (`none` | `sector` | `country` | `action` | `type`), `dimensionValue`, `value` int, `reportingTz`; PK (`day`, `metric`, `dimension`, `dimensionValue`)); `user_activation_events` (`userId`, `action { project_published, connection_accepted, post_created, team_joined, opportunity_saved }`, `occurredAt`; PK (`userId`, `action`) — first occurrence per type); `banner_dismissals` (S03 uses it; created here, A-1); `user_activity_days` adds `firstSeenAt` (UTC) and `reportingTz`.
+  - **Config:** `REPORTING_TZ` (default `Africa/Addis_Ababa`), `ACTIVATION_WINDOW_DAYS=14`.
+  - **Activity middleware (P1.1-S09) change:** the day key is computed in `REPORTING_TZ`; on the first request of that day store `firstSeenAt` and `reportingTz` (Redis flag key uses the reporting day).
+  - **Activation handlers** (outbox): `ProjectPublished` (owner), `ConnectionAccepted` (both users), `PostCreated` (author), team membership created via join-request acceptance or invitation acceptance (member), saved opportunity (user) → insert the first occurrence per user and action (ignore duplicates); follows ignored.
+  - **Definitions** (`admin/domain/metric-definitions.ts`): sign-ups (verified accounts? A-2: counts all created accounts; verified count shown separately), activated users (by sign-up cohort day: verified + onboarding completed + any activation event within the window), WAU/MAU (distinct users with activity days in the trailing 7/30 reporting days), projects published (first `publishedAt`), connections (accepted, by `respondedAt`), opportunities saved (`createdAt`), reports opened/closed (cases `openedAt`/`resolvedAt`), moderation actions by type, account deletions (confirmed and purged), data-subject requests (created, closed, open overdue); exclusions (processing-restricted users; deleted users counted only in deletion metrics).
+  - `docs/metrics.md` (docs): each metric's definition, sources, time zone, exclusions, suppression rule, and the dev/test-only note about older activity rows.
+- **Excluded:** computation and API (S02).
+- **Behavior after:** activation and activity data are captured correctly from now on.
+- **Edge cases:** an activation event after the 14-day window still stored (useful for breakdowns) but doesn't count toward activation; a user active at 23:30 and 00:30 EAT → two reporting days; DST irrelevant for EAT but supported by `Intl` if the zone changes.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/prisma/schema.prisma` + migration | Existing / new (generated) | Tables and columns | T1 |
+| `apps/api/src/modules/identity/http/activity.middleware.ts`, repository | Existing (PP1.1-S09) | Reporting-day recording | Your decision |
+| `apps/api/src/modules/admin/application/activation-handlers.ts` | New | Activation events | Your decision |
+| `apps/api/src/modules/admin/domain/metric-definitions.ts`, `reporting-time.ts` | New | Definitions, bucketing helpers | T3 |
+| `apps/api/src/config/env.ts`, `.env.example` | Existing | Config | Your decision |
+| `docs/metrics.md` | New (docs, 0 LOC) | Definitions | T3 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `schema.prisma` | Modified | 60 |
+| Activity middleware + repository | Modified | 40 |
+| Activation handlers | New | 90 |
+| Definitions + reporting-time helpers | New | 160 |
+| Config, module wiring | Modified | 30 |
+| **Total** | | **~380** |
+
+**6. Implementation steps:** reporting-time unit tests (day/week buckets in EAT and a DST zone; Monday weeks) → helpers → definitions with fixtures → activity middleware change → activation handlers with integration tests → migration → `docs/metrics.md`.
+
+**7. Testing plan:** unit — bucketing; integration — each activation event recorded once per user/action; follows ignored; activity rows carry reporting day, `firstSeenAt`, `reportingTz`; window rule.
+
+**8. Acceptance criteria:** activation events and reporting-day activity are recorded as defined; definitions are documented.
+
+**9. Dependencies and integration:** prerequisites P1.1 (activity), P1.5 (connections), P1.6 (publish), P1.7 (team join), P1.8 (posts), P1.10 (saves); provides data and definitions; downstream S02. Unresolved: A-1, A-2.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.13-S02 — Metrics computation, query and export API
+
+**1. Identity**
+- **Feature:** a daily job materializes every metric per reporting day (and breakdowns by sector and country for sign-ups, activated users and projects published; by action for activation; by type for moderation actions); `GET /admin/metrics` returns series for a range at day or week granularity with totals, breakdowns ("<5" suppression), and the time zone; restricted users are excluded; admins download the shown aggregates as CSV (audited); moderators get moderation metrics; the admin home gets an overdue-DSR signal.
+- **Value:** ADM-02; P1.11 and P1.12 commitments.
+
+**2. Traceability**
+- **SRS:** ADM-02, PRIV-01, TRS-06.
+- **Plan tasks:** T3 (daily job and query endpoint). API row `GET /admin/metrics`.
+- **Inherited acceptance:** "[ADM-02] seeded data produces the expected counts per metric (each metric has a fixture test); members → 403."
+
+**3. Scope**
+- **Included:**
+  - Job `metrics.daily` (02:30 reporting time): recomputes the previous 2 reporting days (late events) and on demand a range (`npm run metrics:backfill -- --from --to`); upserts `metrics_daily` rows; excludes users in `user_processing_restrictions` (P1.12 `ProcessingRestrictionQuery`) from user-based metrics; computes activated users for cohorts whose window closed or is open (marked provisional, A-3).
+  - `GET /admin/metrics?from=&to=&granularity=day|week&breakdown=none|sector|country|action` (admin): series per metric with totals; weeks Monday-based in `REPORTING_TZ`; today's partial values computed live (cheap counts) and flagged; breakdown values `< 5` returned as `'<5'` (and excluded from totals' reconstruction — totals are true counts, A-4); response includes `reportingTz` and its UTC offset label.
+  - `GET /admin/metrics/export.csv?…` (admin): the same aggregates as CSV with suppression; audited (`metrics.export` with parameters).
+  - `GET /moderation/metrics?from=&to=` (moderator/admin): reports opened/closed, actions by type, median time to resolution, overdue urgent cases.
+  - `GET /admin/home-signals` (admin): overdue data-subject requests count (P1.12) for the admin-home warning.
+  - Ports: reads modules through query ports (no cross-module internals): `ProjectMetricsQuery`, `NetworkMetricsQuery`, `ContentMetricsQuery`, `OpportunityMetricsQuery`, `ModerationMetricsQuery`, `PrivacyMetricsQuery` (portable `groupBy`/count by date bucket; bucketing done in application code from UTC timestamps, A-5).
+- **Excluded:** UI (S04).
+- **Behavior after:** admins and moderators get accurate, privacy-preserving metrics.
+- **Edge cases:** range > 400 days → 422; a day with zero activity returns 0 (not missing); deleted users removed from user-based counts after purge except in deletion metrics; restricted user excluded retroactively on recompute.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/admin/application/metrics.query.ts`, `metrics-materializer.ts` | New | Query and materialization | T3 |
+| `apps/api/src/modules/admin/infrastructure/prisma-metrics.query.ts` | New | `metrics_daily` reads/writes | T3 |
+| Module metric query ports (projects, network, content, opportunities, moderation, privacy) | New | Counts per module | Layering |
+| `apps/api/src/modules/admin/http/metrics.routes.ts`, `moderation/http/metrics.routes.ts` | New | Endpoints, CSV | Plan + decisions |
+| `apps/api/src/jobs/metrics-daily.ts`, `scripts/metrics-backfill.ts` | New | Job, backfill | T3 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Query + materializer | New | 160 |
+| Repository | New | 50 |
+| Module query ports (6) | New | 120 |
+| Routes (incl. CSV) | New | 70 |
+| Job + backfill | New | 40 |
+| Schemas | Modified | 20 |
+| **Total** | | **~460** |
+
+**6. Implementation steps:** fixture tests per metric (plan) with a seeded dataset across EAT midnight boundaries → module query ports → materializer → query service → routes and CSV → job/backfill.
+
+**7. Testing plan:** [ADM-02] each metric's fixture test (sign-ups, activated, WAU, MAU, projects published, connections, opportunities saved, reports opened, reports closed) plus moderation actions by type, deletions, DSRs (plan + extras); members → 403 (plan), moderators → 403 on admin metrics but 200 on moderation metrics; restricted users excluded; "<5" in breakdowns; week buckets start Monday in EAT; CSV matches the JSON with suppression and is audited; overdue DSR signal.
+
+**8. Acceptance criteria:** all metrics compute correctly in the reporting time zone with breakdowns, suppression and exclusions; CSV export is audited.
+
+**9. Dependencies and integration:** prerequisites S01, P1.11 (cases/actions), P1.12 (restrictions, deletions, DSRs); provides metrics API; downstream S04, P1.14 (load tests). Unresolved: A-3, A-4, A-5.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.13-S03 — Platform settings and announcement banner API
+
+**1. Identity**
+- **Feature:** admins read and change typed platform settings (each key validated by its own Zod schema, changes require recent re-authentication, are cached for 30 seconds and audited with before/after values): legal current versions (read-only view), opportunity recheck days, urgent report reasons (used by P1.11's urgency rule), scam guidance URL, and the announcement banner (translations, level, https link, schedule, audience; one active). A public endpoint serves the active banner; signed-in dismissals are stored on the server. A read-only runtime limits endpoint lists the config values set in earlier phases.
+- **Value:** ADM-01 platform settings; your banner and limits decisions.
+
+**2. Traceability**
+- **SRS:** ADM-01, TRS-06.
+- **Plan tasks:** T2 (settings service with schemas, audit and cache).
+- **Inherited acceptance:** "[ADM-01] setting update requires admin + reauth, validates the schema and is audited."
+
+**3. Scope**
+- **Included:**
+  - `settings-schema.ts`: registry `{ key, schema, default, readOnly?, description }`: `legal.currentVersions` (read-only, derived from `legal_documents`), `opportunities.recheckDays` (int 7–180, default 30), `moderation.urgentReasons` (array of report reasons, must include `scam_fraud`, A-6), `support.scamGuidanceUrl` (https URL), `site.announcementBanner` (`{ id, texts: { en, am?, om? } (≤ 300 chars, plain), level: info|warning, linkUrl?: https, startsAt, endsAt, audience: everyone|signed_in }` or null).
+  - `SettingsService.get(key)` (Redis cache 30 s, invalidated on write), `list()`, `set(actor, key, value)` (admin + `requireRecentAuth`, schema validation, audit `settings.update` with key and before/after — values contain no personal data).
+  - P1.11 urgency rule reads `moderation.urgentReasons` (small change).
+  - Routes: `GET /admin/settings`, `PUT /admin/settings/:key`.
+  - **Banner:** `GET /banner` (public): active banner if `now ∈ [startsAt, endsAt)` and audience matches; text in the requested language with English fallback; `dismissible = level === 'info'`. `POST /me/banner-dismissals/:bannerId` (signed-in) → `banner_dismissals`; `GET /banner` excludes dismissed info banners for that user. Setting a new banner replaces the previous (one active).
+  - **Runtime limits view:** `GET /admin/runtime-limits` (admin) → curated list of config values from earlier phases (rate limits, expiries, caps, retention periods, grace periods) with descriptions and their source phase; read-only (A-7).
+- **Excluded:** UI (S05); feature flags (P2.1).
+- **Behavior after:** settings and the banner are manageable and auditable.
+- **Edge cases:** `endsAt` before `startsAt` → 422; http link → 422; warning banner dismissal attempt → 409; cache invalidated across instances (key versioning).
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/admin/domain/settings-schema.ts` | New | Key registry | Plan file table |
+| `apps/api/src/modules/admin/application/settings.service.ts`, `banner.service.ts`, `runtime-limits.ts` | New | Services | T2 + decisions |
+| `apps/api/src/modules/admin/infrastructure/prisma-settings.repository.ts`, `prisma-banner-dismissal.repository.ts` | New | Persistence | T2 |
+| `apps/api/src/modules/admin/http/{settings.routes.ts, banner.routes.ts}` | New | Routes | Plan |
+| `apps/api/src/modules/moderation/domain/urgency.ts` | Existing (PP1.11-S01) | Read setting | Integration |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Settings schema registry | New | 80 |
+| Services (3) | New | 150 |
+| Repositories | New | 50 |
+| Routes | New | 70 |
+| Urgency change, schemas, codes | Modified | 70 |
+| **Total** | | **~420** |
+
+**6. Implementation steps:** schema unit tests → registry → services → repositories → routes → urgency integration → runtime limits list.
+
+**7. Testing plan:** [ADM-01] update requires admin + reauth, validates the schema, audited with before/after (plan); cache invalidation; read-only key rejects writes; banner active window, audience, language fallback, info dismissal persisted, warning not dismissible, one active; https enforcement; runtime limits list matches config; `[SEC-01]` non-admins denied.
+
+**8. Acceptance criteria:** settings are typed, editable by admins with re-authentication and audit; the banner behaves as decided; runtime limits are visible read-only.
+
+**9. Dependencies and integration:** prerequisites P1.2 (admin, audit), P1.1 (reauth), P1.11 (urgency rule); provides settings API, banner API; downstream S05, P2.1, P2.7. Unresolved: A-6, A-7.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.13-S04 — Web metrics page
+
+**1. Identity**
+- **Feature:** the admin Metrics section shows stat tiles for the eight ADM-02 metrics plus moderation, deletion and DSR metrics, lightweight SVG line charts per metric, a date range and day/week toggle, breakdown tables (sector, country, activation action) with "<5" values, the time-zone label, and CSV export. Moderators see a moderation metrics panel in their queue view. The admin home shows a warning when data-subject requests are overdue.
+- **Value:** ADM-02 for admins; your visibility decisions.
+
+**2. Traceability**
+- **SRS:** ADM-02, UI-03, ACC-A-01.
+- **Plan tasks:** T4 (admin pages: stat tiles + simple line charts, lightweight SVG, no chart library). File `features/admin/metrics/pages/MetricsPage.tsx`.
+- **Inherited acceptance:** DoD "the metrics page shows all eight metrics".
+
+**3. Scope**
+- **Included:** `MetricsPage` (range picker, granularity toggle, `StatTile` grid, `LineChart` (SVG, accessible: title, description, data table fallback), `BreakdownTable` with "<5", "All dates in EAT, UTC+3" label from the API, provisional/partial markers, "Download CSV"); `ModerationMetricsPanel` in the moderation queue page (P1.11-S08); `AdminHomeSignals` warning on the admin home (P1.2-S03 page); strings `admin.json`; follows the project's chart conventions (the repository's dataviz guidance applies at implementation time).
+- **Excluded:** settings (S05).
+- **Behavior after:** admins and moderators read metrics in the console.
+- **Edge cases:** empty ranges show zero lines; long ranges at day granularity paginate or auto-switch to weeks (A-8); color contrast meets ACC-A-01 in light/dark.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/admin/metrics/pages/MetricsPage.tsx` | New | Page | Plan |
+| `apps/web/src/features/admin/metrics/components/{StatTile, LineChart, BreakdownTable, RangeControls}.tsx` | New | Components | Plan + decisions |
+| `apps/web/src/features/admin/moderation/components/ModerationMetricsPanel.tsx` | New | Moderator metrics | Your decision |
+| `apps/web/src/features/admin/pages/AdminHomePage.tsx` | Existing (PP1.2-S03) | Overdue DSR warning | Your decision |
+| `apps/web/src/features/admin/sections.ts`, API/hooks, strings | Existing | Wiring | — |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `MetricsPage.tsx` | New | 90 |
+| Components (4) | New | 210 |
+| Moderation panel | New | 50 |
+| Admin home signal | Modified | 25 |
+| Wiring, API/hooks | Modified | 40 |
+| Strings | Modified | 35 |
+| **Total** | | **~450** |
+
+**6. Implementation steps:** component tests (chart renders series and accessible table; "<5" rendering; range controls) → components → page → panel and home signal → E2E.
+
+**7. Testing plan:** E2E — admin opens Metrics: all eight metrics + extras shown with the EAT label; switches to weeks; opens a sector breakdown with "<5" values; downloads CSV; moderator sees only the moderation panel; member gets NotFound; overdue DSR warning on admin home. Axe passes (charts have text alternatives).
+
+**8. Acceptance criteria:** the metrics page shows all eight ADM-02 metrics plus extras with correct labels, breakdown suppression and export (plan DoD).
+
+**9. Dependencies and integration:** prerequisites S02, P1.2-S03, P1.11-S08; provides metrics UI. Unresolved: A-8.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.13-S05 — Web settings, banner and team-cap UI
+
+**1. Identity**
+- **Feature:** the admin Settings section edits each typed setting (with re-authentication), including a banner editor (translations, level, https link, schedule, audience, preview); a read-only Runtime limits page; a team-cap override form (find a project, set a cap with a reason). The banner component in all layouts shows the active banner, with dismissal for info banners (server for signed-in users, browser storage for visitors, failing safely).
+- **Value:** ADM-01 in the UI; P1.7 commitment; your banner decisions.
+
+**2. Traceability**
+- **SRS:** ADM-01, TRS-06, C-7 (banner texts are admin content per language).
+- **Plan tasks:** T4 (settings page). File `features/admin/settings/pages/SettingsPage.tsx`. P1.7 A-8.
+- **Inherited acceptance:** DoD "settings are editable and audited".
+
+**3. Scope**
+- **Included:** `SettingsPage` (one form per key; read-only legal versions with links; `withReauth` on save; before/after shown in a toast); `BannerEditor` (texts per enabled language with English required, level, link (https validation), start/end pickers in reporting time with UTC shown, audience, live preview); `RuntimeLimitsPage` (grouped table with descriptions and source phase); `TeamCapOverridePage` (project lookup by URL/ID, current cap, new cap + reason, audited via P1.7 API); `SiteBanner` component mounted in `PublicLayout` and `AppLayout` (fetch `/banner`; info dismiss → server or `localStorage` wrapped in try/catch; warning shows until end); sections registered; strings.
+- **Excluded:** feature flags (P2.1).
+- **Behavior after:** admins manage settings, the banner and team caps; users see the banner as configured.
+- **Edge cases:** banner text over 300 chars → inline error; `localStorage` blocked → banner shows each visit; switching language picks the matching text or English.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/admin/settings/pages/{SettingsPage, RuntimeLimitsPage, TeamCapOverridePage}.tsx` | New | Pages | Plan + decisions |
+| `apps/web/src/features/admin/settings/components/BannerEditor.tsx` | New | Banner editor | Your decision |
+| `apps/web/src/shared/components/SiteBanner.tsx`, layouts | New/existing | Banner display | Your decision |
+| `apps/web/src/features/admin/sections.ts`, API/hooks, router, strings | Existing | Wiring | — |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Three pages | New | 190 |
+| `BannerEditor.tsx` | New | 90 |
+| `SiteBanner.tsx` + layouts | New/modified | 60 |
+| Wiring, API/hooks | Modified | 50 |
+| Strings | Modified | 40 |
+| **Total** | | **~430** |
+
+**6. Implementation steps:** component tests → banner component → settings pages → editor → team-cap page → wiring → E2E.
+
+**7. Testing plan:** E2E — admin edits recheck days with reauth (audit row via API check); schedules an info banner → visible to visitors and members → dismissed by a member (persists across devices) and by a visitor (persists in the browser); a warning banner can't be dismissed; runtime limits page lists values; team-cap override raises a project's cap and is audited. Axe passes.
+
+**8. Acceptance criteria:** settings are editable with re-authentication and audit; the banner displays and dismisses per the rules; team caps can be overridden in the UI (P1.7 commitment).
+
+**9. Dependencies and integration:** prerequisites S03, P1.7-S04 (cap API), P1.2-S03; provides settings UI and banner display. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+## 5. Slice dependency graph
+
+```
+P1.1 + P1.5–P1.8 + P1.10 ──▶ PP1.13-S01 (data collection, definitions)
+                                   └──▶ PP1.13-S02 (computation, query, export) ──▶ PP1.13-S04 (web metrics)
+P1.2 + P1.11 ──▶ PP1.13-S03 (settings, banner API) ──▶ PP1.13-S05 (web settings, banner, team cap)
+```
+
+- S01: P1.1, P1.5–P1.8, P1.10
+- S02: S01, P1.11, P1.12
+- S03: P1.2, P1.11
+- S04: S02
+- S05: S03, P1.7
+
+No cycles. **Parallel:** S01 ‖ S03; then S02 ‖ S05; S04 after S02. **Critical path:** S01 → S02 → S04.
+
+---
+
+## 6. Parallelizable slices and required execution order
+
+| Window | Slices in parallel |
+|---|---|
+| Start | S01, S03 |
+| After S01 / S03 | S02, S05 |
+| After S02 | S04 |
+
+**Recommended order:** S01 → S02 → S03 → S04 → S05.
+
+---
+
+## 7. Requirement-to-slice traceability matrix
+
+| Requirement | Part | Slice(s) |
+|---|---|---|
+| ADM-01 | Platform settings | S03, S05 |
+| ADM-02 | Sign-ups | S01, S02, S04 |
+| ADM-02 | Activated users | S01 (events, definition), S02, S04 |
+| ADM-02 | WAU / MAU | S01 (reporting days), S02, S04 |
+| ADM-02 | Projects published, connections, opportunities saved | S02, S04 |
+| ADM-02 | Reports opened and closed | S02, S04 |
+| TRS-06 | Settings changes and exports audited | S02, S03 |
+| PRIV-01 | Aggregates, "<5", restricted excluded | S02, S04 |
+
+| Plan task | Slice(s) |
+|---|---|
+| T1 migration | S01 |
+| T2 settings service | S03 |
+| T3 metrics job, endpoint, `docs/metrics.md` | S01 (definitions), S02 |
+| T4 admin pages | S04, S05 |
+
+| Plan test / DoD | Verified in |
+|---|---|
+| [ADM-02] fixture per metric; members 403 | S02 |
+| [ADM-01] admin + reauth, schema, audit | S03 |
+| DoD: eight metrics shown; settings editable and audited | S04, S05 |
+
+---
+
+## 8. Shared contracts and integration boundaries
+
+| Contract | Defined in | Consumed by |
+|---|---|---|
+| `REPORTING_TZ`, reporting-time helpers | S01 | S02; later reporting (P2.x) |
+| Activation event types (extensible) | S01 | Future activation definitions |
+| Module metric query ports | S02 | P2.x metrics (messages, organizations) add ports |
+| Settings registry (`settings-schema.ts`) | S03 | P2.1 feature flags area, P2.7 (`opportunities.recheckDays`) |
+| Banner API and `SiteBanner` | S03, S05 | Operations (maintenance, scam alerts) |
+| Runtime limits view | S03 | Each later phase registers its config values in the list |
+
+**Boundary with P1.14:** load tests include `GET /admin/metrics`; security review covers settings and export.
+**Boundary with P2.1:** feature flags are added as a settings sub-area using the same audit and re-authentication rules.
+**Boundary with P2.7:** OPP-08 recheck alerts read `opportunities.recheckDays`.
+
+---
+
+## 9. LOC budget summary and exceptions
+
+| Slice | Estimate | In 300–500 range? |
+|---|---|---|
+| S01 | ~380 | Yes |
+| S02 | ~460 | Yes |
+| S03 | ~420 | Yes |
+| S04 | ~450 | Yes |
+| S05 | ~430 | Yes |
+| **Total** | **~2,140** | All in range; no exceptions |
+
+---
+
+## 10. Risks, unresolved questions and assumptions
+
+**Decisions you made for this document (2026-10-18):**
+- D-a: target phase P1.13 (confirmed after the "P1.1" typo); same conventions; 300–500 LOC sizing.
+- D-b: activated-user definition with five qualifying actions, follows excluded, events stored per type with timestamps.
+- D-c: `REPORTING_TZ` (default EAT), Monday weeks, buckets from raw UTC timestamps, zone shown; activity rows store reporting day, `firstSeenAt` and `reportingTz`; older rows dev/test only.
+- D-d: settings: plan's five keys, team-cap override UI, read-only runtime limits view.
+- D-e: admin metrics = eight + extras; moderators see moderation metrics; aggregates only; "<5" in breakdowns; overdue DSR warning on admin home.
+- D-f: breakdowns by sector and country (no city).
+- D-g: scheduled multilingual banner with info/warning rules, https links, server/browser dismissals, one active.
+- D-h: CSV export of aggregates with suppression, audited.
+
+**Assumptions (please confirm or correct):**
+- **A-1:** the `banner_dismissals` table is created in S01's migration (with the other P1.13 tables) and used by S03.
+- **A-2:** "sign-ups" counts all created accounts per day; verified sign-ups are shown alongside (users can't sign in unverified, P1.1 D-c, so the gap shows verification drop-off).
+- **A-3:** activated-user counts for sign-up cohorts whose 14-day window hasn't closed yet are shown as provisional.
+- **A-4:** totals are always true counts; only breakdown cells under 5 are shown as "<5" (so a total can't be reconstructed exactly from suppressed cells).
+- **A-5:** day/week bucketing happens in application code from UTC timestamps (portable; no database time-zone functions), with indexes on the timestamp columns.
+- **A-6:** `moderation.urgentReasons` must always include `scam_fraud` (TRS-03 requires scam reports to be urgent); admins can add more reasons.
+- **A-7:** the runtime limits view is a curated list maintained in code (each phase registers its values), read-only; changing a value still needs a deploy.
+- **A-8:** day granularity is limited to ranges of 120 days; longer ranges switch to weeks automatically.
+
+**Risks:**
+- **R-1:** metric definitions drift as features change; mitigated by `docs/metrics.md`, fixtures per metric and stored activation events.
+- **R-2:** small-number suppression can confuse admins; mitigated by an explanation tooltip.
+- **R-3:** materialization lag (daily) — today's values computed live and flagged.
+
+**Gaps:** **G-1** feature flags (P2.1); **G-2** editable runtime limits (view only by your decision); **G-3** product analytics (Plausible, P1.14 T18).
+
+**Unresolved questions:** none block S01–S05. A-1 to A-8 are open for your confirmation.
+
+---
+
+## 11. Final completeness audit
+
+| Check | Result |
+|---|---|
+| Every Phase P1.13 requirement mapped | Yes: ADM-01 (rest), ADM-02, TRS-06, PRIV-01 aspects (§7) |
+| Every plan task T1–T4 mapped | Yes (§7) |
+| Every plan test and DoD item verified | Yes (§7) |
+| Earlier-phase commitments fulfilled | Yes: P1.1, P1.2, P1.7 (A-8), P1.11, P1.12 (§1 table) |
+| Your decisions D-b to D-h reflected | Yes, across S01–S05 |
+| One cohesive feature per slice; 300–500 LOC | Yes (§9) |
+| Clear scope boundaries | Yes |
+| LOC excludes tests, docs, generated SQL | Yes |
+| Valid dependency order | Yes (§5) |
+| No reliance on unimplemented functionality | Yes |
+| Observable acceptance criteria | Yes |
+| No scope leakage | Yes; feature flags, analytics and editable limits excluded |

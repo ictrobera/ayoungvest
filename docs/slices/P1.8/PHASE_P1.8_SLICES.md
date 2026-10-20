@@ -1,0 +1,776 @@
+# Phase P1.8 — Posts, project updates, comments, likes, mentions, feed, profile activity: implementation slices
+
+**Source plan:** `docs/IMPLEMENTATION_PLAN.md` §5 "P1.8 — Posts, project updates, comments, likes, mentions, feed, profile activity" (tasks T1–T10), with §1.4, §2.1–§2.4, §2.6, §2.7, §12, §13.3 (Q-12).
+**Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
+**Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.7/` (planned, **not built**; their slice specs are the baseline).
+**Slice ID format:** `PP1.8-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
+**Status:** planning only. No code has been written.
+
+---
+
+## 1. Phase P1.8 scope summary
+
+**Objective (from the plan, refined by your decisions):** members publish posts (text ≤ 3,000, ≤ 4 images, links, a required category) to their connections and followers; project teams post dated progress updates; members comment (one reply level), like, and mention others within limits; each member's feed shows, newest first, posts from people they follow and updates from projects they follow or belong to; new members get rule-based picks; profiles get an Activity tab. Posts are members-only, edits are labelled and versioned for moderation, and owners can tidy their own spaces.
+
+**Earlier decisions that already settle plan proposals:**
+- **Likes require verification** — P1.5 shared `socialAction` rule (the plan proposed allowing unverified likes).
+- **Like notifications are grouped while unread per target** — P1.4 (the plan proposed per target per day).
+- **The feed uses follows only** — P1.5 (connecting creates mutual auto-follows), so "connections ∪ followed users" equals followed users.
+- **Comments from a blocked teammate are collapsed** for the blocker — P1.7.
+- **Mentions never notify across blocks** — P1.4/P1.5 rules.
+
+**What P1.8 inherits:** `BlockQuery`, `FollowQuery`, `ConnectionQuery`, `socialAction`, `VerifyEmailPrompt`, `PersonRow` (P1.5); `ProjectVisibilityQuery`, project media processor, `ModerationHoldQuery` port, `ProjectSummaryCard` (P1.6); `ProjectMembershipQuery`, team policy, teammate display rule (P1.7); notification engine, `registerNotificationHandler`, `registerTargetResolver`, `retract`, `deleteForTarget` (P1.4); profiles, sectors/interests (P1.3); `AuditService`, `requireRole`, admin section registry (P1.2); rate-limit policies `post` (20/h), `comment` (60/h), `upload` (M0.2); `Cache` port (P1.3).
+
+**Requirements in scope:**
+
+| SRS ID | Text (Edited SRS) | P1.8 part |
+|---|---|---|
+| NET-05 | "When a member publishes a post (text up to 3,000 characters, up to 4 images, links), the system shall show it to their connections and followers in the feed." | Posts, media, links, audience |
+| NET-06 | "The system shall build each member's feed from people, projects and organizations they connect with or follow, newest first in R1 …" | Feed (people and projects; organizations in R2) |
+| NET-07 | "The system shall let members comment on and like posts and project updates, and edit or delete their own comments." | Comments (one reply level), likes |
+| NET-14 | "… keep all content in the startup, innovation and professional context through posting guidelines, categories and moderation." | Required categories, guidelines link; moderation hooks for P1.11 |
+| PRJ-08 | "When the owner posts a progress update, the system shall add it to the project's dated progress log and to followers' feeds." | Project updates (owner, admins and editors — your decision; SRS change-log note required) |
+| PRF-05 | "… a profile activity tab with the user's posts, project updates and comments, newest first." | Activity |
+| NOT-01 | Comments, likes, mentions | Handlers on the P1.4 engine |
+| TRS-02 | Blocks stop visibility and mentions | Feed, comments, likers, mentions, direct links |
+| ACC-03 | Unverified cannot post | `socialAction` on post, comment, like, update |
+| PERF-01 / PERF-02 | Feed first content ≤ 3 s on slow 3G; API p95 ≤ 500 ms | Keyset feed, cached ID lists, lazy images, skeletons (load test in P1.14) |
+
+**Your decisions for this phase (2026-10-17):**
+
+- **Post audience:** feeds show posts to the author's connections and followers; any signed-in member with the link can open a post; visitors never see posts. Post IDs are UUIDs. Visitors opening a post link get the same sign-in prompt for existing and missing posts, then return to it after sign-in. Blocks hide in both directions, including direct links (same response as missing). Posts are `noindex` with only a generic AyoungVest preview. A per-post audience choice is a possible later feature.
+- **Comments: one reply level.** Top-level comments oldest first; when a comment has more than 3 replies, newer ones collapse behind "View N replies". A deleted top-level comment keeps its replies and shows "Comment deleted". Replies notify the parent comment's author and anyone mentioned (respecting blocks and notification settings). Comment limit 2,000 characters (config); same limits, rate limits, reporting and moderation rules as posts.
+- **Editing anytime with an "Edited" label** (posts, updates, comments). Previous versions kept 90 days (config), longer while under an open report or moderation case, deleted with the item; a reported version is frozen as moderation evidence; previous versions are visible only to moderators and admins, with access audited; edits don't re-notify followers or move the item up.
+- **Empty feed: rule-based picks.** Up to 5 members and 5 visible projects sharing the member's sectors or interests, most recently active first; only active, verified members and projects the member can see; blocks and self excluded; with few matches, fill with recently active ones labelled "Active on AyoungVest"; up to 3 open opportunities matching the member's sectors (via a port filled by P1.10); links to People search, Projects and Opportunities; hidden once the member follows or connects with 5 or more people or projects (a "Find people and projects" link stays).
+- **Featured projects (admin-pinned):** shown only in empty-feed picks, labelled "Featured by the AyoungVest team" with a linked criteria page (picks are based on project-page completeness and variety of sectors and stages; "not an endorsement, verification or investment recommendation"); never the words "verified", "recommended" or "top"; pin/unpin in the admin console (audited), max 10, public-summary projects only, reviewed and rotated (e.g. monthly); the owner is notified and can opt out.
+- **Links: domain only.** Clickable cards showing the full domain and the URL; open in a new tab with `rel="noopener noreferrer nofollow ugc"`; only http/https (javascript: and data: stripped); a warning when a link's text and address differ; server-fetched previews left for later (with SSRF protection).
+- **Likers list:** anyone who can see the post can open it; paginated and rate-limited; blocked users never appear and counts don't reveal blocks; the author sees the same list with Connect/Follow buttons.
+- **Mentions:** any member visible to the author, capped at 10 per post or comment and 50 per user per day (config). Over the cap the post saves, extra mentions become plain text without notifications, and the author is told. Never notify someone in a block relationship with the author; edits don't re-notify people already mentioned. A setting to turn off mention notifications from non-connections arrives with R2 notification settings.
+- **Opportunities in the empty feed:** P1.8 defines `OpportunityPicksQuery` (stub returns nothing); **P1.10 must add a task and test**: "Implement OpportunityPicksQuery: up to 3 open, verified listings matching the member's sectors, soonest deadline first, excluding expired ones", plus an E2E check that the empty feed shows them once the Hub has data.
+- **Project updates: owner, admins and editors** post; each update shows "Posted by Liya, editor"; owner and admins can edit or remove any update; editors edit or delete only their own. **SRS change-log note required:** PRJ-08 now covers admins and editors, not only the owner (founder action).
+- **Owners tidy their space:** post authors delete comments on their posts; project owners/admins remove other members' updates and comments on their updates. Removed items are hidden (not purged) for 30 days (config) for moderator review; removals are audited; the comment's author is notified that it was removed by the post author or project team (no reason required); the remover can report the item in the same step; removing a top-level comment keeps its replies ("Comment removed" placeholder).
+- **Feed freshness: immediate.** A member's cached follow/membership lists are cleared on follow, unfollow, connect, connection removal, block, unblock and team changes (for both people where relevant); blocks are also checked at read time, so a stale cache never shows blocked content; a test asserts a new follow's posts appear on the next feed load.
+
+**Phase dependants:** P1.9 (no post indexing in R1), P1.10 (`OpportunityPicksQuery`), P1.11 (reports, `moderation_status`, frozen snapshots, revision access UI, remover's report step), P1.12 (content deletion/export; 30-day purge of deleted/removed content), P2.2 (mention-notification settings), P2.4 (risk flags), P2.6 (sharing), P3.8 (ranking).
+
+**Out of scope:** sharing (NET-08, R2), organizations in the feed (R2), ranking (P3.8), server-fetched link previews, per-post audience, search over posts.
+
+---
+
+## 2. Decomposition principles and LOC methodology
+
+**Principles:** one cohesive feature per slice at 300–500 LOC; model and shared rules first; API split by content type (posts, project updates, comments + likes) and read side (feed, activity, picks, featured); web split by surface (composer + post card, comments + likes, feed/post page/empty state, progress log + activity). TDD: unit tests for policies, the mention parser (incl. Ethiopic names) and the feed merge (property test: strictly descending, no duplicates); integration tests per endpoint with `[SEC-01] authorization` (author, other member, team roles, blocked, visitor, unverified); E2E `feed.spec.ts`.
+
+**LOC methodology** (unchanged). All numbers are **estimates**; measure actual LOC with `npx cloc --vcs=git --not-match-f="\.test\." --exclude-dir=test,e2e,fixtures <changed paths>`.
+
+---
+
+## 3. Slice overview
+
+| Slice ID | Feature | Dependencies | Estimated production LOC | Main deliverable |
+|---|---|---|---|---|
+| PP1.8-S01 | Content model, shared rules and mention utilities | P1.5–P1.7 | ~470 | Categories vocab, schemas, mention tokens, link sanitizer, migration `p1_8_content`, content policies, limits. |
+| PP1.8-S02 | Posts API with media, links, mentions and revisions | S01 | ~450 | Post media upload/attach, create/get/edit/delete, mention caps, revisions + frozen snapshots, moderator revision access, cleanup and revision purge jobs. |
+| PP1.8-S03 | Project updates API | S01 | ~300 | Create (owner/admin/editor), list, edit/remove rules, author role, media, `last_activity_at`, revisions. |
+| PP1.8-S04 | Comments and likes API | S01–S03 | ~480 | Comments with one reply level, edit/delete/remove-by-owner, likes with counters, likers list, notification handlers. |
+| PP1.8-S05 | Feed, activity, empty-feed picks and featured projects API | S02–S04 | ~440 | `FeedQuery` with immediate invalidation, activity (PRF-05), mention search, picks with `OpportunityPicksQuery` port, featured pins. |
+| PP1.8-S06 | Composer and post card | S02 | ~470 | Composer (category, counter, images, links, mentions, guidelines), post card (mentions, link cards, media, edited, menu), edit dialog. |
+| PP1.8-S07 | Comments and likes UI | S04, S06 | ~430 | Comment thread with replies, forms, edit/delete/remove (+ report step), placeholders, blocked collapse, like button, likers dialog. |
+| PP1.8-S08 | Feed page, post page and empty state | S05–S07 | ~410 | Home feed (infinite scroll, skeletons), post page with visitor prompt, empty-feed picks, featured criteria page, admin featured section. |
+| PP1.8-S09 | Project progress log and profile activity | S03, S05–S07 | ~300 | Progress log + update composer on the project page, update cards, profile Activity tab. |
+| | **Total** | | **~3,750** | All nine in range. |
+
+---
+
+## 4. Detailed slice specifications
+
+### PP1.8-S01 — Content model, shared rules and mention utilities
+
+**1. Identity**
+- **Feature:** the data and rules for all content: post categories, shared request/response schemas, shared mention-token utilities and a link sanitizer (used by web and API), the `p1_8_content` migration, view/edit/delete policies for posts, updates and comments (incl. owner tidy rights and team rules), and all limits as config.
+- **Value:** NET-05/07/14, PRJ-08, PRF-05 rules in one place.
+
+**2. Traceability**
+- **SRS:** NET-05, NET-06, NET-07, NET-14, PRJ-08, PRF-05, TRS-02.
+- **Plan tasks:** T1 (vocab, schemas, mention utilities incl. Ethiopic names), T2 (migration with indexes), T3 (policies). Files `packages/shared/src/vocab/postCategories.ts`, `src/schemas/content.ts`, `src/content/mentions.ts`, `modules/content/domain/{post.ts, comment.ts, like.ts, mention.ts, content.policy.ts}`.
+- **Inherited acceptance:** "Unit: content policies, mention parser".
+
+**3. Scope**
+- **Included:**
+  - `postCategories` (plan list: `progress`, `question`, `insight`, `event`, `resource`, `opportunity_tip`, `milestone`, `call_for_collaboration`; to confirm in PM0.4-S12) with labels.
+  - **Limits/config:** post body ≤ 3,000; update body ≤ 3,000; comment ≤ 2,000 (`COMMENT_MAX_LENGTH`); links ≤ 5 per post; images ≤ 4 per post/update (≤ 10 MB each); mentions ≤ 10 per item (`MENTIONS_PER_ITEM`), ≤ 50 per user per day (`MENTIONS_PER_DAY`); revision retention 90 days (`CONTENT_REVISION_RETENTION_DAYS`); removed-content hold 30 days (`REMOVED_CONTENT_HOLD_DAYS`); feature pins ≤ 10.
+  - **Mention utilities** (`packages/shared/src/content/mentions.ts`): `formatMention(name, id)` → `@[name](uuid)`; `parseMentions(text)` → tokens with offsets (names may contain Ethiopic and spaces; brackets escaped); `renderSegments(text, resolved)` → text/mention segments; `downgradeMentions(text, keepIds)` → turns non-kept tokens into plain `@name`.
+  - **Link sanitizer** (`packages/shared/src/content/links.ts`): accepts only `http:`/`https:` URLs, normalizes, extracts the full hostname (punycode shown decoded with the ASCII form available for look-alike detection), and flags `displayTextDiffers(text, url)`.
+  - **Migration `p1_8_content`:**
+    - `posts`: `id` (UUIDv7), `authorId`, `body`, `category`, `moderationStatus` (default visible), `likeCount`, `commentCount`, `createdAt`, `editedAt?`, `deletedAt?`; index (`authorId`, `createdAt`), (`createdAt`, `id`).
+    - `post_media`: `id`, `postId?`, `projectUpdateId?`, `uploaderId`, `storageKey`, `width`, `height`, `position`, `createdAt`.
+    - `post_links`: `id`, `postId`, `url`, `position`.
+    - `project_updates`: `id`, `projectId`, `authorId`, `body`, `moderationStatus`, `likeCount`, `commentCount`, `createdAt`, `editedAt?`, `deletedAt?`, `removedBy? { team }`, `removedAt?`; index (`projectId`, `createdAt`).
+    - `comments`: `id`, `authorId`, `targetType { post, project_update }`, `targetId`, `parentId?` (one reply level), `body`, `moderationStatus`, `replyCount`, `createdAt`, `editedAt?`, `deletedAt?`, `removedBy? { post_author, project_team }`, `removedAt?`; indexes (`targetType`, `targetId`, `parentId`, `createdAt`), (`authorId`, `createdAt`), (`parentId`, `createdAt`).
+    - `likes`: (`userId`, `targetType`, `targetId`) PK, `createdAt`; index (`targetType`, `targetId`, `createdAt`).
+    - `mentions`: `id`, `sourceType { post, comment }`, `sourceId`, `mentionedUserId`, `authorId`, `createdAt`; indexes (`sourceType`, `sourceId`), (`authorId`, `createdAt`) for the daily cap.
+    - `content_revisions`: `id`, `targetType { post, project_update, comment }`, `targetId`, `body`, `meta` (Json: links, media IDs), `frozenForCaseId?`, `createdAt`; index (`targetType`, `targetId`, `createdAt`), (`createdAt`).
+    - `featured_projects`: `projectId` PK, `pinnedBy`, `pinnedAt`, `reviewAt`; `projects.featureOptOut` (default false).
+  - **Policies** (`content.policy.ts`): `canViewPost(viewer, post, blocked)` — signed-in member, not blocked either way, not deleted, moderation visible (visitors never); `canViewUpdate(viewer, update, projection)` — project projection `full` (visitors never, even on public-summary projects — plan proposal kept), not blocked with the author; `canEditPost` (author); `canDeletePost` (author); `canPostUpdate` (owner/admin/editor via team policy); `canEditUpdate` (owner/admin any, editor own); `canRemoveUpdate` (owner/admin for others'); `canEditComment` (author); `canDeleteComment` (author); `canRemoveComment` (post author for comments on their post; project owner/admin for comments on their project's updates); comment visibility follows its target; `collapsedForViewer(comment, viewer)` when the viewer blocked the author and both are on the target project's team (P1.7 rule).
+- **Excluded:** services and routes (S02–S05).
+- **Behavior after:** schema applied; rules and utilities tested.
+- **Edge cases:** mention token with a name containing `]` → escaped; a reply to a reply → stored with the top-level comment as parent (one level); link text "paypal.com" pointing to "paypa1.com" → flagged.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `packages/shared/src/vocab/postCategories.ts`, `locales/en/vocab.json`, `feed.json` | New/existing | Categories | T1 |
+| `packages/shared/src/schemas/content.ts` | New | Contracts | T1 |
+| `packages/shared/src/content/mentions.ts`, `links.ts` | New | Shared utilities | T1 + your decisions |
+| `packages/shared/src/constants/limits.ts`, `apps/api/src/config/env.ts` | Existing | Limits and config | Your decisions |
+| `apps/api/prisma/schema.prisma` + migration | Existing / new (generated) | Tables | T2 |
+| `apps/api/src/modules/content/domain/{post.ts, comment.ts, like.ts, mention.ts, content.policy.ts}` | New | Rules | T3 |
+| `apps/api/src/modules/content/index.ts`, `src/modules/index.ts` | New/existing | Module | Wiring |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Vocab + labels + `feed.json` base | New/modified | 30 |
+| `schemas/content.ts` | New | 95 |
+| `mentions.ts`, `links.ts` | New | 75 |
+| `limits.ts`, `env.ts` | Modified | 20 |
+| `schema.prisma` | Modified | 130 |
+| Domain files | New | 110 |
+| `index.ts`, `modules/index.ts` | New/modified | 10 |
+| **Total** | | **~470** |
+
+**6. Implementation steps:** mention and link utility tests (incl. Ethiopic `@[ሊያ ተስፋዬ](uuid)`, escaping, downgrade) → utilities → policy tests (matrix per role and block state) → policies → migration (no drift) → schema integration test.
+
+**7. Testing plan:** unit — mention parse/format/render/downgrade incl. Ethiopic names; link sanitizer (javascript:/data: rejected, IDN shown, text/URL mismatch); policy matrix; one-level reply normalization. Integration — constraints and cascades.
+
+**8. Acceptance criteria:** schema applied; utilities and policies pass their tests.
+
+**9. Dependencies and integration:** prerequisites P1.5–P1.7; provides schemas, utilities, policies, tables; downstream all slices, P1.11, P1.12; first slice. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S02 — Posts API with media, links, mentions and revisions
+
+**1. Identity**
+- **Feature:** verified members upload up to 4 images, then publish a post with a body, required category, up to 5 links and mentions (capped); members open posts by link; authors edit (with an "Edited" label and a stored previous version) and delete them. Visitors get one identical sign-in response for any post link; blocked pairs get the same response as a missing post. Previous versions are kept 90 days (longer under moderation), can be frozen as evidence when reported, and are readable only by moderators/admins with audited access. Unattached media and expired revisions are cleaned up by jobs.
+- **Value:** NET-05, NET-14 (category), TRS-02, ACC-03, your edit/mention decisions.
+
+**2. Traceability**
+- **SRS:** NET-05, NET-14, TRS-02, ACC-03, SEC-04, SEC-05 (`post` limit).
+- **Plan tasks:** T4 (post service, media attach verifying uploader and unattached, mention extraction, events). API rows `POST /posts/media`, `POST /posts`, `GET /posts/:id`, `PATCH /posts/:id`, `DELETE /posts/:id`. File `jobs/cleanup-unattached-media.ts`.
+- **Inherited acceptance:** "[NET-05] a 3,001-char body → 422; 5 images → 422; another user's media id → 422"; "[TRS-02] … a mention of a blocked user is not linked and not notified".
+
+**3. Scope**
+- **Included:**
+  - `POST /posts/media` (`socialAction`, `rateLimit('upload')`, `upload(images, 10 MB)`): P1.6 image processor (WebP ≤ 1600 px, metadata stripped), private bucket `posts/<uuid>.webp`, unattached → `{ mediaId, previewUrl }` (signed, uploader only).
+  - `POST /posts` (`socialAction`, `rateLimit('post')`): validates body/category/links (sanitizer; invalid → 422)/`mediaIds` (≤ 4, each uploaded by the actor and unattached → else 422); **mentions:** parse tokens; keep users that exist, are active, visible to the author (`canViewProfile`) and not blocked either way; apply caps (first 10 per item; daily remaining from `mentions` by author in the last 24 h) — extra/invalid tokens downgraded to plain text; response includes `mentionsDowngraded: { overItemCap, overDailyCap, notAllowed }` counts so the author is told; one transaction: post, links, attach media, mentions, first revision; publishes `PostCreated` and `MentionCreated` per kept mention.
+  - `GET /posts/:id` (optional auth): visitor → constant sign-in-required 404 (identical for missing posts, A-1); member → `PostDTO` if `canViewPost`, else the same 404 as missing; `X-Robots-Tag: noindex` always; signed media URLs (10 min) in the DTO.
+  - `PATCH /posts/:id` (author): body/category/links/media changes; stores the previous version in `content_revisions`; sets `editedAt`; new mentions only (people newly mentioned) are notified, already mentioned are not (your decision); feed order unchanged (feed orders by `createdAt`).
+  - `DELETE /posts/:id` (author): `deletedAt`; `PostDeleted` → P1.4 `deleteForTarget` (likes) and comments hidden with the post; purge after 30 days by P1.12's retention job (boundary).
+  - **Snapshots for moderation:** `ContentSnapshots.freeze(targetType, targetId, caseId)` (exported; P1.11 calls it on report) → copies the current version into `content_revisions` with `frozenForCaseId`.
+  - **Moderator revision access:** `GET /admin/content/:targetType/:targetId/revisions` (`requireRole('moderator','admin')`) → versions; each access recorded with `AuditService.record` (`content.revisions.view`).
+  - **Jobs:** `content.cleanup-unattached-media` (daily: unattached post media older than 24 h → delete object + row); `content.purge-revisions` (daily, batched: revisions older than 90 days whose target has no open moderation case (`ModerationHoldQuery`) and that are not frozen for an open case).
+  - Notification type use: `mention.created` (P1.4 registry); target resolver `post` (excerpt computed live for notifications, P1.4) registered here.
+  - Error codes as needed (`MEDIA_NOT_OWNED`, `INVALID_LINK`).
+- **Excluded:** comments/likes (S04); feed (S05); web (S06).
+- **Behavior after:** posts work end to end through the API.
+- **Edge cases:** mentioning yourself → plain text; a mentioned user who later blocks the author → mention rendered as plain text at read time (resolver checks blocks); post with only images and no text → allowed if body ≥ 1 char? (A-2: body required, min 1 char); deleting a post deletes its unattached? (media attached to it are deleted with the purge).
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/content/application/post.service.ts` | New | Posts | T4 |
+| `apps/api/src/modules/content/application/mention.service.ts` | New | Extraction, caps, downgrade | Your decision |
+| `apps/api/src/modules/content/application/content-revisions.ts` | New | Revisions, snapshots, purge | Your decision |
+| `apps/api/src/modules/content/infrastructure/prisma-post.repository.ts`, `prisma-revision.repository.ts` | New | Persistence | T4 |
+| `apps/api/src/modules/content/http/posts.routes.ts`, `admin-revisions.routes.ts` | New | Routes | Plan + decisions |
+| `apps/api/src/modules/content/notifications.ts` | New | Mention handler, `post` resolver | T9 |
+| `apps/api/src/jobs/cleanup-unattached-media.ts`, `content-purge-revisions.ts`, `jobs/index.ts` | New/existing | Jobs | Plan + decision |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `post.service.ts` | New | 130 |
+| `mention.service.ts` | New | 55 |
+| `content-revisions.ts` | New | 50 |
+| Repositories | New | 85 |
+| Routes | New | 60 |
+| `notifications.ts` | New | 30 |
+| Jobs | New/modified | 40 |
+| **Total** | | **~450** |
+
+**6. Implementation steps:** integration tests (`content.posts.test.ts`) → repositories → mention service → post service → revisions/snapshots → routes → handlers → jobs.
+
+**7. Testing plan**
+- **Integration:** [NET-05] 3,001 chars → 422; 5 images → 422; another user's media id → 422 (plan); category missing → 422; `javascript:` link → 422; post visible to a member via link; visitor response identical for existing and missing posts; blocked either way → same as missing; [TRS-02] mention of a blocked user → plain text, no notification (plan); 11 mentions → 10 kept, 1 downgraded and reported in the response; 51st mention in 24 h → downgraded; edit → `editedAt`, previous version stored, only newly mentioned users notified; delete → likes notifications removed; freeze snapshot keeps the reported version after edits; revisions purged after 90 days unless held; moderator revision access audited; unattached media cleaned after 24 h.
+- **`[SEC-01] authorization`:** visitor → 401 on writes; unverified → 403; non-author edit/delete → 404/403; non-moderator revision access → 403.
+
+**8. Acceptance criteria:** posts are created with categories, images, safe links and capped mentions; visible only to members (identical responses for visitors and blocked pairs); edits are labelled and versioned with moderator-only, audited access.
+
+**9. Dependencies and integration:** prerequisites S01, P1.6 (image processor, `ModerationHoldQuery`), P1.4, P1.2; provides posts API, `PostCreated/PostDeleted/MentionCreated`, `ContentSnapshots.freeze`, revision access API; downstream S04–S06, S08, P1.11, P1.12; parallel with S03. Unresolved: A-1, A-2.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S03 — Project updates API
+
+**1. Identity**
+- **Feature:** owners, admins and editors post dated progress updates (body ≤ 3,000, ≤ 4 images, mentions) on a project; viewers with full access read the log newest first; owners/admins edit or remove any update, editors edit or delete their own; each update records the author's role; posting bumps the project's `lastActivityAt`; edits are versioned like posts.
+- **Value:** PRJ-08 (with your expansion to admins and editors).
+
+**2. Traceability**
+- **SRS:** PRJ-08, PRJ-06 (visibility), NET-14.
+- **Plan tasks:** T5. API rows `POST /projects/:id/updates`, `GET …/updates`, `PATCH`/`DELETE …/updates/:uid`.
+- **Inherited acceptance:** "[PRJ-08] an update appears on the project log and in the feeds of project followers; a non-team member cannot post updates".
+
+**3. Scope**
+- **Included:** `POST /projects/:id/updates` (`socialAction`, `rateLimit('post')`, team owner/admin/editor; published or archived? — published only, archived read-only → 409); media via `POST /posts/media` (shared table, `projectUpdateId`); mentions via the S02 mention service; `authorRoleAtPosting` returned in the DTO (computed from `project_members` at read time, A-3); `projects.lastActivityAt` updated; `ProjectUpdatePosted` event; `GET /projects/:id/updates?cursor=` (projection `full` only; newest first); `PATCH` (owner/admin any; editor own) with revision; `DELETE` (author own) → deleted; owner/admin removing another member's update → `removedBy: team`, `removedAt`, audit (`content.update.remove`), author notified (`content.removed_by_owner`), hidden 30 days for moderators; `remover can report` — the route accepts `{ report?: { reason } }` and forwards to P1.11's report service when available (port stub, A-4); target resolver `project_update`.
+- **Excluded:** feed delivery (S05); UI (S09).
+- **Behavior after:** progress logs work through the API.
+- **Edge cases:** editor demoted to member → can no longer edit their old updates (owner/admin still can); project deleted → updates hidden with it; draft project → updates not allowed (409).
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/content/application/project-update.service.ts` | New | Updates | T5 |
+| `apps/api/src/modules/content/infrastructure/prisma-project-update.repository.ts` | New | Persistence | T5 |
+| `apps/api/src/modules/content/http/project-updates.routes.ts` | New | Routes | Plan API |
+| `apps/api/src/modules/content/application/ports.ts` | New/existing | `ReportPort` stub, `ProjectMembershipQuery`, `ProjectVisibilityQuery` | Your decision |
+| `apps/api/src/modules/content/notifications.ts` | Existing (S02) | `content.removed_by_owner`, resolver | Your decision |
+| `packages/shared/src/notifications/types.ts` | Existing | New type | Notifications |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `project-update.service.ts` | New | 120 |
+| `prisma-project-update.repository.ts` | New | 60 |
+| `project-updates.routes.ts` | New | 50 |
+| `ports.ts` | New | 25 |
+| `notifications.ts`, `types.ts` | Modified | 30 |
+| Schemas | Modified | 15 |
+| **Total** | | **~300** |
+
+**6. Implementation steps:** integration tests (`content.updates.test.ts`) → repository → service → routes → handler/resolver.
+
+**7. Testing plan:** [PRJ-08] team editor posts → appears on the log; non-team → 403/404 (plan); owner/admin edit any, editor own only; removal by owner of an editor's update → hidden, audited, author notified; draft project → 409; viewer without full projection → 404; `lastActivityAt` bumped; revisions stored on edit; `[SEC-01]` block cases.
+
+**8. Acceptance criteria:** owners, admins and editors post updates shown as a dated log with author and role; edit/remove rules hold; removals are audited and notified.
+
+**9. Dependencies and integration:** prerequisites S01, P1.7 (membership), S02 (mention service, media); provides updates API and events; downstream S04, S05, S09. Unresolved: A-3, A-4.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S04 — Comments and likes API
+
+**1. Identity**
+- **Feature:** members comment on posts and project updates with one reply level (top-level oldest first; replies included with counts so newer ones can collapse), edit (labelled, versioned) and delete their comments, and post authors / project owners and admins remove comments in their space (hidden 30 days, audited, author notified, optional report). Members like and unlike posts and updates (idempotent, counters in the same transaction) and view block-aware, paginated likers lists. Notification handlers deliver comments, replies, likes (grouped by P1.4) and mentions.
+- **Value:** NET-07, NOT-01, TRS-02.
+
+**2. Traceability**
+- **SRS:** NET-07, NOT-01, TRS-02, ACC-03, SEC-05 (`comment` limit).
+- **Plan tasks:** T6 (comments, likes, counters in tx), T9 (notification handlers). API rows `GET /comments`, `POST /comments`, `PATCH`/`DELETE /comments/:id`, `PUT`/`DELETE /likes/:targetType/:targetId`.
+- **Inherited acceptance:** "[NET-07] edit own comment OK, edit others' → 403; delete → 'deleted' placeholder; a like toggle is idempotent and counts are correct"; "[NOT-01] a comment notifies the author once; a self-comment produces no notification".
+
+**3. Scope**
+- **Included:**
+  - `GET /comments?targetType=&targetId=&cursor=` (viewer of the target): top-level comments oldest first (keyset), each with `replyCount` and the first 3 replies oldest first; `GET /comments/:id/replies?cursor=` for the rest; deleted → placeholder `{ state: 'deleted' }`; removed → `{ state: 'removed_by_post_author' | 'removed_by_project_team' }`; replies of deleted/removed parents kept; comments by users in a block relationship with the viewer omitted, except the P1.7 teammate case → returned with `collapsedForViewer: true`; author display via the teammate display rule where applicable.
+  - `POST /comments` (`socialAction`, `rateLimit('comment')`) `{ targetType, targetId, parentId?, body }`: target viewable; reply to a reply → normalized to the top-level parent; mentions via the S02 service (caps); counters (`commentCount`, `replyCount`) in the transaction; `CommentCreated` (+ `MentionCreated`).
+  - `PATCH /comments/:id` (author; revision; "Edited"); `DELETE /comments/:id` (author → `deletedAt`, placeholder); `POST /comments/:id/remove` (post author or project owner/admin) `{ report?: { reason } }` → `removedBy`, `removedAt`, audit (`content.comment.remove`), `content.removed_by_owner` notification to the comment author, optional report via the port; hidden 30 days for moderators (purge in P1.12).
+  - Likes: `PUT /likes/:targetType/:targetId` / `DELETE` (`socialAction`): idempotent; counters in transaction; `LikeCreated`/`LikeRemoved`.
+  - Likers: `GET /likes/:targetType/:targetId/users?cursor=` (viewer of the target; rate limit `connectionsList`-style policy `likersList` 60/h, A-5): newest first, block-aware both directions; counts exclude users blocked by/blocking the **author** (cannot reveal blocks); each row with the viewer's connection/follow status.
+  - **Notification handlers** (`content/notifications.ts`): `CommentCreated` top-level → post author or project owner + admins (excluding the commenter, blocked pairs); reply → parent comment author (+ target author if different? A-6: only the parent author and mentioned users, per your decision); `MentionCreated` → mentioned user (`mention.created`); `LikeCreated` → target author via P1.4 grouping; `LikeRemoved` → P1.4 `retract`; resolver `comment`.
+- **Excluded:** UI (S07).
+- **Behavior after:** discussions and likes work through the API with correct notifications.
+- **Edge cases:** commenting on a deleted post → 404; like by the author on their own post → allowed, no notification (self-suppression); like on a target the viewer can't see → 404; two parallel likes by the same user → PK keeps one, counter correct.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/content/application/comment.service.ts`, `like.service.ts` | New | Comments, likes | T6 |
+| `apps/api/src/modules/content/infrastructure/prisma-comment.repository.ts`, `prisma-like.repository.ts` | New | Persistence | T6 |
+| `apps/api/src/modules/content/http/comments.routes.ts`, `likes.routes.ts` | New | Routes | Plan API |
+| `apps/api/src/modules/content/notifications.ts` | Existing | Handlers, `comment` resolver | T9 |
+| `apps/api/src/shared/http/rate-limit-policies.ts` | Existing | `likersList` | Your decision |
+| `packages/shared/src/schemas/content.ts`, codes | Existing | Contracts | — |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `comment.service.ts` | New | 150 |
+| `like.service.ts` | New | 55 |
+| Repositories | New | 110 |
+| Routes | New | 70 |
+| `notifications.ts` | Modified | 55 |
+| Rate policy, schemas, codes | Modified | 40 |
+| **Total** | | **~480** |
+
+**6. Implementation steps:** integration tests (`content.comments.test.ts`, `content.likes.test.ts`) → repositories → services → routes → handlers.
+
+**7. Testing plan:** [NET-07] edit own OK, others' → 403; delete → placeholder; replies kept under deleted/removed parents; reply-to-reply normalized; like idempotent, counts correct under concurrency (plan); [NOT-01] comment notifies the author once, self-comment none (plan); reply notifies the parent author and mentions only; removal by post author → audited, comment author notified, hidden; blocked commenter omitted for the viewer, teammate case collapsed; likers list paginated, rate-limited, block-aware, counts unaffected by others' blocks; `[SEC-01]` unverified/visitor/blocked cases.
+
+**8. Acceptance criteria:** comments (one reply level) and likes work with correct counters, placeholders, owner removal and notifications (NET-07, NOT-01), respecting blocks (TRS-02).
+
+**9. Dependencies and integration:** prerequisites S01–S03, P1.4; provides comment/like API, events, handlers; downstream S05, S07; P1.11 (report port). Unresolved: A-5, A-6.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S05 — Feed, activity, empty-feed picks and featured projects API
+
+**1. Identity**
+- **Feature:** `GET /feed` returns, newest first, posts by people the member follows (incl. themselves) and updates from projects they follow or belong to, filtered by project visibility, blocks and moderation, built from two keyset queries merged in memory, with cached ID lists invalidated immediately on relationship changes. `GET /users/:id/activity` returns a member's posts, updates and comments filtered by the viewer's access. `GET /users/mention-search` suggests mentionable members. `GET /feed/picks` returns empty-feed suggestions (rule-based members and projects, fallback "Active on AyoungVest", featured projects, opportunities through a port, and a `hide` flag at ≥ 5 follows/connections). Admins pin and unpin featured projects (audited; owner notified; owner opt-out).
+- **Value:** NET-06, PRF-05, PRJ-08 (followers' feeds), NET-05 (audience), PERF-02, your picks/featured decisions.
+
+**2. Traceability**
+- **SRS:** NET-05, NET-06, PRJ-08, PRF-05, TRS-02, PRJ-14 (featured compliance), PERF-02.
+- **Plan tasks:** T7 (`PrismaFeedQuery`, cached IDs, keyset merge), T8 (activity), mention search route, T10 empty state (API part). API rows `GET /feed`, `GET /users/:id/activity`, `GET /users/mention-search`.
+- **Inherited acceptance:** "[NET-05] … a post appears in the feed of a connection and a follower, but not of an unrelated member"; "[NET-06] ordering newest first across posts and updates; pagination stable while new posts arrive (keyset)"; "[PRF-05] the activity tab returns the user's items newest first and omits items from projects the viewer cannot see"; "[TRS-02] the blocked author's posts are absent from the feed"; unit "feed merge function (property test …)".
+
+**3. Scope**
+- **Included:**
+  - **`FeedQuery.forUser(userId, cursor, limit)`:** loads followed user IDs (`FollowQuery`, user targets, incl. self) and project IDs (followed ∪ member, filtered with `ProjectVisibilityQuery.visibleProjectIds` → projection `full` only) from Redis (`feed:ids:<userId>`, 60 s TTL); queries posts (`authorId IN …`, not deleted, visible, `(createdAt, id) < cursor`, `limit+1`) and updates (`projectId IN …`, same rules); merges by (`createdAt` desc, `id` desc), cuts to `limit`, next cursor; removes items whose author is in `BlockQuery.blockedIdsFor(userId)` (read-time check, your decision); batched author/project lookups.
+  - **Invalidation:** handlers on `Followed`/`Unfollowed`, `ConnectionAccepted`, connection removal, `UserBlocked`/`UserUnblocked`, team membership changes (P1.7 events), project visibility changes → delete `feed:ids:<userId>` for each affected user.
+  - **`ActivityQuery.forUser(ownerId, viewer, cursor)`:** owner's posts (viewer must be a member and not blocked), updates authored by the owner on projects the viewer sees fully, comments by the owner whose target the viewer can see (deleted/removed excluded); merged newest first; profile must be viewable (P1.3 policy).
+  - **Mention search** `GET /users/mention-search?q=`: connections first, then other visible members (prefix on display name), excluding blocked, max 8; rate-limited.
+  - **Picks** `GET /feed/picks`: `hide: true` when the member follows/connects with ≥ 5 people or projects; otherwise members (active, verified, sharing a sector/interest code, not followed, not blocked, not self; by `lastActiveAt`), projects (published, `public_summary` or `members`, viewable, sharing sectors, not followed, not the member's own; by `lastActivityAt`), each up to 5, filled with "Active on AyoungVest" items when short (`fallback: true`); featured projects (pinned, not opted out, viewable; `featured: true`); `opportunities` from `OpportunityPicksQuery` port (stub returns `[]` until P1.10); cached per user 5 minutes.
+  - **Featured admin** (`requireRole('admin')`): `GET /admin/featured-projects`, `PUT /admin/featured-projects/:projectId` (max 10; project must be published `public_summary` and not opted out; sets `reviewAt = now + 30 days`) and `DELETE …` — each audited (`project.featured.pin`/`unpin`); owner notified (`project.featured`); owner opt-out `PUT /projects/:id/feature-opt-out` (owner) → unpins if pinned.
+  - `OpportunityPicksQuery` port + stub in `content/application/ports.ts`.
+- **Excluded:** UI (S08, S09); ranking (P3.8).
+- **Behavior after:** feeds, activity, mention search, picks and featured management work through the API.
+- **Edge cases:** cursor pagination stays stable as new posts arrive (keyset); a project losing visibility for the member → updates disappear after invalidation; deleted posts vanish immediately; featured project changed to private → excluded at read.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/api/src/modules/content/application/feed.query.ts` (port), `infrastructure/prisma-feed.query.ts` | New | Feed | T7 |
+| `apps/api/src/modules/content/application/feed-merge.ts` | New | Pure merge | Property test |
+| `apps/api/src/modules/content/application/feed-cache.handlers.ts` | New | Invalidation | Your decision |
+| `apps/api/src/modules/content/application/activity.query.ts`, `infrastructure/prisma-activity.query.ts` | New | Activity | T8 |
+| `apps/api/src/modules/content/application/picks.service.ts`, `featured.service.ts` | New | Picks, featured | Your decisions |
+| `apps/api/src/modules/content/http/{feed.routes.ts, activity.routes.ts, admin-featured.routes.ts}` | New | Routes | Plan + decisions |
+| `apps/api/src/modules/content/application/ports.ts` | Existing (S03) | `OpportunityPicksQuery` | Your decision |
+| `packages/shared/src/notifications/types.ts` | Existing | `project.featured` | Your decision |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Feed query + merge | New | 120 |
+| Cache handlers | New | 30 |
+| Activity query | New | 70 |
+| Picks + featured services | New | 110 |
+| Routes | New | 70 |
+| Ports, types, schemas | Modified | 40 |
+| **Total** | | **~440** |
+
+**6. Implementation steps:** property test for `mergeFeeds` → merge → integration tests (`content.feed.test.ts`, `content.activity.test.ts`, `content.picks.test.ts`) → feed query and cache → invalidation handlers → activity → mention search → picks → featured admin.
+
+**7. Testing plan:** unit — merge is strictly descending with no duplicates (property test, plan); integration — [NET-05] connection and follower see the post, unrelated member doesn't (plan); [NET-06] mixed ordering and stable keyset pagination (plan); [PRJ-08] update in project followers' feeds (plan); [PRF-05] activity newest first, omits invisible projects (plan); [TRS-02] blocked author absent even with a stale cache; **a new follow's posts appear on the next feed load** (your decision); picks rules (sectors, verified/active, exclusions, fallback label, hide at 5); featured: max 10, audited, owner notified, opt-out unpins; opportunities empty with the stub. Performance smoke: feed p95 < 300 ms on seeded data in CI (full load test in P1.14).
+
+**8. Acceptance criteria:** the feed shows the right items newest first with immediate freshness and blocks enforced at read; activity follows viewer access; picks and featured behave as decided and stay PRJ-14-compliant.
+
+**9. Dependencies and integration:** prerequisites S02–S04, P1.5–P1.7, P1.2; provides `FeedQuery`, `ActivityQuery`, picks, featured API, `OpportunityPicksQuery` port; downstream S08, S09, P1.10 (implements the port), P3.8. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S06 — Composer and post card
+
+**1. Identity**
+- **Feature:** the composer (category select, 3,000-character counter, up to 4 images with upload progress, up to 5 links, mention input with search and cap feedback, posting-guidelines link, "Verify your email to continue" prompt) and the post card used everywhere (author, time, category, body with mention links, domain-only link cards with mismatch warnings, image grid via signed URLs, "Edited" label, menu with Edit, Delete and Report placeholder), plus the edit dialog.
+- **Value:** NET-05, NET-14, your link and mention decisions, UI-05.
+
+**2. Traceability**
+- **SRS:** NET-05, NET-14, UI-05, ACC-03, ACC-A-01.
+- **Plan tasks:** T10 (composer: category, counter, images, links, guidelines link; cards). Files `features/feed/components/{Composer, PostCard, MediaGrid, LinkPreview, MentionInput}.tsx`.
+- **Inherited acceptance:** E2E `feed.spec.ts` step "B posts".
+
+**3. Scope**
+- **Included:** `Composer` (React Hook Form + shared schema; category required; counter; images via `POST /posts/media` with previews and remove; links field with sanitizer feedback; `MentionInput` (typing `@` opens mention search; inserts tokens; shows "Mention limit reached" at 10); guidelines link to the Code of Conduct section; after submit shows a notice if mentions were downgraded ("2 mentions weren't linked because you reached today's limit"); `VerifyEmailPrompt`); `PostCard` (segments via `renderSegments`; mention links to profiles; `LinkCard` with full domain, URL, `rel="noopener noreferrer nofollow ugc"`, `target="_blank"`, mismatch warning; `MediaGrid` with lazy images and width/height; category chip; relative time; "Edited"; actions menu); `EditPostDialog`; `DeletePostDialog`; Report item disabled ("Coming soon", P1.11); strings `feed.json`.
+- **Excluded:** comments/likes UI (S07); feed page (S08).
+- **Behavior after:** members compose and see posts rendered safely.
+- **Edge cases:** draft text kept on error and on accidental close (local state); image upload failure shows per-image error; Ethiopic text and mentions render; `en-XA` counters.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/feed/components/{Composer, MentionInput, PostCard, LinkCard, MediaGrid, EditPostDialog, DeletePostDialog}.tsx` | New | Composer and card | Plan file table + decisions |
+| `apps/web/src/features/feed/api.ts`, `hooks.ts` | New | Calls | Wiring |
+| `packages/shared/locales/en/feed.json` | Existing (S01) | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `Composer.tsx`, `MentionInput.tsx` | New | 190 |
+| `PostCard.tsx`, `LinkCard.tsx`, `MediaGrid.tsx` | New | 150 |
+| Edit/Delete dialogs | New | 50 |
+| `api.ts`, `hooks.ts` | New | 45 |
+| `feed.json` | Modified | 35 |
+| **Total** | | **~470** |
+
+**6. Implementation steps:** component tests (composer validation, mention insertion and cap, link warning, card rendering incl. Ethiopic mentions) → components → strings → gallery entries.
+
+**7. Testing plan:** unit as above; E2E (with S08) posting with an image, a link and a mention; axe on the composer and cards.
+
+**8. Acceptance criteria:** posts can be composed with category, images, safe links and capped mentions, and render safely with clear domains and edited labels.
+
+**9. Dependencies and integration:** prerequisites S02, P1.5-S04 (`VerifyEmailPrompt`); provides composer and `PostCard`; downstream S07–S09. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S07 — Comments and likes UI
+
+**1. Identity**
+- **Feature:** under posts and updates, a comment thread (top-level oldest first; replies shown up to 3 with "View N replies"; reply form; edit, delete, and — for the post author or project team — remove with an optional "also report" step; placeholders for deleted/removed; collapsed "Comment from a blocked member" with expand), a like button with count, and a likers dialog (paginated, with Connect/Follow buttons).
+- **Value:** NET-07 in the UI; your comment, removal and likers decisions.
+
+**2. Traceability**
+- **SRS:** NET-07, TRS-02, UI-03, UI-05, ACC-A-01.
+- **Plan tasks:** T10 (`LikeButton`, `CommentThread`, `CommentForm`). 
+- **Inherited acceptance:** E2E `feed.spec.ts` step "A … comments".
+
+**3. Scope**
+- **Included:** `CommentThread` (infinite top-level, replies preview + "View N replies"), `CommentItem` (segments, edited, menu: Edit/Delete for own; Remove for post author/project team with `RemoveCommentDialog` including a "Also report to moderators" checkbox — disabled until P1.11 with a note; placeholders; collapsed blocked state), `CommentForm` (2,000 counter, mentions via `MentionInput`, reply mode), `LikeButton` (optimistic toggle, count), `LikersDialog` (`PersonRow` with Connect/Follow), strings.
+- **Excluded:** reporting itself (P1.11).
+- **Behavior after:** members discuss and like content with correct states.
+- **Edge cases:** like toggled offline → revert with toast; editing keeps text on error; a removed comment's replies still shown.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/feed/components/{CommentThread, CommentItem, CommentForm, RemoveCommentDialog, LikeButton, LikersDialog}.tsx` | New | UI | Plan + decisions |
+| `apps/web/src/features/feed/api.ts`, `hooks.ts` | Existing (S06) | Calls | Wiring |
+| `packages/shared/locales/en/feed.json` | Existing | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Thread + item + form | New | 230 |
+| Remove dialog | New | 35 |
+| Like button + likers dialog | New | 75 |
+| API/hooks | Modified | 50 |
+| Strings | Modified | 40 |
+| **Total** | | **~430** |
+
+**6. Implementation steps:** component tests → components → strings → E2E steps.
+
+**7. Testing plan:** unit — reply collapsing, placeholders, collapsed blocked comment, remove flow, optimistic like; E2E — comment, reply, edit, delete, post author removes a comment (author notified), likers list; axe passes.
+
+**8. Acceptance criteria:** comments and likes behave as specified in the UI, including owner removal and blocked-teammate collapsing.
+
+**9. Dependencies and integration:** prerequisites S04, S06; provides thread/like components; downstream S08, S09. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S08 — Feed page, post page and empty state
+
+**1. Identity**
+- **Feature:** `/home` shows the composer and the feed (infinite scroll, skeletons, post and update cards with comments and likes, new-content refresh on focus) and, for new members, the empty-feed picks (members, projects, featured with its label and criteria link, opportunities when available, links to People, Projects and Opportunities; hidden at ≥ 5 follows with a "Find people and projects" link). `/posts/:id` shows a single post (visitor sign-in prompt identical for missing posts, return after sign-in; `noindex`). A criteria page explains featured picks. An admin "Featured projects" section manages pins.
+- **Value:** NET-06 and PERF-01 in the UI; your empty-feed and featured decisions.
+
+**2. Traceability**
+- **SRS:** NET-06, NET-05, PERF-01, PRJ-14, UI-03.
+- **Plan tasks:** T10 (feed with infinite scroll, empty feed state). Files `features/feed/pages/HomeFeedPage.tsx`, `hooks.ts (useInfiniteQuery)`.
+- **Inherited acceptance:** E2E `feed.spec.ts`: "A follows B → B posts → A sees it and comments → B sees the notification".
+
+**3. Scope**
+- **Included:** `HomeFeedPage` (replaces "Coming soon" at `/home`; `useInfiniteQuery`; skeleton first paint; images lazy; `ProjectUpdateCard` placeholder from S09 or minimal card here); `EmptyFeedPicks` (sections, `featured` label "Featured by the AyoungVest team" + link to `/about/featured`; "Active on AyoungVest" labels; Follow/Connect buttons; opportunities block only if non-empty); `PostPage` (`/posts/:id`, `AdaptiveLayout`, `PostSignInPrompt` for visitors on any 404); `FeaturedCriteriaPage` (`/about/featured`, content from `common.json` keys, includes the "not an endorsement, verification or investment recommendation" sentence); admin section "Featured projects" (`features/admin/featured/FeaturedProjectsPage.tsx`: list, pin by project URL/ID, unpin, review date; registered in the P1.2 section registry, admin only); strings.
+- **Excluded:** progress log and activity tab (S09).
+- **Behavior after:** members see a working feed; new members see picks; admins manage featured projects.
+- **Edge cases:** feed error → `ErrorState` with retry; offline → cached last page with offline notice (M0.3); picks hidden after the 5th follow on next load.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/feed/pages/HomeFeedPage.tsx`, `PostPage.tsx` | New | Pages | Plan + decision |
+| `apps/web/src/features/feed/components/{EmptyFeedPicks, PostSignInPrompt}.tsx` | New | Empty state, prompt | Your decisions |
+| `apps/web/src/features/about/pages/FeaturedCriteriaPage.tsx` | New | PRJ-14 documentation | Your decision |
+| `apps/web/src/features/admin/featured/FeaturedProjectsPage.tsx`, `features/admin/sections.ts` | New/existing | Admin pins | Your decision |
+| `apps/web/src/features/feed/api.ts`, `hooks.ts` | Existing | Feed, picks | Wiring |
+| `apps/web/src/app/router.tsx` | Existing | Routes | Wiring |
+| `packages/shared/locales/en/feed.json`, `common.json`, `admin.json` | Existing | Strings | C-7 |
+| `apps/web/e2e/feed.spec.ts` | New (test, 0 LOC) | Plan E2E | Plan |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| `HomeFeedPage.tsx`, `PostPage.tsx` | New | 115 |
+| `EmptyFeedPicks.tsx`, `PostSignInPrompt.tsx` | New | 105 |
+| `FeaturedCriteriaPage.tsx` | New | 25 |
+| `FeaturedProjectsPage.tsx`, `sections.ts` | New/modified | 75 |
+| API/hooks, router | Modified | 40 |
+| Strings | Modified | 50 |
+| **Total** | | **~410** |
+
+**6. Implementation steps:** write `feed.spec.ts` (plan + picks + post page) → pages and components → admin section → strings → Lighthouse spot check on the preview (PERF-01 groundwork).
+
+**7. Testing plan:** E2E — plan scenario (A follows B, B posts, A comments, B notified); new member sees picks and hides them after 5 follows; visitor on a post link → sign-in prompt → returned to the post; featured label and criteria page; admin pins a project (audited) and the owner is notified. Unit — picks rendering incl. empty opportunities. Axe on feed, post and admin pages.
+
+**8. Acceptance criteria:** the feed works end to end; empty-feed picks and featured projects behave as decided; post links behave identically for missing and existing posts for visitors.
+
+**9. Dependencies and integration:** prerequisites S05–S07; provides feed and post pages; downstream P1.10 (opportunities block fills), P2.6, P3.8. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PP1.8-S09 — Project progress log and profile activity
+
+**1. Identity**
+- **Feature:** the project page's Updates section shows the dated progress log (newest first, "Posted by Liya, editor", Edited label, comments and likes) with an update composer for owners, admins and editors, edit/delete for authors and remove for owners/admins (author notified, optional report). The profile Activity tab lists the member's posts, project updates and comments newest first, filtered by the viewer's access.
+- **Value:** PRJ-08 and PRF-05 in the UI.
+
+**2. Traceability**
+- **SRS:** PRJ-08, PRF-05, NET-07, UI-03.
+- **Plan tasks:** T10 (project progress log, profile activity tab). Files `features/projects/components/ProgressLog.tsx`, `features/profile/components/ActivityTab.tsx`.
+- **Inherited acceptance:** plan tests "[PRJ-08] an update appears on the project log …" and "[PRF-05] …" (UI side).
+
+**3. Scope**
+- **Included:** `ProgressLog` (replaces the P1.6 "Updates" placeholder; infinite list; `UpdateComposer` reusing `Composer` without category; permissions from the team policy), `ProjectUpdateCard` (author + role, date, body, media, Edited, menu: Edit/Delete own, Remove for owner/admin with optional report, `CommentThread`, `LikeButton`); `ActivityTab` (replaces the P1.3 placeholder; mixed list of post cards, update cards, and comment snippets "commented on …" linking to the target); strings.
+- **Excluded:** feed page (S08).
+- **Behavior after:** projects show their progress logs and profiles show activity.
+- **Edge cases:** archived project → log read-only; editor demoted → their old updates no longer editable by them; comment snippet on a post the viewer can't see → omitted by the API.
+
+**4. File-level plan**
+
+| Path | New/existing | Responsibility | Why it belongs |
+|---|---|---|---|
+| `apps/web/src/features/projects/components/{ProgressLog, UpdateComposer, ProjectUpdateCard, RemoveUpdateDialog}.tsx` | New | Progress log | Plan file table |
+| `apps/web/src/features/profile/components/ActivityTab.tsx` | New | PRF-05 | Plan file table |
+| `apps/web/src/features/projects/pages/ProjectPage.tsx`, `features/profile/pages/ProfilePage.tsx` | Existing | Replace placeholders | Integration |
+| `apps/web/src/features/feed/api.ts`, `hooks.ts` | Existing | Updates, activity | Wiring |
+| `packages/shared/locales/en/projects.json`, `profile.json` | Existing | Strings | C-7 |
+
+**5. LOC budget (estimate)**
+
+| File | Change type | Estimated production LOC |
+|---|---|---|
+| Progress log components | New | 170 |
+| `ActivityTab.tsx` | New | 70 |
+| Page integrations | Modified | 10 |
+| API/hooks | Modified | 25 |
+| Strings | Modified | 25 |
+| **Total** | | **~300** |
+
+**6. Implementation steps:** component tests → components → page integration → E2E (editor posts an update; follower sees it in the feed; owner removes it; activity tab lists items).
+
+**7. Testing plan:** E2E — team editor posts an update → shown with "Posted by …, editor" on the log and in a follower's feed; owner removes another member's update → author notified; activity tab shows posts, updates and comments newest first and hides items from projects the viewer can't see. Axe passes.
+
+**8. Acceptance criteria:** progress logs and the Activity tab behave as specified (PRJ-08, PRF-05).
+
+**9. Dependencies and integration:** prerequisites S03, S05–S07; P1.6/P1.3 pages; provides progress log and activity UI; downstream P2.6. Unresolved: none.
+
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+## 5. Slice dependency graph
+
+```
+P1.5 + P1.6 + P1.7 (+ P1.2, P1.3, P1.4)
+   └──▶ PP1.8-S01 (model, rules, utilities)
+           ├──▶ PP1.8-S02 (posts API) ──┬──▶ PP1.8-S06 (composer + post card)
+           ├──▶ PP1.8-S03 (updates API) │
+           │        └─────────────┬─────┘
+           └──────────────▶ PP1.8-S04 (comments + likes API) ──▶ PP1.8-S07 (comments + likes UI) ◀── S06
+                                  └──▶ PP1.8-S05 (feed, activity, picks, featured API)
+   S05 + S06 + S07 ──▶ PP1.8-S08 (feed page, post page, empty state, admin featured)
+   S03 + S05 + S06 + S07 ──▶ PP1.8-S09 (progress log, activity tab)
+```
+
+- S01: P1.5–P1.7
+- S02: S01
+- S03: S01 (S02 mention service, media)
+- S04: S01, S02, S03
+- S05: S02, S03, S04
+- S06: S02
+- S07: S04, S06
+- S08: S05, S06, S07
+- S09: S03, S05, S06, S07
+
+No cycles.
+
+---
+
+## 6. Parallelizable slices and required execution order
+
+**Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 → S07 → S08 → S09.
+
+| Window | Slices in parallel | Condition |
+|---|---|---|
+| After S02 | S03, S06 | — |
+| After S04 | S05, S07 (needs S06) | — |
+| After S05 + S07 | S08, S09 | — |
+
+**Critical path:** S01 → S02 → S03 → S04 → S05 → S08.
+
+---
+
+## 7. Requirement-to-slice traceability matrix
+
+| Requirement | Part | Slice(s) |
+|---|---|---|
+| NET-05 | Post with text ≤ 3,000, ≤ 4 images, links | S01, S02, S06 |
+| NET-05 | Shown to connections and followers | S05 (feed), S08 |
+| NET-06 | Feed from followed people and projects, newest first | S05, S08 (organizations R2) |
+| NET-07 | Comment and like posts and updates; edit/delete own comments | S04, S07 |
+| NET-14 | Categories, guidelines link, moderation hooks | S01, S02, S06; P1.11 |
+| PRJ-08 | Dated progress log and followers' feeds | S03, S05, S09 (owner/admin/editor per your decision) |
+| PRF-05 | Activity tab | S05, S09 |
+| NOT-01 | Comment, like, mention notifications | S02, S04 |
+| TRS-02 | Blocks in feeds, comments, likers, mentions, direct links | S01, S02, S04, S05 |
+| ACC-03 | Unverified cannot post, comment, like, update | S02–S04 (`socialAction`), S06 |
+| PRJ-14 | Featured picks compliant | S05, S08 |
+| PERF-01/02 | Feed speed | S05 (keyset, cache), S08 (skeleton, lazy images); load test P1.14 |
+
+| Plan task | Slice(s) |
+|---|---|
+| T1 vocab, schemas, mention utilities | S01 |
+| T2 migration | S01 (+ replies, revisions, removal fields, featured) |
+| T3 policies | S01 |
+| T4 post service, media attach, mentions | S02 |
+| T5 project update service | S03 |
+| T6 comments and likes with counters | S04 |
+| T7 feed query | S05 |
+| T8 activity | S05 |
+| T9 notification handlers | S02, S04 |
+| T10 web | S06–S09 |
+
+| Plan test / DoD | Verified in |
+|---|---|
+| Unit: policies, mention parser, feed merge property | S01, S05 |
+| [NET-05] limits, foreign media, audience | S02, S05 |
+| [NET-06] ordering, keyset stability | S05 |
+| [NET-07] comment edit/delete, like idempotence | S04 |
+| [PRJ-08] log + followers' feeds; non-team cannot post | S03, S05 |
+| [PRF-05] activity rules | S05 |
+| [TRS-02] blocked author; blocked mention | S02, S05 |
+| [NOT-01] comment notifies once; no self | S04 |
+| E2E feed.spec | S08 |
+| DoD: feed < 300 ms p95 on seeded data | S05 smoke; P1.14 load test |
+
+---
+
+## 8. Shared contracts and integration boundaries
+
+| Contract | Defined in | Consumed by |
+|---|---|---|
+| Mention tokens and link sanitizer (`packages/shared/src/content`) | S01 | Web and API; P2.3 messaging, P3.x |
+| Content policies (view/edit/delete/remove/collapse) | S01 | All slices; P1.11 |
+| Events `PostCreated`, `PostDeleted`, `ProjectUpdatePosted`, `CommentCreated`, `LikeCreated`/`LikeRemoved`, `MentionCreated` | S02–S04 | P1.4 handlers, P1.13 metrics |
+| `ContentSnapshots.freeze(targetType, id, caseId)` | S02 | P1.11 (on report) |
+| Moderator revision access (audited) | S02 | P1.11 UI |
+| `ReportPort` stub (remover's optional report) | S03 | P1.11 implements |
+| `FeedQuery`, cache invalidation on relationship events | S05 | P3.8 ranking |
+| `ActivityQuery` | S05 | P1.12 export |
+| `OpportunityPicksQuery` port (stub) | S05 | **P1.10 must implement** (task + test + E2E, your decision) |
+| Featured pins API, criteria page, owner opt-out | S05, S08 | P1.13 settings may list them |
+| `PostCard`, `Composer`, `CommentThread`, `LikeButton` | S06, S07 | P2.6 sharing, P1.11 report UI |
+
+**Boundary with P1.10:** add to the P1.10 decomposition: "Implement `OpportunityPicksQuery`: up to 3 open, verified listings matching the member's sectors, soonest deadline first, excluding expired ones", a test for it, and an E2E check that the empty feed shows them once the Hub has data.
+**Boundary with P1.11:** report buttons become active (posts, updates, comments, and the remover's "also report" step); moderation sets `moderationStatus`; `ModerationHoldQuery` extends revision retention; moderators read revisions through the audited API.
+**Boundary with P1.12:** the retention job hard-deletes deleted/removed posts, updates and comments after 30 days (unless held), with their revisions and media; account deletion removes a user's content.
+**Boundary with P2.2:** adds the "mentions from non-connections" notification setting.
+
+---
+
+## 9. LOC budget summary and exceptions
+
+| Slice | Estimate | In 300–500 range? |
+|---|---|---|
+| S01 | ~470 | Yes |
+| S02 | ~450 | Yes |
+| S03 | ~300 | Yes |
+| S04 | ~480 | Yes |
+| S05 | ~440 | Yes |
+| S06 | ~470 | Yes |
+| S07 | ~430 | Yes |
+| S08 | ~410 | Yes |
+| S09 | ~300 | Yes |
+| **Total** | **~3,750** | All in range; no exceptions |
+
+---
+
+## 10. Risks, unresolved questions and assumptions
+
+**Decisions you made for this document (2026-10-17):**
+- D-a: target phase P1.8; same conventions; 300–500 LOC sizing.
+- D-b: posts members-only (feed to audience, URL to members), UUIDs, identical visitor prompt, blocks on direct links, `noindex`, generic previews; per-post audience later.
+- D-c: one reply level with collapsing, deleted parents keep replies, reply notifications, 2,000-character comments (config), same rules as posts.
+- D-d: edit anytime with "Edited" label; versions kept 90 days (longer under moderation), frozen on report, moderator/admin-only with audited access; no re-notify or re-order.
+- D-e: rule-based empty-feed picks with exclusions, fallback label, opportunities via P1.10, links, admin featured picks, hide at 5.
+- D-f: featured picks only in the empty feed with a criteria page and compliant wording, owner notified and opt-out, rotation, audited pins.
+- D-g: domain-only link cards with safety rules; server previews later.
+- D-h: likers list for anyone who can see the post, paginated, rate-limited, block-aware.
+- D-i: mentions for any visible member with caps (10/item, 50/day), downgrade with author notice, no cross-block notifications, no re-notify on edit, R2 setting.
+- D-j: `OpportunityPicksQuery` port now; P1.10 task, test and E2E required.
+- D-k: updates by owner/admin/editor with author role shown; owner/admin edit or remove any, editors own only.
+- D-l: owners tidy their space (post authors, project owners/admins) with 30-day hidden hold, audit, author notification, optional report, replies kept.
+- D-m: immediate feed freshness via cache invalidation; blocks also checked at read; test for next-load appearance.
+
+**Founder action (from D-k):** update the SRS change log: **PRJ-08 now covers owners, admins and editors, not only the owner.** (The SRS file is not edited by this plan.)
+
+**Assumptions (please confirm or correct):**
+- **A-1:** visitors on any post link get the same constant 404 "sign in to view" response; the web shows the sign-in prompt and returns to the post after sign-in.
+- **A-2:** a post needs at least 1 character of text (images alone are not enough), matching NET-05 "text up to 3,000".
+- **A-3:** the role shown on an update ("Posted by Liya, editor") is the author's current role on the team at read time; if they left the team it shows "former team member".
+- **A-4:** the remover's optional "also report" step sends a report through a `ReportPort` stub until P1.11 implements it; until then the checkbox is shown disabled with a note.
+- **A-5:** likers lists use a new rate-limit policy `likersList` (60 requests per hour per user), like the P1.5 list policy.
+- **A-6:** replies notify only the parent comment's author and mentioned users (not the post author again), per your reply-notification rule; top-level comments notify the post author (or project owners/admins for updates).
+- **A-7:** project updates are visible only to viewers with full project access; visitors never see updates even on public-summary projects (plan proposal).
+- **A-8:** the purge of deleted and owner-removed content after 30 days is done by P1.12's retention job (plan §5.2 row), with the moderation hold respected; P1.8 only purges expired revisions and unattached media.
+
+**Risks:**
+- **R-1:** fan-out-on-read with large follow lists (`IN` queries) may slow down for heavy users; mitigated by keyset pagination, cached ID lists and indexes; verified in P1.14 load tests (10k users, 200k posts).
+- **R-2:** many invalidation sources for feed caches; a missed one only delays freshness by ≤ 60 s (blocks are enforced at read regardless).
+- **R-3:** featured picks could be perceived as endorsement; mitigated by placement, wording, criteria page and owner opt-out (PRJ-14).
+- **R-4:** mention caps may confuse authors; mitigated by an explicit post-submit notice.
+
+**Gaps:** **G-1** sharing (NET-08, P2.6); **G-2** organizations in the feed (R2); **G-3** reports and moderation UI (P1.11); **G-4** mention-notification settings (P2.2); **G-5** opportunities in the empty feed until P1.10.
+
+**Unresolved questions:** none block S01–S09. A-1 to A-8 are open for your confirmation.
+
+---
+
+## 11. Final completeness audit
+
+| Check | Result |
+|---|---|
+| Every Phase P1.8 requirement mapped | Yes: NET-05, NET-06, NET-07, NET-14, PRJ-08, PRF-05, NOT-01, TRS-02, ACC-03 (§7) |
+| Every plan task T1–T10 mapped | Yes (§7) |
+| Every plan test and DoD item verified | Yes (§7) |
+| Your decisions D-b to D-m reflected | Yes, across S01–S09 |
+| Cross-phase actions recorded | Yes: P1.10 task/test/E2E (§8), SRS change-log note (§10) |
+| One cohesive feature per slice; 300–500 LOC | Yes (§9) |
+| Clear scope boundaries | Yes |
+| LOC excludes tests, fixtures, generated SQL | Yes |
+| Valid dependency order | Yes (§5) |
+| No reliance on unimplemented functionality | Yes; `OpportunityPicksQuery` and `ReportPort` stubs explicit |
+| Observable acceptance criteria | Yes |
+| No scope leakage | Yes; sharing, ranking, organizations, server previews and reporting excluded |
