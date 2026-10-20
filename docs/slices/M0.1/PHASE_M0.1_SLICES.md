@@ -670,7 +670,7 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Parallel:** no; it is on the critical path.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~202** (`ci.yml` 178, `tools/ci/run-if-defined.mjs` 22, root `package.json` 2). Committed on `slice/pm0.1-s05` and opened as PR #1; founder checked PR #1 (8/8 checks, no conflicts) and approved 2026-10-20; merged into `main`.
 
 **Founder input before implementation (2026-10-20)**
 - **Repository:** private GitHub repository `https://github.com/ictrobera/ayoungvest.git` (created empty by the founder); GitHub CLI installed and logged in as `ictrobera`.
@@ -679,6 +679,16 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **CI verification flow (founder decision):** commit Slice 5 on `slice/pm0.1-s05`, push it and open a PR to `main` so all checks run; run the five negative checks on a separate throwaway branch/PR, deleted afterwards; merge to `main` only after founder approval, then confirm CI passes on `main`.
 - **Before pushing:** check the git history and the commits being pushed for secrets and `.env` files, and report what was checked.
 - **Actions minutes:** private repositories on GitHub's free plan have limited monthly Actions minutes — keep CI efficient (caching, no unnecessary runs) and report the minutes used by the first runs.
+
+**Implementation notes (2026-10-20)**
+- **Remote:** `origin` = `https://github.com/ictrobera/ayoungvest.git`; pushed `main`, `slice/pm0.1-s03`, `slice/pm0.1-s04`, `slice/pm0.1-s05` (git credentials via `gh auth setup-git`). No GitHub settings were changed.
+- **Secret check before pushing the slice:** all branches' history — the only env/key-like file ever committed is `.env.example`; no AWS, GitHub, OpenAI/Anthropic-style, Slack, Resend, Google API keys or private-key blocks in any text diff (`.docx` and `package-lock.json` excluded from the pattern scan); `.env.example` holds only local placeholders; `apps/api/.env` is untracked. Note: `main`, `slice/pm0.1-s03` and `slice/pm0.1-s04` had already been pushed when this check was requested; the check covered them too.
+- **Actions** pinned to commit SHAs (version rules): actions/checkout v7.0.1 (`3d3c42e…`), actions/setup-node v7.1.0 (`949feb2…`), actions/upload-artifact v7.0.2 (`cf430e0…`), actions/download-artifact v8.0.2 (`9000827…`).
+- **CI local S3:** RustFS 1.0.1 via `docker run` + AWS CLI 2.37.13 bucket init (D-150), mirroring compose.
+- **Empty-pass notices:** `test:int` / `e2e` call `tools/ci/run-if-defined.mjs`, which runs the script in workspaces that define it or prints "No integration tests yet (added in M0.2)." / "No end-to-end tests yet (added in M0.3)." (a small script instead of an inline `package.json` one-liner, for readability on Windows and Linux).
+- **PR #1 (clean tree):** all 8 checks pass — install, lint, typecheck, depcruise, unit, build, integration (Postgres and Redis healthy, "RustFS healthy", buckets `av-public` and `av-private` listed, M0.2 notice) and e2e (M0.3 notice).
+- **Negative checks (throwaway draft PR #2, one commit to save minutes):** `lint` failed on `lint-bad.ts`, `typecheck` on TS2322, `unit` on "fails on purpose", `depcruise` on `no-prisma-outside-infrastructure`, `build` on `vite.config.ts`; e2e was skipped (needs build). PR closed and branch deleted.
+- **Actions minutes (first two runs):** 16 jobs, ~5.5 minutes of actual run time, **~16 billed minutes** (GitHub rounds each job up to a whole minute, so each run of 8 jobs bills ~8 minutes).
 
 ---
 
