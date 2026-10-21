@@ -93,6 +93,15 @@ describe('worker (process)', () => {
     expect(run.output()).toContain('REDIS_URL');
   }, 30_000);
 
+  it('keeps running with no jobs registered', async () => {
+    const run = start({ ...baseEnv, PORT: '39126' }, workerTs);
+    await waitForOutput(run, 'worker started');
+    await new Promise((r) => setTimeout(r, 2_000));
+    expect(run.child.exitCode).toBeNull();
+    run.child.kill();
+    await run.exited;
+  }, 40_000);
+
   it.skipIf(process.platform === 'win32')(
     'logs "worker started" with its jobs and exits 0 on SIGTERM',
     async () => {

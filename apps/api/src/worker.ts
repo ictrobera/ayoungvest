@@ -15,6 +15,10 @@ function main(): void {
       'WORKER_MODE=in-process: the API also runs job workers; this process adds more workers',
     );
   }
+  // Stay up until shutdown even with no jobs registered (nothing else holds the event loop), so
+  // the hosted worker doesn't exit and restart in a loop.
+  const keepAlive = setInterval(() => {}, 60_000);
+  container.lifecycle.onShutdown('keep-alive', () => clearInterval(keepAlive));
   exitOnSignals(container);
   startJobWorkers(container).then(
     (jobs) => logger.info({ workerMode: 'separate', jobs }, 'worker started'),
