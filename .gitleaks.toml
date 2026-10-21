@@ -1,4 +1,6 @@
-# gitleaks configuration (PM0.1-S06, SEC-02): default rules plus project allow-lists.
+# gitleaks configuration (PM0.1-S06, SEC-02): default rules plus narrow project allow-lists.
+# Note: gitleaks applies `paths` allow-lists before scanning and skips the whole file, even with
+# condition = "AND", so value exceptions below use regexes only (no paths).
 [extend]
 useDefault = true
 
@@ -7,6 +9,11 @@ description = "Self-test fixtures: obviously fake secrets that must stay detecta
 paths = ['''^tools/gitleaks-fixtures/''']
 
 [[allowlists]]
-description = "Documented placeholders in .env.example (real secrets never live there)."
-paths = ['''(^|/)\.env\.example$''']
-regexes = ['''change-me''']
+description = "The documented placeholder value change-me (used in .env.example) is not a secret."
+regexTarget = "secret"
+regexes = ['''^change-me$''']
+
+[[allowlists]]
+description = "Env var name lines like `- key: S3_BUCKET_PRIVATE` (render.yaml) are not secrets; value lines are still scanned."
+regexTarget = "line"
+regexes = ['''^\s*-\s*key:\s*[A-Z][A-Z0-9_]*\s*(#.*)?$''']

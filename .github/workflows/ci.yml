@@ -141,6 +141,18 @@ jobs:
             exit 1
           fi
           echo "Self-test passed: planted fake keys were detected."
+      - name: Self-test (project config still scans .env.example and render.yaml)
+        run: |
+          probe=$(mktemp -d)
+          cp tools/gitleaks-fixtures/planted-key.txt "$probe/.env.example"
+          cp tools/gitleaks-fixtures/planted-key.txt "$probe/render.yaml"
+          for file in .env.example render.yaml; do
+            if gitleaks dir "$probe/$file" --config .gitleaks.toml --redact --no-banner; then
+              echo "::error::.gitleaks.toml lets a fake secret in $file through (allow-lists must not skip whole files)"
+              exit 1
+            fi
+          done
+          echo "Self-test passed: fake secrets in .env.example and render.yaml are caught."
 
   vite-env:
     runs-on: ubuntu-latest
