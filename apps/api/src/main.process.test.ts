@@ -1,6 +1,7 @@
 // Process-level checks for the bootstrap (PM0.2-S01 §8): a config error exits 1 with a readable
 // message and no values; SIGTERM shuts down cleanly with exit 0 within 10 s (Linux/CI only —
-// Windows can't deliver a catchable SIGTERM).
+// Windows can't deliver a catchable SIGTERM). The worker entry point gets the same checks
+// (PM0.2-S06); with no jobs registered it needs no Redis.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -9,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
 const mainTs = join(import.meta.dirname, 'main.ts');
+const workerTs = join(import.meta.dirname, 'worker.ts');
 
 const baseEnv = {
   APP_ENV: 'development',
@@ -31,8 +33,8 @@ const baseEnv = {
   SESSION_COOKIE_NAME: 'av_sid',
 };
 
-function start(env: Record<string, string>) {
-  const child = spawn(process.execPath, [tsxCli, '--conditions=development', mainTs], {
+function start(env: Record<string, string>, entry = mainTs) {
+  const child = spawn(process.execPath, [tsxCli, '--conditions=development', entry], {
     env: { PATH: process.env.PATH ?? '', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -41,6 +43,14 @@ function start(env: Record<string, string>) {
   child.stderr.on('data', (d: Buffer) => (output += d.toString()));
   const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)));
   return { child, exited, output: () => output };
+}
+
+async function waitForOutput(run: ReturnType<typeof start>, text: string): Promise<void> {
+  const deadline = Date.now() + 20_000;
+  while (!run.output().includes(text) && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  expect(run.output()).toContain(text);
 }
 
 describe('main (process)', () => {
@@ -64,10 +74,34 @@ describe('main (process)', () => {
         await new Promise((r) => setTimeout(r, 100));
       }
       expect(run.output()).toContain('API listening');
+      await waitForOutput(run, 'job workers run in the separate worker process');
       const sentAt = Date.now();
       run.child.kill('SIGTERM');
       expect(await run.exited).toBe(0);
       expect(Date.now() - sentAt).toBeLessThan(10_000);
+    },
+    40_000,
+  );
+});
+
+describe('worker (process)', () => {
+  it('exits 1 with a readable message when config is invalid', async () => {
+    const { REDIS_URL: _omit, ...env } = baseEnv;
+    void _omit;
+    const run = start(env, workerTs);
+    expect(await run.exited).toBe(1);
+    expect(run.output()).toContain('REDIS_URL');
+  }, 30_000);
+
+  it.skipIf(process.platform === 'win32')(
+    'logs "worker started" with its jobs and exits 0 on SIGTERM',
+    async () => {
+      const run = start(baseEnv, workerTs);
+      await waitForOutput(run, 'worker started');
+      expect(run.output()).toContain('"service":"worker"');
+      expect(run.output()).toContain('"workerMode":"separate"');
+      run.child.kill('SIGTERM');
+      expect(await run.exited).toBe(0);
     },
     40_000,
   );

@@ -1,8 +1,10 @@
 import { limits } from '@ayoungvest/shared';
 
 import { createApp } from './app.js';
-import { ConfigError, loadConfig } from './config/env.js';
+import { exitOnSignals, run } from './bootstrap.js';
+import { loadConfig } from './config/env.js';
 import { buildContainer } from './container.js';
+import { startJobWorkers } from './jobs/runner.js';
 
 // Bootstrap (PM0.2-S01): validated config → container → HTTP → graceful shutdown.
 function main(): void {
@@ -22,39 +24,17 @@ function main(): void {
     () => new Promise<void>((resolve) => server.close(() => resolve())),
   );
 
-  let shuttingDown = false;
-  const stop = (signal: NodeJS.Signals) => {
-    if (shuttingDown) return;
-    shuttingDown = true;
-    logger.info({ signal }, 'shutting down');
-    container.lifecycle
-      .shutdown()
-      .then((result) => {
-        if (result.failed.length > 0)
-          logger.warn({ failed: result.failed }, 'shutdown hooks failed');
-        logger.info('shutdown complete');
-        process.exit(0);
-      })
-      .catch((error: unknown) => {
-        logger.error({ err: error }, 'shutdown timed out');
-        process.exit(1);
-      });
-  };
-  process.on('SIGTERM', stop);
-  process.on('SIGINT', stop);
+  // D-178: on Render's free plan the API can run the job workers itself.
+  if (config.WORKER_MODE === 'in-process') {
+    startJobWorkers(container).then(
+      (jobs) => logger.info({ workerMode: 'in-process', jobs }, 'job workers running in-process'),
+      (error: unknown) => logger.error({ err: error }, 'job workers failed to start'),
+    );
+  } else {
+    logger.info({ workerMode: 'separate' }, 'job workers run in the separate worker process');
+  }
+
+  exitOnSignals(container);
 }
 
-try {
-  main();
-} catch (error) {
-  if (error instanceof ConfigError) {
-    console.error(error.message);
-    // `npm run dev` runs in watch mode, which restarts on the next file change (D-166).
-    if (process.env.npm_lifecycle_event === 'dev') {
-      console.error('Fix your .env and save; dev will restart automatically.');
-    }
-    process.exitCode = 1;
-  } else {
-    throw error;
-  }
-}
+run(main);
