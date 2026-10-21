@@ -364,7 +364,23 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** no. S03 needs it.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~165** (logger 55, http-logger 57, request-id 16, types 10, app/container/main ~25, deps 2; tests excluded). Above the ~125 estimate because of D-168 (emails, shortened IPs, user ID, scrubbing). Implemented 2026-10-21 on `slice/pm0.2-s02`.
+
+**Founder decisions before implementation (2026-10-21)**
+- **Personal data in logs (D-168):** redact email fields (`email`, `*.email`, `*.*.email`); log IPs shortened (IPv4 last octet → 0, IPv6 → /48); log the internal user ID (not the email) when a user is known (`req.actor.userId`, from P1.1); scrub email-like strings from free-text fields (log messages, error messages) with a regex as a safety net. Counsel check PM0.4-S43.
+- **Rate-limit IP keys (D-169):** recorded as a PM0.2-S11 acceptance criterion — peppered HMAC with its own rotatable pepper.
+- **Log retention (D-170):** 30-day policy applied where logs are stored; P1.14 release-checklist item; runbook notes Render Hobby keeps 7 days (Pro 14, Scale/Enterprise 30 — render.com/docs/logging).
+
+**Implementation notes (2026-10-21)**
+- **Versions:** pino 10.4.0 (2026-10-02), pino-http 11.0.0 (2025-10-04; requires pino ^10). npm audit: 0 vulnerabilities.
+- **`logger.ts`:** `createLogger(config, { service, destination? })`, ISO timestamps, `base: { service, version }`, `redact` with `REDACT_PATHS` (plan paths at depths 0–2 for password/newPassword/token/csrfToken/**email**, headers, `res.headers["set-cookie"]`, `body.body`, `messages[*].content`). Email scrubbing (`[email]`) via a `logMethod` hook on string arguments and the `err` serializer (message and stack).
+- **`request-id.ts`:** accepts `X-Request-Id` only if it matches `^[A-Za-z0-9._-]{1,128}$`, else `randomUUID()`; sets `req.id` and echoes the header.
+- **`http-logger.ts`:** pino-http with `genReqId = req.id`; each request line has a top-level `reqId` (pino-http only nests it otherwise) and `userId` when `req.actor.userId` exists (P1.1); request serializer = method, URL without query string, shortened IP (`shortenIp`: IPv4 /24, IPv6 /48, IPv4-mapped handled), redacted headers; response = status code; 5xx → error, 4xx → warn. No bodies.
+- **Layering:** `shared/http` uses pino's own `Logger` type (not `shared/infrastructure`), so `http-no-infrastructure` stays green; `createApp` (composition root) wires `container.logger`.
+- **Tests:** logger (10), request-id (5), http-logger (6), app health + request-ID (4); API total 59 passed, 1 skipped on Windows (SIGTERM, runs in CI).
+- **Manual acceptance (compiled API, 2026-10-21):** `X-Request-Id` returned; `abc-123` echoed; all stdout lines JSON; request line `reqId` = response header; with `Cookie: av_sid=secret`, `Authorization: Bearer secret` and `?token=secret`, the word "secret" appears 0 times in the logs (cookie/auth `[Redacted]`, URL `/api/v1/health`, IP `127.0.0.0`).
+- **Runbook:** section 8 "Logs" added (JSON lines, `npx pino-pretty` for reading, redaction rules, retention gap).
+- **PR #16:** 10/10 CI checks; Render preview <https://ayoungvest-api-pr-16.onrender.com/api/v1/health> → 200 with `x-request-id`; founder approved 2026-10-21; merged into `main` (after PR #15).
 
 ---
 
@@ -1364,6 +1380,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Regression risk:** upgrading express-rate-limit (header and key-generator changes between majors); the unit tests pin the behavior.
 
 **8. Acceptance criteria**
+- **(D-169, required)** Rate-limit Redis keys are HMAC-SHA256(IP, `RATE_LIMIT_PEPPER`) after the IPv6 /56 grouping — no raw IP is stored in Redis (test inspects the keys). `RATE_LIMIT_PEPPER` is its own secret (not the session or ban-list pepper) and rotatable; after rotation old counters expire naturally.
 - The unit and integration tests above pass locally and in CI.
 - A test route with `rateLimit('signUp')` returns 429 with `Retry-After` and the error envelope on the 6th request in an hour from one IP.
 - `rateLimitPolicies` contains every policy from plan §2.4 with the documented values.

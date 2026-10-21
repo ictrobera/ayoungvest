@@ -100,3 +100,11 @@ Every pull request then gets its own preview service with its own URL (linked fr
 ### Branch protection — deferred (D-155)
 
 GitHub Free doesn't allow branch protection or rulesets on private repositories. Until then the working rule is: one branch per slice (`slice/<slice-id>`), a pull request, all CI checks green, and founder approval before merge; no direct pushes to `main` except an agreed docs commit bundled with a slice merge. **Before a second developer or contractor gets write access:** upgrade to GitHub Pro (or Team) and enable protection on `main` (pull request required, the 10 CI checks required — `install`, `lint`, `typecheck`, `depcruise`, `unit`, `build`, `integration`, `e2e`, `gitleaks`, `vite-env` — no force pushes, no deletion).
+
+## 8. Logs
+
+The API writes one JSON object per line to stdout (pino). To read them comfortably in a terminal: `npm run dev -w @ayoungvest/api | npx pino-pretty` (pino-pretty is not a project dependency).
+
+- Every request has an `X-Request-Id` (yours, if valid, or a generated UUID); the request log line carries it as `reqId`.
+- Never logged: request/response bodies, query strings, cookies, `Authorization`, CSRF tokens, passwords, tokens, email fields, message contents (D-168). Email-like text in messages is replaced by `[email]`; IP addresses are shortened (IPv4 /24, IPv6 /48); the user ID is logged once sessions exist (P1.1).
+- **Retention (D-170):** policy is 30 days (or the counsel-approved value) where logs are stored. Current gap: Render's Hobby plan keeps logs for 7 days (Pro 14, Scale/Enterprise 30); verified at the P1.14 release.

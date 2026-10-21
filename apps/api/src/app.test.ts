@@ -9,6 +9,7 @@ const testContainer = () =>
   buildContainer(
     loadConfig({
       APP_ENV: 'test',
+      LOG_LEVEL: 'silent',
       DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test',
       DATABASE_URL_TEST: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test',
       REDIS_URL: 'redis://localhost:6379',
@@ -44,6 +45,15 @@ describe('createApp', () => {
     const res = await request(createApp(testContainer())).get('/api/v1/unknown');
 
     expect(res.status).toBe(404);
+  });
+
+  it('echoes or generates X-Request-Id', async () => {
+    const echoed = await request(createApp(testContainer()))
+      .get('/api/v1/health')
+      .set('X-Request-Id', 'abc-123');
+    expect(echoed.headers['x-request-id']).toBe('abc-123');
+    const generated = await request(createApp(testContainer())).get('/api/v1/health');
+    expect(generated.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('POST /api/v1/health returns 404 (only GET exists)', async () => {

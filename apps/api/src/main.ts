@@ -8,10 +8,12 @@ import { buildContainer } from './container.js';
 function main(): void {
   const config = loadConfig();
   const container = buildContainer(config);
+  const { logger } = container;
   const server = createApp(container).listen(config.PORT, '0.0.0.0', () => {
-    // pino replaces console logging in PM0.2-S02. The limits count proves the shared import.
-    console.info(
-      `API listening on port ${config.PORT} (${config.APP_ENV}, ${config.APP_VERSION}; shared limits: ${Object.keys(limits).length})`,
+    // The limits count proves the shared import (M0.1 T3).
+    logger.info(
+      { port: config.PORT, appEnv: config.APP_ENV, sharedLimits: Object.keys(limits).length },
+      'API listening',
     );
   });
 
@@ -24,11 +26,19 @@ function main(): void {
   const stop = (signal: NodeJS.Signals) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.info(`${signal} received: shutting down`);
+    logger.info({ signal }, 'shutting down');
     container.lifecycle
       .shutdown()
-      .then(() => process.exit(0))
-      .catch(() => process.exit(1));
+      .then((result) => {
+        if (result.failed.length > 0)
+          logger.warn({ failed: result.failed }, 'shutdown hooks failed');
+        logger.info('shutdown complete');
+        process.exit(0);
+      })
+      .catch((error: unknown) => {
+        logger.error({ err: error }, 'shutdown timed out');
+        process.exit(1);
+      });
   };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
