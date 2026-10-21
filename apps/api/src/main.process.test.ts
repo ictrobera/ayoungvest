@@ -1,0 +1,74 @@
+// Process-level checks for the bootstrap (PM0.2-S01 §8): a config error exits 1 with a readable
+// message and no values; SIGTERM shuts down cleanly with exit 0 within 10 s (Linux/CI only —
+// Windows can't deliver a catchable SIGTERM).
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
+const mainTs = join(import.meta.dirname, 'main.ts');
+
+const baseEnv = {
+  APP_ENV: 'development',
+  DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest',
+  REDIS_URL: 'redis://localhost:6379',
+  S3_ENDPOINT: 'http://localhost:9000',
+  S3_REGION: 'us-east-1',
+  S3_ACCESS_KEY_ID: 'ayoungvest-local',
+  S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret',
+  S3_BUCKET_PUBLIC: 'av-public',
+  S3_BUCKET_PRIVATE: 'av-private',
+  S3_FORCE_PATH_STYLE: 'true',
+  MAIL_PROVIDER: 'smtp',
+  MAIL_SMTP_HOST: 'localhost',
+  MAIL_SMTP_PORT: '1025',
+  MAIL_FROM: 'AyoungVest <no-reply@localhost>',
+  APP_ORIGIN: 'http://localhost:5173',
+  API_ORIGIN: 'http://localhost:3000',
+  SESSION_SECRET: 'change-me',
+  SESSION_COOKIE_NAME: 'av_sid',
+};
+
+function start(env: Record<string, string>) {
+  const child = spawn(process.execPath, [tsxCli, '--conditions=development', mainTs], {
+    env: { PATH: process.env.PATH ?? '', ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', (d: Buffer) => (output += d.toString()));
+  child.stderr.on('data', (d: Buffer) => (output += d.toString()));
+  const exited = new Promise<number | null>((resolve) => child.on('exit', (code) => resolve(code)));
+  return { child, exited, output: () => output };
+}
+
+describe('main (process)', () => {
+  it('exits 1 with a readable message naming the variable when config is invalid', async () => {
+    const { DATABASE_URL: _omit, ...env } = baseEnv;
+    void _omit;
+    // Fake value used only to prove it never appears in output.
+    const run = start({ ...env, PORT: '39124', SESSION_SECRET: 'Zr8Qk1-unique-secret' }); // gitleaks:allow
+    expect(await run.exited).toBe(1);
+    expect(run.output()).toContain('Invalid configuration');
+    expect(run.output()).toContain('DATABASE_URL');
+    expect(run.output()).not.toContain('Zr8Qk1');
+  }, 30_000);
+
+  it.skipIf(process.platform === 'win32')(
+    'shuts down with exit 0 within 10 s on SIGTERM',
+    async () => {
+      const run = start({ ...baseEnv, PORT: '39123' });
+      const deadline = Date.now() + 20_000;
+      while (!run.output().includes('API listening') && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      expect(run.output()).toContain('API listening');
+      const sentAt = Date.now();
+      run.child.kill('SIGTERM');
+      expect(await run.exited).toBe(0);
+      expect(Date.now() - sentAt).toBeLessThan(10_000);
+    },
+    40_000,
+  );
+});

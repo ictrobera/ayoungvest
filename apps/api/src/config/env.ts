@@ -1,0 +1,148 @@
+import { z } from 'zod';
+
+// Configuration is read once and validated at boot (PM0.2-S01; C-2, SEC-02; D-151, D-161–D-163).
+// Error messages name each variable and its expected format but never echo any value.
+
+const APP_ENVS = ['development', 'test', 'preview', 'staging', 'production'] as const;
+const HOSTED = new Set(['preview', 'staging', 'production']);
+const STRICT = new Set(['staging', 'production']);
+// Local Docker values and obvious placeholders: refused in staging and production (D-151, D-161).
+const LOCAL_VALUES = ['ayoungvest-local', 'change-me', 'preview-placeholder'];
+const LOCAL_DB_PASSWORD = 'ayoungvest';
+
+const urlWith = (...protocols: string[]) =>
+  z.string().refine((value) => {
+    try {
+      return protocols.includes(new URL(value).protocol);
+    } catch {
+      return false;
+    }
+  });
+const text = z.string().min(1);
+const port = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(65535));
+const boolFromString = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((v) => v === 'true' || v === '1');
+
+const schema = z.object({
+  APP_ENV: z.enum(APP_ENVS).default('development'),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: urlWith('postgresql:', 'postgres:'),
+  DATABASE_URL_TEST: urlWith('postgresql:', 'postgres:').optional(),
+  REDIS_URL: urlWith('redis:', 'rediss:'),
+  S3_ENDPOINT: urlWith('http:', 'https:'),
+  S3_REGION: text,
+  S3_ACCESS_KEY_ID: text,
+  S3_SECRET_ACCESS_KEY: text,
+  S3_BUCKET_PUBLIC: text,
+  S3_BUCKET_PRIVATE: text,
+  S3_FORCE_PATH_STYLE: boolFromString,
+  MAIL_PROVIDER: z.enum(['smtp', 'resend']),
+  MAIL_SMTP_HOST: text,
+  MAIL_SMTP_PORT: port,
+  MAIL_FROM: text,
+  APP_ORIGIN: urlWith('http:', 'https:'),
+  API_ORIGIN: urlWith('http:', 'https:'),
+  PORT: port,
+  SESSION_SECRET: text,
+  SESSION_COOKIE_NAME: text,
+  SENTRY_DSN: urlWith('https:', 'http:').optional(),
+});
+
+type Name = keyof typeof schema.shape;
+
+const EXPECTED: Record<Name, string> = {
+  APP_ENV: 'one of development, test, preview, staging, production',
+  NODE_ENV: 'one of development, test, production',
+  LOG_LEVEL: 'one of fatal, error, warn, info, debug, trace, silent',
+  DATABASE_URL: 'a postgresql:// URL',
+  DATABASE_URL_TEST: 'a postgresql:// URL (required in test)',
+  REDIS_URL: 'a redis:// or rediss:// URL',
+  S3_ENDPOINT: 'an http(s):// URL',
+  S3_REGION: 'a non-empty region name',
+  S3_ACCESS_KEY_ID: 'a non-empty access key id',
+  S3_SECRET_ACCESS_KEY: 'a non-empty secret',
+  S3_BUCKET_PUBLIC: 'a non-empty bucket name',
+  S3_BUCKET_PRIVATE: 'a non-empty bucket name',
+  S3_FORCE_PATH_STYLE: 'true, false, 1 or 0',
+  MAIL_PROVIDER: 'smtp or resend',
+  MAIL_SMTP_HOST: 'a non-empty host name',
+  MAIL_SMTP_PORT: 'an integer port 1-65535',
+  MAIL_FROM: 'a non-empty sender, e.g. "Name <address>"',
+  APP_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
+  API_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
+  PORT: 'an integer port 1-65535',
+  SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
+  SESSION_COOKIE_NAME: 'a non-empty cookie name',
+  SENTRY_DSN: 'an https:// DSN, or empty to disable',
+};
+
+export type Config = Readonly<z.output<typeof schema> & { APP_VERSION: string }>;
+
+export class ConfigError extends Error {
+  constructor(readonly problems: string[]) {
+    super(`Invalid configuration:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+    this.name = 'ConfigError';
+  }
+}
+
+const isLocalValue = (name: Name, value: string): boolean => {
+  if (LOCAL_VALUES.some((local) => value.includes(local))) return true;
+  if (name === 'DATABASE_URL' || name === 'DATABASE_URL_TEST') {
+    try {
+      return decodeURIComponent(new URL(value).password) === LOCAL_DB_PASSWORD;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+};
+
+export function loadConfig(source: Record<string, string | undefined> = process.env): Config {
+  const problems: string[] = [];
+  const raw: Partial<Record<Name, string>> = {};
+
+  for (const name of Object.keys(schema.shape) as Name[]) {
+    const value = source[name];
+    const present = value !== undefined && value !== '';
+    if (present) raw[name] = value;
+    const result = schema.shape[name].safeParse(present ? value : undefined);
+    if (!result.success) {
+      problems.push(`${name} — ${present ? 'invalid' : 'missing'} (expected ${EXPECTED[name]})`);
+    }
+  }
+
+  const appEnv = (raw.APP_ENV ?? 'development') as (typeof APP_ENVS)[number];
+  if ((appEnv === 'test' || raw.NODE_ENV === 'test') && !raw.DATABASE_URL_TEST) {
+    if (!problems.some((p) => p.startsWith('DATABASE_URL_TEST'))) {
+      problems.push(`DATABASE_URL_TEST — missing (expected ${EXPECTED.DATABASE_URL_TEST})`);
+    }
+  }
+  if (HOSTED.has(appEnv)) {
+    for (const name of ['APP_ORIGIN', 'API_ORIGIN'] as const) {
+      const value = raw[name];
+      if (value && !value.startsWith('https://')) {
+        problems.push(`${name} — invalid (expected an https:// origin in ${appEnv})`);
+      }
+    }
+    if (raw.SESSION_SECRET && raw.SESSION_SECRET.length < 32) {
+      problems.push(`SESSION_SECRET — invalid (expected at least 32 characters in ${appEnv})`);
+    }
+  }
+  if (STRICT.has(appEnv)) {
+    for (const [name, value] of Object.entries(raw) as [Name, string][]) {
+      if (isLocalValue(name, value)) {
+        problems.push(
+          `${name} — refused (local Docker or placeholder values are not allowed in ${appEnv}; set a real value)`,
+        );
+      }
+    }
+  }
+
+  if (problems.length > 0) throw new ConfigError(problems);
+
+  const parsed = schema.parse(raw);
+  const APP_VERSION = source.APP_VERSION || source.RENDER_GIT_COMMIT || 'dev';
+  return Object.freeze({ ...parsed, APP_VERSION });
+}

@@ -30,6 +30,8 @@ export default tseslint.config(
     },
     plugins: { 'import-x': importX },
     rules: {
+      // Unused function arguments may be kept when prefixed with _ (e.g. ports implemented later).
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'import-x/order': [
         'error',
         {
