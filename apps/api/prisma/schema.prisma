@@ -1,0 +1,25 @@
+// Prisma schema (PM0.2-S05, D-176). Portable to MySQL (PORT-01): no PostgreSQL-only types; IDs
+// are UUIDv7 strings generated in the application (plan §2.2).
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Transactional outbox (plan §2.3); written in the same transaction as the change (PM0.2-S08).
+model OutboxEvent {
+  id           String    @id
+  type         String
+  payload      Json
+  createdAt    DateTime  @default(now()) @map("created_at")
+  dispatchedAt DateTime? @map("dispatched_at")
+  lockedUntil  DateTime? @map("locked_until")
+  attempts     Int       @default(0)
+  lastError    String?   @map("last_error")
+
+  @@index([dispatchedAt, createdAt])
+  @@map("outbox_events")
+}

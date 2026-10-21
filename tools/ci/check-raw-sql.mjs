@@ -7,7 +7,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 
 const SOURCE = /\.(?:[cm]?[jt]s|tsx)$/;
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage']);
+// Test code is exempt (PM0.2-S05): `test/` folders and *.test.ts files; the generated Prisma client too.
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', 'test', 'generated']);
 const RAW_SQL = /\$(?:queryRaw|executeRaw)(?:Unsafe)?\b|\bPrisma\.(?:sql|raw)\b/g;
 const JUSTIFICATION = /raw-sql-unsafe:\s*\S/;
 
@@ -23,7 +24,7 @@ function* walk(dir) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) yield* walk(path);
-    } else if (SOURCE.test(entry.name)) {
+    } else if (SOURCE.test(entry.name) && !/\.test\.[cm]?[jt]sx?$/.test(entry.name)) {
       yield path;
     }
   }

@@ -233,6 +233,11 @@ jobs:
               done
               $s3 put-bucket-policy --bucket av-public --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::av-public/*\"]}]}"
               aws --endpoint-url http://localhost:9000 s3 ls'
+      # PM0.2-S05 (T13): apply migrations to the service database, then run the integration tests.
+      - name: Apply database migrations
+        run: npm run db:deploy -w @ayoungvest/api
+      - name: No schema drift (migrations-only database vs schema)
+        run: npm run db:drift -w @ayoungvest/api
       - run: npm run test:int
 
   e2e:

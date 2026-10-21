@@ -27,7 +27,8 @@ module.exports = {
         'R1: @prisma/client may only be imported from infrastructure/ (incl. shared/infrastructure/).',
       severity: 'error',
       from: { pathNot: '(?:^|/)infrastructure/' },
-      to: { path: '(?:^|/)@prisma/client(?:/|$)' },
+      // Also the Prisma 7 generated client (D-176).
+      to: { path: ['(?:^|/)@prisma/client(?:/|$)', '(?:^|/)src/generated/prisma/'] },
     },
     {
       name: 'domain-imports-only-domain',
@@ -114,7 +115,8 @@ module.exports = {
     },
   ],
   options: {
-    doNotFollow: { path: 'node_modules' },
+    // The generated Prisma client is a leaf: imports of it are checked, its own imports are not.
+    doNotFollow: { path: ['node_modules', '(?:^|/)src/generated/'] },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ['exports'],
