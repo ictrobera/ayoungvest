@@ -638,7 +638,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S05, S06 and S09 once S03 is merged.
 - **Unresolved:** the production hop count depends on the final topology (Vercel rewrite → Render proxy → API). S12 sets a value; P1.14 confirms it. See risk R-4.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~60** (`security.ts` 33, `app.ts` +5, `env.ts` +9, `.env.example` +3, deps 4; tests excluded). Implemented 2026-10-21 on `slice/pm0.2-s04`.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~60** (`security.ts` 33, `app.ts` +5, `env.ts` +9, `.env.example` +3, deps 4; tests excluded). Implemented 2026-10-21 on `slice/pm0.2-s04`; PR #18: 10/10 checks, Render preview shows HSTS and CSP; founder approved 2026-10-21; merged into `main`.
 
 **Implementation notes (2026-10-21)**
 - **Versions:** helmet 8.3.0 (2026-07-12), cors 2.8.6 (2026-01-22), @types/cors 2.8.19 (2025-06-07). npm audit: 0 vulnerabilities.
