@@ -96,7 +96,7 @@ describe('worker (process)', () => {
   it.skipIf(process.platform === 'win32')(
     'logs "worker started" with its jobs and exits 0 on SIGTERM',
     async () => {
-      const run = start(baseEnv, workerTs);
+      const run = start({ ...baseEnv, PORT: '39125' }, workerTs);
       await waitForOutput(run, 'worker started');
       expect(run.output()).toContain('"service":"worker"');
       expect(run.output()).toContain('"workerMode":"separate"');
