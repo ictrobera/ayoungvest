@@ -10,6 +10,15 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
+    ignore:
+      # D-158: typescript-eslint doesn't support TypeScript 7 yet (PM0.1-S01).
+      # Remove when typescript-eslint officially supports TypeScript 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      # D-158: types must match the Node 24 runtime (PM0.1-S02).
+      # Remove when the project moves to a newer Node LTS (.nvmrc / engines).
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]

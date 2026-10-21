@@ -952,6 +952,7 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **PR template:** slice ID, requirement IDs, test evidence, new dependencies (exact version, publish date, justification), migrations, checklist (CI green, decisions recorded, no secrets/real data, Ethiopia assumptions, founder approval).
 - **Runbook:** new section 7 "Previews and branch protection" with the Render setup steps (GitHub app limited to `ictrobera/ayoungvest`), preview data rules and Render free limits (Postgres expires after 30 days + 14-day grace, 1 GB, one per workspace; Key Value not persisted; not for production), and the deferred Vercel and branch-protection items with their triggers.
 - **Sequence:** PR for S07 → founder approval and merge → founder creates the Blueprint from `main` → a throwaway PR proves the Render preview and its health URL.
+- **Dependabot first PRs (D-158):** #6 (@types/node 26.6.5) and #7 (TypeScript 7.0.2) conflicted with the S01/S02 pins; founder decision: close both and add `ignore` rules for TypeScript majors and @types/node majors (each with reason and removal trigger in `.github/dependabot.yml`); both triggers added to the new "Revisit triggers" list under the §13.4 decision log.
 
 ---
 

@@ -3884,6 +3884,17 @@ Founder decisions that change or add to this plan, recorded during the per-phase
 | D-155 | 2026-10-20 | M0.1 | Branch protection on `main` is **deferred** (GitHub Free blocks protection and rulesets on private repos: 403 "Upgrade to GitHub Pro or make this repository public"). Working rule meanwhile: branch per slice, PR, all checks green, founder approval before merge; no direct pushes to `main` except the agreed docs commit bundled with a slice merge. **Revisit trigger:** before a second developer or contractor gets write access, upgrade to GitHub Pro (or Team) and enable protection on `main` via the API (PR required, the 10 CI checks required, no force push or deletion) | Avoid cost while the founder is the only committer | PM0.1-S07 (acceptance "branch protection blocks direct pushes" deferred); D-152 | PM0.1-S07 branch-protection step |
 | D-156 | 2026-10-20 | M0.1 | **Web previews deferred**; hosting decision D-2 (Vercel) unchanged. Vercel Hobby is non-commercial only, Pro costs $20/user/month. `apps/web/vercel.json` stays in the repo (unused for now). **Revisit trigger:** before M0.3's Edge Middleware work needs a real Vercel deployment, or before showing previews to testers or partners — whichever comes first; then verify on the free Pro trial and subscribe to Pro | Avoid cost while the founder is the only reviewer | PM0.1-S07 (acceptance "Vercel preview" deferred); M0.3 S07 | PM0.1-S07 Vercel preview step |
 | D-157 | 2026-10-20 | M0.1 | API hosting and PR previews on **Render free plan, region `frankfurt`** (EU; confirms D-1 proposed default and PM0.1 A-6). Previews use synthetic or seed data only, never real user data, and no production secrets; previews are disposable (Render free databases, if used later, may expire or have limits) | No cost now; EU region | PM0.1-S07 `render.yaml`; runbook; M0.2 S12 | — |
+| D-158 | 2026-10-20 | M0.1 | Dependabot ignores **TypeScript major** updates (remove when typescript-eslint officially supports TypeScript 7) and **@types/node majors above 24** (remove when the project moves to a newer Node LTS); each ignore rule carries its reason and removal trigger as a comment in `.github/dependabot.yml`. Dependabot PRs #6 (@types/node 26.6.5) and #7 (TypeScript 7.0.2) closed with a pointer to this decision | Keep the toolchain consistent with PM0.1-S01/S02 decisions without repeated PRs | `.github/dependabot.yml`; PM0.1-S01/S02/S07 notes | — |
+
+#### Revisit triggers (check regularly, e.g. at each phase start)
+
+| Decision | Revisit when | Action |
+|---|---|---|
+| D-155 branch protection deferred | before a second developer or contractor gets write access | upgrade to GitHub Pro/Team; enable protection on `main` via the API (PR required, the 10 CI checks required, no force push or deletion) |
+| D-156 web previews deferred | before M0.3's Edge Middleware needs a real Vercel deployment, or before showing previews to testers/partners | verify on the Vercel Pro trial, then subscribe to Pro and connect `apps/web` |
+| D-158 Dependabot ignores TypeScript majors | typescript-eslint officially supports TypeScript 7 | remove the ignore rule; upgrade TypeScript in its own PR with all checks green |
+| D-158 Dependabot ignores @types/node majors above 24 | the project moves to a newer Node LTS | remove/raise the ignore rule together with `.nvmrc` and `engines` |
+| PM0.1-S01 ESLint/TypeScript pins | (TypeScript 7 covered by D-158) | — |
 
 ---
 
