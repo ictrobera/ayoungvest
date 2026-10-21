@@ -17,8 +17,25 @@ permissions:
 jobs:
   install:
     runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      # Docs-only changes (docs/** and *.md) skip build, integration and e2e; gitleaks always runs.
+      - name: Detect code changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; echo "No usable base commit: running all jobs."; exit 0
+          fi
+          files=$(git diff --name-only "$BASE" HEAD)
+          echo "Changed files:"; echo "$files"
+          if [ -n "$files" ] && ! echo "$files" | grep -qvE '^docs/|\.md$'; then code=false; else code=true; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"; echo "Code changed: $code"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -77,6 +94,7 @@ jobs:
 
   build:
     needs: install
+    if: needs.install.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -135,6 +153,7 @@ jobs:
 
   integration:
     needs: install
+    if: needs.install.outputs.code == 'true'
     runs-on: ubuntu-latest
     # Mirrors docker-compose.yml (PM0.1-S03): local-only CI credentials, never real secrets.
     services:
@@ -200,7 +219,8 @@ jobs:
       - run: npm run test:int
 
   e2e:
-    needs: build
+    needs: [install, build]
+    if: needs.install.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
