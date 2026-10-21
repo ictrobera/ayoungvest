@@ -8,3 +8,20 @@ export interface ErrorReporter {
   /** Sends queued events; called on shutdown. */
   flush(timeoutMs: number): Promise<void>;
 }
+
+declare const txBrand: unique symbol;
+
+/**
+ * An open database transaction, opaque to application code (PM0.2-S05). Only infrastructure
+ * repositories turn it back into a Prisma client.
+ */
+export type Tx = { readonly [txBrand]: true };
+
+/**
+ * Runs a unit of work in one database transaction. If `fn` throws, the transaction rolls back
+ * and the error propagates unchanged. Calls don't nest (Prisma interactive transactions can't):
+ * pass `tx` down instead. Prisma's default interactive-transaction timeout (5 s) applies.
+ */
+export interface TransactionRunner {
+  run<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+}

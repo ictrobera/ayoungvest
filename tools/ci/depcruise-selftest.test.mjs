@@ -23,6 +23,8 @@ const expected = {
   'r1-http-prisma': ['no-prisma-outside-infrastructure'],
   'r1-shared-infrastructure-ok': [],
   'r1-module-infrastructure-ok': [],
+  'r1-generated-client': ['no-prisma-outside-infrastructure', 'domain-imports-only-domain'],
+  'r1-generated-client-infra-ok': [],
   'domain-to-application': ['domain-imports-only-domain'],
   'domain-to-other-module-index': ['domain-imports-only-domain'],
   'domain-to-own-index': ['domain-imports-only-domain'],
@@ -112,7 +114,7 @@ function rawSql(fixture) {
 }
 
 describe('check-raw-sql', () => {
-  for (const fixture of ['ok', 'unsafe-justified']) {
+  for (const fixture of ['ok', 'unsafe-justified', 'test-code-exempt']) {
     it(`${fixture} passes`, () => {
       const res = rawSql(fixture);
       assert.equal(res.status, 0, res.stdout + res.stderr);

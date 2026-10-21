@@ -18,6 +18,7 @@ export default tseslint.config(
       '**/test-results/**',
       'tools/*-fixtures/**',
       'docs/**',
+      '**/src/generated/**', // Prisma client (PM0.2-S05)
     ],
   },
   js.configs.recommended,

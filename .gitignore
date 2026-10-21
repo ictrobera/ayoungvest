@@ -25,3 +25,6 @@ apps/web/ios/DerivedData/
 
 # Generated plan viewer (rebuild with: node docs/plan-viewer/build-viewer.mjs)
 docs/plan-viewer/index.html
+
+# Prisma generated client (created by `prisma generate`, PM0.2-S05)
+apps/api/src/generated/
