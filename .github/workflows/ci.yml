@@ -153,6 +153,11 @@ jobs:
             fi
           done
           echo "Self-test passed: fake secrets in .env.example and render.yaml are caught."
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Every inline allow marker has a reason (D-167)
+        run: node tools/ci/check-gitleaks-allow.mjs
 
   vite-env:
     runs-on: ubuntu-latest
