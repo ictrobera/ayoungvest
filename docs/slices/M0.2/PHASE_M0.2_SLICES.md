@@ -380,6 +380,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Tests:** logger (10), request-id (5), http-logger (6), app health + request-ID (4); API total 59 passed, 1 skipped on Windows (SIGTERM, runs in CI).
 - **Manual acceptance (compiled API, 2026-10-21):** `X-Request-Id` returned; `abc-123` echoed; all stdout lines JSON; request line `reqId` = response header; with `Cookie: av_sid=secret`, `Authorization: Bearer secret` and `?token=secret`, the word "secret" appears 0 times in the logs (cookie/auth `[Redacted]`, URL `/api/v1/health`, IP `127.0.0.0`).
 - **Runbook:** section 8 "Logs" added (JSON lines, `npx pino-pretty` for reading, redaction rules, retention gap).
+- **PR #16:** 10/10 CI checks; Render preview <https://ayoungvest-api-pr-16.onrender.com/api/v1/health> → 200 with `x-request-id`; founder approved 2026-10-21; merged into `main` (after PR #15).
 
 ---
 
