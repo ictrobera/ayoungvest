@@ -111,6 +111,19 @@ describe('loadConfig', () => {
     expect(loadConfig(valid()).APP_VERSION).toBe('dev');
   });
 
+  it('normalises APP_ORIGIN by removing a trailing slash (PM0.2-S04)', () => {
+    expect(loadConfig({ ...valid(), APP_ORIGIN: 'http://localhost:5173/' }).APP_ORIGIN).toBe(
+      'http://localhost:5173',
+    );
+  });
+
+  it('parses TRUST_PROXY as a hop count, default 0, and rejects negatives (PM0.2-S04)', () => {
+    expect(loadConfig(valid()).TRUST_PROXY).toBe(0);
+    expect(loadConfig({ ...valid(), TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);
+    expect(errorOf({ ...valid(), TRUST_PROXY: '-1' }).message).toContain('TRUST_PROXY');
+    expect(errorOf({ ...valid(), TRUST_PROXY: 'yes' }).message).toContain('TRUST_PROXY');
+  });
+
   it('returns a frozen object', () => {
     expect(Object.isFrozen(loadConfig(valid()))).toBe(true);
   });

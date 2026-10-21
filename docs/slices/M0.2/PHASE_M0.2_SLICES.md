@@ -638,7 +638,16 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S05, S06 and S09 once S03 is merged.
 - **Unresolved:** the production hop count depends on the final topology (Vercel rewrite → Render proxy → API). S12 sets a value; P1.14 confirms it. See risk R-4.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~60** (`security.ts` 33, `app.ts` +5, `env.ts` +9, `.env.example` +3, deps 4; tests excluded). Implemented 2026-10-21 on `slice/pm0.2-s04`.
+
+**Implementation notes (2026-10-21)**
+- **Versions:** helmet 8.3.0 (2026-07-12), cors 2.8.6 (2026-01-22), @types/cors 2.8.19 (2025-06-07). npm audit: 0 vulnerabilities.
+- **helmet:** CSP with `useDefaults: false` so the header is exactly `default-src 'none';frame-ancestors 'none'` (helmet's defaults are for HTML pages); HSTS `max-age=31536000; includeSubDomains`; CORP `same-site`.
+- **CORS:** an origin **function** that allows only the exact `APP_ORIGIN` (and requests without an `Origin`). The `cors` package with a fixed origin string sends that origin in `Access-Control-Allow-Origin` to every caller — caught by the test "other origins get no Allow-Origin". A preflight from another origin therefore gets no CORS headers and falls through to the JSON 404 (the browser blocks it). Methods GET/POST/PUT/PATCH/DELETE; allowed headers Content-Type, X-CSRF-Token, X-Request-Id; exposed X-Request-Id, Retry-After; max-age 600.
+- **Body limit:** `express.json` moved from `createApp` (S03) into `securityMiddleware` (same 100 kB limit from `@ayoungvest/shared`).
+- **Config:** `TRUST_PROXY` (whole number ≥ 0, default 0) → `app.set('trust proxy', n)`; `APP_ORIGIN` trailing slash removed; `.env.example` documents `TRUST_PROXY=0`. Render currently runs with the default 0 until M0.2-S12 sets the hosted hop count (R-4, confirmed in P1.14).
+- **Tests:** security (7: headers, CORS allow/expose/deny/no-Origin, 99 kB ok vs 100 kB+1 → 413, trust proxy 0 vs 1), config (+2). API total 111 passed, 1 skipped on Windows.
+- **Manual (compiled API):** headers present and `X-Powered-By` absent; preflight from `http://localhost:5173` → 204 with Allow-Origin, Allow-Credentials true, Allow-Headers incl. X-CSRF-Token; preflight from `https://evil.example` → no Allow-Origin; 101 kB body → 413 envelope. The browser `fetch` with `credentials: 'include'` is covered by these preflight results; a real browser call arrives with M0.3's `apiFetch`.
 
 ---
 

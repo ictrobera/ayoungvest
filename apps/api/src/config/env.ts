@@ -42,9 +42,12 @@ const schema = z.object({
   MAIL_SMTP_HOST: text,
   MAIL_SMTP_PORT: port,
   MAIL_FROM: text,
-  APP_ORIGIN: urlWith('http:', 'https:'),
+  // A trailing slash would never match a browser Origin header (PM0.2-S04).
+  APP_ORIGIN: urlWith('http:', 'https:').transform((origin) => origin.replace(/\/+$/, '')),
   API_ORIGIN: urlWith('http:', 'https:'),
   PORT: port,
+  // Number of proxies in front of the API (Render, Vercel rewrite); 0 locally (PM0.2-S04).
+  TRUST_PROXY: z.string().regex(/^\d+$/).transform(Number).default(0),
   SESSION_SECRET: text,
   SESSION_COOKIE_NAME: text,
   SENTRY_DSN: urlWith('https:', 'http:').optional(),
@@ -73,6 +76,7 @@ const EXPECTED: Record<Name, string> = {
   APP_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   API_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   PORT: 'an integer port 1-65535',
+  TRUST_PROXY: 'a whole number of proxy hops (0 or more)',
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   SENTRY_DSN: 'an https:// DSN, or empty to disable',
