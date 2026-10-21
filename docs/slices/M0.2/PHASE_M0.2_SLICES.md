@@ -258,6 +258,9 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **ESLint (my choice):** `@typescript-eslint/no-unused-vars` with `argsIgnorePattern: '^_'`, so `createApp(_container)` can accept the container before any slice uses it.
 - **Tests:** `env.test.ts` (28 incl. hosted/local-value cases and the value-leak test using random tokens checked in 4-character pieces), `lifecycle.test.ts` (4), `app.test.ts` updated to a test container (3), `main.process.test.ts` (config error → exit 1 with message, no value; SIGTERM → exit 0 within 10 s, runs on Linux/CI, skipped on Windows). Local: 38 passed, 1 skipped.
 - **Manual checks (Windows):** with `DATABASE_URL` removed, `npm start` prints `Invalid configuration: - DATABASE_URL — missing (expected a postgresql:// URL)` and exits 1; `npm run dev` prints the same plus the restart hint; with a valid `.env`, `/api/v1/health` → 200.
+- **PR #14 results:** all 10 CI checks pass; on Linux CI the process test "shuts down with exit 0 within 10 s on SIGTERM" passed (348 ms). First run: `gitleaks` flagged the deliberately random fake `SESSION_SECRET` in `main.process.test.ts` (generic-api-key) — fixed with a single-line `// gitleaks:allow` marker and an amended commit (force-with-lease on the PR branch only).
+- **Render preview proof (D-162, before merge):** GitHub deployment "slice/pm0.2-s01 - ayoungvest-api PR #14" → `success`, <https://ayoungvest-api-pr-14.onrender.com>; `GET /api/v1/health` → **200** `{"data":{"status":"ok"}}` — the preview started with the strict config (`APP_ENV=preview` and placeholders copied from the live service).
+- **Founder checks (2026-10-21):** Render dashboard — service Live, `SESSION_SECRET` generated and hidden, `APP_ENV=preview`, `NODE_ENV=production`, other values placeholders. PR #14 approved; merged into `main`.
 
 ---
 
