@@ -575,7 +575,7 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Regression fixture added:** `domain-node-fs-promises` (`node:fs/promises` → `fs/promises`). It caught a real bug during implementation: an unescaped `.` in the allow-list pattern for unresolved relative paths let `fs/promises` through. Verified by mutation: with the loose pattern the fixture fails.
 - **`*Unsafe` justification syntax:** a comment containing `raw-sql-unsafe: <reason>` on the same line or the line above (the reviewer approves the reason). `*.pg.ts` files outside `infrastructure/` are always flagged, and every `*.pg.ts` under `infrastructure/` needs its `*.mysql.md`, even without raw SQL.
 - **Acceptance:** `npm run depcruise` exits 0 on the repo; adding `import '@prisma/client'` to `apps/api/src/modules/demo/domain/x.ts` makes it exit 3 naming `no-prisma-outside-infrastructure`; a `$queryRaw` in `modules/demo/application/x.ts` makes it exit 1 with `file:line` and a fix hint; lint, typecheck, format, unit tests and build all pass.
-- **Change 2026-10-21 (PM0.2-S03):** `*.test.ts` files are excluded from the layer rules (`options.exclude`), because tests import `vitest` and other layers; production code is unaffected.
+- **Change 2026-10-21 (PM0.2-S03, D-174):** `*.test.ts` files are exempt **only from the seven layer rules** (they import `vitest` and other layers); `no-circular`, `not-to-unresolvable`, `no-prisma-outside-infrastructure` and `module-public-api-only` still apply to tests, proven by four new fixtures.
 - **ADR:** `docs/adr/0001-architecture.md` records the stack, the layer table as enforced, the application re-export pattern for domain types in `http/`, the allow-list rule and the raw-SQL script.
 
 ---

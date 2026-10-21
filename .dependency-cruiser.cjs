@@ -14,6 +14,9 @@ const ALLOWED_PACKAGES = [
   '^\\.{1,2}/', // unresolved relative imports are reported by not-to-unresolvable instead
 ];
 const INTERNAL = '^(?:apps|tools)/';
+// D-174: test files are exempt from the layer rules only (cycles, broken imports, Prisma
+// placement and module boundaries still apply to them).
+const TEST_FILE = '\\.test\\.ts$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -31,14 +34,14 @@ module.exports = {
       comment:
         "R2: a module's domain/ may import only its own domain/ and shared/domain/ (no application, infrastructure, http or other modules, not even index.ts).",
       severity: 'error',
-      from: { path: '(?:^|/)modules/([^/]+)/domain/' },
+      from: { path: '(?:^|/)modules/([^/]+)/domain/', pathNot: TEST_FILE },
       to: { path: INTERNAL, pathNot: '(?:^|/)modules/$1/domain/|(?:^|/)shared/domain/' },
     },
     {
       name: 'domain-imports-only-domain',
       comment: 'R2: shared/domain/ may import only shared/domain/.',
       severity: 'error',
-      from: { path: '(?:^|/)shared/domain/' },
+      from: { path: '(?:^|/)shared/domain/', pathNot: TEST_FILE },
       to: { path: INTERNAL, pathNot: '(?:^|/)shared/domain/' },
     },
     {
@@ -46,35 +49,35 @@ module.exports = {
       comment:
         'D-153: domain/ and application/ may import only @ayoungvest/shared, zod, node:crypto and internal paths. Add a package only with a reason in the slice notes and decision log.',
       severity: 'error',
-      from: { path: [layer('domain'), layer('application')] },
+      from: { path: [layer('domain'), layer('application')], pathNot: TEST_FILE },
       to: { pathNot: [INTERNAL, ...ALLOWED_PACKAGES] },
     },
     {
       name: 'application-no-infrastructure',
       comment: 'Layer table: application/ must not import any infrastructure/.',
       severity: 'error',
-      from: { path: layer('application') },
+      from: { path: layer('application'), pathNot: TEST_FILE },
       to: { path: layer('infrastructure') },
     },
     {
       name: 'application-no-http',
       comment: 'Layer table (D-153): application/ must not import any http/.',
       severity: 'error',
-      from: { path: layer('application') },
+      from: { path: layer('application'), pathNot: TEST_FILE },
       to: { path: layer('http') },
     },
     {
       name: 'infrastructure-no-http',
       comment: 'Layer table: infrastructure/ must not import any http/.',
       severity: 'error',
-      from: { path: layer('infrastructure') },
+      from: { path: layer('infrastructure'), pathNot: TEST_FILE },
       to: { path: layer('http') },
     },
     {
       name: 'http-no-infrastructure',
       comment: 'Layer table: http/ must not import any infrastructure/.',
       severity: 'error',
-      from: { path: layer('http') },
+      from: { path: layer('http'), pathNot: TEST_FILE },
       to: { path: layer('infrastructure') },
     },
     {
@@ -82,7 +85,7 @@ module.exports = {
       comment:
         'Layer table (D-153): http/ imports domain types and errors through its application layer (which re-exports them), never domain/ directly.',
       severity: 'error',
-      from: { path: layer('http') },
+      from: { path: layer('http'), pathNot: TEST_FILE },
       to: { path: layer('domain') },
     },
     {
@@ -112,8 +115,6 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    // Layer rules apply to production code; tests may import test tools and other layers (PM0.2-S03).
-    exclude: { path: '\\.test\\.ts$' },
     tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ['exports'],

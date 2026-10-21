@@ -47,6 +47,11 @@ const expected = {
   'r3-deep-import': ['module-public-api-only'],
   circular: ['no-circular'],
   unresolvable: [UNRESOLVABLE],
+  // D-174: tests are exempt from the layer rules only.
+  'tests-layer-exempt': [],
+  'tests-circular': ['no-circular'],
+  'tests-unresolvable': [UNRESOLVABLE],
+  'tests-prisma': ['no-prisma-outside-infrastructure'],
 };
 
 function rulesByFixture(violations) {
@@ -77,7 +82,10 @@ describe('dependency-cruiser rules', () => {
   for (const [fixture, rules] of Object.entries(expected)) {
     it(`${fixture} → ${rules.length ? rules.join(', ') : 'no violations'}`, () => {
       const got = [...(byFixture.get(fixture) ?? [])]
-        .filter((r) => fixture === 'unresolvable' || r !== UNRESOLVABLE)
+        .filter(
+          (r) =>
+            fixture === 'unresolvable' || fixture === 'tests-unresolvable' || r !== UNRESOLVABLE,
+        )
         .sort();
       assert.deepEqual(got, [...rules].sort());
     });
