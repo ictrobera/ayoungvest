@@ -605,6 +605,7 @@
 
 **1. Identity**
 - **Deliverable:** a Sentry organization with `api` and `web` projects and alert rules, a Plausible site for the production domain, and an uptime monitor checking the API health endpoint and the web app, with alerts to the founder and technical lead.
+- **Checklist item added 2026-10-21 (D-172):** send one real test event from the API to the new `ayoungvest-api` project and confirm it shows `environment` = APP_ENV, the release/version, the user ID only, and no cookies, headers, body, query string, email or IP address.
 - **Value:** SI-09 (error tracking and privacy-friendly analytics), MNT-02 ("errors are tracked **with alerts**", PM0.2 gap G-1), AVL-01 (uptime monitoring).
 
 **2. Traceability**

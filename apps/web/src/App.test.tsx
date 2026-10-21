@@ -8,6 +8,6 @@ describe('App', () => {
     const html = renderToString(<App />);
 
     expect(html).toContain('AyoungVest');
-    expect(html).toContain('shared package loaded (limits keys: 0)');
+    expect(html).toContain('shared package loaded (limits keys: 2)');
   });
 });

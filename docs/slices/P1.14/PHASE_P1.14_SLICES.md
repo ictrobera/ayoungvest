@@ -514,3 +514,5 @@ PM0.4 ──▶ S08 (staging, backups, restore) ──▶ S02 (load campaign) �
 ---
 
 **Release-checklist item added 2026-10-21 (D-170):** Verify log retention is set to 30 days (or the counsel-approved value) wherever logs are stored, and record where.
+
+**Release-checklist item added 2026-10-21 (D-172):** Send a real Sentry test event from production/staging and confirm it carries `environment` = APP_ENV, the release/version and the user ID only, with no cookies, headers, body, query string, email or IP address.

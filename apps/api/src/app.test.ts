@@ -41,10 +41,43 @@ describe('createApp', () => {
     expect(res.body).toEqual({ data: { status: 'ok' } });
   });
 
-  it('GET an unknown /api/v1 path returns 404 (JSON envelope comes in M0.2)', async () => {
+  it('GET an unknown /api/v1 path returns the JSON 404 envelope with the request ID', async () => {
     const res = await request(createApp(testContainer())).get('/api/v1/unknown');
 
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: {
+        code: 'ROUTE_NOT_FOUND',
+        message: 'errors:ROUTE_NOT_FOUND',
+        requestId: res.headers['x-request-id'],
+      },
+    });
+  });
+
+  it('a route that throws returns the 500 envelope with requestId and no stack (plan test)', async () => {
+    const app = createApp(testContainer());
+    // Test-only route added after creation; placed before notFound by re-ordering the stack.
+    app.get('/api/v1/test-throw', () => {
+      throw new Error('db password is hunter2-Secret');
+    });
+    const router = (app as unknown as { router: { stack: unknown[] } }).router;
+    const stack = router.stack;
+    stack.splice(stack.length - 3, 0, stack.pop());
+    const res = await request(app).get('/api/v1/test-throw').set('X-Request-Id', 'req-500');
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({
+      error: { code: 'INTERNAL_ERROR', message: 'errors:INTERNAL_ERROR', requestId: 'req-500' },
+    });
+    expect(JSON.stringify(res.body)).not.toMatch(/stack|hunter2/);
+  });
+
+  it('malformed JSON returns 400 INVALID_JSON before routing', async () => {
+    const res = await request(createApp(testContainer()))
+      .post('/api/v1/health')
+      .set('Content-Type', 'application/json')
+      .send('{bad');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('INVALID_JSON');
   });
 
   it('echoes or generates X-Request-Id', async () => {
@@ -56,7 +89,7 @@ describe('createApp', () => {
     expect(generated.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('POST /api/v1/health returns 404 (only GET exists)', async () => {
+  it('POST /api/v1/health returns 404 ROUTE_NOT_FOUND (only GET exists)', async () => {
     const res = await request(createApp(testContainer())).post('/api/v1/health');
 
     expect(res.status).toBe(404);

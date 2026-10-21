@@ -1,0 +1,76 @@
+import type { ErrorCode } from '@ayoungvest/shared';
+
+// Domain errors (plan §1.5, §2.1; PM0.2-S03). Services throw these; the HTTP error handler maps
+// each class to a status. Each accepts a more specific code, e.g. new NotFoundError('PROJECT_NOT_FOUND').
+type Code = ErrorCode | (string & {});
+
+export class DomainError extends Error {
+  constructor(
+    readonly code: Code,
+    readonly details?: Record<string, unknown>,
+  ) {
+    super(code);
+    this.name = new.target.name;
+  }
+}
+
+export type FieldErrors = Record<string, string[]>;
+
+export class ValidationError extends DomainError {
+  constructor(
+    readonly fieldErrors: FieldErrors,
+    code: Code = 'VALIDATION_FAILED',
+  ) {
+    super(code, { fieldErrors });
+  }
+}
+
+export class UnauthenticatedError extends DomainError {
+  constructor(code: Code = 'UNAUTHENTICATED', details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
+
+export class EmailNotVerifiedError extends DomainError {
+  constructor(code: Code = 'EMAIL_NOT_VERIFIED', details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
+
+export class ForbiddenError extends DomainError {
+  constructor(code: Code = 'FORBIDDEN', details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
+
+export class NotFoundError extends DomainError {
+  constructor(code: Code = 'NOT_FOUND', details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
+
+export class ConflictError extends DomainError {
+  constructor(code: Code = 'CONFLICT', details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
+
+export class LimitExceededError extends DomainError {
+  constructor(
+    readonly retryAfterSec: number,
+    code: Code = 'LIMIT_EXCEEDED',
+    details?: Record<string, unknown>,
+  ) {
+    super(code, details);
+  }
+}
+
+export class RateLimitedError extends DomainError {
+  constructor(
+    readonly retryAfterSec: number,
+    code: Code = 'RATE_LIMITED',
+    details?: Record<string, unknown>,
+  ) {
+    super(code, details);
+  }
+}
