@@ -934,7 +934,7 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Parallel:** can run in parallel with S06.
 - **Unresolved:** D-2 is assumed approved (Render + Vercel), as you decided. If the founder later picks Railway, only `render.yaml` changes.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~24** (`render.yaml` 15, `apps/web/vercel.json` 8; PR template and runbook are docs). `apps/api/src/main.ts` unchanged: `listen(port)` already binds `0.0.0.0` and `[::]` (checked locally). Committed on `slice/pm0.1-s07`; merge awaits founder approval; Render preview proof follows the founder's Blueprint setup.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~24** (`render.yaml` 15, `apps/web/vercel.json` 8; PR template and runbook are docs). `apps/api/src/main.ts` unchanged: `listen(port)` already binds `0.0.0.0` and `[::]` (checked locally). Committed on `slice/pm0.1-s07` (PR #8, 10/10 checks); founder approved 2026-10-20; merged into `main`. Render preview proof follows the founder's Blueprint setup.
 
 **Facts checked before implementation (2026-10-20)**
 - GitHub: `GET repos/ictrobera/ayoungvest/branches/main/protection` and `/rulesets` → 403 "Upgrade to GitHub Pro or make this repository public to enable this feature." (read-only check, nothing changed).
@@ -953,6 +953,7 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Runbook:** new section 7 "Previews and branch protection" with the Render setup steps (GitHub app limited to `ictrobera/ayoungvest`), preview data rules and Render free limits (Postgres expires after 30 days + 14-day grace, 1 GB, one per workspace; Key Value not persisted; not for production), and the deferred Vercel and branch-protection items with their triggers.
 - **Sequence:** PR for S07 → founder approval and merge → founder creates the Blueprint from `main` → a throwaway PR proves the Render preview and its health URL.
 - **Dependabot first PRs (D-158):** #6 (@types/node 26.6.5) and #7 (TypeScript 7.0.2) conflicted with the S01/S02 pins; founder decision: close both and add `ignore` rules for TypeScript majors and @types/node majors (each with reason and removal trigger in `.github/dependabot.yml`); both triggers added to the new "Revisit triggers" list under the §13.4 decision log.
+- **Follow-up requested (founder, 2026-10-20 — tiny next PR):** skip the heavy CI jobs (`integration`, `e2e`, `build`) for docs-only changes (paths under `docs/**` and `*.md`), while `gitleaks` still runs on everything; report the expected monthly Actions minutes including Dependabot.
 
 ---
 
