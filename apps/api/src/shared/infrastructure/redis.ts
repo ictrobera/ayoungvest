@@ -22,9 +22,12 @@ export function createRedis(
   return redis;
 }
 
-/** Closes a connection; one that never connected is dropped without contacting Redis. */
+/**
+ * Closes a connection. Only a ready connection is closed politely (QUIT); one that never connected
+ * or is still (re)connecting is dropped at once, because QUIT would wait for Redis to come back.
+ */
 export async function closeRedis(redis: Redis): Promise<void> {
-  if (redis.status === 'wait' || redis.status === 'end') {
+  if (redis.status !== 'ready') {
     redis.disconnect();
     return;
   }

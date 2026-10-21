@@ -36,8 +36,15 @@ export function httpLogger(logger: Logger) {
   return pinoHttp({
     logger,
     genReqId: (req) => (req as Request).id,
-    customLogLevel: (_req, res, err) =>
-      err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+    customLogLevel: (req, res, err) =>
+      err || res.statusCode >= 500
+        ? 'error'
+        : res.statusCode >= 400
+          ? 'warn'
+          : // Platform health checks hit these every few seconds (PM0.2-S07).
+            (req as Request).originalUrl.startsWith('/api/v1/health')
+            ? 'debug'
+            : 'info',
     customProps: (req) => {
       const userId = (req as { actor?: { userId?: string } }).actor?.userId;
       return { reqId: (req as Request).id, ...(userId ? { userId } : {}) };

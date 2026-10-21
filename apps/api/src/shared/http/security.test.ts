@@ -44,7 +44,7 @@ const appWith = (extra: Record<string, string> = {}) => {
 
 describe('security headers', () => {
   it('sets HSTS, the API CSP and nosniff, and hides X-Powered-By', async () => {
-    const res = await request(appWith()).get('/api/v1/health');
+    const res = await request(appWith()).get('/api/v1/health/live');
     expect(res.headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
     expect(res.headers['content-security-policy']).toBe(
       "default-src 'none';frame-ancestors 'none'",
@@ -57,7 +57,7 @@ describe('security headers', () => {
 describe('CORS', () => {
   it('allows APP_ORIGIN with credentials and the CSRF header', async () => {
     const res = await request(appWith())
-      .options('/api/v1/health')
+      .options('/api/v1/health/live')
       .set('Origin', 'http://localhost:5173')
       .set('Access-Control-Request-Method', 'POST')
       .set('Access-Control-Request-Headers', 'content-type,x-csrf-token');
@@ -68,7 +68,7 @@ describe('CORS', () => {
 
   it('exposes X-Request-Id and Retry-After to the browser', async () => {
     const res = await request(appWith())
-      .get('/api/v1/health')
+      .get('/api/v1/health/live')
       .set('Origin', 'http://localhost:5173');
     expect(res.headers['access-control-expose-headers']).toMatch(/X-Request-Id/);
     expect(res.headers['access-control-expose-headers']).toMatch(/Retry-After/);
@@ -76,14 +76,14 @@ describe('CORS', () => {
 
   it('gives other origins no Access-Control-Allow-Origin', async () => {
     const res = await request(appWith())
-      .options('/api/v1/health')
+      .options('/api/v1/health/live')
       .set('Origin', 'https://evil.example')
       .set('Access-Control-Request-Method', 'POST');
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   it('does not block requests without an Origin header', async () => {
-    expect((await request(appWith()).get('/api/v1/health')).status).toBe(200);
+    expect((await request(appWith()).get('/api/v1/health/live')).status).toBe(200);
   });
 });
 

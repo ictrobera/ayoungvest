@@ -908,7 +908,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S04, S05 and S09 after S03.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~380** net (`queue.ts` 121, `runner.ts` 52, `bootstrap.ts` 45 (34 of them moved out of `main.ts`), `registry.ts` 39, `redis.ts` 32, `container.ts` +28, `worker.ts` 29, `ports.ts` +26, `index.ts` 9, config/scripts/`.env.example` ~13; tests ~266 excluded). Above the ~225 estimate because of the D-178 in-process switch and startup logging, the shared `bootstrap.ts` (signal and config-error handling for both entry points), retrying schedule creation while Redis is down, and lazy Redis connections. Implemented 2026-10-21 on `slice/pm0.2-s06`; PR #20: 10/10 checks (after the two fixes in the notes), Render preview `/api/v1/health` 200 and JSON 404 with the placeholder `REDIS_URL` (lazy Redis); awaiting founder approval.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~380** net (`queue.ts` 121, `runner.ts` 52, `bootstrap.ts` 45 (34 of them moved out of `main.ts`), `registry.ts` 39, `redis.ts` 32, `container.ts` +28, `worker.ts` 29, `ports.ts` +26, `index.ts` 9, config/scripts/`.env.example` ~13; tests ~266 excluded). Above the ~225 estimate because of the D-178 in-process switch and startup logging, the shared `bootstrap.ts` (signal and config-error handling for both entry points), retrying schedule creation while Redis is down, and lazy Redis connections. Implemented 2026-10-21 on `slice/pm0.2-s06`; PR #20: 10/10 checks (after the two fixes in the notes), Render preview `/api/v1/health` 200 and JSON 404 with the placeholder `REDIS_URL` (lazy Redis); founder approved 2026-10-21; merged into `main` (`5e542d5`), CI on `main` 10/10, live health 200; branch deleted.
 
 **Founder decisions before implementation (2026-10-21)**
 - **Hosted worker (D-178):** checked Render pricing 2026-10-21: background workers have no free instance (cheapest $7/month, 512 MB, 0.5 CPU); free covers web services (sleep after 15 min idle, 750 h/month), Postgres (1 GB, expires after 30 days) and Key Value (25 MB, in-memory only, lost on restart). Decision: build `src/worker.ts` as planned **plus** a config switch that lets the web service run the job workers in-process (default off); S12 decides how the hosted worker runs. Additions: (1) revisit trigger — before any real users (R1 pilot or P1.14 launch) move to a paid background worker and a persistent Key Value/Redis plan and estimate the monthly cost then; (2) every job must be idempotent, and important jobs (e.g. emails) are written to `outbox_events` in the same transaction so a lost Redis queue can be rebuilt from the outbox (S08/S10/P1.1 follow this); (3) log clearly at startup whether workers run in-process or separately.
@@ -1032,7 +1032,22 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S08, S10 and S11 after S05 and S06.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~165** (`health.service.ts` 69, `index.ts` 20, `health.routes.ts` 17, `modules/index.ts` 11, `redis.probe.ts` 11, `db.probe.pg.ts` 10, `ports.ts` 5, `http-logger.ts` +9, `app.ts` +6/−5, `redis.ts` +5, `render.yaml` +2; tests and the `.mysql.md` note excluded). Above the ~120 estimate because of the D-179 additions (5 s cache with a shared in-flight check, liveness route) and the `closeRedis` fix. Implemented 2026-10-21 on `slice/pm0.2-s07`.
+
+**Founder decisions before implementation (2026-10-21)**
+- **Liveness vs readiness (D-179):** problem found: Render's `healthCheckPath` is `/api/v1/health`, and until S12 the hosted services have placeholder DB/Redis URLs, so a 503 would fail every deploy and restart the instance (later, a short Redis/Postgres outage would too). Decision: add `GET /api/v1/health/live` (always 200, no dependency checks) and make it Render's health check in `render.yaml`; `/api/v1/health` stays the full report (200/503). Additions: `/api/v1/health` is public, so it reports only per-dependency status (ok or down), never hostnames, error messages or connection details; cache its result for a few seconds; rate-limit it once S11 exists (supersedes "never rate-limited" in §3 Excluded — S11 must include it).
+- **Check value:** `"down"` instead of the spec's `"error"` (`{"checks":{"db":"ok","redis":"down"}}`); spec text below is superseded where it says `error`.
+- **Cache:** 5 s (probes keep the 1 s timeout; parallel requests share one in-flight check). Acceptance changes: after `docker compose stop redis` → 503 within **7 s**; after `docker compose start redis` → 200 again within **7 s**, without restarting the API.
+
+**Implementation notes (2026-10-21)**
+- **Module convention:** `modules/<m>/index.ts` exports `register(container, router)`; `src/modules/index.ts` lists modules in order; `createApp` mounts one `/api/v1` router before `notFound`/`errorHandler`. The inline M0.1 route and `modules/.gitkeep` are gone.
+- **Health:** `HealthService` runs the probes in parallel (1 s timeout each, late rejections swallowed), caches the report for 5 s via the injected `Clock`, and shares one in-flight check. Probe errors go only to `onProbeError` → `logger.warn('health check failed')`; the response holds `ok`/`down` per dependency, `status` and `version` only. `GET /health/live` returns `{ data: { status: 'ok' } }` without checks. `render.yaml` `healthCheckPath` → `/api/v1/health/live`.
+- **Raw SQL:** `db.probe.pg.ts` (`SELECT 1`) is the first `*.pg.ts`; its sibling `db.probe.mysql.md` exists. Manual check: removing the note makes `check-raw-sql` fail with the "missing sibling" message.
+- **Logging:** successful requests to `/api/v1/health*` log at `debug`; a 503 still logs at `error`. Found during the manual run: the first version checked `req.url`, which is `/health` inside the mounted router, so health still logged at `info`. Fixed with `req.originalUrl`, plus a test with a mounted router.
+- **Bug found and fixed — shutdown while Redis is down:** `closeRedis()` called `QUIT` on a connection that was reconnecting, and `QUIT` waits for Redis to come back, so shutdown hung until the 10 s lifecycle timeout. It now sends `QUIT` only when the connection is `ready` and drops it otherwise. Covered by the integration test's shutdown.
+- **Unit tests** that only needed some route now use `/api/v1/health/live`, so they never touch PostgreSQL or Redis.
+- **Results (local, Docker running):** lint, typecheck, format, unit tests (132 + 2 skipped on Windows), test:tools, depcruise, build; `test:int` 14/14 (persistence 4, jobs 7, health 3).
+- **Acceptance run (compiled API):** health 200 `{"status":"ok","version":"dev","checks":{"db":"ok","redis":"ok"}}`; `docker compose stop redis` → 503 `redis: down` after 6 s; `docker compose start redis` → 200 after 4 s without restarting the API; `/health/live` 200 throughout.
 
 ---
 
@@ -1357,6 +1372,8 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 ---
 
 ### PM0.2-S11 — Rate limiting
+
+> **Note from PM0.2-S07 (D-179):** `GET /api/v1/health` must be rate-limited too (it was "never rate-limited" in the original S07 text). `GET /api/v1/health/live` is Render's health check: keep it out of the limit or give it a limit Render's checks can't hit.
 
 **1. Identity**
 - **Feature:** any route can be protected with `rateLimit(policyName)`. Counters live in Redis, so limits hold across API instances. Exceeding a limit returns 429 `RATE_LIMITED` with `Retry-After` in the standard error envelope. Every policy from plan §2.4 is defined in one table. A `RateLimiter` port gives services domain-level counters (`hit(key, windowSec, max)`) for limits that are not per-route (for example the ACC-04 lockout in P1.1 and the NET-03 limits in P1.5).
