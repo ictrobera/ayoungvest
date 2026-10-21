@@ -510,3 +510,7 @@ PM0.4 ──▶ S08 (staging, backups, restore) ──▶ S02 (load campaign) �
 | Exception rule enforced | Yes (S12) |
 | Valid dependency order | Yes (§6) |
 | No scope leakage | Yes; no new features; R2 item only recorded |
+
+---
+
+**Release-checklist item added 2026-10-21 (D-170):** Verify log retention is set to 30 days (or the counsel-approved value) wherever logs are stored, and record where.

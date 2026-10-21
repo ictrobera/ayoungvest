@@ -113,7 +113,8 @@
 | PM0.4-S40 | R4 external security review of connectors (added 2026-10-19 from P4.3) | S37 | External tester — per quote; lead time 3–6 weeks | OAuth flow (PKCE, state), token vault, key rotation, log/error redaction, revoke paths, approval enforcement for external writes. Needed before `connectors_public`. |
 | PM0.4-S41 | Investor introductions: legal advice and licensed partner (added 2026-10-19 from P4.4) | S01 (Terms) | Counsel ~3–5 pd; founder partner search; lead time months | Written advice on: whether connecting founders and investors without handling money needs ECMA authorization; licensed-partner options in Ethiopia; data-sharing limits; confidentiality notice wording; sharing misconduct reports with the partner. Readiness document reviewed every 6 months. Needed before any P4.4 build trigger (D-140). |
 | PM0.4-S42 | Supabase hosting cross-border transfer review (added 2026-10-19 from P4.5) | S03 | Counsel ~1 pd | Data location of a Supabase project and the transfer basis under PDPP 1321/2024. Needed only before any real (non-synthetic) use of Supabase hosting; not needed for the P4.5 synthetic test. |
-| | **Total** | | **~74–112 person-days (estimate, excl. S16, S20, S37, S38, S40, S42)** | |
+| PM0.4-S43 | Personal data in logs and log retention (added 2026-10-21 from PM0.2-S02) | S03 | Counsel ~0.5–1 pd | Confirm: email fields redacted, IPs shortened (IPv4 /24, IPv6 /48), user IDs logged, email-like strings scrubbed (D-168); 30-day log retention where logs are stored (D-170). Needed before P1.14 release (real users). |
+| | **Total** | | **~75–113 person-days (estimate, excl. S16, S20, S37, S38, S40, S42)** | |
 
 ---
 
@@ -905,7 +906,8 @@ There are no circular dependencies.
 | S40 | External tester | per quote | 3–6 weeks | P4.3 `connectors_public` |
 | S41 | Counsel, founder | 3–5 pd | months | P4.4 build triggers |
 | S42 | Counsel | 1 pd | 1–2 weeks | Only before real Supabase use (P4.5) |
-| **Total** | | **~74–112 pd (estimate, excl. S16, S20, S37, S38, S40, S42)** | | |
+| S43 | Counsel | 0.5–1 pd | 1–2 weeks | P1.14 release |
+| **Total** | | **~75–113 pd (estimate, excl. S16, S20, S37, S38, S40, S42)** | | |
 
 By role (estimates): counsel ~10–15 pd; founder ~8.5–11 pd; designer ~10–15 pd; curators ~8–12 pd; technical lead ~4 pd.
 
