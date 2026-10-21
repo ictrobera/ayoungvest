@@ -100,3 +100,5 @@ Every pull request then gets its own preview service with its own URL (linked fr
 ### Branch protection — deferred (D-155)
 
 GitHub Free doesn't allow branch protection or rulesets on private repositories. Until then the working rule is: one branch per slice (`slice/<slice-id>`), a pull request, all CI checks green, and founder approval before merge; no direct pushes to `main` except an agreed docs commit bundled with a slice merge. **Before a second developer or contractor gets write access:** upgrade to GitHub Pro (or Team) and enable protection on `main` (pull request required, the 10 CI checks required — `install`, `lint`, `typecheck`, `depcruise`, `unit`, `build`, `integration`, `e2e`, `gitleaks`, `vite-env` — no force pushes, no deletion).
+
+<!-- TEMP docs-only CI check: this line is never merged -->
