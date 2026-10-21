@@ -202,6 +202,16 @@ jobs:
       S3_BUCKET_PUBLIC: av-public
       S3_BUCKET_PRIVATE: av-private
       S3_FORCE_PATH_STYLE: 'true'
+      # App config needed by loadConfig() in the integration harness (PM0.2-S05); same placeholders as .env.example.
+      MAIL_PROVIDER: smtp
+      MAIL_SMTP_HOST: localhost
+      MAIL_SMTP_PORT: '1025'
+      MAIL_FROM: AyoungVest <no-reply@localhost>
+      APP_ORIGIN: http://localhost:5173
+      API_ORIGIN: http://localhost:3000
+      PORT: '3000'
+      SESSION_SECRET: change-me
+      SESSION_COOKIE_NAME: av_sid
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
