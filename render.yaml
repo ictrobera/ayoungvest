@@ -1,0 +1,15 @@
+# Render Blueprint (PM0.1-S07, D-157): API web service on the free plan in Frankfurt (EU) with
+# automatic pull-request previews. Previews use synthetic/seed data only and no production
+# secrets. M0.2 adds the worker service and environment variables.
+services:
+  - type: web
+    name: ayoungvest-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci && npm run build -w @ayoungvest/shared -w @ayoungvest/api
+    startCommand: npm run start -w @ayoungvest/api
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: checksPass
+    previews:
+      generation: automatic

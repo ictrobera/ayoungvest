@@ -71,3 +71,32 @@ docker compose up -d --wait        # or: npm run infra:reset
 - **`storage-init` failed:** `docker compose logs storage-init`, then re-run `docker compose up -d --wait` (it's idempotent).
 - **Bucket names change:** update both `docker-compose.yml` (`storage-init`) and `.env.example` (`S3_BUCKET_*`).
 - **Fallback storage:** if RustFS can't be used, SeaweedFS is the documented fallback (D-150).
+
+## 7. Previews and branch protection
+
+### API previews on Render (D-157)
+
+`render.yaml` (Blueprint) defines the `ayoungvest-api` web service: free plan, region Frankfurt (EU), build `npm ci && npm run build -w @ayoungvest/shared -w @ayoungvest/api`, start `npm run start -w @ayoungvest/api`, health check `/api/v1/health`, deploys of `main` only after GitHub checks pass (`autoDeployTrigger: checksPass`), and automatic pull-request previews.
+
+One-time setup (founder, in the Render dashboard):
+
+1. Sign up at <https://dashboard.render.com> (GitHub sign-in is fine).
+2. **Connect GitHub with access to the `ayoungvest` repository only:** when GitHub asks where to install the Render app, choose your account, select **Only select repositories**, pick `ictrobera/ayoungvest`, and install.
+3. **New → Blueprint**, choose `ictrobera/ayoungvest`, branch `main`. Render reads `render.yaml` and shows the `ayoungvest-api` service (free, Frankfurt). Click **Apply / Deploy Blueprint**.
+4. Open the service → **Previews** tab and check that pull-request previews are **Automatic** (set by `previews.generation: automatic`).
+5. Open the service URL `https://<service>.onrender.com/api/v1/health` → `{"data":{"status":"ok"}}`.
+
+Every pull request then gets its own preview service with its own URL (linked from the PR); it's deleted when the PR is closed or merged.
+
+**Rules for previews:**
+
+- Synthetic or seed data only — never real user data — and no production secrets (none exist yet).
+- Previews are disposable. Free instances sleep after 15 minutes without traffic and take about a minute to wake up; all free services share 750 instance hours per month. Render free databases, if used for previews later, expire 30 days after creation (14-day grace period, then deleted), are limited to 1 GB and one per workspace; free Key Value (Redis-compatible) doesn't persist data across restarts. Render says free instances must not be used for production.
+
+### Web previews on Vercel — deferred (D-156)
+
+`apps/web/vercel.json` is ready (monorepo install from the repo root, builds shared then web, output `dist`, SPA fallback to `/index.html`) but no Vercel project is connected yet: Vercel's free Hobby plan is non-commercial only. Revisit before M0.3's Edge Middleware needs a real Vercel deployment or before showing previews to testers or partners — verify on the free Pro trial, then subscribe to Pro. Setup then: Vercel → **Add New → Project** → import `ictrobera/ayoungvest` → **Root Directory** `apps/web` (settings come from `vercel.json`).
+
+### Branch protection — deferred (D-155)
+
+GitHub Free doesn't allow branch protection or rulesets on private repositories. Until then the working rule is: one branch per slice (`slice/<slice-id>`), a pull request, all CI checks green, and founder approval before merge; no direct pushes to `main` except an agreed docs commit bundled with a slice merge. **Before a second developer or contractor gets write access:** upgrade to GitHub Pro (or Team) and enable protection on `main` (pull request required, the 10 CI checks required — `install`, `lint`, `typecheck`, `depcruise`, `unit`, `build`, `integration`, `e2e`, `gitleaks`, `vite-env` — no force pushes, no deletion).

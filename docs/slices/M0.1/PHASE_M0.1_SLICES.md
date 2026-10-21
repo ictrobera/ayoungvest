@@ -934,7 +934,24 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 - **Parallel:** can run in parallel with S06.
 - **Unresolved:** D-2 is assumed approved (Render + Vercel), as you decided. If the founder later picks Railway, only `render.yaml` changes.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~24** (`render.yaml` 15, `apps/web/vercel.json` 8; PR template and runbook are docs). `apps/api/src/main.ts` unchanged: `listen(port)` already binds `0.0.0.0` and `[::]` (checked locally). Committed on `slice/pm0.1-s07`; merge awaits founder approval; Render preview proof follows the founder's Blueprint setup.
+
+**Facts checked before implementation (2026-10-20)**
+- GitHub: `GET repos/ictrobera/ayoungvest/branches/main/protection` and `/rulesets` → 403 "Upgrade to GitHub Pro or make this repository public to enable this feature." (read-only check, nothing changed).
+- Vercel Hobby: "restricts users to non-commercial, personal use only" (vercel.com/docs/plans/hobby); Pro $20/user/month with a free trial.
+- Render: free web services support service (PR) previews; previews bill at the base service's rate; free instances spin down after 15 min idle (~1 min cold start); 750 free instance hours per workspace per month, shared (render.com/docs/free, render.com/docs/service-previews). Blueprint fields: `plan: free`, `region: frankfurt`, `previews.generation: automatic`, `healthCheckPath`, `autoDeployTrigger` (render.com/docs/blueprint-spec).
+
+**Founder decisions (2026-10-20)**
+- **Branch protection deferred (D-155):** working rule = branch per slice, PR, all checks green, founder approval before merge; no direct pushes to `main` except the agreed docs commit bundled with a slice merge. Revisit before a second developer/contractor gets write access: upgrade to GitHub Pro/Team and enable protection via the API (PR required, the 10 checks required, no force push or deletion).
+- **Web previews deferred (D-156):** D-2 (Vercel) unchanged; `apps/web/vercel.json` kept in the repo, unused for now. Revisit before M0.3's Edge Middleware needs a real Vercel deployment or before showing previews to testers/partners; verify on the free Pro trial, then subscribe to Pro.
+- **Render free plan, Frankfurt (D-157):** previews use synthetic or seed data only, never real user data, no production secrets; runbook notes that previews are disposable (Render free databases, if used, may expire or have limits). Show the founder the Render pricing/terms checked and the exact dashboard steps (sign-up, GitHub access limited to the `ayoungvest` repository only, create the Blueprint, enable PR previews).
+
+**Implementation notes (2026-10-20)**
+- **`render.yaml`:** `ayoungvest-api`, `runtime: node`, `plan: free`, `region: frankfurt`, build `npm ci && npm run build -w @ayoungvest/shared -w @ayoungvest/api`, start `npm run start -w @ayoungvest/api`, `healthCheckPath: /api/v1/health`, `previews.generation: automatic`, and **`autoDeployTrigger: checksPass`** (my choice: `main` deploys only after the GitHub checks pass). Node version comes from `.nvmrc` (24). No health-check grace-period field exists in the Blueprint spec, so the cold-start edge case is handled by Render's defaults and documented in the runbook.
+- **`apps/web/vercel.json`:** framework `vite`, install `cd ../.. && npm ci`, build `cd ../.. && npm run build -w @ayoungvest/shared -w @ayoungvest/web`, output `dist`, SPA rewrite to `/index.html`; valid JSON; unused until D-156's trigger.
+- **PR template:** slice ID, requirement IDs, test evidence, new dependencies (exact version, publish date, justification), migrations, checklist (CI green, decisions recorded, no secrets/real data, Ethiopia assumptions, founder approval).
+- **Runbook:** new section 7 "Previews and branch protection" with the Render setup steps (GitHub app limited to `ictrobera/ayoungvest`), preview data rules and Render free limits (Postgres expires after 30 days + 14-day grace, 1 GB, one per workspace; Key Value not persisted; not for production), and the deferred Vercel and branch-protection items with their triggers.
+- **Sequence:** PR for S07 → founder approval and merge → founder creates the Blueprint from `main` → a throwaway PR proves the Render preview and its health URL.
 
 ---
 
