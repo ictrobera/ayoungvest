@@ -93,6 +93,12 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...valid(), S3_FORCE_PATH_STYLE: '0' }).S3_FORCE_PATH_STYLE).toBe(false);
   });
 
+  it('defaults WORKER_MODE to separate and accepts in-process', () => {
+    expect(loadConfig(valid()).WORKER_MODE).toBe('separate');
+    expect(loadConfig({ ...valid(), WORKER_MODE: 'in-process' }).WORKER_MODE).toBe('in-process');
+    expect(() => loadConfig({ ...valid(), WORKER_MODE: 'both' })).toThrow('WORKER_MODE');
+  });
+
   it('treats an empty SENTRY_DSN as unset', () => {
     expect(loadConfig(valid()).SENTRY_DSN).toBeUndefined();
   });

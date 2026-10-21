@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "concurrently --kill-others-on-fail --names api,web \"npm:dev:api\" \"npm:dev:web\"",
+    "dev": "concurrently --raw --kill-others-on-fail --names api,web \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "npm run dev -w @ayoungvest/api",
     "dev:web": "npm run dev -w @ayoungvest/web",
     "build": "npm run build --workspaces --if-present",

@@ -51,6 +51,8 @@ const schema = z.object({
   SESSION_SECRET: text,
   SESSION_COOKIE_NAME: text,
   SENTRY_DSN: urlWith('https:', 'http:').optional(),
+  // Where BullMQ workers run: a separate worker process, or inside the API process (D-178).
+  WORKER_MODE: z.enum(['separate', 'in-process']).default('separate'),
 });
 
 type Name = keyof typeof schema.shape;
@@ -80,6 +82,7 @@ const EXPECTED: Record<Name, string> = {
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   SENTRY_DSN: 'an https:// DSN, or empty to disable',
+  WORKER_MODE: 'separate or in-process',
 };
 
 export type Config = Readonly<z.output<typeof schema> & { APP_VERSION: string }>;

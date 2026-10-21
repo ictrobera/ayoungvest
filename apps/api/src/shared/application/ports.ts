@@ -25,3 +25,29 @@ export type Tx = { readonly [txBrand]: true };
 export interface TransactionRunner {
   run<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
 }
+
+/**
+ * Background job names and their payload types (PM0.2-S06). Each module declares its jobs by
+ * augmenting this interface (`declare module '…/ports.js' { interface JobPayloads { … } }`).
+ * Payloads are stored as JSON: they must be JSON-serializable, and a `Date` arrives as an ISO
+ * string. Job processors must be idempotent (D-178); important jobs go through the outbox.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- filled by declaration merging
+export interface JobPayloads {}
+
+export type JobName = keyof JobPayloads & string;
+
+export type JobOptions = {
+  /** Milliseconds to wait before the job may run. */
+  delay?: number;
+  /** De-duplication key: a second enqueue with the same id is ignored. Must not contain ":". */
+  jobId?: string;
+  /** Total attempts including the first (default 5). */
+  attempts?: number;
+  /** First retry delay; doubles on each retry (default 1000 ms). */
+  backoffMs?: number;
+};
+
+export interface JobQueue {
+  enqueue<N extends JobName>(name: N, payload: JobPayloads[N], options?: JobOptions): Promise<void>;
+}
