@@ -76,7 +76,7 @@ docker compose up -d --wait        # or: npm run infra:reset
 
 ### API previews on Render (D-157)
 
-`render.yaml` (Blueprint) defines the `ayoungvest-api` web service: free plan, region Frankfurt (EU), build `npm ci && npm run build -w @ayoungvest/shared -w @ayoungvest/api`, start `npm run start -w @ayoungvest/api`, health check `/api/v1/health`, deploys of `main` only after GitHub checks pass (`autoDeployTrigger: checksPass`), and automatic pull-request previews.
+`render.yaml` (Blueprint) defines the `ayoungvest-api` web service: free plan, region Frankfurt (EU), build `npm ci && npm run build -w @ayoungvest/shared -w @ayoungvest/api`, start `npm run start -w @ayoungvest/api`, health check `/api/v1/health/live` (liveness only, D-179; `/api/v1/health` reports database and Redis status and returns 503 when one is down), deploys of `main` only after GitHub checks pass (`autoDeployTrigger: checksPass`), and automatic pull-request previews.
 
 One-time setup (founder, in the Render dashboard):
 
@@ -84,7 +84,7 @@ One-time setup (founder, in the Render dashboard):
 2. **Connect GitHub with access to the `ayoungvest` repository only:** when GitHub asks where to install the Render app, choose your account, select **Only select repositories**, pick `ictrobera/ayoungvest`, and install.
 3. **New → Blueprint**, choose `ictrobera/ayoungvest`, branch `main`. Render reads `render.yaml` and shows the `ayoungvest-api` service (free, Frankfurt). Click **Apply / Deploy Blueprint**.
 4. Open the service → **Previews** tab and check that pull-request previews are **Automatic** (set by `previews.generation: automatic`).
-5. Open the service URL `https://<service>.onrender.com/api/v1/health` → `{"data":{"status":"ok"}}`.
+5. Open the service URL `https://<service>.onrender.com/api/v1/health/live` → `{"data":{"status":"ok"}}`.
 
 Every pull request then gets its own preview service with its own URL (linked from the PR); it's deleted when the PR is closed or merged.
 
@@ -92,6 +92,13 @@ Every pull request then gets its own preview service with its own URL (linked fr
 
 - Synthetic or seed data only — never real user data — and no production secrets (none exist yet).
 - Previews are disposable. Free instances sleep after 15 minutes without traffic and take about a minute to wake up; all free services share 750 instance hours per month. Render free databases, if used for previews later, expire 30 days after creation (14-day grace period, then deleted), are limited to 1 GB and one per workspace; free Key Value (Redis-compatible) doesn't persist data across restarts. Render says free instances must not be used for production.
+
+#### Changing the health check path
+
+PR previews use the **live service's** settings, and the Blueprint sync applies a changed `healthCheckPath` from `render.yaml` by redeploying the **currently live commit** first. So if one PR adds a new route and points `healthCheckPath` at it, the sync redeploys the old commit (which doesn't have the route yet) and that deploy fails ("Timed out … waiting for internal health check"); the next deploy with the new code then goes live. This happened on 2026-10-22 with PR #22 (`/api/v1/health/live`). Render keeps the previous version running, so nothing goes down, but in future do it in two PRs:
+
+1. Add the new route and merge; confirm it answers on the live URL.
+2. Change `healthCheckPath` in `render.yaml` and merge.
 
 ### Web previews on Vercel — deferred (D-156)
 
