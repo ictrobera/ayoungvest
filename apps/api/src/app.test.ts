@@ -41,6 +41,13 @@ describe('createApp', () => {
     expect(res.body).toEqual({ data: { status: 'ok' } });
   });
 
+  it('GET /api/v1/health/live returns the ok envelope (liveness, D-179)', async () => {
+    const res = await request(createApp(testContainer())).get('/api/v1/health/live');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ data: { status: 'ok' } });
+  });
+
   it('GET an unknown /api/v1 path returns the JSON 404 envelope with the request ID', async () => {
     const res = await request(createApp(testContainer())).get('/api/v1/unknown');
 

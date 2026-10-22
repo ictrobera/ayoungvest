@@ -10,7 +10,8 @@ services:
     # --include=dev: NODE_ENV=production below would otherwise skip the TypeScript build tools.
     buildCommand: npm ci --include=dev && npm run build -w @ayoungvest/shared -w @ayoungvest/api
     startCommand: npm run start -w @ayoungvest/api
-    healthCheckPath: /api/v1/health
+    # Liveness only (D-179): a DB/Redis outage must not make Render restart a working API.
+    healthCheckPath: /api/v1/health/live
     autoDeployTrigger: checksPass
     previews:
       generation: automatic

@@ -23,6 +23,10 @@ export function createApp(container: Container): Express {
   app.get('/api/v1/health', (_req, res) => {
     res.json({ data: { status: 'ok' } });
   });
+  // Liveness for Render's health check (D-179); moves into the health module in PM0.2-S07.
+  app.get('/api/v1/health/live', (_req, res) => {
+    res.json({ data: { status: 'ok' } });
+  });
 
   // Must stay last: JSON 404 for unknown routes, then the §2.1 error envelope.
   app.use(notFound());
