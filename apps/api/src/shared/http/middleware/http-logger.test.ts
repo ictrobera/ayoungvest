@@ -66,12 +66,15 @@ describe('httpLogger', () => {
     expect(levels).toEqual([50, 40]);
   });
 
-  it('logs successful health checks at debug, failing ones at error (PM0.2-S07)', async () => {
+  it('logs successful health checks at debug and a degraded 503 at warn (PM0.2-S07)', async () => {
     const { app, lines } = setup();
     await request(app).get('/api/v1/health');
     await request(app).get('/api/v1/health/down');
-    const levels = lines.filter((l) => l.res).map((l) => l.level);
-    expect(levels).toEqual([20, 50]);
+    const logged = lines.filter((l) => l.res);
+    expect(logged.map((l) => l.level)).toEqual([20, 40]);
+    // A degraded health report is not a server error: no generated error object or stack.
+    expect(logged[1]).toMatchObject({ msg: 'request completed', res: { statusCode: 503 } });
+    expect(logged[1]).not.toHaveProperty('err');
   });
 
   it('logs a shortened IP and the user ID, never full IPs or bodies (D-168)', async () => {

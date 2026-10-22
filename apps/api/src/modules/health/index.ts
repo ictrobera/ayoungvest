@@ -14,7 +14,13 @@ export function register(container: Container, router: Router): void {
     probes: [dbProbe(container.prisma), redisProbe(container.redis)],
     version: container.config.APP_VERSION,
     clock: container.clock,
-    onProbeError: (name, err) => logger.warn({ check: name, err }, 'health check failed'),
+    // The message only, no stack: repeated outages would otherwise flood the logs.
+    onProbeDown: (name, error) =>
+      logger.warn(
+        { check: name, reason: error instanceof Error ? error.message : String(error) },
+        'health check failed',
+      ),
+    onProbeRecovered: (name) => logger.info({ check: name }, 'health check recovered'),
   });
   router.use(healthRoutes(health));
 }

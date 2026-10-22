@@ -3,7 +3,8 @@ import type { Clock } from '../../../shared/domain/clock.js';
 import type { DependencyProbe } from './ports.js';
 
 // Dependency status for GET /api/v1/health (PM0.2-S07, D-179). The endpoint is public, so the
-// report holds only ok/down per dependency; probe errors go to `onProbeError` (logs) only.
+// report holds only ok/down per dependency; probe errors go to `onProbeDown` (logs) only, and only
+// when a dependency goes down or at most once a minute while it stays down.
 
 export type CheckStatus = 'ok' | 'down';
 export type HealthReport = {
@@ -14,16 +15,20 @@ export type HealthReport = {
 
 const PROBE_TIMEOUT_MS = 1_000;
 const CACHE_MS = 5_000;
+const REPEAT_DOWN_REPORT_MS = 60_000;
 
 export class HealthService {
   private cached: { at: number; report: Promise<HealthReport> } | undefined;
+  /** Per dependency: when its current outage was last reported (absent while it is ok). */
+  private readonly downSince = new Map<DependencyProbe['name'], number>();
 
   constructor(
     private readonly deps: {
       probes: readonly DependencyProbe[];
       version: string;
       clock: Clock;
-      onProbeError: (name: DependencyProbe['name'], error: unknown) => void;
+      onProbeDown: (name: DependencyProbe['name'], error: unknown) => void;
+      onProbeRecovered: (name: DependencyProbe['name']) => void;
     },
   ) {}
 
@@ -58,9 +63,15 @@ export class HealthService {
     check.catch(() => {});
     try {
       await Promise.race([check, timeout]);
+      if (this.downSince.delete(probe.name)) this.deps.onProbeRecovered(probe.name);
       return 'ok';
     } catch (error) {
-      this.deps.onProbeError(probe.name, error);
+      const now = this.deps.clock.now().getTime();
+      const reportedAt = this.downSince.get(probe.name);
+      if (reportedAt === undefined || now - reportedAt >= REPEAT_DOWN_REPORT_MS) {
+        this.downSince.set(probe.name, now);
+        this.deps.onProbeDown(probe.name, error);
+      }
       return 'down';
     } finally {
       clearTimeout(timer);

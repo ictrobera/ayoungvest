@@ -19,13 +19,15 @@ const hanging = (name: DependencyProbe['name']): DependencyProbe => ({
 
 function service(probes: DependencyProbe[], clock: Clock = { now: () => new Date(0) }) {
   const errors: { name: string; error: unknown }[] = [];
+  const recovered: string[] = [];
   const health = new HealthService({
     probes,
     version: 'v1.2.3',
     clock,
-    onProbeError: (name, error) => errors.push({ name, error }),
+    onProbeDown: (name, error) => errors.push({ name, error }),
+    onProbeRecovered: (name) => recovered.push(name),
   });
-  return { health, errors };
+  return { health, errors, recovered };
 }
 
 afterEach(() => {
@@ -83,5 +85,34 @@ describe('HealthService', () => {
     now = 5_000;
     await health.check();
     expect(calls).toBe(2);
+  });
+
+  it('reports a failure only on ok → down or once a minute while down, and reports recovery', async () => {
+    let now = 0;
+    let up = true;
+    const flaky: DependencyProbe = {
+      name: 'redis',
+      check: async () => {
+        if (!up) throw new Error('down');
+      },
+    };
+    const { health, errors, recovered } = service([flaky], { now: () => new Date(now) });
+    const at = async (ms: number) => {
+      now = ms;
+      await health.check();
+    };
+
+    await at(0); // ok: nothing reported
+    up = false;
+    await at(5_000); // ok → down: reported
+    await at(10_000); // still down, < 1 min: silent
+    await at(60_000); // still down, 55 s since report: silent
+    await at(65_000); // still down, 60 s since report: reported again
+    up = true;
+    await at(70_000); // down → ok: recovery reported
+    await at(75_000); // still ok: silent
+
+    expect(errors.map((e) => e.name)).toEqual(['redis', 'redis']);
+    expect(recovered).toEqual(['redis']);
   });
 });
