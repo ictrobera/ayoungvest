@@ -100,6 +100,8 @@ PR previews use the **live service's** settings, and the Blueprint sync applies 
 1. Add the new route and merge; confirm it answers on the live URL.
 2. Change `healthCheckPath` in `render.yaml` and merge.
 
+**Existing PR previews keep the settings they were created with.** A preview service copies the live service's settings (including the health check path) once, when its PR first gets a preview, and doesn't pick up later changes. After changing `healthCheckPath`, any PR whose preview was created before the change keeps checking the old path (on 2026-10-22, PR #21's preview kept checking `/api/v1/health` and failed). Fix: open a fresh PR from the same branch (close the old one with a link), or update the health check path on each existing preview service in the dashboard and redeploy it.
+
 ### Web previews on Vercel — deferred (D-156)
 
 `apps/web/vercel.json` is ready (monorepo install from the repo root, builds shared then web, output `dist`, SPA fallback to `/index.html`) but no Vercel project is connected yet: Vercel's free Hobby plan is non-commercial only. Revisit before M0.3's Edge Middleware needs a real Vercel deployment or before showing previews to testers or partners — verify on the free Pro trial, then subscribe to Pro. Setup then: Vercel → **Add New → Project** → import `ictrobera/ayoungvest` → **Root Directory** `apps/web` (settings come from `vercel.json`).
