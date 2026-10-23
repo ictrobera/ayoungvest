@@ -1,6 +1,6 @@
 import { Writable } from 'node:stream';
 
-import express from 'express';
+import express, { Router } from 'express';
 import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +18,7 @@ function setup(actorUserId?: string) {
   });
   const logger = pino(
     {
+      level: 'debug',
       redact: { paths: ['req.headers.cookie', 'req.headers.authorization'], censor: '[Redacted]' },
     },
     destination,
@@ -30,7 +31,13 @@ function setup(actorUserId?: string) {
     })
     .use(httpLogger(logger))
     .get('/ok', (_req, res) => res.json({ ok: true }))
-    .get('/boom', (_req, res) => res.status(500).json({ error: true }));
+    .get('/boom', (_req, res) => res.status(500).json({ error: true }))
+    .use(
+      '/api/v1',
+      Router()
+        .get('/health', (_req, res) => res.json({ ok: true }))
+        .get('/health/down', (_req, res) => res.status(503).json({ ok: false })),
+    );
   return { app, lines };
 }
 
@@ -57,6 +64,17 @@ describe('httpLogger', () => {
     await request(app).get('/missing');
     const levels = lines.filter((l) => l.res).map((l) => l.level);
     expect(levels).toEqual([50, 40]);
+  });
+
+  it('logs successful health checks at debug and a degraded 503 at warn (PM0.2-S07)', async () => {
+    const { app, lines } = setup();
+    await request(app).get('/api/v1/health');
+    await request(app).get('/api/v1/health/down');
+    const logged = lines.filter((l) => l.res);
+    expect(logged.map((l) => l.level)).toEqual([20, 40]);
+    // A degraded health report is not a server error: no generated error object or stack.
+    expect(logged[1]).toMatchObject({ msg: 'request completed', res: { statusCode: 503 } });
+    expect(logged[1]).not.toHaveProperty('err');
   });
 
   it('logs a shortened IP and the user ID, never full IPs or bodies (D-168)', async () => {

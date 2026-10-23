@@ -2,28 +2,28 @@
 
 ## Current slice
 
-**PM0.2-S06 — Background job runtime and worker process** on branch `slice/pm0.2-s06`. Implementation is complete; the PR is open and waits for the founder's approval.
+**PM0.2-S07 — Health check with dependency status and module registration**, branch `slice/pm0.2-s07` (rebased on `main` `8269eda`, all checks pass locally, **not pushed since the rebase**). PR #21 is open but shows the pre-rebase commits.
 
-`main` is at `e62decc` (M0.2-S01 to S05 merged). Merged branches are deleted automatically after each confirmed merge (D-171).
+`main` is at `8269eda` = prep PR #22 (`/api/v1/health/live` + `render.yaml` `healthCheckPath: /api/v1/health/live`), merged under the founder's pre-approval (D-179 two-step rollout).
 
-## Done in S06 (details: `docs/slices/M0.2/PHASE_M0.2_SLICES.md` → PM0.2-S06 notes)
+## Blocker (waiting for the founder)
 
-- Decision **D-178**: Render has no free background workers ($7/month minimum). S06 adds a `WORKER_MODE` switch (`separate` default, `in-process` lets the API run the job workers); S12 decides the hosted setup. Jobs must be idempotent; important jobs go through the outbox. Revisit trigger: paid worker and persistent Redis before any real users.
-- bullmq 6.3.14 and ioredis 6.0.0; `JobQueue` port, BullMQ adapter, `JobRegistry`, `startJobWorkers`, `src/worker.ts`, `start:worker`, `dev` runs API and worker.
-- `npm run dev` fix on Windows: `concurrently --raw` (tsx watch hangs with a piped stdin).
+The **live deploy of `8269eda` failed** (`dep-dbcpfcdg1s2s73e3b9eg`, ~15 min), while the same commit deployed fine as a preview. Render kept the old version (live `/health` 200, `/live` 404). The founder is checking the deploy log and the live service's Health Check Path. Until the live service runs `8269eda` and checks `/live`, the S07 preview (which copies live settings) would fail.
 
-## What's left in S06
+## Done in S07 (details: `docs/slices/M0.2/PHASE_M0.2_SLICES.md` → PM0.2-S07 notes)
 
-1. Founder approval of the PR (after 10/10 CI checks and Render preview health are confirmed).
-2. After approval: merge, confirm CI on `main` and live health, delete the branch.
+- D-179 (liveness vs readiness, ok/down only, 5 s cache, rate limit in S11), `"down"` value, two-step rollout.
+- Health module; throttled logging: probe failures (warn, no stack, on change or once a minute), health 503 request line at warn without error object, Redis/Postgres connection errors throttled with "reconnected" lines, Redis backoff capped at 30 s; `closeRedis` fix; `pg` 8.23.1 + `@types/pg` 8.23.1 pinned (own pool for recovery events).
 
-## Next slice
+## Next steps
 
-**PM0.2-S07 — Health check with dependency status and module registration.**
+1. Get the founder's findings; fix the live deploy so `/api/v1/health/live` returns 200 on `https://ayoungvest-api.onrender.com`.
+2. Push the rebased `slice/pm0.2-s07` (`git push --force-with-lease`), confirm 10/10 CI and the PR #21 preview, update the S07 LOC/notes, ask for S07 approval.
+3. Then PM0.2-S08 — Transactional outbox.
 
 ## Useful context
 
 - Working rules (also in memory): ask, don't assume; save every founder answer to the slice notes / decision log (§13.4) immediately; version rules (stable, > 7 days old, exact pins, compatible; D-177 exception); one branch per slice; founder approval before every merge; Render previews copy env from the live service (D-162/D-164).
-- Decision log last ID: **D-178**. M0.4 legal list last item: **PM0.4-S43**.
+- Decision log last ID: **D-179**. M0.4 legal list last item: **PM0.4-S43**.
 - Local services: `npm run infra:up` (containers stop when Docker Desktop restarts); local env: `cp .env.example apps/api/.env`.
 - `npm audit signatures` for the whole tree failed locally twice with network resets (ECONNRESET); retry when the network is stable.

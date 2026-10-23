@@ -33,18 +33,11 @@ const testContainer = () =>
   );
 
 describe('createApp', () => {
-  it('GET /api/v1/health returns the ok envelope', async () => {
-    const res = await request(createApp(testContainer())).get('/api/v1/health');
-
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toMatch(/application\/json/);
-    expect(res.body).toEqual({ data: { status: 'ok' } });
-  });
-
-  it('GET /api/v1/health/live returns the ok envelope (liveness, D-179)', async () => {
+  it('GET /api/v1/health/live returns the ok envelope', async () => {
     const res = await request(createApp(testContainer())).get('/api/v1/health/live');
 
     expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/application\/json/);
     expect(res.body).toEqual({ data: { status: 'ok' } });
   });
 
@@ -80,7 +73,7 @@ describe('createApp', () => {
 
   it('malformed JSON returns 400 INVALID_JSON before routing', async () => {
     const res = await request(createApp(testContainer()))
-      .post('/api/v1/health')
+      .post('/api/v1/health/live')
       .set('Content-Type', 'application/json')
       .send('{bad');
     expect(res.status).toBe(400);
@@ -89,15 +82,15 @@ describe('createApp', () => {
 
   it('echoes or generates X-Request-Id', async () => {
     const echoed = await request(createApp(testContainer()))
-      .get('/api/v1/health')
+      .get('/api/v1/health/live')
       .set('X-Request-Id', 'abc-123');
     expect(echoed.headers['x-request-id']).toBe('abc-123');
-    const generated = await request(createApp(testContainer())).get('/api/v1/health');
+    const generated = await request(createApp(testContainer())).get('/api/v1/health/live');
     expect(generated.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('POST /api/v1/health returns 404 ROUTE_NOT_FOUND (only GET exists)', async () => {
-    const res = await request(createApp(testContainer())).post('/api/v1/health');
+  it('POST /api/v1/health/live returns 404 ROUTE_NOT_FOUND (only GET exists)', async () => {
+    const res = await request(createApp(testContainer())).post('/api/v1/health/live');
 
     expect(res.status).toBe(404);
   });

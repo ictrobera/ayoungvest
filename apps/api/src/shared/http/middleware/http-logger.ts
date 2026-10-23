@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIPv4, isIPv6 } from 'node:net';
 
 import type { Request } from 'express';
@@ -32,12 +33,34 @@ type SerializedReq = {
   headers?: Record<string, unknown>;
 };
 
+// Platform and uptime checks hit health every few seconds (PM0.2-S07): success logs at debug,
+// a degraded 503 at warn (it is a status report, not a server error).
+const isHealth = (req: IncomingMessage) =>
+  (req as Request).originalUrl.startsWith('/api/v1/health');
+const isDegradedHealthReport = (req: IncomingMessage, res: ServerResponse, error: Error) =>
+  isHealth(req) &&
+  res.statusCode === 503 &&
+  !(res as { err?: Error }).err &&
+  error.message === `failed with status code ${res.statusCode}`;
+
 export function httpLogger(logger: Logger) {
   return pinoHttp({
     logger,
     genReqId: (req) => (req as Request).id,
-    customLogLevel: (_req, res, err) =>
-      err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
+    customLogLevel: (req, res, err) => {
+      if (isHealth(req) && !err) {
+        if (res.statusCode < 400) return 'debug';
+        if (res.statusCode === 503) return 'warn';
+      }
+      if (err || res.statusCode >= 500) return 'error';
+      return res.statusCode >= 400 ? 'warn' : 'info';
+    },
+    // pino-http attaches a generated "failed with status code" error to every 5xx; a degraded
+    // health report isn't one, so it gets a plain line without an error object or stack.
+    customErrorObject: (req, res, error, val: Record<string, unknown>) =>
+      isDegradedHealthReport(req, res, error) ? { ...val, err: undefined } : val,
+    customErrorMessage: (req, res, error) =>
+      isDegradedHealthReport(req, res, error) ? 'request completed' : 'request errored',
     customProps: (req) => {
       const userId = (req as { actor?: { userId?: string } }).actor?.userId;
       return { reqId: (req as Request).id, ...(userId ? { userId } : {}) };

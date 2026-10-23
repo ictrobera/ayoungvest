@@ -1,6 +1,7 @@
-import express, { type Express } from 'express';
+import express, { Router, type Express } from 'express';
 
 import type { Container } from './container.js';
+import { modules } from './modules/index.js';
 import { errorHandler } from './shared/http/middleware/error-handler.js';
 import { httpLogger } from './shared/http/middleware/http-logger.js';
 import { notFound } from './shared/http/middleware/not-found.js';
@@ -19,14 +20,10 @@ export function createApp(container: Container): Express {
   // helmet, CORS and the JSON body limit; body parsing runs before routing (400/413).
   app.use(securityMiddleware(container.config));
 
-  // Inline health route until PM0.2-S07 adds the health module with dependency status.
-  app.get('/api/v1/health', (_req, res) => {
-    res.json({ data: { status: 'ok' } });
-  });
-  // Liveness for Render's health check (D-179); moves into the health module in PM0.2-S07.
-  app.get('/api/v1/health/live', (_req, res) => {
-    res.json({ data: { status: 'ok' } });
-  });
+  // Feature modules (PM0.2-S07): each registers its routes on the /api/v1 router.
+  const api = Router();
+  for (const module of modules) module.register(container, api);
+  app.use('/api/v1', api);
 
   // Must stay last: JSON 404 for unknown routes, then the §2.1 error envelope.
   app.use(notFound());
