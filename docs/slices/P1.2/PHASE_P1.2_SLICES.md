@@ -70,6 +70,10 @@
 
 ### PP1.2-S01 — Tamper-evident audit log with admin read API
 
+> **Added from PM0.2-S08 (founder decision 2026-10-23, D-180):** this slice (or the next P1.2 slice with admin tooling) must add an **outbox requeue command** (single event id, or all dead-lettered events), with a **required reason**, written to the audit log. **Acceptance criterion:** requeuing a dead-lettered event resets it for delivery and creates an audit entry with the operator, the event id(s) and the reason. Until then, development uses the SQL statement documented in `docs/runbooks/local-dev.md`.
+>
+> **Also from PM0.2-S08 (founder decision 2026-10-23):** add an **admin dead-letter metric** to the admin area (count of dead-lettered outbox events, visible to admins). S08 provides the count via a warning log and the read-only `npm run outbox:status` command until then.
+
 **1. Identity**
 - **Feature:** an append-only, hash-chained audit log that every staff action writes inside its own transaction, protected at the database level (the app's DB role cannot update or delete rows), verified nightly and on demand, and readable only by admins through a paginated API. It includes the `requireRole` guard that the audit API (and every later staff endpoint) uses.
 - **Value:** TRS-06 ("tamper-evident … who, what, when, why … visible to platform admins only"); the contract every later staff mutation must call.
