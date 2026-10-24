@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { isPreviewInstance, previewSource } from './preview.js';
+
 // Configuration is read once and validated at boot (PM0.2-S01; C-2, SEC-02; D-151, D-161–D-163).
 // Error messages name each variable and its expected format but never echo any value.
 
@@ -115,7 +117,13 @@ const EXPECTED: Record<Name, string> = {
   WORKER_MODE: 'separate or in-process',
 };
 
-export type Config = Readonly<z.output<typeof schema> & { APP_VERSION: string }>;
+export type Config = Readonly<
+  z.output<typeof schema> & {
+    APP_VERSION: string;
+    /** A Render PR preview: live credentials replaced (D-189). */
+    PREVIEW_MODE: boolean;
+  }
+>;
 
 export class ConfigError extends Error {
   constructor(readonly problems: string[]) {
@@ -136,7 +144,9 @@ const isLocalValue = (name: Name, value: string): boolean => {
   return false;
 };
 
-export function loadConfig(source: Record<string, string | undefined> = process.env): Config {
+export function loadConfig(input: Record<string, string | undefined> = process.env): Config {
+  const preview = isPreviewInstance(input);
+  const source = preview ? previewSource(input) : input;
   const problems: string[] = [];
   const raw: Partial<Record<Name, string>> = {};
 
@@ -190,5 +200,5 @@ export function loadConfig(source: Record<string, string | undefined> = process.
 
   const parsed = schema.parse(raw);
   const APP_VERSION = source.APP_VERSION || source.RENDER_GIT_COMMIT || 'dev';
-  return Object.freeze({ ...parsed, APP_VERSION });
+  return Object.freeze({ ...parsed, APP_VERSION, PREVIEW_MODE: preview });
 }

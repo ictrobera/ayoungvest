@@ -7,6 +7,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import type { Config } from '../../config/env.js';
+import { isPlaceholderValue } from '../../config/preview.js';
 import type { BucketKind, Storage } from '../application/ports.js';
 
 // S3-compatible object storage (PM0.2-S09, plan M0.2 T8): RustFS locally (D-150), Cloudflare R2
@@ -44,10 +45,27 @@ export function assertValidTtl(ttlSeconds: number): void {
 
 const encodeKey = (key: string) => key.split('/').map(encodeURIComponent).join('/');
 
+/** Storage still has placeholder settings (no R2 account yet, or a preview): fail loudly (D-189). */
+export class StorageNotConfiguredError extends Error {
+  override readonly name = 'StorageNotConfiguredError';
+  constructor() {
+    super('storage not configured');
+  }
+}
+
 export class S3Storage implements Storage {
   private readonly client: S3Client;
+  private readonly configured: boolean;
 
   constructor(private readonly config: StorageConfig) {
+    this.configured = ![
+      config.S3_ENDPOINT,
+      config.S3_ACCESS_KEY_ID,
+      config.S3_SECRET_ACCESS_KEY,
+      config.S3_BUCKET_PUBLIC,
+      config.S3_BUCKET_PRIVATE,
+      config.S3_PUBLIC_BASE_URL,
+    ].some(isPlaceholderValue);
     this.client = new S3Client({
       endpoint: config.S3_ENDPOINT,
       region: config.S3_REGION,
@@ -66,6 +84,7 @@ export class S3Storage implements Storage {
     contentType: string;
   }): Promise<void> {
     assertValidKey(input.key);
+    this.assertConfigured();
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.bucket(input.bucket),
@@ -78,6 +97,7 @@ export class S3Storage implements Storage {
 
   async delete(input: { bucket: BucketKind; key: string }): Promise<void> {
     assertValidKey(input.key);
+    this.assertConfigured();
     await this.client.send(
       new DeleteObjectCommand({ Bucket: this.bucket(input.bucket), Key: input.key }),
     );
@@ -86,6 +106,7 @@ export class S3Storage implements Storage {
   async getSignedUrl(key: string, ttlSeconds: number): Promise<string> {
     assertValidKey(key);
     assertValidTtl(ttlSeconds);
+    this.assertConfigured();
     return getSignedUrl(
       this.client,
       new GetObjectCommand({ Bucket: this.config.S3_BUCKET_PRIVATE, Key: key }),
@@ -95,7 +116,12 @@ export class S3Storage implements Storage {
 
   publicUrl(key: string): string {
     assertValidKey(key);
+    this.assertConfigured();
     return `${this.config.S3_PUBLIC_BASE_URL}/${encodeKey(key)}`;
+  }
+
+  private assertConfigured(): void {
+    if (!this.configured) throw new StorageNotConfiguredError();
   }
 
   private bucket(kind: BucketKind): string {

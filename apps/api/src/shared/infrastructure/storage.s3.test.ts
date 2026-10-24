@@ -47,3 +47,33 @@ describe('S3Storage validation (no network)', () => {
     expect(url.searchParams.get('X-Amz-Expires')).toBe('3600');
   });
 });
+
+describe('S3Storage with placeholder settings (D-189)', () => {
+  const placeholder = new S3Storage({
+    S3_ENDPOINT: 'https://preview-placeholder.invalid',
+    S3_REGION: 'preview-placeholder',
+    S3_ACCESS_KEY_ID: 'preview-placeholder',
+    S3_SECRET_ACCESS_KEY: 'preview-placeholder',
+    S3_BUCKET_PUBLIC: 'preview-placeholder',
+    S3_BUCKET_PRIVATE: 'preview-placeholder',
+    S3_FORCE_PATH_STYLE: true,
+    S3_PUBLIC_BASE_URL: 'https://preview-placeholder.invalid/public',
+  });
+
+  it('fails every operation with "storage not configured" instead of pretending', async () => {
+    const body = {
+      bucket: 'public' as const,
+      key: 'avatars/a.png',
+      body: Buffer.from('x'),
+      contentType: 'image/png',
+    };
+    await expect(placeholder.put(body)).rejects.toThrow('storage not configured');
+    await expect(placeholder.delete({ bucket: 'public', key: 'avatars/a.png' })).rejects.toThrow(
+      'storage not configured',
+    );
+    await expect(placeholder.getSignedUrl('docs/a.pdf', 60)).rejects.toThrow(
+      'storage not configured',
+    );
+    expect(() => placeholder.publicUrl('avatars/a.png')).toThrow('storage not configured');
+  });
+});
