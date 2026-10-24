@@ -117,6 +117,8 @@
 
 ### PP1.1-S01 — Identity schema and published legal documents
 
+> **Added from PM0.2-S10 (founder decision 2026-10-24, D-184):** implement the `EmailRecipients` port from the users table (`emailFor`-style lookup returning the current address, whether it is verified, and the account state). **Acceptance criterion:** "EmailRecipients implemented from the users table, with a test." Each P1.1 email template declares whether it needs a verified address (verification and password-reset templates may use the current unverified address).
+
 **1. Identity**
 - **Feature:** all identity tables exist in one migration, and the legal documents are published: the current versions of the Terms, Privacy Notice, Code of Conduct and IP notice are seeded in `legal_documents`, the API exposes them at `GET /legal/current`, and anyone can read them at `/legal/:doc` (current version) or `/legal/:doc/:version` (a specific version) in `PublicLayout`. Content is placeholder v0 Markdown until M0.4 T1 delivers the real texts.
 - **Value:** LEG-04 (publish the documents); TRS-08 needs versioned documents to accept; every other slice needs the tables.
