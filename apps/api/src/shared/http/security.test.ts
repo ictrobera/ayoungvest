@@ -1,3 +1,5 @@
+import { gzipSync } from 'node:zlib';
+
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
@@ -102,6 +104,26 @@ describe('JSON body limit', () => {
       .send(body(100 * 1024 + 1));
     expect(tooBig.status).toBe(413);
     expect(tooBig.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+});
+
+describe('compressed request bodies (D-183)', () => {
+  it('refuses a gzip-compressed JSON body with 415 UNSUPPORTED_TYPE without inflating it', async () => {
+    const res = await request(appWith())
+      .post('/api/v1/test-echo')
+      .set('Content-Type', 'application/json')
+      .set('Content-Encoding', 'gzip')
+      .send(gzipSync(JSON.stringify({ a: 1 })));
+    expect(res.status).toBe(415);
+    expect(res.body.error.code).toBe('UNSUPPORTED_TYPE');
+  });
+
+  it('still accepts an uncompressed JSON body', async () => {
+    const res = await request(appWith())
+      .post('/api/v1/test-echo')
+      .set('Content-Type', 'application/json')
+      .send({ a: 1 });
+    expect(res.status).toBe(200);
   });
 });
 

@@ -53,6 +53,8 @@ function map(error: unknown): Mapped {
   const type = (error as { type?: unknown } | null)?.type;
   if (type === 'entity.parse.failed') return { status: 400, code: 'INVALID_JSON' };
   if (type === 'entity.too.large') return { status: 413, code: 'PAYLOAD_TOO_LARGE' };
+  // Compressed request bodies are refused (D-183, `inflate: false`).
+  if (type === 'encoding.unsupported') return { status: 415, code: 'UNSUPPORTED_TYPE' };
   return { status: 500, code: 'INTERNAL_ERROR' };
 }
 
