@@ -1312,6 +1312,8 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Results (local, Docker running):** lint, typecheck, format, unit tests (157 + 2 skipped), test:tools, depcruise, build; `test:int` 28/28 (storage 4).
 - **S06 leftover fixed — flaky SIGTERM process test:** PR #26's `unit` job failed once (worker SIGTERM test exit 143), then passed on a re-run. Cause: the tests started the API/worker through the `tsx` CLI, which relays SIGTERM to a child process and SIGKILLs it (exit 128+15 = 143) if the child doesn't confirm over IPC within ~2 × 30 ms; a busy event loop at that moment (e.g. the outbox dispatcher's first poll) loses the race. Production runs `node dist/*.js` without that wrapper. Fix: the process tests now run `node --import tsx …` (one process, SIGTERM goes straight to our handler).
 - **Merge:** under D-183 the D-181 audit condition can't be met until the body-parser upgrade, so the founder must approve the S09 merge explicitly.
+- **Prep PRs:** #25 (`S3_PUBLIC_BASE_URL` placeholder) merged as `ad360bd`; security PR #26 (D-183, `inflate: false`) merged as `cf6422f` (first `unit` run hit the flaky SIGTERM test, passed on re-run; preview: gzip POST → 415 `UNSUPPORTED_TYPE`; live: gzip POST → 415).
+- **PR #27:** founder pre-approved the merge (2026-10-24) if CI 10/10, preview healthy and `npm audit` shows only GHSA-27r3-jxmh-p828. Met: CI 10/10 (Linux SIGTERM tests pass with the loader fix), preview `/live` 200, `/health` 503 with placeholders, audit = body-parser only. Merged as `9154306`; CI on `main` 10/10; branch deleted.
 
 ---
 
@@ -1431,6 +1433,11 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Unresolved:** A-1 (this slice owns the `email.send` processor) and A-4 (Resend via `fetch`) are open for your confirmation (§10).
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Founder decisions before implementation (2026-10-24, D-184)**
+- **A-1 confirmed — S10 owns the `email.send` processor.** Additions: (1) payload preferably `{ userId, templateId, locale, vars }`, the address looked up at send time (less personal data in Redis, always current); a raw `to` only where no account exists yet (e.g. invites), validated; (2) job data removed from Redis soon after completion (short `removeOnComplete`/`removeOnFail` retention); (3) every email job has an idempotency key so a retry can't send the same email twice; (4) logs and Sentry never include the recipient address or rendered content (D-168).
+- **A-4 confirmed — Resend via `fetch`, no SDK.** Additions: request timeout (e.g. 10 s); Resend's `Idempotency-Key` header set from the job's idempotency key; 429 and 5xx retryable, other 4xx permanent (logged at `warn` without recipient or key).
+- **Permanent errors skip retries.** Additions: 401/403 from Resend or SMTP authentication failures mean a configuration problem affecting all email → log at `error` and report to Sentry once (throttled, never the key); permanent per-email failures (400/422, bad address) stay at `warn`, without the recipient.
 
 ---
 
