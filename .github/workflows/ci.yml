@@ -201,6 +201,7 @@ jobs:
       S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
       S3_BUCKET_PUBLIC: av-public
       S3_BUCKET_PRIVATE: av-private
+      S3_PUBLIC_BASE_URL: http://localhost:9000/av-public
       S3_FORCE_PATH_STYLE: 'true'
       # App config needed by loadConfig() in the integration harness (PM0.2-S05); same placeholders as .env.example.
       MAIL_PROVIDER: smtp

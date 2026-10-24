@@ -1290,11 +1290,25 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S04, S05 and S06 after S03 (independent of the database and Redis).
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~146** (`storage.s3.ts` 104, `ports.ts` +26, `env.ts` +6, `container.ts` +5, `package.json` +2, `.env.example` +2, CI env +1; tests excluded). Slightly above the ~110 estimate because of the hosted https rule and validation on every method (not only `put`). Implemented 2026-10-24 on `slice/pm0.2-s09`.
 
 **Founder decisions before implementation (2026-10-24)**
 - **`S3_PUBLIC_BASE_URL` rollout (D-182):** two steps. Prep PR `slice/pm0.2-s09-env` adds only an obviously fake placeholder to `render.yaml` (marked "replace in M0.2-S12"); after it merges, S09 makes the variable required. Standing rule for every new required env var; the prep PR is pre-approved under D-181 when CI and its preview pass, with no new costs and no real secrets. Real values, secrets or plan changes in `render.yaml` still need explicit approval.
 - **Finding 2026-10-24 — new `npm audit` high advisory (not from S09):** GHSA-27r3-jxmh-p828 (CVSS 7.5, published 2026-10-23), `body-parser` < 2.4.0 (via Express 5.3.0, already on `main`): denial of service via trailing bytes after a compressed request body. Fix: `body-parser` **2.4.0** (published 2026-10-22 by the official maintainers via GitHub Actions trusted publishing, SLSA provenance) — a **minor** release, so D-177 (patch releases only) doesn't cover it; eligible under the 7-day rule from **2026-10-29**. D-181's audit condition fails until resolved. AWS SDK 3.1152.0 (client-s3 + s3-request-presigner, published 2026-10-14, Node ≥ 20) installed for S09 adds no advisories. Asked the founder. **Founder decision 2026-10-24 (D-183):** refuse compressed request bodies now with `express.json({ inflate: false })` plus a test, in a small security PR (`slice/pm0.2-s09-security`, approved if CI and preview pass); keep `inflate: false` permanently; upgrade body-parser/Express on or after 2026-10-29 (revisit trigger). Prep PR #25 approved explicitly (the audit finding is pre-existing and unrelated). Until the upgrade, ask before merging S09 and confirm the body-parser advisory is the only audit finding.
+
+**Implementation notes (2026-10-24)**
+- **Versions:** `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` **3.1152.0**: newest stable published more than 7 days before install (2026-10-14), same release for both so the shared `@smithy/*` packages match; Node ≥ 20. They add no audit findings. The only `npm audit` finding is the pre-existing `body-parser` advisory (D-183, upgrade due 2026-10-29).
+- **Port:** `Storage` (`put`, `delete`, `getSignedUrl`, `publicUrl`), `BucketKind`, and `DEFAULT_SIGNED_URL_TTL_SECONDS = 600` in `shared/application/ports.ts`. Docs on the port: deleting a missing key succeeds; the key format.
+- **Adapter:** `S3Storage` (`shared/infrastructure/storage.s3.ts`) maps `public`/`private` to the bucket names, honors endpoint, region, path style and credentials, and signs GET URLs for the private bucket.
+  - **Key check** (`^[a-z0-9-]+/[A-Za-z0-9._-]+$`, plus no `.`/`..` segment): runs on **every** method, not only `put`, so a bad key throws `RangeError` before any network call.
+  - **TTL check:** whole seconds, 1–3,600.
+  - **`publicUrl`:** `S3_PUBLIC_BASE_URL` + the URL-encoded key.
+- **Config:** `S3_PUBLIC_BASE_URL` is required and loses any trailing slash. In hosted environments it must be `https://`, consistent with the origin rules (small addition). In staging/production the existing placeholder refusal applies. Added to `.env.example`, the CI integration env, the test fixtures, and the founder's local `apps/api/.env` (non-secret local value; not committed). On Render the placeholder arrived first through prep PR #25 (D-182).
+- **Tests:**
+  - **Unit (no network):** bad keys (`../x`, `a b/c`, `noprefix`, `avatars/../x`, a leading `/`, an uppercase prefix, `a/b/c`) are rejected by all four methods. TTLs 0, 3,601, 1.5 and −1 are rejected. Also covered: the public URL and the signed URL path with `X-Amz-Expires`. Config tests cover required, trailing slash and hosted https.
+  - **Contract test against RustFS (D-150):** public object readable anonymously with the same bytes and content type; private object 403 anonymously and 200 through a signed URL; a 1 s signed URL is 403 after 2.1 s; after `delete` the public URL is 404 and the signed URL 403/404; deleting a missing key resolves. Each run uses a unique key prefix and deletes its objects afterwards.
+- **Results (local, Docker running):** lint, typecheck, format, unit tests (157 + 2 skipped), test:tools, depcruise, build; `test:int` 28/28 (storage 4).
+- **Merge:** under D-183 the D-181 audit condition can't be met until the body-parser upgrade, so the founder must approve the S09 merge explicitly.
 
 ---
 

@@ -19,6 +19,7 @@ const testContainer = () =>
       S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret',
       S3_BUCKET_PUBLIC: 'av-public',
       S3_BUCKET_PRIVATE: 'av-private',
+      S3_PUBLIC_BASE_URL: 'http://localhost:9000/av-public',
       S3_FORCE_PATH_STYLE: 'true',
       MAIL_PROVIDER: 'smtp',
       MAIL_SMTP_HOST: 'localhost',
