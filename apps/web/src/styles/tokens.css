@@ -1,0 +1,54 @@
+/*
+ * Design tokens (PM0.3-S01, UI-04, D-192).
+ * PLACEHOLDER COLOURS, replaced in M0.4 T3 (final brand); the token names and structure stay.
+ * Contrast is checked by tokens.test.ts: 4.5:1 normal text, 3:1 large text and UI elements.
+ * Gold (--highlight) is for decorative accents or large text only.
+ * Success, warning and danger never rely on colour alone: always pair them with an icon or text.
+ */
+:root {
+  --background: #ffffff;
+  --foreground: #0f1b2d;
+  --card: #ffffff;
+  --card-foreground: #0f1b2d;
+  --muted: #f1f4f8;
+  --muted-foreground: #4a5568;
+  --primary: #13294b;
+  --primary-foreground: #ffffff;
+  --accent: #0f766e;
+  --accent-foreground: #ffffff;
+  --highlight: #b8862b;
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --danger: #b91c1c;
+  --danger-foreground: #ffffff;
+  --border: #7b8494;
+  --input: #7b8494;
+  --ring: #0f766e;
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: #0b1220;
+  --foreground: #e6edf6;
+  --card: #111a2e;
+  --card-foreground: #e6edf6;
+  --muted: #1a2438;
+  --muted-foreground: #a3b1c6;
+  --primary: #1e3a6e;
+  --primary-foreground: #ffffff;
+  --accent: #2dd4bf;
+  --accent-foreground: #0b1220;
+  --highlight: #e3b341;
+  --success: #4ade80;
+  --success-foreground: #0b1220;
+  --warning: #fbbf24;
+  --warning-foreground: #0b1220;
+  --danger: #f87171;
+  --danger-foreground: #0b1220;
+  --border: #66758f;
+  --input: #66758f;
+  --ring: #2dd4bf;
+  --radius: 0.5rem;
+}

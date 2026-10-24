@@ -212,7 +212,7 @@
 - **Parallel:** yes, with S02.
 - **Unresolved:** none. Colours are placeholders until M0.4 T3.
 
-**10. Definition of done:** global DoD (plan §2.7), plus the acceptance criteria above. Actual LOC: _to record_.
+**10. Definition of done:** global DoD (plan §2.7), plus the acceptance criteria above. Actual LOC: **~340** (`ThemeProvider.tsx` 95, `index.css` 91, `tokens.css` 54, `components.json` 21, `package.json` +18, `providers.tsx` 17, `index.html` +15, `vite.config.ts` +11, `cn.ts` 7, `main.tsx` +6, `App.tsx` ±3, tsconfig +3; the 19 generated primitives in `src/shared/ui/` and tests excluded). Above the ~265 estimate mainly because of the full `@theme` mapping and type scale in `index.css` and the TSDoc on the provider. Implemented 2026-10-24 on `slice/pm0.3-s01` (after S02, D-192).
 
 **Founder decisions before implementation (2026-10-24, D-192)**
 - **Merges:** D-181 extends to M0.3 (same five conditions, summary with PR link after each merge). UI PRs include Playwright screenshots (mobile and desktop). Ask before merging any PR that adds or changes public text about AyoungVest (claims, numbers, partners, users, testimonials, investment wording); no invented traction; no investment features without legal review.
@@ -221,6 +221,29 @@
 - **Ethiopic check:** the sample renders as real glyphs in Noto Sans Ethiopic, not boxes (tofu) or a fallback font.
 - **Order:** S02 first (Playwright, axe, size-limit; 7-day rule; browser tests in CI only when web files change), then S01 using it for screenshots and the three automated checks.
 - **Versions checked 2026-10-24:** tailwindcss and @tailwindcss/vite 4.3.3 (plugin accepts Vite 8), shadcn CLI 4.22.0, radix-ui 1.8.1, sonner 2.0.8, lucide-react 1.58.0, tailwind-merge 3.7.0, clsx 2.1.1, class-variance-authority 0.7.1, @fontsource/noto-sans-ethiopic 5.3.0 — all accept React 19.
+
+**Implementation notes (2026-10-24)**
+- **Versions (7-day rule):**
+  - **Runtime:** tailwindcss and @tailwindcss/vite 4.3.3, radix-ui 1.8.1, sonner 2.0.8, lucide-react 1.58.0, tailwind-merge 3.7.0, clsx 2.1.1, class-variance-authority 0.7.1, @fontsource/noto-sans-ethiopic 5.3.0, react-hook-form 7.90.0, @hookform/resolvers 5.9.2, cmdk 1.1.1 (the last three for the `form` and `command` primitives), plus zod 4.6.7 (same version as the shared package).
+  - **Dev:** shadcn CLI 4.22.0, jsdom 30.1.3, @testing-library/react 16.3.3, @testing-library/dom 10.4.2 (a DOM for the ThemeProvider tests).
+  - **Audit:** `npm audit` shows only the known body-parser advisory.
+- **shadcn findings:** `shadcn add` on its own (a) added the unrelated npm package **`cn` 0.2.6**, (b) wrote `import { cn } from "cn"` in the generated files, and (c) added **`next-themes`** for `sonner.tsx`. Cause: it misread the utils alias `@/shared/lib/cn` as a package name. Fix: both packages removed, imports pointed at `@/shared/lib/cn`, and `sonner.tsx` uses our `useTheme()`, with `--popover` replaced by `--card`. The generated files were otherwise only reformatted (import order, Prettier). The screen-reader "Close" texts carry `TODO(PM0.3-S03)` i18n disable comments.
+- **Tokens and styles:**
+  - **Tokens:** `tokens.css` holds placeholder hexes (comment "placeholder, replaced in M0.4 T3") for light (`:root`) and dark (`.dark`).
+  - **`index.css`:** imports Tailwind and the tokens, maps every token to utilities in `@theme inline` (shadcn's `popover`, `secondary` and `destructive` names map to our tokens), sets the type scale 12–36 px, the `dark` custom variant, a visible 2 px focus ring, reduced motion, and the Ethiopic-only Fontsource files (`ethiopic-400/600.css`, Ethiopic unicode range).
+  - **Wiring:** the `@` alias is set in tsconfig and Vite.
+- **Contrast** (`tokens.test.ts`): parses `tokens.css` (imported as text; Vitest processes only `tokens.css`) and checks 19 pairs per theme: 4.5:1 for normal text, 3:1 for gold, borders, input, ring and icons. The gold-as-normal-text guard, a parser guard (a deliberately bad pair must fail) and a ratio sanity test complete it. Lowest ratios: light — `highlight` on `primary` 4.48 (3:1 rule), `border` 3.77; dark — `border` 4.02. Swatches: `docs/screenshots/pm0.3-s01/palette-{light,dark}.png`.
+- **ThemeProvider** (`src/shared/theme/ThemeProvider.tsx`): `theme` / `resolvedTheme` / `setTheme`, the `av:theme` storage key with try/catch, the `prefers-color-scheme` listener, the `dark` class, and the `theme-color` tags; React 19 `use()` and `<Context>`.
+  - **Bug found in the Chrome check:** only the first of the two `theme-color` tags was updated. Fixed: all tags update, with a test for each direction.
+  - **First paint:** the `index.html` inline script applies the stored or system theme before React.
+  - **Providers:** `providers.tsx` wraps the app in ThemeProvider, TooltipProvider and Toaster.
+- **Placeholder page:** token classes only, no new public text. The Ethiopic sample is inserted by the tests, not shown on the page, so the English page really downloads no font.
+- **Tests:**
+  - **Unit:** 10 (tokens 5, ThemeProvider 4, App 1).
+  - **Playwright** (`e2e/theme-and-fonts.spec.ts`, both projects, 12 with the shell spec): an English page makes no Ethiopic font request; dark before first paint with the **app bundle blocked** (stored dark beats a light OS, dark OS without storage, stored light beats a dark OS); Ethiopic text inserted → a loaded "Noto Sans Ethiopic" face covers it (`document.fonts.check`) and the 400 font file is fetched.
+- **Chrome check on localhost (D-192):** with the built app in the founder's Chrome (extension), the English page fetched only the HTML, JS and CSS (no font); a stored dark choice gave `html.dark` and the background `rgb(11,18,32)` on reload; inserted Ethiopic text rendered as real glyphs, with only `noto-sans-ethiopic-ethiopic-400-normal.woff2` fetched on demand.
+- **Results:** lint, typecheck, format, unit, test:tools, depcruise and build pass; Playwright 12/12; initial JS 106.88 KB gzip (limit 250).
+- **Screenshots:** `docs/screenshots/pm0.3-s01/{mobile,desktop}-chromium-{light,dark}.png`.
 
 ---
 
