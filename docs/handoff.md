@@ -10,6 +10,12 @@ M0.2 is in its last slices. `main` is at `9154306` (S01–S09 merged, plus prep 
 - **S11 (rate limiting)**: built on `slice/pm0.2-s11` (based on s10b), all checks pass locally; rebase onto `main` after S10 and open the PR then. Prep PR #28 (`RATE_LIMIT_PEPPER`, generateValue) merged as `fde2f0c`. **Pre-approved:** after S10 A and B merge, rebase S11 onto `main` and merge if CI 10/10, preview healthy, audit = body-parser only; send a summary.
 - **body-parser** upgrade due on/after **2026-10-29** (D-183); `inflate: false` stays.
 
+## Founder instructions (2026-10-24)
+
+- Wait until **2026-10-25 12:00 UTC**, then continue as planned: nodemailer upgrade → S10 PR A → PR B → S11 (pre-approved) → S12 (explicit approval).
+- **Do not touch Dependabot PR #29** (body-parser 2.4.0) before **2026-10-29**.
+- Privacy fix PR #30 merged (`dc0c137`, live 2026-10-24 12:28 UTC); affected log lines gone by 2026-10-31 12:28 UTC (D-191).
+
 ## Next steps
 
 1. After 2026-10-25 12:00 UTC: upgrade nodemailer in s10a (and rebase s10b, s11), run all checks, open PR A, then PR B; merge per D-186; confirm CI on `main` and live `/api/v1/health/live`.
