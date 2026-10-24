@@ -4,7 +4,6 @@ import type { Config } from './config/env.js';
 import { JobRegistry } from './jobs/registry.js';
 import type {
   ErrorReporter,
-  EmailRecipients,
   EventPublisher,
   Mailer,
   Storage,
@@ -49,13 +48,6 @@ export type Container = {
   /** SMTP (Mailpit locally) or Resend, from MAIL_PROVIDER (PM0.2-S10). */
   readonly mailer: Mailer;
   readonly emailTemplates: EmailTemplateRegistry;
-  /** Current address of an account at send time; implemented from the users table in P1.1. */
-  readonly emailRecipients: EmailRecipients;
-};
-
-// No user directory exists before P1.1 (D-184): fail clearly if a userId email is sent earlier.
-const noRecipientsYet: EmailRecipients = {
-  lookup: () => Promise.reject(new Error('EmailRecipients is not available before P1.1')),
 };
 
 export type ContainerOverrides = {
@@ -65,7 +57,6 @@ export type ContainerOverrides = {
   /** Redis key prefix for queues; defaults to `av:<NODE_ENV>` so tests and dev never collide. */
   queuePrefix?: string;
   mailer?: Mailer;
-  emailRecipients?: EmailRecipients;
 };
 
 export function buildContainer(config: Config, overrides: ContainerOverrides = {}): Container {
@@ -100,6 +91,5 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     storage: new S3Storage(config),
     mailer: overrides.mailer ?? createMailer(config),
     emailTemplates: new EmailTemplateRegistry(),
-    emailRecipients: overrides.emailRecipients ?? noRecipientsYet,
   };
 }
