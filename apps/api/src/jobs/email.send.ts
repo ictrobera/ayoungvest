@@ -40,7 +40,7 @@ declare module '../shared/application/ports.js' {
 }
 
 const SENT_MARKER_TTL_SECONDS = 24 * 60 * 60;
-const KEEP_FAILED_SECONDS = 7 * 24 * 60 * 60;
+const KEEP_FAILED_SECONDS = 24 * 60 * 60; // failed email jobs: 24 h (D-184, founder correction)
 const CONFIG_REPORT_MS = 60 * 60_000;
 
 export const sentMarkerKey = (idempotencyKey: string) => `email:sent:${idempotencyKey}`;

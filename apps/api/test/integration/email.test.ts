@@ -271,6 +271,9 @@ describe('email.send through the job runtime (real Redis)', () => {
     await waitFor(async () => (await queue.getJob(unknownKey))?.failedReason !== undefined);
     const failed = await queue.getJob(unknownKey);
     expect(failed?.attemptsMade).toBe(1); // no retries
+    // Retention (D-184): completed removed at once, failed kept 24 h.
+    expect(failed?.opts.removeOnComplete).toBe(true);
+    expect(failed?.opts.removeOnFail).toEqual({ age: 86_400 });
     await queue.close();
     await container.lifecycle.shutdown();
   });
