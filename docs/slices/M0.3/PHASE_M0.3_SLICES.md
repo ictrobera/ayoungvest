@@ -310,7 +310,24 @@
 - **Parallel:** yes, with S01.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~70** (`ci.yml` +41/−3, `vite.config.ts` +13, `.size-limit.json` 8, `package.json` +2 scripts; Playwright config, fixture and spec are test tooling). Implemented 2026-10-24 on `slice/pm0.3-s02` (done before S01 per D-192).
+
+**Implementation notes (2026-10-24)**
+- **Versions (7-day rule, D-192):** `@playwright/test` 1.64.1 (2026-10-14), `@axe-core/playwright` 4.14.0 (2026-10-15), `size-limit` 14.2.0 and `@size-limit/file` 14.2.0 (2026-10-07; the newest `@size-limit/file` needs `size-limit` 14.3.0, which is only 2 days old, so the matching 14.2.0 pair). `npm audit`: only the known body-parser advisory.
+- **Playwright:**
+  - **Config** (`playwright.config.ts`): projects `mobile-chromium` (360×740, `isMobile`, `hasTouch`) and `desktop-chromium` (1280×800). The `webServer` runs `vite build --mode test && vite preview --port 4173`; traces on the first retry; GitHub plus HTML reporters in CI.
+  - **axe fixture** (`e2e/fixtures.ts`): runs `@axe-core/playwright` on the final page state after `networkidle`, with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, and fails on serious or critical violations, listing them. The callback is named `runTest`, not `use`, because the React hooks lint rules misread Playwright's `use`.
+  - **First spec** (`e2e/shell.spec.ts`): the placeholder page renders. Vitest now excludes `e2e/`; `tsconfig.node.json` type-checks the Playwright files.
+- **Size budget:** `.size-limit.json` limits `dist/assets/*.js` to 250 KB gzipped. Vite puts dynamic-entry chunks in `assets/lazy/`, outside the budget.
+- **CI:**
+  - The install job outputs `web=true` when `apps/web/`, `packages/shared/`, `package*.json`, `tsconfig.base.json` or `ci.yml` change (D-192: browser tests only when web files change).
+  - **`e2e`:** builds `@ayoungvest/shared`, caches `~/.cache/ms-playwright` by Playwright version with `actions/cache` pinned to `55cc834…` (v6.1.0, 2026-06-26), installs Chromium, runs `npm run e2e -w @ayoungvest/web`, and uploads the report on failure.
+  - **`size`** (new, needs `build`): runs `npm run size -w @ayoungvest/web` on the production build artifact.
+  - **Check count:** CI now has **11** checks, so "CI 10/10" in D-181/D-192 reads "11/11" from here on. No GitHub setting changed: branch protection is deferred (D-155).
+- **Local results:**
+  - **Playwright:** 2/2 (mobile, desktop).
+  - **Gate self-checks** (temporary, reverted): an `<img>` without `alt` failed with `image-alt (critical)`. A 300 KB random module imported eagerly gave 401.81 KB gzip and failed (151.81 KB over); imported lazily it went to `assets/lazy/` and the total stayed at 93.17 KB. The baseline is 92.47 KB gzipped.
+  - **Other checks:** typecheck, lint, web unit tests and test:tools (83) pass.
 
 ---
 
