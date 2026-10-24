@@ -1,0 +1,104 @@
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+
+import type { Config } from '../../config/env.js';
+import type { BucketKind, Storage } from '../application/ports.js';
+
+// S3-compatible object storage (PM0.2-S09, plan M0.2 T8): RustFS locally (D-150), Cloudflare R2
+// when hosted. Uses only the standard S3 API.
+
+type StorageConfig = Pick<
+  Config,
+  | 'S3_ENDPOINT'
+  | 'S3_REGION'
+  | 'S3_ACCESS_KEY_ID'
+  | 'S3_SECRET_ACCESS_KEY'
+  | 'S3_BUCKET_PUBLIC'
+  | 'S3_BUCKET_PRIVATE'
+  | 'S3_FORCE_PATH_STYLE'
+  | 'S3_PUBLIC_BASE_URL'
+>;
+
+// `<prefix>/<name>` (plan §2.4): no spaces, no `..` segments, no leading slash.
+const KEY = /^[a-z0-9-]+\/[A-Za-z0-9._-]+$/;
+const MAX_TTL_SECONDS = 3_600;
+
+export function assertValidKey(key: string): void {
+  if (!KEY.test(key) || key.split('/').some((part) => part === '.' || part === '..')) {
+    throw new RangeError(
+      `Invalid storage key: expected "<prefix>/<name>", got ${JSON.stringify(key)}`,
+    );
+  }
+}
+
+export function assertValidTtl(ttlSeconds: number): void {
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > MAX_TTL_SECONDS) {
+    throw new RangeError(`Signed URL TTL must be 1–${MAX_TTL_SECONDS} seconds, got ${ttlSeconds}`);
+  }
+}
+
+const encodeKey = (key: string) => key.split('/').map(encodeURIComponent).join('/');
+
+export class S3Storage implements Storage {
+  private readonly client: S3Client;
+
+  constructor(private readonly config: StorageConfig) {
+    this.client = new S3Client({
+      endpoint: config.S3_ENDPOINT,
+      region: config.S3_REGION,
+      forcePathStyle: config.S3_FORCE_PATH_STYLE,
+      credentials: {
+        accessKeyId: config.S3_ACCESS_KEY_ID,
+        secretAccessKey: config.S3_SECRET_ACCESS_KEY,
+      },
+    });
+  }
+
+  async put(input: {
+    bucket: BucketKind;
+    key: string;
+    body: Buffer | Uint8Array;
+    contentType: string;
+  }): Promise<void> {
+    assertValidKey(input.key);
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket(input.bucket),
+        Key: input.key,
+        Body: input.body,
+        ContentType: input.contentType,
+      }),
+    );
+  }
+
+  async delete(input: { bucket: BucketKind; key: string }): Promise<void> {
+    assertValidKey(input.key);
+    await this.client.send(
+      new DeleteObjectCommand({ Bucket: this.bucket(input.bucket), Key: input.key }),
+    );
+  }
+
+  async getSignedUrl(key: string, ttlSeconds: number): Promise<string> {
+    assertValidKey(key);
+    assertValidTtl(ttlSeconds);
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({ Bucket: this.config.S3_BUCKET_PRIVATE, Key: key }),
+      { expiresIn: ttlSeconds },
+    );
+  }
+
+  publicUrl(key: string): string {
+    assertValidKey(key);
+    return `${this.config.S3_PUBLIC_BASE_URL}/${encodeKey(key)}`;
+  }
+
+  private bucket(kind: BucketKind): string {
+    return kind === 'public' ? this.config.S3_BUCKET_PUBLIC : this.config.S3_BUCKET_PRIVATE;
+  }
+}

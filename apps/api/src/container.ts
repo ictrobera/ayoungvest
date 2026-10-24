@@ -5,6 +5,7 @@ import { JobRegistry } from './jobs/registry.js';
 import type {
   ErrorReporter,
   EventPublisher,
+  Storage,
   TransactionRunner,
 } from './shared/application/ports.js';
 import { systemClock, type Clock } from './shared/domain/clock.js';
@@ -19,6 +20,7 @@ import {
 } from './shared/infrastructure/prisma.js';
 import { BullMqJobQueue } from './shared/infrastructure/queue.js';
 import { closeRedis, createRedis } from './shared/infrastructure/redis.js';
+import { S3Storage } from './shared/infrastructure/storage.s3.js';
 
 // Composition root (plan §1.3): later slices add one adapter field each.
 export type Container = {
@@ -38,6 +40,8 @@ export type Container = {
   readonly events: EventPublisher;
   /** Outbox event handlers; the dispatcher runs where the job workers run (D-180). */
   readonly outboxHandlers: OutboxHandlerRegistry;
+  /** S3-compatible object storage: RustFS locally, Cloudflare R2 when hosted (PM0.2-S09). */
+  readonly storage: Storage;
 };
 
 export type ContainerOverrides = {
@@ -77,5 +81,6 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     queuePrefix,
     events: new PrismaOutboxPublisher(clock),
     outboxHandlers: new OutboxHandlerRegistry(),
+    storage: new S3Storage(config),
   };
 }

@@ -61,3 +61,29 @@ export interface JobQueue {
 export interface EventPublisher {
   publish<T extends DomainEventType>(tx: Tx, event: NewDomainEvent<T>): Promise<void>;
 }
+
+/** Which bucket an object lives in (PM0.2-S09): public objects have stable URLs, private ones
+ *  are only reachable through short-lived signed URLs. */
+export type BucketKind = 'public' | 'private';
+
+/** Default lifetime of a signed URL (plan §2.4). */
+export const DEFAULT_SIGNED_URL_TTL_SECONDS = 600;
+
+/**
+ * Object storage (PM0.2-S09). Keys look like `<prefix>/<name>` (plan §2.4 `<prefix>/<uuid>.<ext>`,
+ * lowercase prefix, no spaces or `..`); anything else throws a RangeError before any network call.
+ */
+export interface Storage {
+  put(input: {
+    bucket: BucketKind;
+    key: string;
+    body: Buffer | Uint8Array;
+    contentType: string;
+  }): Promise<void>;
+  /** Deleting a missing key succeeds (S3 semantics). */
+  delete(input: { bucket: BucketKind; key: string }): Promise<void>;
+  /** A GET URL for a private object, valid for 1–3,600 seconds. */
+  getSignedUrl(key: string, ttlSeconds: number): Promise<string>;
+  /** The stable URL of a public object. */
+  publicUrl(key: string): string;
+}

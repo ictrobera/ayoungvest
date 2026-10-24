@@ -5,10 +5,14 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
+// tsx as a loader in one process (not the tsx CLI wrapper): the CLI relays SIGTERM to a child and
+// SIGKILLs it (exit 143) if the child doesn't confirm within ~60 ms, which made the SIGTERM tests
+// flaky under CI load (PM0.2-S09).
+const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
 const mainTs = join(import.meta.dirname, 'main.ts');
 const workerTs = join(import.meta.dirname, 'worker.ts');
 
@@ -22,6 +26,7 @@ const baseEnv = {
   S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret',
   S3_BUCKET_PUBLIC: 'av-public',
   S3_BUCKET_PRIVATE: 'av-private',
+  S3_PUBLIC_BASE_URL: 'http://localhost:9000/av-public',
   S3_FORCE_PATH_STYLE: 'true',
   MAIL_PROVIDER: 'smtp',
   MAIL_SMTP_HOST: 'localhost',
@@ -34,10 +39,14 @@ const baseEnv = {
 };
 
 function start(env: Record<string, string>, entry = mainTs) {
-  const child = spawn(process.execPath, [tsxCli, '--conditions=development', entry], {
-    env: { PATH: process.env.PATH ?? '', ...env },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const child = spawn(
+    process.execPath,
+    ['--import', tsxLoader, '--conditions=development', entry],
+    {
+      env: { PATH: process.env.PATH ?? '', ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   let output = '';
   child.stdout.on('data', (d: Buffer) => (output += d.toString()));
   child.stderr.on('data', (d: Buffer) => (output += d.toString()));

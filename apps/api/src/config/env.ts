@@ -38,6 +38,8 @@ const schema = z.object({
   S3_BUCKET_PUBLIC: text,
   S3_BUCKET_PRIVATE: text,
   S3_FORCE_PATH_STYLE: boolFromString,
+  // Base URL of the public bucket (PM0.2-S09): R2's public domain differs from its API endpoint.
+  S3_PUBLIC_BASE_URL: urlWith('http:', 'https:').transform((url) => url.replace(/\/+$/, '')),
   MAIL_PROVIDER: z.enum(['smtp', 'resend']),
   MAIL_SMTP_HOST: text,
   MAIL_SMTP_PORT: port,
@@ -71,6 +73,7 @@ const EXPECTED: Record<Name, string> = {
   S3_BUCKET_PUBLIC: 'a non-empty bucket name',
   S3_BUCKET_PRIVATE: 'a non-empty bucket name',
   S3_FORCE_PATH_STYLE: 'true, false, 1 or 0',
+  S3_PUBLIC_BASE_URL: 'an http(s):// URL of the public bucket (https:// in hosted environments)',
   MAIL_PROVIDER: 'smtp or resend',
   MAIL_SMTP_HOST: 'a non-empty host name',
   MAIL_SMTP_PORT: 'an integer port 1-65535',
@@ -132,6 +135,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
       if (value && !value.startsWith('https://')) {
         problems.push(`${name} — invalid (expected an https:// origin in ${appEnv})`);
       }
+    }
+    if (raw.S3_PUBLIC_BASE_URL && !raw.S3_PUBLIC_BASE_URL.startsWith('https://')) {
+      problems.push(`S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in ${appEnv})`);
     }
     if (raw.SESSION_SECRET && raw.SESSION_SECRET.length < 32) {
       problems.push(`SESSION_SECRET — invalid (expected at least 32 characters in ${appEnv})`);

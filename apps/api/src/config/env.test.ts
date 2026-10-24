@@ -17,6 +17,7 @@ const valid = (): Record<string, string | undefined> => ({
   S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret',
   S3_BUCKET_PUBLIC: 'av-public',
   S3_BUCKET_PRIVATE: 'av-private',
+  S3_PUBLIC_BASE_URL: 'http://localhost:9000/av-public',
   S3_FORCE_PATH_STYLE: 'true',
   MAIL_PROVIDER: 'smtp',
   MAIL_SMTP_HOST: 'localhost',
@@ -41,6 +42,7 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
   S3_ACCESS_KEY_ID: 'AKIDREALLOOKINGKEY01',
   S3_SECRET_ACCESS_KEY: 'realLookingSecretKeyValue0123456789abcd',
+  S3_PUBLIC_BASE_URL: 'https://media.example.com',
   MAIL_SMTP_HOST: 'smtp.example.com',
   APP_ORIGIN: 'https://app.example.com',
   API_ORIGIN: 'https://api.example.com',
@@ -97,6 +99,17 @@ describe('loadConfig', () => {
     expect(loadConfig(valid()).WORKER_MODE).toBe('separate');
     expect(loadConfig({ ...valid(), WORKER_MODE: 'in-process' }).WORKER_MODE).toBe('in-process');
     expect(() => loadConfig({ ...valid(), WORKER_MODE: 'both' })).toThrow('WORKER_MODE');
+  });
+
+  it('requires S3_PUBLIC_BASE_URL, strips a trailing slash and needs https in hosted environments', () => {
+    expect(() => loadConfig(omit(valid(), 'S3_PUBLIC_BASE_URL'))).toThrow('S3_PUBLIC_BASE_URL');
+    expect(
+      loadConfig({ ...valid(), S3_PUBLIC_BASE_URL: 'http://localhost:9000/av-public/' })
+        .S3_PUBLIC_BASE_URL,
+    ).toBe('http://localhost:9000/av-public');
+    expect(() =>
+      loadConfig({ ...hosted('preview'), S3_PUBLIC_BASE_URL: 'http://media.example.com' }),
+    ).toThrow('S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in preview)');
   });
 
   it('treats an empty SENTRY_DSN as unset', () => {
