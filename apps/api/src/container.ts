@@ -2,11 +2,16 @@ import type { Redis } from 'ioredis';
 
 import type { Config } from './config/env.js';
 import { JobRegistry } from './jobs/registry.js';
-import type { ErrorReporter, TransactionRunner } from './shared/application/ports.js';
+import type {
+  ErrorReporter,
+  EventPublisher,
+  TransactionRunner,
+} from './shared/application/ports.js';
 import { systemClock, type Clock } from './shared/domain/clock.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
 import { Lifecycle } from './shared/infrastructure/lifecycle.js';
 import { createLogger, type Logger } from './shared/infrastructure/logger.js';
+import { OutboxHandlerRegistry, PrismaOutboxPublisher } from './shared/infrastructure/outbox.js';
 import {
   createPrismaClient,
   PrismaTransactionRunner,
@@ -29,6 +34,10 @@ export type Container = {
   readonly jobQueue: BullMqJobQueue;
   readonly jobRegistry: JobRegistry;
   readonly queuePrefix: string;
+  /** Domain events, stored in the outbox inside the caller's transaction (PM0.2-S08). */
+  readonly events: EventPublisher;
+  /** Outbox event handlers; the dispatcher runs where the job workers run (D-180). */
+  readonly outboxHandlers: OutboxHandlerRegistry;
 };
 
 export type ContainerOverrides = {
@@ -48,6 +57,7 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
   const redis = createRedis(config, logger, { forWorker: false });
   const queuePrefix = overrides.queuePrefix ?? `av:${config.NODE_ENV}`;
   const jobQueue = new BullMqJobQueue({ redis, prefix: queuePrefix });
+  const clock = overrides.clock ?? systemClock;
   // Hooks run in reverse: job workers (registered later) → queues → Redis → Prisma → reporter.
   lifecycle.onShutdown('error-reporter', () => errorReporter.flush(2_000));
   lifecycle.onShutdown('prisma', () => prisma.$disconnect());
@@ -60,10 +70,12 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     errorReporter,
     prisma,
     tx: new PrismaTransactionRunner(prisma),
-    clock: overrides.clock ?? systemClock,
+    clock,
     redis,
     jobQueue,
     jobRegistry: new JobRegistry(),
     queuePrefix,
+    events: new PrismaOutboxPublisher(clock),
+    outboxHandlers: new OutboxHandlerRegistry(),
   };
 }

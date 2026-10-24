@@ -19,7 +19,8 @@
     "db:reset:test": "node scripts/with-test-db.mjs prisma migrate reset --force",
     "postinstall": "prisma generate",
     "db:deploy:test": "node scripts/with-test-db.mjs prisma migrate deploy",
-    "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code"
+    "db:drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "outbox:status": "tsx --conditions=development --env-file-if-exists=.env src/scripts/outbox-status.ts"
   },
   "dependencies": {
     "@ayoungvest/shared": "0.0.0",

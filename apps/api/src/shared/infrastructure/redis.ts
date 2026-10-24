@@ -5,8 +5,6 @@ import type { Config } from '../../config/env.js';
 import { connectionLog } from './connection-log.js';
 import type { Logger } from './logger.js';
 
-// Redis connections (PM0.2-S06). Connections are lazy: nothing connects until the first command,
-// so the API starts without Redis (Render previews use a placeholder URL until M0.2-S12).
 /**
  * Reconnect delay: doubles from 0.5 s up to a 30 s cap, so a missing Redis (e.g. Render's
  * placeholder URL until M0.2-S12) doesn't cause constant reconnect attempts.
@@ -14,6 +12,8 @@ import type { Logger } from './logger.js';
 export const redisRetryDelay = (times: number): number =>
   Math.min(500 * 2 ** Math.max(times - 1, 0), 30_000);
 
+// Redis connections (PM0.2-S06). Connections are lazy: nothing connects until the first command,
+// so the API starts without Redis (Render previews use a placeholder URL until M0.2-S12).
 export function createRedis(
   config: Pick<Config, 'REDIS_URL'>,
   logger: Logger,
