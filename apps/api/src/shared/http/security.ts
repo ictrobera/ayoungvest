@@ -4,7 +4,9 @@ import express, { type RequestHandler } from 'express';
 import helmet from 'helmet';
 
 // HTTP security baseline (PM0.2-S04; COM-01, SEC-04): HSTS and an API-only CSP, CORS limited to
-// the web app's origin with credentials, and a bounded JSON body.
+// the web app's origin with credentials, and a bounded JSON body. Compressed request bodies are
+// refused with 415 and never inflated (D-183, GHSA-27r3-jxmh-p828); keep this even after
+// upgrading body-parser.
 export function securityMiddleware(config: { APP_ORIGIN: string }): RequestHandler[] {
   return [
     helmet({
@@ -25,6 +27,6 @@ export function securityMiddleware(config: { APP_ORIGIN: string }): RequestHandl
       exposedHeaders: ['X-Request-Id', 'Retry-After'],
       maxAge: 600,
     }),
-    express.json({ limit: limits.http.jsonBodyLimitBytes }),
+    express.json({ limit: limits.http.jsonBodyLimitBytes, inflate: false }),
   ];
 }
