@@ -115,6 +115,10 @@ PR previews use the **live service's** settings, and the Blueprint sync applies 
 
 **Existing PR previews keep the settings they were created with.** A preview service copies the live service's settings (including the health check path) once, when its PR first gets a preview, and doesn't pick up later changes. After changing `healthCheckPath`, any PR whose preview was created before the change keeps checking the old path (on 2026-10-22, PR #21's preview kept checking `/api/v1/health` and failed). Fix: open a fresh PR from the same branch (close the old one with a link), or update the health check path on each existing preview service in the dashboard and redeploy it.
 
+#### Adding a required environment variable (D-182)
+
+Previews copy env vars from the live service, and the API refuses to start without a required variable. So: (1) a prep PR adds only an obviously fake placeholder to `render.yaml` (marked "replace in M0.2-S12"), merged once CI and its preview pass; (2) then the slice makes the variable required. Real values and secrets never go in `render.yaml` (use `sync: false` in M0.2-S12) and need the founder's explicit approval.
+
 ### Web previews on Vercel — deferred (D-156)
 
 `apps/web/vercel.json` is ready (monorepo install from the repo root, builds shared then web, output `dist`, SPA fallback to `/index.html`) but no Vercel project is connected yet: Vercel's free Hobby plan is non-commercial only. Revisit before M0.3's Edge Middleware needs a real Vercel deployment or before showing previews to testers or partners — verify on the free Pro trial, then subscribe to Pro. Setup then: Vercel → **Add New → Project** → import `ictrobera/ayoungvest` → **Root Directory** `apps/web` (settings come from `vercel.json`).

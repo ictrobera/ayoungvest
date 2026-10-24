@@ -1166,7 +1166,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S07, S10 and S11.
 - **Unresolved:** none. The `locked_until` column is your approved deviation; record it in the plan's §9 database table when this slice merges.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~345** added / 10 removed (`outbox.ts` 233, `runner.ts` +37/−5, `events.ts` 23, `container.ts` +14, `outbox-status.ts` 14, `ports.ts` +10, `jobs/index.ts` +10, `package.json` +1, `redis.ts` comment move; tests ~333 excluded). Above the ~200 estimate because of the D-180 additions (exponential backoff with jitter, dead-letter count warnings and hourly report, read-only status command, dispatcher placement with instance id) and the throttled poll/schedule warnings. Under 500. Implemented 2026-10-24 on `slice/pm0.2-s08`. PR #24: 10/10 checks; Render preview `/live` 200, `/health` 503 (placeholders, as designed), JSON 404; awaiting founder approval.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~345** added / 10 removed (`outbox.ts` 233, `runner.ts` +37/−5, `events.ts` 23, `container.ts` +14, `outbox-status.ts` 14, `ports.ts` +10, `jobs/index.ts` +10, `package.json` +1, `redis.ts` comment move; tests ~333 excluded). Above the ~200 estimate because of the D-180 additions (exponential backoff with jitter, dead-letter count warnings and hourly report, read-only status command, dispatcher placement with instance id) and the throttled poll/schedule warnings. Under 500. Implemented 2026-10-24 on `slice/pm0.2-s08`. PR #24: 10/10 checks; Render preview `/live` 200, `/health` 503 (placeholders, as designed), JSON 404; founder approved 2026-10-24; merged into `main` (`9a34ae7`); branch deleted (CI on `main` and live check: see the post-merge summary).
 
 **Founder decisions before implementation (2026-10-23)**
 - **Dispatcher placement (D-180):** runs wherever the job workers run (worker process for `WORKER_MODE=separate`, API for `in-process`). Only one dispatcher active per environment even with several in-process API instances later; leases already prevent double handling, but log a warning if more than one dispatcher is active.
@@ -1291,6 +1291,9 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Founder decisions before implementation (2026-10-24)**
+- **`S3_PUBLIC_BASE_URL` rollout (D-182):** two steps. Prep PR `slice/pm0.2-s09-env` adds only an obviously fake placeholder to `render.yaml` (marked "replace in M0.2-S12"); after it merges, S09 makes the variable required. Standing rule for every new required env var; the prep PR is pre-approved under D-181 when CI and its preview pass, with no new costs and no real secrets. Real values, secrets or plan changes in `render.yaml` still need explicit approval.
 
 ---
 
