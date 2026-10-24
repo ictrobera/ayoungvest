@@ -4,14 +4,18 @@ import type { Config } from './config/env.js';
 import { JobRegistry } from './jobs/registry.js';
 import type {
   ErrorReporter,
+  EmailRecipients,
   EventPublisher,
+  Mailer,
   Storage,
   TransactionRunner,
 } from './shared/application/ports.js';
 import { systemClock, type Clock } from './shared/domain/clock.js';
+import { EmailTemplateRegistry } from './shared/infrastructure/email/templates.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
 import { Lifecycle } from './shared/infrastructure/lifecycle.js';
 import { createLogger, type Logger } from './shared/infrastructure/logger.js';
+import { createMailer } from './shared/infrastructure/mailer.factory.js';
 import { OutboxHandlerRegistry, PrismaOutboxPublisher } from './shared/infrastructure/outbox.js';
 import {
   createPrismaClient,
@@ -42,6 +46,16 @@ export type Container = {
   readonly outboxHandlers: OutboxHandlerRegistry;
   /** S3-compatible object storage: RustFS locally, Cloudflare R2 when hosted (PM0.2-S09). */
   readonly storage: Storage;
+  /** SMTP (Mailpit locally) or Resend, from MAIL_PROVIDER (PM0.2-S10). */
+  readonly mailer: Mailer;
+  readonly emailTemplates: EmailTemplateRegistry;
+  /** Current address of an account at send time; implemented from the users table in P1.1. */
+  readonly emailRecipients: EmailRecipients;
+};
+
+// No user directory exists before P1.1 (D-184): fail clearly if a userId email is sent earlier.
+const noRecipientsYet: EmailRecipients = {
+  lookup: () => Promise.reject(new Error('EmailRecipients is not available before P1.1')),
 };
 
 export type ContainerOverrides = {
@@ -50,6 +64,8 @@ export type ContainerOverrides = {
   errorReporter?: ErrorReporter;
   /** Redis key prefix for queues; defaults to `av:<NODE_ENV>` so tests and dev never collide. */
   queuePrefix?: string;
+  mailer?: Mailer;
+  emailRecipients?: EmailRecipients;
 };
 
 export function buildContainer(config: Config, overrides: ContainerOverrides = {}): Container {
@@ -82,5 +98,8 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     events: new PrismaOutboxPublisher(clock),
     outboxHandlers: new OutboxHandlerRegistry(),
     storage: new S3Storage(config),
+    mailer: overrides.mailer ?? createMailer(config),
+    emailTemplates: new EmailTemplateRegistry(),
+    emailRecipients: overrides.emailRecipients ?? noRecipientsYet,
   };
 }

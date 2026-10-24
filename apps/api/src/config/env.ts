@@ -44,6 +44,10 @@ const schema = z.object({
   MAIL_SMTP_HOST: text,
   MAIL_SMTP_PORT: port,
   MAIL_FROM: text,
+  MAIL_SMTP_USER: text.optional(),
+  MAIL_SMTP_PASS: text.optional(),
+  // Server-side only (C-2, SEC-02); required when MAIL_PROVIDER=resend (PM0.2-S10).
+  RESEND_API_KEY: text.optional(),
   // A trailing slash would never match a browser Origin header (PM0.2-S04).
   APP_ORIGIN: urlWith('http:', 'https:').transform((origin) => origin.replace(/\/+$/, '')),
   API_ORIGIN: urlWith('http:', 'https:'),
@@ -78,6 +82,9 @@ const EXPECTED: Record<Name, string> = {
   MAIL_SMTP_HOST: 'a non-empty host name',
   MAIL_SMTP_PORT: 'an integer port 1-65535',
   MAIL_FROM: 'a non-empty sender, e.g. "Name <address>"',
+  MAIL_SMTP_USER: 'a non-empty SMTP user name, or empty for no authentication',
+  MAIL_SMTP_PASS: 'a non-empty SMTP password, or empty',
+  RESEND_API_KEY: 'a Resend API key (required when MAIL_PROVIDER=resend)',
   APP_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   API_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   PORT: 'an integer port 1-65535',
@@ -128,6 +135,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     if (!problems.some((p) => p.startsWith('DATABASE_URL_TEST'))) {
       problems.push(`DATABASE_URL_TEST — missing (expected ${EXPECTED.DATABASE_URL_TEST})`);
     }
+  }
+  if (raw.MAIL_PROVIDER === 'resend' && !raw.RESEND_API_KEY) {
+    problems.push(`RESEND_API_KEY — missing (expected ${EXPECTED.RESEND_API_KEY})`);
   }
   if (HOSTED.has(appEnv)) {
     for (const name of ['APP_ORIGIN', 'API_ORIGIN'] as const) {

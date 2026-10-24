@@ -1,0 +1,155 @@
+import { describe, expect, it } from 'vitest';
+
+import { loadConfig } from '../../config/env.js';
+
+import { MailDeliveryError } from './email/errors.js';
+import { createMailer } from './mailer.factory.js';
+import { ResendMailer } from './mailer.resend.js';
+import { classifySmtpError, SmtpMailer } from './mailer.smtp.js';
+
+const KEY = 're_unit_test_key_42'; // gitleaks:allow
+const message = {
+  to: 'abebe+x@example.com',
+  subject: 'Hi',
+  html: '<p>Hi</p>',
+  text: 'Hi',
+  idempotencyKey: 'evt-123',
+};
+
+function stubFetch(status: number, body: unknown = {}) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fn = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify(body), { status });
+  }) as unknown as typeof fetch;
+  return { fn, calls };
+}
+
+async function failure(promise: Promise<unknown>): Promise<MailDeliveryError> {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(MailDeliveryError);
+    return error as MailDeliveryError;
+  }
+  throw new Error('expected a failure');
+}
+
+describe('ResendMailer', () => {
+  it('posts the message with the key, the idempotency key and a timeout', async () => {
+    const { fn, calls } = stubFetch(200, { id: 'abc' });
+    await new ResendMailer({ MAIL_FROM: 'AV <no-reply@av.example>', RESEND_API_KEY: KEY }, fn).send(
+      message,
+    );
+
+    expect(calls).toHaveLength(1);
+    const { url, init } = calls[0]!;
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({
+      Authorization: `Bearer ${KEY}`,
+      'Idempotency-Key': 'evt-123',
+      'Content-Type': 'application/json',
+    });
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(JSON.parse(init.body as string)).toEqual({
+      from: 'AV <no-reply@av.example>',
+      to: ['abebe+x@example.com'],
+      subject: 'Hi',
+      html: '<p>Hi</p>',
+      text: 'Hi',
+    });
+  });
+
+  it.each([
+    [429, 'retryable'],
+    [500, 'retryable'],
+    [503, 'retryable'],
+    [400, 'permanent'],
+    [422, 'permanent'],
+    [401, 'configuration'],
+    [403, 'configuration'],
+  ] as const)(
+    'classifies %i as %s, without the key or recipient in the message',
+    async (status, kind) => {
+      const { fn } = stubFetch(status, {
+        name: 'validation_error',
+        message: `bad ${message.to} ${KEY}`,
+      });
+      const error = await failure(
+        new ResendMailer({ MAIL_FROM: 'a@b.example', RESEND_API_KEY: KEY }, fn).send(message),
+      );
+      expect(error.kind).toBe(kind);
+      expect(error.message).toBe(`Resend ${status} validation_error`);
+      expect(error.message).not.toContain(KEY);
+      expect(error.message).not.toContain('abebe');
+    },
+  );
+
+  it('treats network failures as retryable and rejects a bad address before any request', async () => {
+    const down = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    expect(
+      (
+        await failure(
+          new ResendMailer({ MAIL_FROM: 'a@b.example', RESEND_API_KEY: KEY }, down).send(message),
+        )
+      ).kind,
+    ).toBe('retryable');
+    const { fn, calls } = stubFetch(200);
+    const bad = await failure(
+      new ResendMailer({ MAIL_FROM: 'a@b.example', RESEND_API_KEY: KEY }, fn).send({
+        ...message,
+        to: 'A <a@b.example>',
+      }),
+    );
+    expect(bad.kind).toBe('permanent');
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('SMTP errors', () => {
+  it.each([
+    [{ code: 'EAUTH', responseCode: 535 }, 'configuration'],
+    [{ responseCode: 550, response: '550 5.1.1 <abebe@example.com> unknown' }, 'permanent'],
+    [{ responseCode: 451 }, 'retryable'],
+    [{ code: 'ECONNREFUSED' }, 'retryable'],
+  ] as const)('classifies %j as %s without echoing the server reply', (error, kind) => {
+    const classified = classifySmtpError(error);
+    expect(classified.kind).toBe(kind);
+    expect(classified.message).not.toContain('abebe');
+  });
+});
+
+describe('createMailer', () => {
+  const base = {
+    APP_ENV: 'development',
+    DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest',
+    REDIS_URL: 'redis://localhost:6379',
+    S3_ENDPOINT: 'http://localhost:9000',
+    S3_REGION: 'us-east-1',
+    S3_ACCESS_KEY_ID: 'ayoungvest-local',
+    S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret',
+    S3_BUCKET_PUBLIC: 'av-public',
+    S3_BUCKET_PRIVATE: 'av-private',
+    S3_FORCE_PATH_STYLE: 'true',
+    S3_PUBLIC_BASE_URL: 'http://localhost:9000/av-public',
+    MAIL_PROVIDER: 'smtp',
+    MAIL_SMTP_HOST: 'localhost',
+    MAIL_SMTP_PORT: '1025',
+    MAIL_FROM: 'AyoungVest <no-reply@localhost>',
+    APP_ORIGIN: 'http://localhost:5173',
+    API_ORIGIN: 'http://localhost:3000',
+    PORT: '3000',
+    SESSION_SECRET: 'change-me',
+    SESSION_COOKIE_NAME: 'av_sid',
+  };
+
+  it('picks SMTP or Resend from MAIL_PROVIDER', () => {
+    expect(createMailer(loadConfig(base))).toBeInstanceOf(SmtpMailer);
+    expect(
+      createMailer(loadConfig({ ...base, MAIL_PROVIDER: 'resend', RESEND_API_KEY: KEY })),
+    ).toBeInstanceOf(ResendMailer);
+  });
+});
