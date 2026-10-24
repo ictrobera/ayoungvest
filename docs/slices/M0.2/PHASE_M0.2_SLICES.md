@@ -382,6 +382,8 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Runbook:** section 8 "Logs" added (JSON lines, `npx pino-pretty` for reading, redaction rules, retention gap).
 - **PR #16:** 10/10 CI checks; Render preview <https://ayoungvest-api-pr-16.onrender.com/api/v1/health> → 200 with `x-request-id`; founder approved 2026-10-21; merged into `main` (after PR #15).
 
+**Follow-up (2026-10-24, privacy incident D-191):** the request serializer logged all headers, including `X-Forwarded-For` (full client IPs on Render). Fixed in `slice/pm0.2-s02-followup`: headers are logged from an allowlist (`LOGGED_HEADERS`); IP and credential headers are never logged, each with a test. Render logs can't be deleted early (docs); affected lines expire within 7 days.
+
 ---
 
 ### PM0.2-S03 — Error envelope, request validation and error tracking

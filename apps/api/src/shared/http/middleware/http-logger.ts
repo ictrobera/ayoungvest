@@ -26,6 +26,27 @@ export function shortenIp(ip: string | undefined): string | undefined {
     .join(':')}::`;
 }
 
+// Request headers that may be logged (privacy incident D-191): an allowlist, so a new header —
+// proxy IP headers, cookies, tokens — can never leak by default. Never add IP-bearing or
+// credential headers (X-Forwarded-For, X-Real-IP, CF-Connecting-IP, Forwarded, Cookie,
+// Authorization) here.
+export const LOGGED_HEADERS: ReadonlySet<string> = new Set([
+  'user-agent',
+  'content-type',
+  'content-length',
+  'accept',
+  'accept-language',
+  'origin',
+  'host',
+  'x-request-id',
+]);
+
+const allowedHeaders = (headers: Record<string, unknown> | undefined) =>
+  headers &&
+  Object.fromEntries(
+    Object.entries(headers).filter(([name]) => LOGGED_HEADERS.has(name.toLowerCase())),
+  );
+
 type SerializedReq = {
   method?: string;
   url?: string;
@@ -70,7 +91,7 @@ export function httpLogger(logger: Logger) {
         method: req.method,
         url: req.url?.split('?')[0],
         remoteAddress: shortenIp(req.remoteAddress),
-        headers: req.headers,
+        headers: allowedHeaders(req.headers),
       }),
       res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
     },

@@ -5,7 +5,7 @@ import { pino } from 'pino';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
-import { httpLogger, shortenIp } from './http-logger.js';
+import { httpLogger, LOGGED_HEADERS, shortenIp } from './http-logger.js';
 import { requestId } from './request-id.js';
 
 function setup(actorUserId?: string) {
@@ -31,6 +31,7 @@ function setup(actorUserId?: string) {
     })
     .use(httpLogger(logger))
     .get('/ok', (_req, res) => res.json({ ok: true }))
+    .get('/cookie', (_req, res) => res.cookie('av_sid', 'SetCookieSecretV4l').json({ ok: true }))
     .get('/boom', (_req, res) => res.status(500).json({ error: true }))
     .use(
       '/api/v1',
@@ -56,6 +57,43 @@ describe('httpLogger', () => {
     }
     expect(line?.reqId).toBe(res.headers['x-request-id']);
     expect(line).toMatchObject({ req: { method: 'GET', url: '/ok' }, res: { statusCode: 200 } });
+  });
+
+  // Header allowlist (privacy incident D-191): only listed headers are logged, so a new header
+  // can never leak by default. Each never-logged header has its own test.
+  it.each([
+    ['X-Forwarded-For', '198.51.100.77, 203.0.113.9'],
+    ['X-Real-IP', '198.51.100.78'],
+    ['CF-Connecting-IP', '198.51.100.79'],
+    ['Forwarded', 'for=198.51.100.80;proto=https'],
+    ['Cookie', 'av_sid=CookieSecretV4l'],
+    ['Authorization', 'Bearer AuthSecretV4l'],
+    ['X-Some-Future-Header', 'FutureSecretV4l'],
+  ])('never logs the %s header', async (name, value) => {
+    const { app, lines } = setup();
+    await request(app).get('/ok').set(name, value);
+    const text = JSON.stringify(lines);
+    expect(text).not.toContain(value);
+    expect(text.toLowerCase()).not.toContain(`"${name.toLowerCase()}"`);
+  });
+
+  it('never logs the Set-Cookie response header', async () => {
+    const { app, lines } = setup();
+    await request(app).get('/cookie');
+    expect(JSON.stringify(lines)).not.toContain('SetCookieSecretV4l');
+  });
+
+  it('logs only allowlisted request headers', async () => {
+    const { app, lines } = setup();
+    await request(app).get('/ok').set('User-Agent', 'test-agent/1.0').set('Accept-Language', 'am');
+    const line = lines.find((l) => l.msg === 'request completed') as { req: { headers: object } };
+    expect(line.req.headers).toMatchObject({
+      'user-agent': 'test-agent/1.0',
+      'accept-language': 'am',
+    });
+    for (const name of Object.keys(line.req.headers)) {
+      expect(LOGGED_HEADERS.has(name)).toBe(true);
+    }
   });
 
   it('logs 5xx at error and 4xx at warn', async () => {
