@@ -214,6 +214,12 @@
 
 **10. Definition of done:** global DoD (plan §2.7), plus the acceptance criteria above. Actual LOC: _to record_.
 
+**Founder decisions before implementation (2026-10-24, D-192)**
+- **Merges:** D-181 extends to M0.3 (same five conditions, summary with PR link after each merge). UI PRs include Playwright screenshots (mobile and desktop). Ask before merging any PR that adds or changes public text about AyoungVest (claims, numbers, partners, users, testimonials, investment wording); no invented traction; no investment features without legal review.
+- **Palette:** Claude proposes placeholder hexes (comment "placeholder, replaced in M0.4 T3"); WCAG AA: ≥ 4.5:1 normal text, ≥ 3:1 large text and UI elements (borders, focus rings, icons), all checked by the test; success/warning/danger always paired with an icon or text.
+- **Browser checks:** Claude in Chrome on localhost, recorded in the PR; where possible also automated in Playwright (no font request on an English page; dark theme before first paint; Ethiopic glyphs render).
+- **Versions checked 2026-10-24:** tailwindcss and @tailwindcss/vite 4.3.3 (plugin accepts Vite 8), shadcn CLI 4.22.0, radix-ui 1.8.1, sonner 2.0.8, lucide-react 1.58.0, tailwind-merge 3.7.0, clsx 2.1.1, class-variance-authority 0.7.1, @fontsource/noto-sans-ethiopic 5.3.0 — all accept React 19.
+
 ---
 
 ### PM0.3-S02 — Web test and bundle-budget gates
