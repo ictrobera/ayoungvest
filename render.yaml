@@ -43,6 +43,8 @@ services:
         value: preview-placeholder
       - key: S3_BUCKET_PRIVATE # replace in M0.2-S12
         value: preview-placeholder
+      - key: S3_PUBLIC_BASE_URL # replace in M0.2-S12 (R2 public bucket domain); required from PM0.2-S09 (D-182)
+        value: https://preview-placeholder.invalid/public
       - key: S3_FORCE_PATH_STYLE
         value: 'true'
       - key: MAIL_PROVIDER
