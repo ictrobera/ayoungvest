@@ -1,0 +1,109 @@
+# Deployment runbook (Render)
+
+How AyoungVest's API is hosted after PM0.2-S12, and how to reproduce, check and recover it. Decisions: D-157 (Render, Frankfurt), D-178 (in-process worker), D-179 (health checks), D-182 (env var rollout), D-189 (free plan, preview mode, migrations at start), D-190 (TRUST_PROXY, preview secrets).
+
+## 1. What runs where
+
+Everything is defined in `render.yaml` (a Render Blueprint) and runs on the **free plan in Frankfurt (EU)**:
+
+| Resource | Blueprint name | Notes |
+|---|---|---|
+| API web service | `ayoungvest-api` | Express API. Also runs the background job workers and the outbox dispatcher in-process (`WORKER_MODE=in-process`, D-178), because Render has no free background workers. Sleeps after 15 minutes without traffic; jobs only run while it's awake. |
+| PostgreSQL 17 | `ayoungvest-db` | Free: 1 GB, **expires 30 days after creation** (see §5). Internal access only (`ipAllowList: []`). |
+| Key Value (Redis) | `ayoungvest-redis` | Free: 25 MB, in memory only (lost on restart; the outbox can rebuild important jobs, D-178). `maxmemoryPolicy: noeviction` (BullMQ). Internal access only. |
+
+Health checks: Render checks `GET /api/v1/health/live` (process alive). `GET /api/v1/health` reports `db` and `redis` as `ok`/`down` (200/503) for monitoring (D-179).
+
+**Before any real users** (R1 pilot / P1.14): move to a durable database with backups, persistent Redis and a paid worker. Present a cost estimate to the founder first (D-178/D-189 revisit trigger).
+
+## 2. Deploys and migrations
+
+- A merge to `main` deploys after all GitHub checks pass (`autoDeployTrigger: checksPass`). Blueprint changes (new resources, env vars) sync from `render.yaml`.
+- The API starts with `npm run start:release -w @ayoungvest/api` (`apps/api/scripts/start-release.mjs`):
+  1. `prisma migrate deploy` applies pending migrations. Logs list migration names only.
+  2. If a migration fails, the process exits with an error naming the failed migration and never serves a half-migrated database. The new deploy fails its health check, and Render keeps the previous version serving.
+  3. Then the API starts.
+- **Migrations must be backward-compatible** (add first, remove later): if a deploy fails after its migration ran, the previous version keeps serving on the new schema.
+- The free plan has no pre-deploy step. Revisit when moving to a paid plan or running more than one API instance (D-189).
+
+## 3. Pull-request previews (no data, by design)
+
+Every PR gets a preview of the API (`previews.generation: automatic`). A preview **copies all env vars of the live service**, including the database URL and secrets. Render sets `IS_PULL_REQUEST=true` on previews, and the API then:
+
+- replaces the database, Redis, S3, SMTP/Resend and Sentry settings with obvious placeholders;
+- replaces `SESSION_SECRET` and `RATE_LIMIT_PEPPER` with fresh random values (never logged);
+- skips migrations and doesn't start job workers;
+- logs `preview mode: data services disabled`.
+
+So a preview **never touches live data, never sends real email and never uses live storage**. Expected preview results: `/api/v1/health/live` → 200; `/api/v1/health` → 503 with `db` and `redis` `down`. Database code is covered by CI's integration job.
+
+If previews ever need real checks, present a shared preview database (about $6/month) to the founder first (D-189 revisit trigger).
+
+**Existing previews keep the settings they were created with.** After changing a setting, open a fresh PR or update the preview service (see `local-dev.md` §7).
+
+## 4. Environment variables
+
+| Variable | Source on Render | Notes |
+|---|---|---|
+| `DATABASE_URL` | `fromDatabase: ayoungvest-db` (internal connection string) | |
+| `REDIS_URL` | `fromService: ayoungvest-redis` | |
+| `SESSION_SECRET`, `RATE_LIMIT_PEPPER` | `generateValue: true` (Render generates and hides them) | Secrets in prep PRs always use `generateValue` (D-182) |
+| `APP_ENV` | `preview` | Allows placeholders. Switch to `production` once R2, Resend and Sentry are set up (before P1.1 goes live). |
+| `NODE_ENV`, `LOG_LEVEL`, `WORKER_MODE`, `TRUST_PROXY` | values in `render.yaml` | `TRUST_PROXY=1` (Render's load balancer), see §6 |
+| `S3_*` | placeholders until the R2 account exists | Uploads fail with "storage not configured" |
+| `MAIL_*`, `RESEND_API_KEY` | placeholders until the Resend account exists | Sending fails with "email not configured" |
+| `SENTRY_DSN` | not set until the Sentry project exists | Error reporting off until then |
+| `RATE_LIMIT_OVERRIDES` | optional, set in the dashboard if needed | JSON, validated at boot; overridden policies are logged (D-188) |
+
+A missing or invalid required variable stops the API at boot with a readable message naming it (visible in the Render logs).
+
+**Never paste secrets into chat, commits or `render.yaml`.** The founder sets real secrets in the Render dashboard (Environment tab).
+
+## 5. Free Postgres expiry and recreate
+
+The free database expires **30 days after creation**, and Render deletes it 14 days later.
+
+- Expiry date: **recorded in the S12 notes when the database is created.** Reminder: 7 days before (decision log revisit trigger).
+- To recreate (or upgrade instead):
+  1. In the Render dashboard, delete or upgrade `ayoungvest-db`. Upgrading keeps the data; recreating loses it, which is acceptable only while there are no real users.
+  2. If recreated, re-sync the Blueprint (or let the next deploy create it).
+  3. The next API start applies all migrations automatically (§2).
+  4. Seed synthetic data. There is no seed script yet; P1.1 adds one (`npm run db:seed`).
+  5. Check `GET /api/v1/health` → `db: ok`, then record the new expiry date in the S12 notes and the reminder.
+
+## 6. TRUST_PROXY verification (D-190)
+
+`TRUST_PROXY=1` assumes exactly one proxy (Render's load balancer) between the client and the API. Verify it after each topology change (S12, the M0.3 Vercel rewrite, and P1.14):
+
+1. The founder sends one request to the live API, for example `curl https://ayoungvest-api.onrender.com/api/v1/health/live`, from a known network.
+2. In the Render logs, find that request's `request completed` line. It shows `xffCount` (number of `X-Forwarded-For` entries) and `clientIp` (the shortened IP the API derives). Raw IP headers are never logged.
+3. Expected: `xffCount: 1`, and `clientIp` matches the founder's network (last octet zeroed). If not, **stop and ask** before changing `TRUST_PROXY`.
+
+## 7. External accounts (set up before P1.1)
+
+Before P1.1 starts, set these up (the founder does it; secrets go only into the Render dashboard). Each step ends with a check.
+
+### Cloudflare R2 (file storage)
+
+1. Cloudflare dashboard → R2 → enable R2 (the free tier covers 10 GB).
+2. Create bucket `av-public` (location hint Europe). Under Settings → Public access, connect a custom domain or enable the `r2.dev` URL. This is `S3_PUBLIC_BASE_URL`.
+3. Create bucket `av-private` and keep it private.
+4. R2 → Manage API tokens → create a token with **Object Read & Write** on these two buckets only. Note the Access Key ID, the Secret Access Key and the S3 endpoint (`https://<account-id>.r2.cloudflarestorage.com`).
+5. Render → `ayoungvest-api` → Environment: set `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET_PUBLIC=av-public`, `S3_BUCKET_PRIVATE=av-private`, `S3_PUBLIC_BASE_URL`, `S3_REGION=auto`, `S3_FORCE_PATH_STYLE=false`. Save; Render redeploys.
+6. Check: the storage contract test passes against R2 (to be run with the founder).
+
+### Resend (email)
+
+1. Create a Resend account, then Domains → add the sending domain and add its DNS records (SPF/DKIM) at the DNS provider; wait for "Verified".
+2. API Keys → create a key with "Sending access" for that domain.
+3. Render: set `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, `MAIL_FROM=AyoungVest <no-reply@<domain>>`. Save.
+4. Check: an `email.send` test job delivers to the founder's inbox.
+
+### Sentry (error tracking)
+
+1. Create a Sentry project (platform Node.js, EU data region if offered).
+2. Copy the DSN.
+3. Render: set `SENTRY_DSN`. Save.
+4. Check: the real-account test event (M0.4-S11 / P1.14 checklists) shows up, with no email addresses or IPs.
+
+Then set `APP_ENV=production` (placeholders are refused from then on) and check `/api/v1/health` → 200.
