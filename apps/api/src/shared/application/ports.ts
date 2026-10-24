@@ -48,6 +48,10 @@ export type JobOptions = {
   attempts?: number;
   /** First retry delay; doubles on each retry (default 1000 ms). */
   backoffMs?: number;
+  /** Remove the job from Redis as soon as it completes (default: keep the last 1,000). */
+  removeOnComplete?: boolean;
+  /** Keep a failed job this long, then remove it (default: keep the last 5,000). */
+  keepFailedForSeconds?: number;
 };
 
 export interface JobQueue {
@@ -101,4 +105,16 @@ export type EmailMessage = {
 
 export interface Mailer {
   send(message: EmailMessage): Promise<void>;
+}
+
+/** The current address of an account at send time (PM0.2-S10, D-184; implemented in P1.1). */
+export type EmailRecipient = {
+  email: string;
+  verified: boolean;
+  accountState: 'active' | 'suspended' | 'deleted';
+};
+
+export interface EmailRecipients {
+  /** Null when the user doesn't exist or has no address. */
+  lookup(userId: string): Promise<EmailRecipient | null>;
 }
