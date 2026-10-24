@@ -1718,6 +1718,14 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Facts checked 2026-10-24 (Render docs):** pre-deploy commands and background workers need paid instances; service previews copy all env vars from the base service (including database URLs) and create no datastores; full preview environments (fresh DB/Key Value per PR) need a Pro workspace; free Postgres: 1 GB, one per workspace, expires 30 days after creation (deleted after 14 more days); free Key Value: 25 MB, no persistence; env groups can't use `fromDatabase`/`fromService`. Health check path stays `/api/v1/health/live` (D-179 supersedes §3's `/api/v1/health`).
+
+**Founder decisions before implementation (2026-10-24, D-189)**
+- **Plans (U-1):** all free, $0, all in Frankfurt: API free web with `WORKER_MODE=in-process`, free Postgres, free Key Value (`noeviction`). Record the free Postgres expiry date, a reminder 7 days before, and a documented recreate step (re-run migrations, seed synthetic data). D-178 trigger stays: before real users, a durable DB with backups, persistent Redis and a paid worker, with a cost estimate first.
+- **Previews:** no data services. When `IS_PULL_REQUEST=true` the API ignores every live credential (DB, Redis, S3 keys, Resend/SMTP, Sentry DSN); never sends real email, never touches live storage, never runs migrations; logs "preview mode: data services disabled"; unit test proves live URLs/keys are unused even when set. Revisit: if previews need real checks, present the shared-preview-DB option with its cost first.
+- **Accounts:** R2, Resend, Sentry keep placeholders; live stays `APP_ENV=preview`. Upload or email with placeholders fails with a clear error ("storage not configured"), never pretends to succeed. Before P1.1, remind the founder with step-by-step setup; the founder adds secrets in the dashboard, never in chat.
+- **Migrations at API start:** `migrate deploy` before listening; failure exits with an error naming the failed migration; skipped when `IS_PULL_REQUEST=true`; migrations backward-compatible (add first, remove later); log which migration ran or failed, no secrets. Revisit with paid pre-deploy or more than one instance.
+
 ---
 
 ## 5. Slice dependency graph
