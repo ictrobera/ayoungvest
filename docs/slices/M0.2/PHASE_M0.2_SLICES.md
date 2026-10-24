@@ -1601,8 +1601,9 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
 **Founder decisions before implementation (2026-10-24, D-187)**
-- **A-2 — fail open, with an auth fallback:** while Redis is unreachable, the sensitive auth routes (`signIn`, `signUp`, `passwordForgot`, `passwordReset`) use a small per-instance in-memory limiter with the same limits; everything else fails open. Outage logged at `error`, throttled to once a minute, reported to Sentry. The database-backed account lockout (P1.1) still applies during outages. (`passwordReset` isn't in plan §2.4 — its limit asked separately.)
+- **A-2 — fail open, with an auth fallback:** while Redis is unreachable, the sensitive auth routes (`signIn`, `signUp`, `passwordForgot`, `passwordReset`) use a small per-instance in-memory limiter with the same limits; everything else fails open. Outage logged at `error`, throttled to once a minute, reported to Sentry. The database-backed account lockout (P1.1) still applies during outages. New policy `passwordReset` (token submit): **10/h/IP** (founder, not in plan §2.4).
 - **Health:** `GET /api/v1/health` 60/min/IP; `/api/v1/health/live` unlimited.
+- **Shared networks (founder, 2026-10-24):** Ethiopian mobile carriers (carrier-grade NAT) and universities put many users behind one IP. Where possible, combine per-IP limits with per-account or per-token keys so one user's attempts don't block others; log 429 counts per policy (counts only); keep all limits as config values adjustable without code changes; revisit trigger: review per-IP limits during the R1 pilot with real 429 data.
 - **Key privacy (extends D-169):** email keys trimmed and lower-cased, then HMAC-SHA256 with `RATE_LIMIT_PEPPER` (like IP keys); user-id keys stay as the internal id.
 - **Independence:** S11 doesn't depend on S10 (it builds on S03, S04, S06); it touches the same wiring files (`ports.ts`, `container.ts`), so it is rebased after S10. `RATE_LIMIT_PEPPER` is a new required variable → D-182 prep PR (`slice/pm0.2-s11-env`) with an obviously fake placeholder.
 
