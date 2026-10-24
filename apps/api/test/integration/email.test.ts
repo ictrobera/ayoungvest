@@ -44,5 +44,5 @@ describe('SmtpMailer (real Mailpit)', () => {
     expect(message.To.map((t) => t.Address)).toEqual(['abebe+smtp@example.com']);
     expect(message.HTML).toContain('<b>HTML</b>');
     expect(message.Text.trim()).toBe('Hello text');
-  });
+  }, 20_000); // the first SMTP connection after Mailpit starts can be slow
 });
