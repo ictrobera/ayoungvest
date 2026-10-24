@@ -118,3 +118,15 @@ export interface EmailRecipients {
   /** Null when the user doesn't exist or has no address. */
   lookup(userId: string): Promise<EmailRecipient | null>;
 }
+
+/**
+ * Domain-level counters (PM0.2-S11) for limits that aren't per route, e.g. the ACC-04 lockout
+ * (P1.1) or NET-03 (P1.5). Fixed window; fails open (allowed) if the store is unreachable.
+ */
+export interface RateLimiter {
+  hit(
+    key: string,
+    windowSec: number,
+    max: number,
+  ): Promise<{ allowed: boolean; retryAfterSec: number; remaining: number }>;
+}

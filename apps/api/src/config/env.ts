@@ -56,6 +56,24 @@ const schema = z.object({
   TRUST_PROXY: z.string().regex(/^\d+$/).transform(Number).default(0),
   SESSION_SECRET: text,
   SESSION_COOKIE_NAME: text,
+  // HMAC pepper for rate-limit keys (D-169): its own secret, rotatable (old counters just expire).
+  RATE_LIMIT_PEPPER: text,
+  // Optional JSON overrides of the rate-limit policy table (D-188); checked per policy at startup.
+  RATE_LIMIT_OVERRIDES: z
+    .string()
+    .transform((value, ctx) => {
+      try {
+        const parsed: unknown = JSON.parse(value);
+        if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch {
+        // fall through
+      }
+      ctx.addIssue({ code: 'custom', message: 'not a JSON object' });
+      return z.NEVER;
+    })
+    .optional(),
   SENTRY_DSN: urlWith('https:', 'http:').optional(),
   // Where BullMQ workers run: a separate worker process, or inside the API process (D-178).
   WORKER_MODE: z.enum(['separate', 'in-process']).default('separate'),
@@ -91,6 +109,8 @@ const EXPECTED: Record<Name, string> = {
   TRUST_PROXY: 'a whole number of proxy hops (0 or more)',
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
+  RATE_LIMIT_PEPPER: 'a non-empty secret (at least 32 characters in hosted environments)',
+  RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
   SENTRY_DSN: 'an https:// DSN, or empty to disable',
   WORKER_MODE: 'separate or in-process',
 };
@@ -148,6 +168,9 @@ export function loadConfig(source: Record<string, string | undefined> = process.
     }
     if (raw.S3_PUBLIC_BASE_URL && !raw.S3_PUBLIC_BASE_URL.startsWith('https://')) {
       problems.push(`S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in ${appEnv})`);
+    }
+    if (raw.RATE_LIMIT_PEPPER && raw.RATE_LIMIT_PEPPER.length < 32) {
+      problems.push(`RATE_LIMIT_PEPPER — invalid (expected at least 32 characters in ${appEnv})`);
     }
     if (raw.SESSION_SECRET && raw.SESSION_SECRET.length < 32) {
       problems.push(`SESSION_SECRET — invalid (expected at least 32 characters in ${appEnv})`);

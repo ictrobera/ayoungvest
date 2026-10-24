@@ -1598,7 +1598,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S07, S08 and S10.
 - **Unresolved:** A-2 (fail open when Redis is down) is open for your confirmation.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~460** (`rate-limit.ts` 204, `rate-limit-policies.ts` 94, `rate-limiter.redis.ts` 85, `container.ts` +27, `env.ts` +23, `ports.ts` +12, health routes +8, `package.json` +2, `.env.example` +4, CI +1; tests excluded). Above the ~165 estimate because of D-187/D-188 (auth in-memory fallback and store rebuild, hashed email/token keys, combined auth rules, 429 counts, validated overrides). Under 500. Implemented 2026-10-24 on `slice/pm0.2-s11` (based on `slice/pm0.2-s10b`; not a PR yet).
 
 **Founder decisions before implementation (2026-10-24, D-187)**
 - **A-2 — fail open, with an auth fallback:** while Redis is unreachable, the sensitive auth routes (`signIn`, `signUp`, `passwordForgot`, `passwordReset`) use a small per-instance in-memory limiter with the same limits; everything else fails open. Outage logged at `error`, throttled to once a minute, reported to Sentry. The database-backed account lockout (P1.1) still applies during outages. New policy `passwordReset` (token submit): **10/h/IP** (founder, not in plan §2.4).
@@ -1608,6 +1608,28 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Config (D-188):** optional `RATE_LIMIT_OVERRIDES` JSON, validated at boot (unknown policy, bad shape, removing a policy, `max` 0 or > 10,000 → config error); overridden policies logged at startup; no `render.yaml` prep PR needed.
 - **Key privacy (extends D-169):** email keys trimmed and lower-cased, then HMAC-SHA256 with `RATE_LIMIT_PEPPER` (like IP keys); user-id keys stay as the internal id.
 - **Independence:** S11 doesn't depend on S10 (it builds on S03, S04, S06); it touches the same wiring files (`ports.ts`, `container.ts`), so it is rebased after S10. `RATE_LIMIT_PEPPER` is a new required variable → D-182 prep PR (`slice/pm0.2-s11-env`) with an obviously fake placeholder.
+
+**Implementation notes (2026-10-24)**
+- **Versions:** `express-rate-limit` **8.7.1** (2026-10-06) and `rate-limit-redis` **6.0.1** (2026-08-02): newest stable more than 7 days old; rate-limit-redis requires express-rate-limit ≥ 8.6.0. They add no audit findings.
+- **Policies** (`shared/http/rate-limit-policies.ts`):
+  - The amended §2.4 table (D-187/D-188), including `passwordReset` and `health`; `PolicyName` type; `SENSITIVE_AUTH_POLICIES`.
+  - `resolveRateLimitPolicies(overrides)` applies `RATE_LIMIT_OVERRIDES` and rejects an unknown policy, an empty rule list, a bad shape, `max` 0 or > 10,000. The container turns problems into a `ConfigError` (readable exit) and logs overridden policies at startup.
+- **Middleware** (`shared/http/middleware/rate-limit.ts`, `createRateLimit(deps)` → `container.rateLimit(policy)`):
+  - **Rules:** one express-rate-limit instance per rule, cached, `draft-8` headers. Unknown policy → throws at route definition.
+  - **Keys:** `ip:<hmac>` (IPv6 /56 via `ipKeyGenerator`, then HMAC-SHA256 with `RATE_LIMIT_PEPPER`, 32 hex); `user:<id>` (falls back to the IP key); `email:<hmac>` (trimmed, lower-cased) and `token:<hmac>` from `req.valid.body`. A missing body key falls back to the IP key and warns once.
+  - **429:** `RateLimitedError(retryAfterSec ≥ 1)`; per-IP trips add `details.scope = 'network'` (generic, never reveals whether an account exists). 429 counts per `policy:keyBy` are logged at most once a minute (counts only).
+  - **Redis store:** injected (`createStore`) because `http/` can't import infrastructure.
+  - **`ResilientStore` wrapper:** on a store error it rebuilds the Redis store for the next request. That's needed because rate-limit-redis keeps a rejected script-load promise forever if Redis was down at start. The sensitive auth policies then use an in-memory store with the same limits; everything else is allowed. The outage is logged at `error` and reported once a minute.
+- **Redis adapter** (`shared/infrastructure/rate-limiter.redis.ts`):
+  - **Middleware store:** `createRedisRateLimitStore` (rate-limit-redis) gives every Redis command a 500 ms timeout, so an outage never holds a request for the length of ioredis's reconnect.
+  - **Domain counters:** `RedisRateLimiter.hit` uses one Lua script (INCR, EXPIRE on the first hit, TTL), keys `rlc:<key>`, the same timeout, and fails open with a throttled error log and report.
+- **Config:** `RATE_LIMIT_PEPPER` is required (32+ characters when hosted; placeholders refused in staging/production); on Render the placeholder arrived through prep PR #28 (D-182). `RATE_LIMIT_OVERRIDES` is optional JSON. Both are in `.env.example`; the pepper is also in the CI env, the test fixtures and the founder's local `apps/api/.env` (non-secret local value; not committed).
+- **Health:** `GET /api/v1/health` carries `rateLimit('health')` (60/min/IP); `/health/live` has no limit.
+- **Tests:**
+  - **Unit (memory store):** `signUp` 20/h/IP → 429 envelope with `Retry-After`, request id and network scope; per-user counting; `signIn` email normalization and email-before-IP; `passwordForgot` IP rule across emails; 429 count log; broken store → normal policy allowed, auth fallback still limits, one error log and one report; unknown policy throws; policy table values; override validation.
+  - **Integration (real Redis):** two app instances share the health counter; `/live` is never limited; Redis keys match `rl:health:ip:ip:<32 hex>` with no raw IP; `RateLimiter.hit` allow/deny/reset (2 s window); fails open quickly against an unreachable Redis with one report; a container with unreachable Redis keeps serving health (no 429) while the `signUp` fallback limits at 21.
+- **Results (local, Docker running):** lint, typecheck, format, unit tests (221 + 2 skipped), test:tools, depcruise, build; `test:int` 40/40.
+- **Merge order:** S11 is functionally independent of S10, but it is based on `slice/pm0.2-s10b` (shared wiring files and decision-log order), so it is rebased onto `main` after S10 merges and opened as a PR then. Prep PR #28 (`RATE_LIMIT_PEPPER` placeholder): CI 10/10, preview healthy; needs explicit approval because of the body-parser audit finding (D-181).
 
 ---
 

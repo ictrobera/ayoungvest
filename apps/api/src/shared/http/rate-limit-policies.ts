@@ -1,0 +1,94 @@
+// Rate-limit policies (PM0.2-S11, plan §2.4 as amended by D-187/D-188): the single place to change
+// a limit. A request is blocked when any rule of its policy trips. Domain parts (ACC-04 lockout,
+// NET-03/NET-12, AI-12 quota) are enforced by services through the RateLimiter port in their phases.
+
+export type KeyBy = 'ip' | 'user' | 'email' | 'token';
+export type RateRule = { windowSec: number; max: number; keyBy: KeyBy };
+
+const H = 3_600;
+
+export const defaultRateLimitPolicies = {
+  // Auth (D-188): per-account/token keys plus a looser per-IP rule for shared carrier/campus IPs.
+  signUp: [{ windowSec: H, max: 20, keyBy: 'ip' }],
+  signIn: [
+    { windowSec: 900, max: 10, keyBy: 'email' }, // + ACC-04 DB lockout (P1.1)
+    { windowSec: 900, max: 50, keyBy: 'ip' },
+  ],
+  passwordForgot: [
+    { windowSec: H, max: 3, keyBy: 'email' },
+    { windowSec: H, max: 20, keyBy: 'ip' },
+  ],
+  passwordReset: [
+    { windowSec: H, max: 5, keyBy: 'token' },
+    { windowSec: H, max: 30, keyBy: 'ip' },
+  ],
+  resendVerification: [{ windowSec: H, max: 3, keyBy: 'user' }],
+  post: [{ windowSec: H, max: 20, keyBy: 'user' }],
+  comment: [{ windowSec: H, max: 60, keyBy: 'user' }],
+  connectionRequest: [{ windowSec: H, max: 30, keyBy: 'user' }], // + NET-03 (P1.5)
+  report: [{ windowSec: H, max: 20, keyBy: 'user' }],
+  message: [{ windowSec: H, max: 120, keyBy: 'user' }], // + NET-12 (P2.3)
+  ai: [{ windowSec: 60, max: 20, keyBy: 'user' }], // + AI-12 daily quota (P3.10)
+  upload: [{ windowSec: H, max: 60, keyBy: 'user' }],
+  health: [{ windowSec: 60, max: 60, keyBy: 'ip' }], // D-187; /health/live is never limited
+} as const satisfies Record<string, readonly RateRule[]>;
+
+export type PolicyName = keyof typeof defaultRateLimitPolicies;
+export type RateLimitPolicies = Record<PolicyName, readonly RateRule[]>;
+
+/** While Redis is down these fall back to a per-instance in-memory limiter (D-187). */
+export const SENSITIVE_AUTH_POLICIES: ReadonlySet<PolicyName> = new Set([
+  'signIn',
+  'signUp',
+  'passwordForgot',
+  'passwordReset',
+]);
+
+const MAX_ALLOWED = 10_000;
+const KEY_BYS: ReadonlySet<string> = new Set(['ip', 'user', 'email', 'token']);
+
+/**
+ * Applies RATE_LIMIT_OVERRIDES (D-188). Returns the effective policies and, separately, any
+ * problems: unknown policy, empty rule list (would remove the policy), bad rule shape, max 0 or
+ * above 10,000. Problems never echo values beyond the policy name.
+ */
+export function resolveRateLimitPolicies(overrides: Record<string, unknown> | undefined): {
+  policies: RateLimitPolicies;
+  overridden: Partial<RateLimitPolicies>;
+  problems: string[];
+} {
+  const policies: RateLimitPolicies = { ...defaultRateLimitPolicies };
+  const overridden: Partial<RateLimitPolicies> = {};
+  const problems: string[] = [];
+  for (const [name, rules] of Object.entries(overrides ?? {})) {
+    if (!(name in defaultRateLimitPolicies)) {
+      problems.push(`RATE_LIMIT_OVERRIDES — invalid (unknown policy "${name}")`);
+      continue;
+    }
+    if (!Array.isArray(rules) || rules.length === 0) {
+      problems.push(`RATE_LIMIT_OVERRIDES — invalid ("${name}" needs at least one rule)`);
+      continue;
+    }
+    const valid = rules.every(
+      (rule: unknown) =>
+        typeof rule === 'object' &&
+        rule !== null &&
+        Number.isInteger((rule as RateRule).windowSec) &&
+        (rule as RateRule).windowSec >= 1 &&
+        Number.isInteger((rule as RateRule).max) &&
+        (rule as RateRule).max >= 1 &&
+        (rule as RateRule).max <= MAX_ALLOWED &&
+        KEY_BYS.has((rule as RateRule).keyBy),
+    );
+    if (!valid) {
+      problems.push(
+        `RATE_LIMIT_OVERRIDES — invalid ("${name}": each rule needs windowSec ≥ 1, max 1–${MAX_ALLOWED} and keyBy ip|user|email|token)`,
+      );
+      continue;
+    }
+    const typed = rules as RateRule[];
+    policies[name as PolicyName] = typed;
+    overridden[name as PolicyName] = typed;
+  }
+  return { policies, overridden, problems };
+}

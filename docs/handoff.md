@@ -2,23 +2,23 @@
 
 ## Current slice
 
-**PM0.2-S08 — Transactional outbox** on branch `slice/pm0.2-s08`. Implementation is complete; PR open, waiting for CI, the Render preview and the founder's approval.
+M0.2 is in its last slices. `main` is at `9154306` (S01–S09 merged, plus prep PRs #22, #25 and security PR #26).
 
-`main` is at `cc29877` (M0.2-S01 to S07 merged, plus prep PR #22).
+## Waiting
 
-## Done in S08 (details: `docs/slices/M0.2/PHASE_M0.2_SLICES.md` → PM0.2-S08 notes)
-
-- D-180: dispatcher runs where the job workers run; multiple dispatchers allowed (leases); retries `min(2^attempts s, 10 min)` ±20 %; dead letters logged at warn with count; read-only `outbox:status`; requeue command and admin dead-letter metric are P1.2 tasks.
-- S06/S07 leftovers fixed: throttled schedule-retry warning; `redis.ts` comment.
+- **S10 (email)**: built and split into `slice/pm0.2-s10a` (PR A, ~410 LOC) and `slice/pm0.2-s10b` (PR B, ~212 LOC), both local. Open them only after upgrading nodemailer to the newest eligible fixed version (≥ 10.1.4) on/after **2026-10-25 12:00 UTC** (D-185). Pre-approved under D-186: merge A then B if CI 10/10, preview healthy and audit = body-parser only.
+- **S11 (rate limiting)**: built on `slice/pm0.2-s11` (based on s10b), all checks pass locally; rebase onto `main` after S10 and open the PR then. Prep PR **#28** (`RATE_LIMIT_PEPPER` placeholder) passed CI and preview; waits for the founder's explicit approval (audit condition).
+- **body-parser** upgrade due on/after **2026-10-29** (D-183); `inflate: false` stays.
 
 ## Next steps
 
-1. Founder approval of the S08 PR; then merge, confirm CI on `main` and live `/api/v1/health/live`, delete the branch.
-2. Then PM0.2-S09 — Object storage.
+1. After 2026-10-25 12:00 UTC: upgrade nodemailer in s10a (and rebase s10b, s11), run all checks, open PR A, then PR B; merge per D-186; confirm CI on `main` and live `/api/v1/health/live`.
+2. Merge #28 if approved; rebase S11 on `main`, open its PR, ask for approval (audit condition) or merge if D-181 holds by then.
+3. Then PM0.2-S12 (Render deployment).
 
 ## Useful context
 
 - Working rules (also in memory): ask, don't assume; save every founder answer to the slice notes / decision log (§13.4) immediately; version rules (stable, > 7 days old, exact pins, compatible; D-177 exception); one branch per slice; founder approval before every merge; Render previews copy env from the live service (D-162/D-164).
-- Decision log last ID: **D-180**. M0.4 legal list last item: **PM0.4-S43**.
+- Decision log last ID: **D-188**. M0.4 legal list last item: **PM0.4-S43**.
 - Local services: `npm run infra:up` (containers stop when Docker Desktop restarts); local env: `cp .env.example apps/api/.env`.
 - `npm audit signatures` for the whole tree failed locally twice with network resets (ECONNRESET); retry when the network is stable.

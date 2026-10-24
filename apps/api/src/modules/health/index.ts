@@ -22,5 +22,5 @@ export function register(container: Container, router: Router): void {
       ),
     onProbeRecovered: (name) => logger.info({ check: name }, 'health check recovered'),
   });
-  router.use(healthRoutes(health));
+  router.use(healthRoutes(health, container.rateLimit('health')));
 }
