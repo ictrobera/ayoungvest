@@ -117,7 +117,7 @@ PR previews use the **live service's** settings, and the Blueprint sync applies 
 
 #### Adding a required environment variable (D-182)
 
-Previews copy env vars from the live service, and the API refuses to start without a required variable. So: (1) a prep PR adds only an obviously fake placeholder to `render.yaml` (marked "replace in M0.2-S12"), merged once CI and its preview pass; (2) then the slice makes the variable required. Real values and secrets never go in `render.yaml` (use `sync: false` in M0.2-S12) and need the founder's explicit approval.
+Previews copy env vars from the live service, and the API refuses to start without a required variable. So: (1) a prep PR adds only an obviously fake placeholder to `render.yaml` (marked "replace in M0.2-S12"), merged once CI and its preview pass; (2) then the slice makes the variable required. A **secret** in a prep PR uses `generateValue: true` (Render generates it and hides it in the dashboard), never a placeholder. Real values and secrets never go in `render.yaml` (use `sync: false` or `generateValue` in M0.2-S12) and need the founder's explicit approval.
 
 ### Web previews on Vercel — deferred (D-156)
 
