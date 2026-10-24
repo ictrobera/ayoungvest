@@ -3324,7 +3324,7 @@ All tables are created through Prisma migrations in the listed phase. "PII" mark
 
 | Phase | Migration | Tables (new) / changes | PII |
 |---|---|---|---|
-| M0.2 | `0000_init` | `outbox_events` | — |
+| M0.2 | `0000_init` | `outbox_events` (with `locked_until` for the dispatcher lease and retry delay: approved deviation from §M0.2's data model, PM0.2-S05/S08, D-180) | — |
 | P1.1 | `p1_1_identity` | `users`, `user_roles`, `sessions`, `auth_tokens`, `legal_documents`, `consents`, `profiles` (min), `user_activity_days` | yes |
 | P1.2 | `p1_2_audit` | `audit_events` | retained (pseudonymous) |
 | P1.3 | `p1_3_profiles` | `profiles` (+cols), `profile_tags`, `skills`, `profile_skills`, `profile_links`, `experiences`, `educations`, `publications` | yes |

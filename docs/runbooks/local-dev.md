@@ -72,6 +72,19 @@ docker compose up -d --wait        # or: npm run infra:reset
 - **Bucket names change:** update both `docker-compose.yml` (`storage-init`) and `.env.example` (`S3_BUCKET_*`).
 - **Fallback storage:** if RustFS can't be used, SeaweedFS is the documented fallback (D-150).
 
+### Outbox (PM0.2-S08, D-180)
+
+- **Status (read-only):** `npm run outbox:status -w @ayoungvest/api` prints `{"pending":…,"dead":…}`. Pending events wait for delivery or a retry; dead events failed 10 times and are no longer retried. The dispatcher also logs `outbox event dead-lettered` (with the current count) at `warn`, and `outbox has dead-lettered events` at most hourly while any exist.
+- **Requeue a dead-lettered event (development only, until the audited requeue command in P1.2):** check `last_error` first and fix the cause, then run in `psql` against the **local** database:
+
+  ```sql
+  UPDATE outbox_events
+     SET attempts = 0, locked_until = NULL, last_error = NULL
+   WHERE id = '<event id>' AND dispatched_at IS NULL AND attempts >= 10;
+  ```
+
+  Never run this against a hosted database: there, requeues must go through the P1.2 command so they are audited.
+
 ## 7. Previews and branch protection
 
 ### API previews on Render (D-157)

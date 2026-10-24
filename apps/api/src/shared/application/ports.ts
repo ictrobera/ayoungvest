@@ -1,5 +1,7 @@
 // Ports implemented by infrastructure adapters (plan §1.4). Later slices add their ports here.
 
+import type { DomainEventType, NewDomainEvent } from './events.js';
+
 /** Context sent with an error report: never personal data beyond the internal user id. */
 export type ErrorContext = { requestId?: string; userId?: string; [key: string]: unknown };
 
@@ -50,4 +52,12 @@ export type JobOptions = {
 
 export interface JobQueue {
   enqueue<N extends JobName>(name: N, payload: JobPayloads[N], options?: JobOptions): Promise<void>;
+}
+
+/**
+ * Publishes a domain event inside the caller's transaction (PM0.2-S08): the event is stored in the
+ * outbox and delivered only if the transaction commits.
+ */
+export interface EventPublisher {
+  publish<T extends DomainEventType>(tx: Tx, event: NewDomainEvent<T>): Promise<void>;
 }

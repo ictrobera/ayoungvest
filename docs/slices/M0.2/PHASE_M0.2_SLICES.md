@@ -1166,7 +1166,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S07, S10 and S11.
 - **Unresolved:** none. The `locked_until` column is your approved deviation; record it in the plan's §9 database table when this slice merges.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~345** added / 10 removed (`outbox.ts` 233, `runner.ts` +37/−5, `events.ts` 23, `container.ts` +14, `outbox-status.ts` 14, `ports.ts` +10, `jobs/index.ts` +10, `package.json` +1, `redis.ts` comment move; tests ~333 excluded). Above the ~200 estimate because of the D-180 additions (exponential backoff with jitter, dead-letter count warnings and hourly report, read-only status command, dispatcher placement with instance id) and the throttled poll/schedule warnings. Under 500. Implemented 2026-10-24 on `slice/pm0.2-s08`.
 
 **Founder decisions before implementation (2026-10-23)**
 - **Dispatcher placement (D-180):** runs wherever the job workers run (worker process for `WORKER_MODE=separate`, API for `in-process`). Only one dispatcher active per environment even with several in-process API instances later; leases already prevent double handling, but log a warning if more than one dispatcher is active.
@@ -1176,6 +1176,29 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
   - *No requeue CLI in S08:* S08 logs every dead letter at `warn` and exposes the dead-letter count. New P1.2 task and acceptance criterion: "outbox requeue command (single id or all dead), reason required, written to the audit log". Until then, requeuing in development uses a documented SQL statement in the runbook.
 - **Dead-letter count (founder, 2026-10-23):** the dispatcher logs `warn` with the current dead-letter count when an event is dead-lettered (and at most hourly while any exist); `npm run outbox:status -w @ayoungvest/api` prints pending and dead counts and is **read-only**. Public health unchanged (D-179). The admin dead-letter metric is an explicit P1.2 task.
 - **S06/S07 leftovers (fix in S08, list under "S06/S07 leftovers fixed" in the notes and PR):** (1) throttle the "could not create job schedule" warning (message only, first failure then once a minute); (2) move the misplaced comment in `redis.ts`.
+
+**Implementation notes (2026-10-24)**
+- **Types:** `shared/application/events.ts`: augmentable `DomainEventMap`; `NewDomainEvent` (`{ type, payload }`, what a use case publishes) and `DomainEvent` (`{ id, type, payload, occurredAt }`, what a handler receives; `occurredAt` = the row's `created_at`, set from the injected clock); `EventHandler` documents at-least-once delivery, idempotency and best-effort order. Port `EventPublisher.publish(tx, event)` in `ports.ts`. Small deviation from §3: the publisher takes the event without `occurredAt` and stamps it from the clock, so use cases can't store a time that disagrees with `created_at`.
+- **Outbox (`shared/infrastructure/outbox.ts`):**
+  - **Publisher:** `PrismaOutboxPublisher` inserts the row with the caller's `tx`.
+  - **Registry:** `OutboxHandlerRegistry.on/handlersFor` allows several handlers per type, run in registration order.
+  - **Dispatcher, polling:** `OutboxDispatcher.pollOnce()` selects up to 100 due rows (`dispatched_at IS NULL`, `attempts < 10`, `locked_until` null or `<= now`) ordered by `created_at, id`. It claims each with `updateMany(... ) → count === 1` and a 30 s lease, then runs the handlers.
+  - **Dispatcher, outcomes:** success sets `dispatched_at` and clears `locked_until`. A failure increments `attempts`, stores `last_error` (2,000 characters max) and sets `locked_until = now + min(2^attempts s, 10 min) ±20 %`. The 10th failure dead-letters the row (`locked_until = null`, no longer selected), logs `warn` "outbox event dead-lettered" with the current dead-letter count, and reports to `ErrorReporter`. An event with no handler is marked dispatched with a `warn`.
+  - **Dispatcher, lifecycle:** `start()` polls every 1 s. `stop()` waits for the running batch. Poll failures (e.g. database down) are logged at most once a minute, message only. While dead letters exist, a `warn` is repeated at most hourly.
+  - **Log level change:** the spec said "error" for a dead letter; per D-180 it is `warn` plus the `ErrorReporter` report.
+- **Placement (D-180):** `startJobWorkers` (`src/jobs/runner.ts`) now also starts the dispatcher, so it runs in the worker for `WORKER_MODE=separate` and in the API for `in-process`. It logs "outbox dispatcher started" with `instanceId` (`<host>-<pid>-<random>`) and `workerMode`. On shutdown it stops before the job workers. Handlers are registered in `src/jobs/index.ts` (`registerOutboxHandlers`, empty until P1.1). Container: `events`, `outboxHandlers`.
+- **Status command:** `npm run outbox:status -w @ayoungvest/api` (`src/scripts/outbox-status.ts`) prints `{"pending":n,"dead":n}`. Read-only: two `count` queries. The runbook (`local-dev.md`) documents it and the development-only requeue SQL.
+- **Plan §9:** the `0000_init` row now notes `locked_until` as the approved deviation.
+- **S06/S07 leftovers fixed:**
+  1. "could not create job schedule" (Redis down at worker start) logged a warning with a full stack every 5 s. It now logs the message only, on the first failure and then at most once a minute.
+  2. The misplaced header comment in `redis.ts` (it sat above `redisRetryDelay`) moved back above `createRedis`.
+- **Results (local, Docker running):**
+  - **Checks:** lint, typecheck, format, unit tests (143 + 2 skipped), test:tools, depcruise and build all pass.
+  - **Integration:** `test:int` 24/24 (outbox 10). The two-dispatcher "exactly once" test passed 20/20 runs.
+- **Live check:** compiled worker with `LOG_LEVEL=debug`, then a test event published from a script.
+  - The worker logged "outbox dispatcher started" (`instanceId`, `workerMode: separate`), then "outbox event has no handler" 0.8 s after publishing, and the row was marked dispatched. `outbox:status` showed `{"pending":0,"dead":0}`.
+  - The spec's "warn per retry and one error at the 10th attempt" can't be watched live any more: with D-180's backoff the 10 attempts take about 17 minutes. The integration tests cover it with the fake clock.
+- **Docker Desktop** had stopped again; it was started from `%LOCALAPPDATA%\Programs\DockerDesktop` and the containers were brought back with `npm run infra:up`.
 
 ---
 
