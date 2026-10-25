@@ -7,7 +7,7 @@ import { createMailer } from './mailer.factory.js';
 import { ResendMailer } from './mailer.resend.js';
 import { classifySmtpError, SmtpMailer } from './mailer.smtp.js';
 
-const KEY = 're_unit_test_key_42'; // gitleaks:allow
+const KEY = 're_unit_test_key_42'; // gitleaks:allow fake key, checked never to appear in errors
 const message = {
   to: 'abebe+x@example.com',
   subject: 'Hi',

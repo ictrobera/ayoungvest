@@ -121,7 +121,7 @@ describe('loadConfig', () => {
       ...valid(),
       MAIL_PROVIDER: 'resend',
       RESEND_API_KEY: 're_test_123',
-    }); // gitleaks:allow
+    }); // gitleaks:allow fake Resend key, only for config validation
     expect(config.RESEND_API_KEY).toBe('re_test_123');
   });
 
