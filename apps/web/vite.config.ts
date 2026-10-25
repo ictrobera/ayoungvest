@@ -1,10 +1,14 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath, URL } from 'node:url';
+
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig } from 'vite';
 
 export default defineConfig(({ command }) => ({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     // Dev serves @ayoungvest/shared from its TS sources; the production build uses its dist.
     conditions:
       command === 'serve'
@@ -23,5 +27,10 @@ export default defineConfig(({ command }) => ({
     },
   },
   // Unit tests only; Playwright owns e2e/.
-  test: { exclude: ['e2e/**', 'node_modules/**', 'dist/**'] },
+  test: {
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
+    environment: 'jsdom',
+    // tokens.test.ts reads tokens.css as text (?raw); other CSS stays unprocessed in unit tests.
+    css: { include: [/tokens\.css/] },
+  },
 }));
