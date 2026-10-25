@@ -833,7 +833,9 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
 
   | File | Line | Reason |
   |---|---|---|
-  | `apps/api/src/main.process.test.ts` | 51 | Deliberately random fake `SESSION_SECRET` used only to prove config values never appear in output (PM0.2-S01). |
+  | `apps/api/src/main.process.test.ts` | 70 | Deliberately random fake `SESSION_SECRET` used only to prove config values never appear in output (PM0.2-S01). |
+  | `apps/api/src/config/env.test.ts` | 124 | Fake Resend API key used only to test that config requires the key when `MAIL_PROVIDER=resend` (PM0.2-S10). |
+  | `apps/api/src/shared/infrastructure/mailer.test.ts` | 10 | Fake Resend API key used only to prove the key never appears in error messages (PM0.2-S10). |
 
 - **Follow-up (founder, 2026-10-20 — later small PR or slice, not now):** add Dependabot updates for the Docker images in `docker-compose.yml` (postgres, redis, rustfs, aws-cli, mailpit) with the same 7-day cooldown and no auto-merge.
 - **After merge (2026-10-20):** CI on `main` (`4902fd4`) passed 10/10 (run 39517447065). Manual `workflow_dispatch` of `security.yml` on `main` (run 39517649098) passed: audit "no unexcepted high or critical advisories", full-history gitleaks "10 commits scanned, no leaks found", artifact `audit-report` uploaded (90-day retention).

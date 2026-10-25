@@ -1312,6 +1312,8 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Results (local, Docker running):** lint, typecheck, format, unit tests (157 + 2 skipped), test:tools, depcruise, build; `test:int` 28/28 (storage 4).
 - **S06 leftover fixed — flaky SIGTERM process test:** PR #26's `unit` job failed once (worker SIGTERM test exit 143), then passed on a re-run. Cause: the tests started the API/worker through the `tsx` CLI, which relays SIGTERM to a child process and SIGKILLs it (exit 128+15 = 143) if the child doesn't confirm over IPC within ~2 × 30 ms; a busy event loop at that moment (e.g. the outbox dispatcher's first poll) loses the race. Production runs `node dist/*.js` without that wrapper. Fix: the process tests now run `node --import tsx …` (one process, SIGTERM goes straight to our handler).
 - **Merge:** under D-183 the D-181 audit condition can't be met until the body-parser upgrade, so the founder must approve the S09 merge explicitly.
+- **Prep PRs:** #25 (`S3_PUBLIC_BASE_URL` placeholder) merged as `ad360bd`; security PR #26 (D-183, `inflate: false`) merged as `cf6422f` (first `unit` run hit the flaky SIGTERM test, passed on re-run; preview: gzip POST → 415 `UNSUPPORTED_TYPE`; live: gzip POST → 415).
+- **PR #27:** founder pre-approved the merge (2026-10-24) if CI 10/10, preview healthy and `npm audit` shows only GHSA-27r3-jxmh-p828. Met: CI 10/10 (Linux SIGTERM tests pass with the loader fix), preview `/live` 200, `/health` 503 with placeholders, audit = body-parser only. Merged as `9154306`; CI on `main` 10/10; branch deleted.
 
 ---
 
@@ -1430,7 +1432,55 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** yes, with S07, S08 and S11.
 - **Unresolved:** A-1 (this slice owns the `email.send` processor) and A-4 (Resend via `fetch`) are open for your confirmation (§10).
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~620** added / 8 removed (`email.send.ts` 150, `render.ts` 105, `mailer.resend.ts` 67, `mailer.smtp.ts` 58, `templates.ts` 34, `address.ts` 33, `ports.ts` +31, `layout.ts` 28, `container.ts` +19, `mailer.factory.ts` 17, `email/errors.ts` 15, `jobs/index.ts` +14, `queue.ts` +14, `env.ts` +10, `errors.ts` +8, `email.json` 7, `.env.example` +5, CI +4, package files +3; tests excluded). **Over the 500-LOC cap** (estimate ~240) because of D-184/D-185: recipient lookup and verified-address rules, idempotency marker and Resend header, error classes and throttled configuration reports, strict address validation, per-job retention. **Founder decision (D-186):** split into PR A (`slice/pm0.2-s10a`, ~330 LOC: port, adapters, address validation, templates, renderer, layout, `email.json`, FakeMailer, CI Mailpit) and PR B (`slice/pm0.2-s10b`, ~290 LOC: `email.send` job, recipient rules, idempotency marker, retention, `PermanentJobError`), both after the nodemailer upgrade; merge A then B under D-181 if each has CI 10/10, a healthy preview and audit = body-parser only.
+
+**Founder decisions before implementation (2026-10-24, D-184)**
+- **A-1 confirmed — S10 owns the `email.send` processor.** Additions: (1) payload preferably `{ userId, templateId, locale, vars }`, the address looked up at send time (less personal data in Redis, always current); a raw `to` only where no account exists yet (e.g. invites), validated; (2) job data removed from Redis soon after completion (short `removeOnComplete`/`removeOnFail` retention); (3) every email job has an idempotency key so a retry can't send the same email twice; (4) logs and Sentry never include the recipient address or rendered content (D-168).
+- **A-4 confirmed — Resend via `fetch`, no SDK.** Additions: request timeout (e.g. 10 s); Resend's `Idempotency-Key` header set from the job's idempotency key; 429 and 5xx retryable, other 4xx permanent (logged at `warn` without recipient or key).
+- **Permanent errors skip retries.** Additions: 401/403 from Resend or SMTP authentication failures mean a configuration problem affecting all email → log at `error` and report to Sentry once (throttled, never the key); permanent per-email failures (400/422, bad address) stay at `warn`, without the recipient.
+- **Follow-ups (2026-10-24):**
+  - *Recipient lookup:* S10 defines an `EmailRecipients` port; the container's default fails clearly before P1.1; tests use a fake. **P1.1 acceptance criterion:** "EmailRecipients implemented from the users table, with a test". Raw `to` (e.g. invites) works now, validated.
+  - *No address at send time:* skip, no retry, `info` log with templateId and userId only. Each template declares whether it needs a **verified** address: account-security templates (verification, password reset, "this wasn't me") may use the current unverified address; all others need a verified one. Deleted or suspended accounts never get email, except notices legally or securely required for that state (decided per template in P1.1/P1.11).
+  - *Idempotency:* the caller's idempotency key (e.g. the outbox event id) is the BullMQ jobId and Resend's `Idempotency-Key`; after a successful send a Redis marker `email:sent:<key>` (the key only, no address; value = timestamp; 24 h TTL) makes a retry skip. The remaining window (crash between a successful send and writing the marker) is documented here; in production Resend's header covers it.
+  - *Retention:* completed email jobs removed at once; failed kept **24 hours** (founder correction 2026-10-24; the answer was first recorded as 7 days).
+- **Finding 2026-10-24 — nodemailer advisories:** the newest eligible nodemailer (10.1.2, 2026-10-16, GitHub Actions trusted publishing with SLSA provenance, bundles its own types so `@types/nodemailer` isn't needed) has three **moderate** advisories (GHSA-8c8m-p3m8-cjg8, GHSA-m943-m63m-w62w, GHSA-85x2-q946-cp5h; CVSS 6.5; address parser misreads crafted addresses with comments, `;` in quoted text, or `>` in a quoted local part, so mail can go to a recipient the header doesn't name). Fixed in **10.1.4** (2026-10-18), eligible under the 7-day rule from 2026-10-25 ~12:00 UTC; D-177 doesn't apply (moderate, not high/critical). Relevant to the raw-`to` path (user-supplied invite addresses). Asked the founder. **Founder decision (D-185):** build now with 10.1.2; open the PR only after upgrading to the newest eligible fixed version (≥ 10.1.4) on/after 2026-10-25 12:00 UTC. Strict address validation on both SMTP and Resend paths: accept plus-addressing, dots, hyphens, subdomains; reject display names, quotes, comments, angle brackets, semicolons, commas, whitespace, control characters; tests for the three advisory patterns and a list of valid addresses.
+
+**Implementation notes (2026-10-24, branch `slice/pm0.2-s10`, not yet a PR: nodemailer must first be upgraded, D-185)**
+- **Versions:** nodemailer **10.1.2** for now (GitHub Actions trusted publishing, SLSA provenance; ships its own types, so no `@types/nodemailer`). Has three moderate advisories, so it must be upgraded to the newest eligible fixed version (≥ 10.1.4) on or after 2026-10-25 12:00 UTC before the PR (D-185). `npm audit`: body-parser (high, D-183) + nodemailer (moderate).
+- **Templates and rendering** (`shared/infrastructure/email/`):
+  - `templates.ts`: `defineEmailTemplate` and `EmailTemplateRegistry` (duplicate ids rejected). Each template declares `recipient: 'verified' | 'current'` and optional `allowedAccountStates`.
+  - `render.ts`: keys come from `@ayoungvest/shared/locales/<locale>/email.json`, loaded at runtime through the new `./locales/*` package export. Lookup falls back to `en`; a key missing in `en`, or a missing variable, throws. `{{var}}` is HTML-escaped in the HTML part and kept as is in the text part.
+  - `layout.ts`: inline styles, 600 px, `lang`, the action as a button link.
+  - `email.json` holds the layout strings only (P1.1 adds templates).
+- **Address check (D-185):** `address.ts` (`isDeliverableAddress` / `assertDeliverableAddress`) runs in both adapters and at enqueue time. It allows a bare `local@domain` with plus-addressing, dots, hyphens and subdomains, and rejects display names, quotes, comments, angle brackets, `;`, `,`, whitespace and control characters. Nodemailer gets the address as `{ name: '', address }`.
+- **Adapters:**
+  - **Errors:** `MailDeliveryError(kind)`, where kind is `retryable`, `permanent` or `configuration`. Messages carry only the status/code, never the recipient, body or key.
+  - **SMTP** (`mailer.smtp.ts`): nodemailer with optional `MAIL_SMTP_USER/PASS`. EAUTH/530/535 → configuration, other 5xx → permanent, 4xx/connection errors → retryable.
+  - **Resend** (`mailer.resend.ts`): `fetch` with a 10 s timeout, Bearer key and `Idempotency-Key`. 429/5xx/network/timeout → retryable, 401/403 → configuration, other 4xx → permanent; only Resend's error *name* is kept.
+  - **Factory:** `mailer.factory.ts` picks the adapter from `MAIL_PROVIDER`.
+  - **Config:** `RESEND_API_KEY` is required when `MAIL_PROVIDER=resend`. These are optional variables, so the D-182 two-step rollout doesn't apply; the real key is set in S12.
+- **`email.send` (`src/jobs/email.send.ts`):**
+  - **Payload:** `{ userId | to, templateId, locale, vars, idempotencyKey }`.
+  - **Enqueueing:** `enqueueEmail` checks the key format and a raw `to`, uses the key as BullMQ `jobId`, removes completed jobs at once and keeps failed jobs 24 hours (new `JobOptions.removeOnComplete` / `keepFailedForSeconds`).
+  - **Processor steps:**
+    1. A Redis marker `email:sent:<key>` present → skip.
+    2. Unknown template → `PermanentJobError`.
+    3. Resolve the address. Raw `to` is validated. For a `userId`, `EmailRecipients.lookup` decides: no user, an account state not allowed, or an unverified address for a `verified` template → skip with an `info` log (no address).
+    4. Render; a render error → permanent.
+    5. Send. Retryable errors rethrow. A permanent error becomes `PermanentJobError`. A configuration error logs at `error`, is reported at most once an hour, and becomes `PermanentJobError`.
+    6. Write the marker (timestamp, 24 h).
+  - **Remaining window:** a crash between a successful send and writing the marker → the retry sends again. In production Resend's `Idempotency-Key` (24 h) drops that duplicate.
+- **Job runtime:** `JobWorkers` turns `PermanentJobError` into BullMQ's `UnrecoverableError` (fails at once, no report, since the attempts aren't used up).
+- **Container and recipients:** the container adds `mailer` (overridable), `emailTemplates` and `emailRecipients`. Before P1.1, `emailRecipients` defaults to "not available before P1.1".
+- **Tests:** `test/helpers/mailer.ts` `FakeMailer` is the default in `buildTestApp`. CI integration job: Mailpit service added (same image as docker-compose).
+  - **Unit:** render (interpolation, escaping, missing key/variable, `en` fallback, shipped dictionary, path-like locale rejected); address (8 valid addresses including plus-addressing and subdomains, the three advisory patterns, and other rejects); Resend (request shape, headers, timeout signal, status classes, no key or recipient in errors, network errors, bad address before any request); SMTP classification; factory; config.
+  - **Integration:**
+    - SMTP → Mailpit with HTML and text parts.
+    - Processor with real Redis: one send per idempotency key, marker set, no address in logs; skip for a missing, unverified or deleted user; account-security template to an unverified address; permanent failures; retryable rethrown; configuration error logged twice but reported once.
+    - Through the job runtime: delivered once; an unknown template fails after 1 attempt.
+    - Enqueue-time rejects.
+- **Results (local, Docker running):** lint, typecheck, format, unit tests (211 + 2 skipped), test:tools, depcruise, build; `test:int` 36/36 (email 8).
+- **Acceptance run:** a temporary dev script registered a test template, ran the job workers in-process and enqueued `email.send`. Mailpit received it (to the plus-address, HTML with the 600 px layout and `lang="en"`, plus a text part).
 
 ---
 

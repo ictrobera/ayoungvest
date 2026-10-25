@@ -87,3 +87,18 @@ export interface Storage {
   /** The stable URL of a public object. */
   publicUrl(key: string): string;
 }
+
+/** A rendered email ready to send (PM0.2-S10). `to` is a bare address (D-185). */
+export type EmailMessage = {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  headers?: Record<string, string>;
+  /** Lets the provider drop a duplicate of a retried send (Resend's Idempotency-Key). */
+  idempotencyKey?: string;
+};
+
+export interface Mailer {
+  send(message: EmailMessage): Promise<void>;
+}

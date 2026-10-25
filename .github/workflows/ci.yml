@@ -195,6 +195,10 @@ jobs:
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 20
+      # SMTP test server for the mailer integration test (PM0.2-S10); same image as docker-compose.
+      mailpit:
+        image: axllent/mailpit:v1.31.5
+        ports: ['1025:1025', '8025:8025']
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test

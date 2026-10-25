@@ -112,6 +112,19 @@ describe('loadConfig', () => {
     ).toThrow('S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in preview)');
   });
 
+  it('requires RESEND_API_KEY only when MAIL_PROVIDER=resend, without echoing values', () => {
+    expect(loadConfig(valid()).RESEND_API_KEY).toBeUndefined();
+    expect(() => loadConfig({ ...valid(), MAIL_PROVIDER: 'resend' })).toThrow(
+      'RESEND_API_KEY — missing',
+    );
+    const config = loadConfig({
+      ...valid(),
+      MAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 're_test_123',
+    }); // gitleaks:allow fake Resend key, only for config validation
+    expect(config.RESEND_API_KEY).toBe('re_test_123');
+  });
+
   it('treats an empty SENTRY_DSN as unset', () => {
     expect(loadConfig(valid()).SENTRY_DSN).toBeUndefined();
   });
