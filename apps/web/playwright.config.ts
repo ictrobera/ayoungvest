@@ -29,7 +29,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npx vite build --mode test && npx vite preview --port 4173 --strictPort',
+    // The test build includes the en-XA pseudo-locale (generated first, never in production).
+    command:
+      'npm run pseudo && npx vite build --mode test && npx vite preview --port 4173 --strictPort',
     url: 'http://localhost:4173',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
