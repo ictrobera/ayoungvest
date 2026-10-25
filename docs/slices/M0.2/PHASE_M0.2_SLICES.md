@@ -1487,6 +1487,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
   - **Second run:** CI 11/11. The preview matched the pre-S12 baseline: `/live` 200, `/health` 503 with the placeholder database and Redis. Audit: body-parser only.
   - **Result:** merged under the S10 pre-approval as `bf2d480`; branch deleted.
   - **Local checks:** `test:int` 29/29 on s10a after Docker was rebuilt.
+- **PR B, #34 (2026-10-25):** local `test:int` 36/36. CI 9/9 (e2e and size skipped, no web changes, D-192). Preview on `1d2e29e`: `/live` 200, `/health` 503 with placeholders. No new dependencies. Merged under the S10 pre-approval as `db73c5c`; branch deleted. S10 is complete.
 
 ---
 
