@@ -27,6 +27,8 @@ function mockSystemDark(initial: boolean) {
   };
 }
 
+const DARK_BUTTON = 'dark'; // test-only label, not UI text
+
 function Probe() {
   const { theme, resolvedTheme, setTheme } = useTheme();
   return (
@@ -34,7 +36,7 @@ function Probe() {
       <span data-testid="theme">{theme}</span>
       <span data-testid="resolved">{resolvedTheme}</span>
       <button type="button" onClick={() => setTheme('dark')}>
-        {'dark'}
+        {DARK_BUTTON}
       </button>
     </div>
   );

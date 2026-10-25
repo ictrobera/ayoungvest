@@ -1,0 +1,14 @@
+{
+  "appName": "AyoungVest",
+  "placeholder": {
+    "status": "Web app skeleton — shared package loaded (limits keys: {{count}})"
+  },
+  "language": {
+    "label": "Language",
+    "comingSoon": "coming soon"
+  },
+  "actions": {
+    "close": "Close"
+  },
+  "loading": "Loading…"
+}
