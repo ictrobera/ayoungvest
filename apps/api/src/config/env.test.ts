@@ -28,6 +28,7 @@ const valid = (): Record<string, string | undefined> => ({
   PORT: '3000',
   SESSION_SECRET: 'change-me',
   SESSION_COOKIE_NAME: 'av_sid',
+  RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
   SENTRY_DSN: '',
 });
 
@@ -47,6 +48,7 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   APP_ORIGIN: 'https://app.example.com',
   API_ORIGIN: 'https://api.example.com',
   SESSION_SECRET: SECRET,
+  RATE_LIMIT_PEPPER: `${SECRET}-rl`,
 });
 
 const omit = (source: Record<string, string | undefined>, ...names: string[]) =>
@@ -123,6 +125,23 @@ describe('loadConfig', () => {
       RESEND_API_KEY: 're_test_123',
     }); // gitleaks:allow fake Resend key, only for config validation
     expect(config.RESEND_API_KEY).toBe('re_test_123');
+  });
+
+  it('requires RATE_LIMIT_PEPPER (32+ characters when hosted) and parses RATE_LIMIT_OVERRIDES', () => {
+    expect(() => loadConfig(omit(valid(), 'RATE_LIMIT_PEPPER'))).toThrow('RATE_LIMIT_PEPPER');
+    expect(() => loadConfig({ ...hosted('preview'), RATE_LIMIT_PEPPER: 'short' })).toThrow(
+      'RATE_LIMIT_PEPPER — invalid (expected at least 32 characters in preview)',
+    );
+    expect(loadConfig(valid()).RATE_LIMIT_OVERRIDES).toBeUndefined();
+    expect(
+      loadConfig({
+        ...valid(),
+        RATE_LIMIT_OVERRIDES: '{"signUp":[{"windowSec":60,"max":9,"keyBy":"ip"}]}',
+      }).RATE_LIMIT_OVERRIDES,
+    ).toEqual({ signUp: [{ windowSec: 60, max: 9, keyBy: 'ip' }] });
+    expect(() => loadConfig({ ...valid(), RATE_LIMIT_OVERRIDES: '[1]' })).toThrow(
+      'RATE_LIMIT_OVERRIDES — invalid',
+    );
   });
 
   it('treats an empty SENTRY_DSN as unset', () => {

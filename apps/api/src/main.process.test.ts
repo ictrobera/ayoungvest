@@ -36,6 +36,7 @@ const baseEnv = {
   API_ORIGIN: 'http://localhost:3000',
   SESSION_SECRET: 'change-me',
   SESSION_COOKIE_NAME: 'av_sid',
+  RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
 };
 
 function start(env: Record<string, string>, entry = mainTs) {

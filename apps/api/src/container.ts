@@ -1,16 +1,20 @@
+import type { RequestHandler } from 'express';
 import type { Redis } from 'ioredis';
 
-import type { Config } from './config/env.js';
+import { ConfigError, type Config } from './config/env.js';
 import { JobRegistry } from './jobs/registry.js';
 import type {
   ErrorReporter,
   EmailRecipients,
   EventPublisher,
   Mailer,
+  RateLimiter,
   Storage,
   TransactionRunner,
 } from './shared/application/ports.js';
 import { systemClock, type Clock } from './shared/domain/clock.js';
+import { createRateLimit } from './shared/http/middleware/rate-limit.js';
+import { resolveRateLimitPolicies, type PolicyName } from './shared/http/rate-limit-policies.js';
 import { EmailTemplateRegistry } from './shared/infrastructure/email/templates.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
 import { Lifecycle } from './shared/infrastructure/lifecycle.js';
@@ -23,6 +27,10 @@ import {
   type PrismaClient,
 } from './shared/infrastructure/prisma.js';
 import { BullMqJobQueue } from './shared/infrastructure/queue.js';
+import {
+  createRedisRateLimitStore,
+  RedisRateLimiter,
+} from './shared/infrastructure/rate-limiter.redis.js';
 import { closeRedis, createRedis } from './shared/infrastructure/redis.js';
 import { S3Storage } from './shared/infrastructure/storage.s3.js';
 
@@ -49,6 +57,10 @@ export type Container = {
   /** SMTP (Mailpit locally) or Resend, from MAIL_PROVIDER (PM0.2-S10). */
   readonly mailer: Mailer;
   readonly emailTemplates: EmailTemplateRegistry;
+  /** Route middleware for a rate-limit policy (PM0.2-S11): `router.post(..., ...rateLimit('signUp'), ...)`. */
+  readonly rateLimit: (policy: PolicyName) => RequestHandler[];
+  /** Domain-level counters (ACC-04, NET-03, …). */
+  readonly rateLimiter: RateLimiter;
   /** Current address of an account at send time; implemented from the users table in P1.1. */
   readonly emailRecipients: EmailRecipients;
 };
@@ -78,6 +90,12 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
   const queuePrefix = overrides.queuePrefix ?? `av:${config.NODE_ENV}`;
   const jobQueue = new BullMqJobQueue({ redis, prefix: queuePrefix });
   const clock = overrides.clock ?? systemClock;
+  const limits = resolveRateLimitPolicies(config.RATE_LIMIT_OVERRIDES);
+  if (limits.problems.length > 0) throw new ConfigError(limits.problems);
+  if (Object.keys(limits.overridden).length > 0) {
+    // Names and values only; limits aren't secret (D-188).
+    logger.info({ overridden: limits.overridden }, 'rate limit overrides active');
+  }
   // Hooks run in reverse: job workers (registered later) → queues → Redis → Prisma → reporter.
   lifecycle.onShutdown('error-reporter', () => errorReporter.flush(2_000));
   lifecycle.onShutdown('prisma', () => prisma.$disconnect());
@@ -100,6 +118,14 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     storage: new S3Storage(config),
     mailer: overrides.mailer ?? createMailer(config),
     emailTemplates: new EmailTemplateRegistry(),
+    rateLimit: createRateLimit({
+      policies: limits.policies,
+      pepper: config.RATE_LIMIT_PEPPER,
+      createStore: (prefix) => createRedisRateLimitStore(redis, prefix),
+      logger,
+      errorReporter,
+    }),
+    rateLimiter: new RedisRateLimiter({ redis, logger, errorReporter }),
     emailRecipients: overrides.emailRecipients ?? noRecipientsYet,
   };
 }
