@@ -696,9 +696,17 @@
 - **Contracts provided:** `routes.ts` path constants; `nav-items.ts` (`NavItem`, `release`, placements, `CURRENT_RELEASE`); the three layouts with `<Outlet />` and `<main id="main">`; `ThemeToggle`.
 - **Downstream:** S06 (mounts layouts), S09 (offline notice in layouts), S10 (landing in `PublicLayout`), S11 (gallery); every UI phase (plan §12: "nav items added per phase"); P2.1 (adds `flag`); P1.4 (unread badge on the bell).
 - **Parallel:** yes, with S04.
-- **Unresolved:** A-11 (route paths) is open for your confirmation.
+- **Unresolved:** none (A-11 confirmed 2026-10-25, D-197).
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Founder decisions before implementation (2026-10-25, D-197)**
+- **Routes (A-11):** confirmed as listed. `/dev/components` exists only in dev/test builds, never in production. `/admin/*` will require admin auth later (guards come in S06; admin auth in P1.x).
+- **Footer legal links:** left out of the UI until the real pages pass legal review (M0.4); kept in the nav config, disabled.
+- **Sign in / Sign up:** hidden until P1.1; kept in the nav config, disabled.
+- **Public text approved:** the "AyoungVest" text wordmark (until the M0.4 brand work); nav labels Home, Network, Marketplace, Opportunities, Notifications, Profile, Settings, More, Post a project; theme Light, Dark, System; "Skip to main content". **"Marketplace" must never imply buying or selling investments before legal review.**
+- **react-router 8.4.0** (newest version more than 7 days old; 8.5.0 was 6 days old).
+- Build S05 with mobile and desktop screenshots; ask before merging.
 
 ---
 
