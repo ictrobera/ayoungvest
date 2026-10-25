@@ -9,13 +9,15 @@ import { DEFAULT_LANGUAGE, PSEUDO_LOCALE } from './languages';
 
 type LocaleModule = { default: Record<string, unknown> };
 
-// Shipped languages; the pseudo-locale is generated (git-ignored) and loaded only outside
-// production, so it never reaches a production bundle.
+// Shipped languages; the pseudo-locale is generated (git-ignored) and loaded only in dev and
+// test-mode builds (Playwright), never in a production-mode build. MODE is replaced at build time.
 const LOCALES = import.meta.glob<LocaleModule>([
   '../../../../../packages/shared/locales/*/*.json',
-  '!**/en-XA/**',
+  // Negative globs must use the same relative form; `!**/en-XA/**` doesn't match here.
+  '!../../../../../packages/shared/locales/en-XA/*.json',
 ]);
-const PSEUDO = import.meta.env.PROD
+const PSEUDO_ALLOWED = import.meta.env.MODE !== 'production';
+const PSEUDO = !PSEUDO_ALLOWED
   ? {}
   : import.meta.glob<LocaleModule>('../../../../../packages/shared/locales/en-XA/*.json');
 
@@ -54,7 +56,7 @@ const currentDetection = () =>
     stored: readStoredLanguage(),
     browser: navigator.languages,
     search: window.location.search,
-    allowPseudo: !import.meta.env.PROD,
+    allowPseudo: PSEUDO_ALLOWED,
   });
 
 /** Keeps `<html lang>` in sync and remembers explicit choices (not the pseudo-locale). */

@@ -57,20 +57,24 @@ describe('LanguageSwitcher (PM0.3-S03, D-194)', () => {
     expect(screen.getByText('Afaan Oromoo').getAttribute('lang')).toBe('om');
   });
 
-  it('cannot select a disabled language; selecting English stores the choice', async () => {
+  // Storing a real choice is covered in detect.test.ts; Radix doesn't report re-selecting the
+  // current value, and English is the only enabled language in R1.
+  it('cannot select a disabled language: nothing is stored and English stays selected', async () => {
     renderSwitcher();
     await act(async () => {
       fireEvent.keyDown(screen.getByRole('combobox', { name: 'Language' }), { key: 'Enter' });
     });
+    expect(screen.getByRole('option', { name: 'English' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     await act(async () => {
       fireEvent.click(screen.getByRole('option', { name: /አማርኛ/ }));
     });
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull();
     expect(i18next.language).toBe('en');
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('option', { name: 'English' }));
-    });
-    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+    // The list stays open, and Radix hides the rest of the page from assistive tech meanwhile.
+    expect(screen.getByRole('combobox', { name: 'Language', hidden: true }).textContent).toContain(
+      'English',
+    );
   });
 });

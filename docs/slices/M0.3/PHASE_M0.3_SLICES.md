@@ -459,7 +459,7 @@
 - **Parallel:** yes, with S02.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~400** added / 23 removed (`i18n/index.ts` 89, `pseudo.ts` 78, `detect.ts` 51, `LanguageSwitcher.tsx` 41, `eslint.config.js` +39, `languages.ts` 21, `scripts/pseudo-locale.ts` 16, `providers.tsx` +14/−6, `common.json` 14, `App.tsx` +8/−6, `vocab.json` 7, `dialog.tsx`/`sheet.tsx` +8/−6, `package.json` +5, config files +7; tests, docs and lockfile excluded).
 
 **Founder rules and decisions before implementation (2026-10-25)**
 - **Rules:** languages only as named in the SRS (ask if unclear); placeholder or English-only strings where real translations would be needed; no machine translation into Amharic or any other language for anything shipped; every non-English string listed for founder review and marked "needs human review"; ask before merging.
@@ -468,6 +468,21 @@
 - **Language names (D-194):** endonyms "English", "አማርኛ", "Afaan Oromoo", each with its `lang` attribute (`am`, `om`); the two non-English names go into `docs/i18n/needs-human-review.md`.
 - **"Coming soon" (D-194, approved public text):** Amharic and Afaan Oromoo shown disabled with "coming soon" — no dates or timelines; announced as unavailable (`aria-disabled`), not selectable; remove an entry if P2.11/P3.9 is dropped or postponed.
 - **Review list:** `docs/i18n/needs-human-review.md` (key, text, where used, status, reviewer, date); a unit test fails if a non-English locale string is missing from it.
+
+**Implementation notes (2026-10-25)**
+- **Versions:** `i18next` **26.5.2** and `react-i18next` **17.1.0** (both published 2026-10-17, more than 7 days old, exact pins). `tsx` **4.23.15** was added to the web devDependencies for the `pseudo` script. It's the version already in the tree for the API: no new package, and the lockfile changes by one line; before this, web relied on the API's copy being hoisted. `npm audit` shows body-parser only (D-183).
+- **Loading:** `i18n/index.ts` loads `packages/shared/locales/<lng>/<ns>.json` through `import.meta.glob`, each file as its own chunk, with `en` as the fallback. `I18nextProvider` plus `Suspense` (Skeleton fallback) live in `providers.tsx`.
+- **Detection:** `detect.ts` checks the user setting, then the stored choice (`av:lang`, which tolerates blocked storage), then the browser, then `en`. Disabled languages fall back to `en`. `<html lang>` follows the language (the pseudo-locale counts as `en`).
+- **Switcher:** `LanguageSwitcher.tsx` uses the shadcn `Select` with endonyms and their `lang`, and the disabled entries show "coming soon" with `aria-disabled`. **Not placed on a page yet**; per the spec, S05 puts it in the public header and the More sheet / TopBar. The PR screenshots show it through a temporary, uncommitted mount.
+- **Pseudo-locale:** `pseudo.ts` holds the pure functions and `scripts/pseudo-locale.ts` wraps them. Output goes to the git-ignored `packages/shared/locales/en-XA/`; it runs before `dev` and before the Playwright test-mode build.
+- **Lint:** the ESLint i18next rule now uses `jsx-only`, with an attribute exclude list. Dialog and sheet "Close" labels are translated.
+- **Found and fixed while finishing:**
+  1. **`en-XA` reached the production bundle.** The negative glob `!**/en-XA/**` didn't match `import.meta.glob`'s relative paths, so a production build emitted the pseudo-locale files as lazy chunks (never selected: `allowPseudo` was off). Fixed with the same relative form (`!../../../../../packages/shared/locales/en-XA/*.json`), in both `index.ts` and the review-list test. A rebuilt production bundle contains no pseudo files or text, only the `'en-XA'` name constant.
+  2. **The pseudo-locale was off in the Playwright build.** Playwright tests a `vite build --mode test` bundle, but the code gated the pseudo-locale on `PROD`. It now uses `import.meta.env.MODE !== 'production'`, which Vite replaces at build time, so normal (production-mode) builds still exclude it.
+  3. **The switcher test was wrong.** Radix Select doesn't fire `onValueChange` when the current value is picked again, and English is the only enabled language, so "selecting `en` stores it" (planned test list, §7) can't be exercised through the UI in R1. The test now checks that a disabled language can't be chosen, nothing is stored, and English stays selected. Storing a choice is covered by `detect.test.ts`.
+  4. **Lint error in the review-list regex.** It contained literal invisible characters; now written as `\u` escapes.
+- **Results (local):** lint (0 errors; 4 existing warnings in `form.tsx`), typecheck, format, unit tests (web 25, API 241 + 2 skipped, tools 7), test:tools, depcruise, build; Playwright **14/14** (mobile and desktop: shell, axe, theme and fonts, `en-XA` no overflow); size **132.17 kB** gzipped of 250 kB.
+- **Acceptance note:** "the choice persists across reload" is covered at the storage level (`detect.test.ts`). With only English enabled and the switcher not yet placed, there's nothing to switch to in the UI until S05 (placement) and P2.11 (Amharic).
 
 ---
 

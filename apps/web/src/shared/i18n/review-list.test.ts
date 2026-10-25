@@ -7,12 +7,15 @@ import reviewList from '../../../../../docs/i18n/needs-human-review.md?raw';
 // and the language endonyms in vocab:language.*.
 
 const LOCALES = import.meta.glob<Record<string, unknown>>(
-  ['../../../../../packages/shared/locales/*/*.json', '!**/en-XA/**'],
+  [
+    '../../../../../packages/shared/locales/*/*.json',
+    '!../../../../../packages/shared/locales/en-XA/*.json',
+  ],
   { eager: true, import: 'default' },
 );
 
 // Anything beyond printable ASCII, Latin letters and common typographic punctuation (– — … ‘ ’ “ ”).
-const NON_LATIN = /[^\x20-\x7E -ɏ‐-‧]/u;
+const NON_LATIN = /[^\x20-\x7E\u00A0-\u024F\u2010-\u2027]/u;
 
 function flatten(node: unknown, prefix = ''): [string, string][] {
   if (typeof node === 'string') return [[prefix, node]];
