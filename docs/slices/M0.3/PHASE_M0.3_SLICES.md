@@ -465,6 +465,9 @@
 - **Rules:** languages only as named in the SRS (ask if unclear); placeholder or English-only strings where real translations would be needed; no machine translation into Amharic or any other language for anything shipped; every non-English string listed for founder review and marked "needs human review"; ask before merging.
 - **SRS check:** L10N-01 — English at R1, Amharic at R2, Afaan Oromoo at R3; users switch language at any time. Matches this slice (English enabled; Amharic and Afaan Oromoo listed but disabled).
 - **`cn` (D-193):** accepted as a development-only dependency of the shadcn CLI (`cn` 0.2.6, maintainer shadcn, repo `shadcn-ui/cn`, verified on npm by the founder; shadcn 4.22.1 depends on it); not imported by app code, not shipped.
+- **Language names (D-194):** endonyms "English", "አማርኛ", "Afaan Oromoo", each with its `lang` attribute (`am`, `om`); the two non-English names go into `docs/i18n/needs-human-review.md`.
+- **"Coming soon" (D-194, approved public text):** Amharic and Afaan Oromoo shown disabled with "coming soon" — no dates or timelines; announced as unavailable (`aria-disabled`), not selectable; remove an entry if P2.11/P3.9 is dropped or postponed.
+- **Review list:** `docs/i18n/needs-human-review.md` (key, text, where used, status, reviewer, date); a unit test fails if a non-English locale string is missing from it.
 
 ---
 
