@@ -1765,6 +1765,11 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
   - **Fix (founder-approved):** a `.gitleaksignore` fingerprint entry with its reason, also listed in the PM0.1-S06 table. The value is now `fake-live-resend-key-for-test`, which gitleaks doesn't flag.
   - **No** force-push and **no** history rewrite.
   - **Local re-scan:** `c3d6ccd..HEAD` gives "no leaks found".
+- **Merged (founder's explicit approval, 2026-10-25):** as `026328b`; CI on `main` passed. The merge produced two Render deploys: one started 21:51 UTC (success 21:53) and one started 21:53 (success 21:55). Live results: `/live` 200; `/health` 200 with `db: ok`, `redis: ok` (storage and email aren't health checks, so their placeholders don't affect it).
+- **Founder's D-190 check (2026-10-25) → finding D-196, open:**
+  - **What the founder saw:** an external request logged `xffCount: 3` and `clientIp` `10.196.239.0`, a Render internal address. So `TRUST_PROXY=1` is too low.
+  - **Proposal:** `TRUST_PROXY=3`, verified first with one founder request through a temporary log of shortened entries. No change until the founder approves.
+  - **Migrations:** the founder saw "migrations up to date" at 21:54:51 and 22:29:05. Those are the second deploy and a later restart, so the first deploy should show "migrations applied" with `0000_init`; the founder will confirm in the logs. Also to confirm: no `outbox poll failed` warnings, since the in-process dispatcher queries the outbox table every second.
 
 ---
 
