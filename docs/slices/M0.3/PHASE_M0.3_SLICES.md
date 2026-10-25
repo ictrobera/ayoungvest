@@ -483,6 +483,7 @@
   4. **Lint error in the review-list regex.** It contained literal invisible characters; now written as `\u` escapes.
 - **Results (local):** lint (0 errors; 4 existing warnings in `form.tsx`), typecheck, format, unit tests (web 25, API 241 + 2 skipped, tools 7), test:tools, depcruise, build; Playwright **14/14** (mobile and desktop: shell, axe, theme and fonts, `en-XA` no overflow); size **132.17 kB** gzipped of 250 kB.
 - **Acceptance note:** "the choice persists across reload" is covered at the storage level (`detect.test.ts`). With only English enabled and the switcher not yet placed, there's nothing to switch to in the UI until S05 (placement) and P2.11 (Amharic).
+- **PR #37 (2026-10-25):** CI 11/11; 6 Playwright screenshots attached (mobile and desktop). Founder checked the screenshots and approved the merge, including the public text (language names, "coming soon"). Merged as `84d486e`; branch deleted.
 
 ---
 
