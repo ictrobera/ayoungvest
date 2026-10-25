@@ -1631,6 +1631,7 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
   - **Integration (real Redis):** two app instances share the health counter; `/live` is never limited; Redis keys match `rl:health:ip:ip:<32 hex>` with no raw IP; `RateLimiter.hit` allow/deny/reset (2 s window); fails open quickly against an unreachable Redis with one report; a container with unreachable Redis keeps serving health (no 429) while the `signUp` fallback limits at 21.
 - **Results (local, Docker running):** lint, typecheck, format, unit tests (221 + 2 skipped), test:tools, depcruise, build; `test:int` 40/40.
 - **Merge order:** S11 is functionally independent of S10, but it is based on `slice/pm0.2-s10b` (shared wiring files and decision-log order), so it is rebased onto `main` after S10 merges and opened as a PR then. Prep PR #28: founder correction 2026-10-24 — `RATE_LIMIT_PEPPER` uses `generateValue: true` (Render-generated, hidden), not a placeholder; D-182 amended (secrets in prep PRs always use `generateValue`). Approved explicitly; CI 10/10, preview healthy, PR #28's own `npm audit` = body-parser only. Merged as `fde2f0c`; CI on `main` passed; live deploy succeeded; live `/live` 200; branch deleted. Founder confirmed in the Render dashboard (2026-10-24): `RATE_LIMIT_PEPPER` exists, is generated and hidden. **Founder pre-approval (2026-10-24):** after S10 PR A and PR B are merged, rebase S11 onto `main` and merge it if CI is 10/10, the preview is healthy and `npm audit` shows only the known body-parser advisory; send a summary; anything else → stop and ask.
+- **PR #35 (2026-10-25):** after S10 merged, rebased onto `main` (lockfile regenerated with `npm install`; only `rate-limit-redis` 6.0.1 added). Local results: lint, typecheck, format, unit, test:tools, depcruise, build; `test:int` 40/40. CI 11/11. Preview on `4171fa9`: `/live` 200 without a rate-limit header; `/health` 503 with placeholders and `RateLimit-Policy: "60-in-1min"`, so it fails open with Redis down. Audit: body-parser only. Merged under the founder's pre-approval as `c3d6ccd`; branch deleted.
 
 ---
 
@@ -1716,7 +1717,54 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Parallel:** no; it is the last slice.
 - **Unresolved:** U-1 (instance plans and preview cost) must be answered before this slice can merge (see §10).
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~270** (`render.yaml` +64/−24, `start-release.mjs` 61, `config/preview.ts` 54, `http-logger.ts` +32, `storage.s3.ts` +26, `env.ts` +13, `mailer.factory.ts` +10, `main.ts` +5, `package.json` +1, `.env.example` +5; tests and `deploy.md` excluded). Above the ~65 estimate because of D-189/D-190 (preview mode, migrations at start, not-configured errors, proxy-check fields) and the log privacy fix. Implemented 2026-10-24 on `slice/pm0.2-s12` (based on `slice/pm0.2-s11`; not a PR yet).
+
+**Facts checked 2026-10-24 (Render docs):** pre-deploy commands and background workers need paid instances; service previews copy all env vars from the base service (including database URLs) and create no datastores; full preview environments (fresh DB/Key Value per PR) need a Pro workspace; free Postgres: 1 GB, one per workspace, expires 30 days after creation (deleted after 14 more days); free Key Value: 25 MB, no persistence; env groups can't use `fromDatabase`/`fromService`. Health check path stays `/api/v1/health/live` (D-179 supersedes §3's `/api/v1/health`).
+
+**Founder decisions before implementation (2026-10-24, D-189)**
+- **Plans (U-1):** all free, $0, all in Frankfurt: API free web with `WORKER_MODE=in-process`, free Postgres, free Key Value (`noeviction`). Record the free Postgres expiry date, a reminder 7 days before, and a documented recreate step (re-run migrations, seed synthetic data). D-178 trigger stays: before real users, a durable DB with backups, persistent Redis and a paid worker, with a cost estimate first.
+- **Previews:** no data services. When `IS_PULL_REQUEST=true` the API ignores every live credential (DB, Redis, S3 keys, Resend/SMTP, Sentry DSN); never sends real email, never touches live storage, never runs migrations; logs "preview mode: data services disabled"; unit test proves live URLs/keys are unused even when set. Revisit: if previews need real checks, present the shared-preview-DB option with its cost first.
+- **Accounts:** R2, Resend, Sentry keep placeholders; live stays `APP_ENV=preview`. Upload or email with placeholders fails with a clear error ("storage not configured"), never pretends to succeed. Before P1.1, remind the founder with step-by-step setup; the founder adds secrets in the dashboard, never in chat.
+- **Migrations at API start:** `migrate deploy` before listening; failure exits with an error naming the failed migration; skipped when `IS_PULL_REQUEST=true`; migrations backward-compatible (add first, remove later); log which migration ran or failed, no secrets. Revisit with paid pre-deploy or more than one instance.
+- **TRUST_PROXY (D-190):** set 1 and verify after deploying with one test request from the founder: the request log shows only the X-Forwarded-For count and shortened IPs (no debug endpoint); if the count isn't 1, stop and ask. Recheck in M0.3 (Vercel rewrite) and P1.14.
+- **Finding 2026-10-24 — full client IPs in request logs (privacy, D-168):** while adding the D-190 proxy-check fields, a test showed the S02 request serializer logs all request headers, and nothing redacted `X-Forwarded-For`. On Render that header carries the client's full IP, so every live request log since S02 contained full client IPs (Render's Hobby plan keeps logs 7 days, D-170). Reported to the founder, who asked for a separate fix with an **allowlist**: shipped as PR #30 (`slice/pm0.2-s02-followup`, merged `dc0c137`, live 2026-10-24 12:28 UTC; privacy incident D-191). S12 was rebased onto it: its own blocklist was dropped in favor of the allowlist; S12 keeps only the `clientIp`/`xffCount` fields (D-190).
+- **Preview secrets (D-190):** in preview mode, `SESSION_SECRET` and `RATE_LIMIT_PEPPER` are replaced by fresh `crypto.randomBytes` (≥ 32 bytes) values at startup, never logged; covered by the preview-mode unit test.
+
+**Implementation notes (2026-10-24)**
+- **`render.yaml`:**
+  - **Resources (all free, Frankfurt):** `ayoungvest-db` (PostgreSQL 17, database and user `ayoungvest`, `ipAllowList: []` = internal only) and `ayoungvest-redis` (Key Value, `noeviction`, internal only).
+  - **API start and settings:** the API starts with `start:release`. New values: `WORKER_MODE=in-process`, `TRUST_PROXY=1`, `LOG_LEVEL=info`, `API_ORIGIN=https://ayoungvest-api.onrender.com`.
+  - **Data and secrets:** `DATABASE_URL` comes from `fromDatabase`, `REDIS_URL` from `fromService`; `SESSION_SECRET` and `RATE_LIMIT_PEPPER` use `generateValue`.
+  - **Placeholders kept:** S3, mail and `APP_ORIGIN` keep placeholders until the accounts exist (D-189). No worker service and no env group: the API runs the jobs, and env groups can't use `fromDatabase`.
+  - **Health check:** stays `/api/v1/health/live` (D-179).
+  - **Validation:** checked field by field against Render's published JSON schema (database plan, version and `ipAllowList`; Key Value type, eviction policy and the required `ipAllowList`; `fromDatabase`/`fromService` properties). No Render CLI here; Render validates again on the Blueprint sync.
+- **Preview mode** (`src/config/preview.ts`):
+  - **Trigger:** `IS_PULL_REQUEST=true` swaps every live credential before validation.
+  - **What's replaced:** database, Redis and S3 settings become obvious placeholders; SMTP points at a placeholder host; Resend key, SMTP user/password and Sentry DSN are removed; `SESSION_SECRET` and `RATE_LIMIT_PEPPER` become fresh `randomBytes(32)` values, never logged; `WORKER_MODE` is forced to `separate`. Config gets `PREVIEW_MODE`.
+  - **Startup:** `main.ts` logs "preview mode: data services disabled".
+  - **Tests:** a real-looking live env with `IS_PULL_REQUEST=true` → none of the live URLs, keys or secrets appear in the config; fresh secrets on every boot; the live service is unaffected without the flag.
+- **Not configured, never pretending:** `S3Storage` throws `StorageNotConfiguredError` ("storage not configured") from all four methods when any setting is a placeholder. `createMailer` returns a mailer that fails with `MailDeliveryError('configuration', 'email not configured')` for a placeholder SMTP host; the email job then logs at `error` and reports (S10 rules). Both tested.
+- **Migrations at start** (`apps/api/scripts/start-release.mjs`, `npm run start:release`):
+  - Skipped when `IS_PULL_REQUEST=true`. Otherwise it runs `npx --no-install prisma migrate deploy`.
+  - It logs only migration names (applied, failed) and the Prisma error code, never the raw output, which includes the database host.
+  - A failure exits 1; otherwise it imports `dist/main.js` in the same process.
+  - **Local run:** up to date → "migrations up to date", then API listening. Preview → skipped plus the preview line. Postgres stopped → "migration failed; not starting the API" with `prismaCode: P1001`. Unit-tested parser (applied, up to date, P3018 and P3009 failure names).
+- **Proxy check (D-190):** request logs now carry `clientIp` (the shortened `req.ip`) and `xffCount`. Verification steps are in `deploy.md` §6.
+- **Privacy fix:** shipped separately as PR #30 (header allowlist, D-191); S12 is rebased onto it.
+- **`docs/runbooks/deploy.md`:**
+  - **Hosting and operations:** topology, deploys and migration rules, preview mode, the env var table and their sources, free Postgres expiry and recreate steps, and the TRUST_PROXY verification.
+  - **Before P1.1:** step-by-step R2, Resend and Sentry setup; the founder sets secrets in the dashboard.
+  - **`.env.example`:** points to it.
+- **Results (local, Docker running):** lint, typecheck, format, unit tests (all pass), test:tools, depcruise, build; `test:int` 40/40.
+- **Merge needs explicit approval:** S12 creates Render resources and changes env settings, so D-181 condition 3 doesn't hold. It is also based on S11, so it opens after S10 A/B and S11 merge.
+- **After merge (founder):** (1) one test request for the TRUST_PROXY check (§6); (2) note the free Postgres creation and expiry dates for the 7-day reminder; (3) confirm in the dashboard that `ayoungvest-db` and `ayoungvest-redis` exist in Frankfurt and the Key Value policy is `noeviction`.
+- **PR #36 (2026-10-25):** rebased onto `main` after S11 merged. While doing that, I gave the `preview.test.ts` line 8 `gitleaks:allow` marker its reason (D-167). First CI run: everything passed except `gitleaks` (e2e and size skipped, no web changes). The preview on `f42a1f7` gave `/live` 200 and `/health` 503 with placeholders.
+- **gitleaks finding (D-195):** 1 `generic-api-key` hit, redacted in CI.
+  - **Identified with:** the official gitleaks 8.30.1 Windows release, checked against the release's SHA-256 checksum and kept in the scratchpad.
+  - **Location:** `apps/api/src/config/preview.test.ts`, line 24, commit `e3b67a2`: the invented `RESEND_API_KEY` in the fake "live env". **Not a real credential.**
+  - **Fix (founder-approved):** a `.gitleaksignore` fingerprint entry with its reason, also listed in the PM0.1-S06 table. The value is now `fake-live-resend-key-for-test`, which gitleaks doesn't flag.
+  - **No** force-push and **no** history rewrite.
+  - **Local re-scan:** `c3d6ccd..HEAD` gives "no leaks found".
 
 ---
 

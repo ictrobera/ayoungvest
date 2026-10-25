@@ -147,6 +147,19 @@ describe('createMailer', () => {
     RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
   };
 
+  it('fails with "email not configured" when the SMTP host is a placeholder (D-189)', async () => {
+    const mailer = createMailer(
+      loadConfig({ ...base, MAIL_SMTP_HOST: 'preview-placeholder.invalid' }),
+    );
+    await expect(
+      mailer.send({ to: 'a@example.com', subject: 's', html: 'h', text: 't' }),
+    ).rejects.toMatchObject({
+      name: 'MailDeliveryError',
+      kind: 'configuration',
+      message: 'email not configured',
+    });
+  });
+
   it('picks SMTP or Resend from MAIL_PROVIDER', () => {
     expect(createMailer(loadConfig(base))).toBeInstanceOf(SmtpMailer);
     expect(

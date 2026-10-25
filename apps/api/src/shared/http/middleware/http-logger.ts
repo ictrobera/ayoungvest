@@ -84,7 +84,18 @@ export function httpLogger(logger: Logger) {
       isDegradedHealthReport(req, res, error) ? 'request completed' : 'request errored',
     customProps: (req) => {
       const userId = (req as { actor?: { userId?: string } }).actor?.userId;
-      return { reqId: (req as Request).id, ...(userId ? { userId } : {}) };
+      // Proxy check (D-190): the client IP the app derives (shortened) and how many proxies
+      // appended to X-Forwarded-For; never the header's raw content.
+      const forwarded = req.headers['x-forwarded-for'];
+      const xffCount = (Array.isArray(forwarded) ? forwarded.join(',') : (forwarded ?? ''))
+        .split(',')
+        .filter((part) => part.trim() !== '').length;
+      return {
+        reqId: (req as Request).id,
+        clientIp: shortenIp((req as Request).ip),
+        xffCount,
+        ...(userId ? { userId } : {}),
+      };
     },
     serializers: {
       req: (req: SerializedReq) => ({

@@ -1,0 +1,7 @@
+# gitleaks findings accepted by fingerprint (commit:file:rule:line), one per line, each with a
+# reason (D-165: narrow exceptions only, never whole files; D-167: listed in the PM0.1-S06 notes).
+# A fingerprint pins one commit, so the same value added again anywhere else is still caught.
+
+# PM0.2-S12 (D-195): invented Resend key in the fake "live env" of preview.test.ts, used only to
+# prove preview mode drops it; not a real credential. Replaced by an obviously fake value in a later commit.
+e3b67a2271623aa696fe6dab2127f139d0d9d4c8:apps/api/src/config/preview.test.ts:generic-api-key:24

@@ -104,6 +104,20 @@ describe('httpLogger', () => {
     expect(levels).toEqual([50, 40]);
   });
 
+  it('logs the shortened client IP and the X-Forwarded-For entry count, not the header (D-190)', async () => {
+    const { app, lines } = setup();
+    app.set('trust proxy', 1);
+    await request(app)
+      .get('/ok')
+      .set('X-Forwarded-For', '198.51.100.77, 203.0.113.9')
+      .set('X-Real-IP', '203.0.113.9')
+      .set('CF-Connecting-IP', '203.0.113.9');
+    const line = lines.find((l) => l.msg === 'request completed');
+    expect(line).toMatchObject({ clientIp: '203.0.113.0', xffCount: 2 });
+    expect(JSON.stringify(lines)).not.toContain('198.51.100.77');
+    expect(JSON.stringify(lines)).not.toContain('203.0.113.9');
+  });
+
   it('logs successful health checks at debug and a degraded 503 at warn (PM0.2-S07)', async () => {
     const { app, lines } = setup();
     await request(app).get('/api/v1/health');

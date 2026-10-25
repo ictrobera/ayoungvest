@@ -24,6 +24,11 @@ function main(): void {
     () => new Promise<void>((resolve) => server.close(() => resolve())),
   );
 
+  if (config.PREVIEW_MODE) {
+    // Render PR preview: live credentials replaced, no database, Redis, storage or email (D-189).
+    logger.info({ previewMode: true }, 'preview mode: data services disabled');
+  }
+
   // D-178: on Render's free plan the API can run the job workers itself.
   if (config.WORKER_MODE === 'in-process') {
     startJobWorkers(container).then(
