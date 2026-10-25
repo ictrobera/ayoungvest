@@ -1481,6 +1481,12 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
     - Enqueue-time rejects.
 - **Results (local, Docker running):** lint, typecheck, format, unit tests (211 + 2 skipped), test:tools, depcruise, build; `test:int` 36/36 (email 8).
 - **Acceptance run:** a temporary dev script registered a test template, ran the job workers in-process and enqueued `email.send`. Mailpit received it (to the plus-address, HTML with the 600 px layout and `lang="en"`, plus a text part).
+- **nodemailer upgrade (2026-10-25, D-185):** upgraded to **10.1.5**, the newest eligible fixed version (published 2026-10-18 by GitHub Actions with SLSA provenance; 10.1.6 and later are under 7 days old). `npm audit` now shows body-parser only.
+- **PR A, #33 (2026-10-25):**
+  - **First run:** `gitleaks` found no leaks, but the D-167 check failed because two new `gitleaks:allow` markers (`env.test.ts`, `mailer.test.ts`) had no reason. Fixed by adding reasons and listing both in the PM0.1-S06 table, whose stale line number for `main.process.test.ts` (51, now 70) was corrected too.
+  - **Second run:** CI 11/11. The preview matched the pre-S12 baseline: `/live` 200, `/health` 503 with the placeholder database and Redis. Audit: body-parser only.
+  - **Result:** merged under the S10 pre-approval as `bf2d480`; branch deleted.
+  - **Local checks:** `test:int` 29/29 on s10a after Docker was rebuilt.
 
 ---
 
