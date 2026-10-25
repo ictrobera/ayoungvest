@@ -461,6 +461,11 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder rules and decisions before implementation (2026-10-25)**
+- **Rules:** languages only as named in the SRS (ask if unclear); placeholder or English-only strings where real translations would be needed; no machine translation into Amharic or any other language for anything shipped; every non-English string listed for founder review and marked "needs human review"; ask before merging.
+- **SRS check:** L10N-01 — English at R1, Amharic at R2, Afaan Oromoo at R3; users switch language at any time. Matches this slice (English enabled; Amharic and Afaan Oromoo listed but disabled).
+- **`cn` (D-193):** accepted as a development-only dependency of the shadcn CLI (`cn` 0.2.6, maintainer shadcn, repo `shadcn-ui/cn`, verified on npm by the founder; shadcn 4.22.1 depends on it); not imported by app code, not shipped.
+
 ---
 
 ### PM0.3-S04 — Ethiopian calendar and locale formatting
