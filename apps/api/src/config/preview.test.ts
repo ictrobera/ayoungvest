@@ -5,7 +5,7 @@ import { isPlaceholderValue } from './preview.js';
 
 // A live service's env as a PR preview copies it (D-189, D-190): every credential is real-looking.
 const LIVE_SECRET = 'live-session-secret-0123456789abcdef0123456789'; // gitleaks:allow
-const LIVE_PEPPER = 'live-rate-limit-pepper-0123456789abcdef012345'; // gitleaks:allow
+const LIVE_PEPPER = 'live-rate-limit-pepper-0123456789abcdef012345'; // gitleaks:allow fake pepper, proves previews drop it
 const live = {
   APP_ENV: 'preview',
   NODE_ENV: 'production',
