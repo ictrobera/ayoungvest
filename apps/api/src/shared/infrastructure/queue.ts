@@ -1,6 +1,7 @@
-import { Queue, Worker } from 'bullmq';
+import { Queue, UnrecoverableError, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 
+import { PermanentJobError } from '../application/errors.js';
 import type {
   ErrorReporter,
   JobName,
@@ -38,8 +39,9 @@ export class BullMqJobQueue implements JobQueue {
       ...(options.delay === undefined ? {} : { delay: options.delay }),
       attempts: options.attempts ?? DEFAULT_ATTEMPTS,
       backoff: { type: 'exponential', delay: options.backoffMs ?? DEFAULT_BACKOFF_MS },
-      removeOnComplete: 1_000,
-      removeOnFail: 5_000,
+      removeOnComplete: options.removeOnComplete ? true : 1_000,
+      removeOnFail:
+        options.keepFailedForSeconds === undefined ? 5_000 : { age: options.keepFailedForSeconds },
     });
   }
 
@@ -93,7 +95,15 @@ export class JobWorkers {
     const { logger, errorReporter } = this.deps;
     const worker = new Worker<JobPayloads[N]>(
       name,
-      (job) => handler(job.data, { id: job.id ?? '', attempt: job.attemptsMade + 1 }),
+      async (job) => {
+        try {
+          await handler(job.data, { id: job.id ?? '', attempt: job.attemptsMade + 1 });
+        } catch (error) {
+          // Retrying can't help: fail now instead of using the remaining attempts (PM0.2-S10).
+          if (error instanceof PermanentJobError) throw new UnrecoverableError(error.message);
+          throw error;
+        }
+      },
       {
         connection: this.deps.redis,
         prefix: this.deps.prefix,
