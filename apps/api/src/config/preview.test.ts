@@ -21,7 +21,7 @@ const live = {
   S3_FORCE_PATH_STYLE: 'false',
   S3_PUBLIC_BASE_URL: 'https://media.ayoungvest.example',
   MAIL_PROVIDER: 'resend',
-  RESEND_API_KEY: 're_live_key_0123456789',
+  RESEND_API_KEY: 'fake-live-resend-key-for-test',
   MAIL_SMTP_HOST: 'smtp.live.example',
   MAIL_SMTP_PORT: '587',
   MAIL_SMTP_USER: 'live-user',

@@ -839,6 +839,12 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
   | `apps/api/src/config/preview.test.ts` | 7 | Fake live `SESSION_SECRET` used only to prove preview mode replaces it (PM0.2-S12; reason in the comment above). |
   | `apps/api/src/config/preview.test.ts` | 8 | Fake live `RATE_LIMIT_PEPPER` used only to prove preview mode replaces it (PM0.2-S12). |
 
+  **`.gitleaksignore` fingerprint exceptions (D-195):** each entry pins one commit, file, rule and line, and has its reason in the file.
+
+  | Fingerprint (commit:file:rule:line) | Reason |
+  |---|---|
+  | `e3b67a2271623aa696fe6dab2127f139d0d9d4c8:apps/api/src/config/preview.test.ts:generic-api-key:24` | Invented Resend key in the fake "live env" used only to prove preview mode drops it (PM0.2-S12); later replaced by `fake-live-resend-key-for-test`. |
+
 - **Follow-up (founder, 2026-10-20 — later small PR or slice, not now):** add Dependabot updates for the Docker images in `docker-compose.yml` (postgres, redis, rustfs, aws-cli, mailpit) with the same 7-day cooldown and no auto-merge.
 - **After merge (2026-10-20):** CI on `main` (`4902fd4`) passed 10/10 (run 39517447065). Manual `workflow_dispatch` of `security.yml` on `main` (run 39517649098) passed: audit "no unexcepted high or critical advisories", full-history gitleaks "10 commits scanned, no leaks found", artifact `audit-report` uploaded (90-day retention).
 - **GitHub settings changed (founder-approved, 2026-10-20, via GitHub REST API with `gh api`):** only these two —

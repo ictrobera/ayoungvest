@@ -1758,6 +1758,13 @@ The plan's M0.2 header lists C-1, C-2, SEC-04, SEC-05, MNT-02, COM-01, SI-03, SI
 - **Results (local, Docker running):** lint, typecheck, format, unit tests (all pass), test:tools, depcruise, build; `test:int` 40/40.
 - **Merge needs explicit approval:** S12 creates Render resources and changes env settings, so D-181 condition 3 doesn't hold. It is also based on S11, so it opens after S10 A/B and S11 merge.
 - **After merge (founder):** (1) one test request for the TRUST_PROXY check (§6); (2) note the free Postgres creation and expiry dates for the 7-day reminder; (3) confirm in the dashboard that `ayoungvest-db` and `ayoungvest-redis` exist in Frankfurt and the Key Value policy is `noeviction`.
+- **PR #36 (2026-10-25):** rebased onto `main` after S11 merged. While doing that, I gave the `preview.test.ts` line 8 `gitleaks:allow` marker its reason (D-167). First CI run: everything passed except `gitleaks` (e2e and size skipped, no web changes). The preview on `f42a1f7` gave `/live` 200 and `/health` 503 with placeholders.
+- **gitleaks finding (D-195):** 1 `generic-api-key` hit, redacted in CI.
+  - **Identified with:** the official gitleaks 8.30.1 Windows release, checked against the release's SHA-256 checksum and kept in the scratchpad.
+  - **Location:** `apps/api/src/config/preview.test.ts`, line 24, commit `e3b67a2`: the invented `RESEND_API_KEY` in the fake "live env". **Not a real credential.**
+  - **Fix (founder-approved):** a `.gitleaksignore` fingerprint entry with its reason, also listed in the PM0.1-S06 table. The value is now `fake-live-resend-key-for-test`, which gitleaks doesn't flag.
+  - **No** force-push and **no** history rewrite.
+  - **Local re-scan:** `c3d6ccd..HEAD` gives "no leaks found".
 
 ---
 
