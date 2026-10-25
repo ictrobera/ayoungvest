@@ -45,7 +45,7 @@ test.describe('dark theme before first paint (no flash)', () => {
   });
 });
 
-test('Ethiopic text renders as real glyphs in Noto Sans Ethiopic', async ({ page }) => {
+test('Ethiopic text renders as real glyphs in Noto Sans Ethiopic', async ({ page }, testInfo) => {
   const fontRequests: string[] = [];
   page.on('requestfinished', (request) => {
     if (/noto-sans-ethiopic-ethiopic-400/i.test(request.url())) fontRequests.push(request.url());
@@ -55,6 +55,7 @@ test('Ethiopic text renders as real glyphs in Noto Sans Ethiopic', async ({ page
     const sample = document.createElement('p');
     sample.lang = 'am';
     sample.textContent = text;
+    sample.style.fontSize = '32px';
     document.querySelector('main')?.append(sample);
     await document.fonts.load('16px "Noto Sans Ethiopic"', text);
     await document.fonts.ready;
@@ -66,4 +67,9 @@ test('Ethiopic text renders as real glyphs in Noto Sans Ethiopic', async ({ page
   }, ETHIOPIC);
   expect(covered).toBe(true);
   expect(fontRequests.length).toBeGreaterThan(0);
+  // Kept in the Playwright report so a person can read the rendered Amharic.
+  await testInfo.attach('ethiopic', {
+    body: await page.locator('main').screenshot(),
+    contentType: 'image/png',
+  });
 });
