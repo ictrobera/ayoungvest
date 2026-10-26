@@ -22,6 +22,9 @@
   - **remind the founder on 2026-11-17**: tracked in issue [#38](https://github.com/ictrobera/ayoungvest/issues/38) (founder's choice; GitHub emailed when it was created but sends no automatic reminder on the date);
   - recreate steps are in `docs/runbooks/deploy.md`; D-178 covers the paid-database trigger before real users.
 - **body-parser:** upgrade due on or after **2026-10-29** (D-183); `inflate: false` stays. **Do not touch Dependabot PR #29** before then.
+  - The upgrade PR's description must contain **"Fixes #40"** (founder, 2026-10-26), so the weekly-audit issue #40 closes on merge.
+  - #40 is commented with the D-183 link and stays open until then.
+- **Dependabot #39** (10 minor/patch updates): leave it until S05 PR B merges, then review it under the 7-day rule and tell the founder which updates are eligible.
 
 ## Next steps
 

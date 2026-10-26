@@ -722,6 +722,25 @@
   - **Tests:** nav-item gating per placement and release, ≤ 5 bottom tabs for every release, disabled entries never shown, every label key exists in `en`, unique ids; ThemeToggle (name, 44 px, Light/Dark/System, applies and stores Dark); SkipLink (focuses main, URL unchanged).
   - **Results (local):** lint, typecheck, format, unit tests (web 35), test:tools, depcruise, build; Playwright 14/14 (nothing mounted yet). `npm audit` shows body-parser only.
   - **Notes for PR B:** lucide icons are `aria-hidden` by default, so no extra attribute is needed. String arguments inside JSX trip the i18n lint rule, so nav-item lookups are computed before `return`.
+- **PR A merged (2026-10-26):** #41, CI 11/11, founder-approved; merged as `1950a4f`.
+- **Founder answers (2026-10-26):**
+  - **Cut-off tab labels at 360 px** ("Marketpla…", "Opportuni…"): first try fitting them with layout only (slightly smaller font, never below 12 px; less padding). If they still don't fit, propose shorter mobile-only labels for approval, without changing the wording on my own.
+  - **Approved:** "Admin" and "Back to app"; Settings only in the mobile More sheet until P1.3.
+  - **Dependabot #39:** leave it until PR B merges, then review it under the 7-day rule and report which updates are eligible.
+  - **"Opportunities" tab label (second answer):** keep the word. Gain the missing 1–4 px with slightly tighter letter-spacing on bottom-bar labels only (about −0.02em to −0.03em), font staying 12 px. Check it fits at 360 px both normal and active (bold), and still reads well. If it still doesn't fit, keep the cut-off; no new label.
+  - **Issue #40 (second answer):** add a comment linking D-183 and leave it open (done 2026-10-26). The body-parser upgrade PR's description must contain "Fixes #40".
+  - **Issue #40:** report what it is before touching it.
+- **Tab-label result (2026-10-26):** bottom tabs have no side padding and `tracking-[-0.03em]`; the font stays 12 px.
+  - **At 360 px (tab 72 px), exact text widths:** "Marketplace" 61.30 px; "Opportunities" 68.58 px normal, 71.31 px active (bold).
+  - **Why −0.03em:** at −0.025em the bold active "Opportunities" was 72.09 px, cut off by a sliver.
+  - **Fallback:** on devices whose font is wider, the ellipsis applies, as the founder specified.
+  - **Test:** a Playwright test (phone project) checks that no bottom-tab label is cut off at 360 px, with Home, Marketplace and Opportunities each active.
+  - **Results (local):** lint, typecheck, format, unit tests (web 41), test:tools, depcruise, build; Playwright 34 passed + 6 skipped by design; size 132.14 kB (production).
+  - **PR #42, first CI run:** everything passed except the new cut-off test. On CI's Linux Chromium the fallback system font is wider: "Opportunities" measured **77.20 px** in the 72 px tab, even when not active (68.58 px locally with Windows' Segoe UI). The app uses each device's system font (`system-ui`), so whether the label fits depends on the device: Roboto on Android, San Francisco on iOS. Asked the founder what the test should check (2026-10-26).
+  - **Founder decision (2026-10-26): strict for Marketplace only.**
+    - "Marketplace" (and the short labels Home, Network, More) must never be cut off at 360 px.
+    - "Opportunities" must either fit or show a clean ellipsis (`text-overflow: ellipsis`, no overflow outside the tab), with its full name kept in the link's tooltip (`title`) and accessible name.
+    - No CI change; the test doesn't claim Opportunities fits on phones. It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
 - **PR B (`slice/pm0.3-s05b`, on top of A, ~420 LOC):** TopBar, SideNav, BottomTabBar, MoreSheet, PostProjectButton, the three layouts, the `LanguageSwitcher` phone tweak (label screen-reader-only below 640 px), the temporary `/__layouts` test page (dev/test builds only, removed in S06), the layout E2E tests and screenshots.
 
 ---
