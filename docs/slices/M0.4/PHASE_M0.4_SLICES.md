@@ -747,6 +747,7 @@
   - Output: `docs/product/srs-change-proposals.md` (reason; neutral options; then a labelled recommendation; target release; approve/reject column). After the founder decides: SRS v0.2 `.docx` with tracked changes by "Claude"; v0.1 unchanged.
   - Impeccable vetting: name, source, version and size reported first; tarball only, downloaded to a scratch folder outside the repo, read without executing anything, then deleted. Compared only with "no tool, just `DESIGN.md`".
   - Delivery: commit locally; a separate docs-only PR after the 2026-10-30 maintenance PR.
+- **Design-tool decision (founder, 2026-10-26, D-211):** don't install Impeccable (hooks that run during tool calls, an engine binary from an unnamed host, an API call per design, telemetry on by default). Use "no tool, just `DESIGN.md`" (S45, our own words). Decided from the README; nothing downloaded. Report: `docs/product/design-tool-vetting.md`.
 
 ### PM0.4-S44 to S52 — Design system, copy and landing (added 2026-10-26, D-203)
 
