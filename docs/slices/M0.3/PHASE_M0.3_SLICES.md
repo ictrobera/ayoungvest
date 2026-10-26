@@ -571,9 +571,39 @@
 - **Contracts provided:** `@ayoungvest/shared/dates` (`toEthiopian`, `fromEthiopian`, `isEthiopianLeapYear`, `ETHIOPIAN_MONTH_KEYS`); web `formatDate`, `formatNumber`, `formatRelative`, `useFormat()`; the calendar preference source (`session.user.calendar`).
 - **Downstream:** every page that shows dates (P1.3 profile, P1.6 projects, P1.10 opportunities); P1.3 (calendar chooser); P1.14 T17 (Ethiopian display verification); P2.7 (deadline dates).
 - **Parallel:** yes, with S05.
-- **Unresolved:** A-1 and A-2 (§10).
+- **Unresolved:** none (A-1 and A-2 confirmed 2026-10-26, D-204).
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~253** added: `ethiopian-calendar.ts` 106, `format.ts` 69, `useFormat.ts` 37, `common.json` +24, `dates/index.ts` 10, `package.json` +5, `skeleton.tsx` +2/−1. Tests excluded.
+
+**Founder decisions (2026-10-26, D-204)**
+- **A-1:** `formatDate` stays in the web app; only the converter goes into `@ayoungvest/shared/dates`.
+- **A-2:** Gregorian only until P1.3's preferences page.
+- **Approved text with fixed spellings** (recorded in D-204):
+  - format **"Meskerem 1, 2019 E.C."**;
+  - months **Meskerem, Tikimt, Hidar, Tahsas, Tir, Yekatit, Megabit, Miyazya, Ginbot, Sene, Hamle, Nehase, Pagume**;
+  - **"Gregorian"**, **"Ethiopian"**, **"just now"**.
+- **Ge'ez-script month names** only with the reviewed Amharic translation (P2.11); listed under "Planned" in `docs/i18n/needs-human-review.md`.
+- **Tests** around the Ethiopian New Year (11 and 12 September) and Pagume in leap and non-leap years. The grey skeletons are in this PR (D-203).
+
+**Implementation notes (2026-10-26)**
+- **Converter** (`packages/shared/src/dates`, export `@ayoungvest/shared/dates`): Julian Day Numbers, pure and dependency-free.
+  - `gregorianToEthiopian` / `ethiopianToGregorian` work on `{ year, month, day }`.
+  - `toEthiopian(date)` / `fromEthiopian(y, m, d)` use the `Date`'s local calendar day.
+  - Also `isEthiopianLeapYear` (`year % 4 === 3`), `ethiopianMonthDays`, and `ETHIOPIAN_MONTH_KEYS` (`common:dates.ethiopianMonth.1–13`).
+  - `RangeError` for month 0/14, day 0/31, non-integers, and Pagume 6 in a non-leap year.
+  - **Bug found by the tests:** the first Ethiopian → JDN formula was 364 days off. Corrected to the standard `EPOCH + 365 + 365·(y−1) + ⌊y/4⌋ + 30·m + d − 31`.
+- **Web** (`shared/lib/format.ts`, `useFormat.ts`):
+  - `formatDate`: Gregorian via `Intl.DateTimeFormat` `dateStyle`; Ethiopian via the converter and `common:dates.ethiopianDate` ("{{month}} {{day}}, {{year}} {{era}}"). An invalid date returns `''` and warns in dev.
+  - `formatNumber`: `Intl.NumberFormat`.
+  - `formatRelative`: "just now" under 60 s; then minutes, hours and days via `Intl.RelativeTimeFormat` (`numeric: 'auto'`, so "yesterday"); from 7 days on, the date in the user's calendar.
+  - `useFormat()` binds the language (`en-XA` formats as `en`) and the calendar from `session.user.calendar` (Gregorian unless the user's setting says Ethiopian; there's no chooser before P1.3).
+- **Strings:** `common:dates.*` (format pattern, era, "just now", calendar names, 13 months, all as approved). The review list gains a "Planned (not shipped yet)" table for the Ge'ez month names.
+- **Skeleton:** `bg-muted` (neutral grey) instead of `bg-accent` (D-203).
+- **Tests:**
+  - Converter (`packages/shared`, 18): 11 known pairs, including both New Year dates (11 and 12 Sept), Pagume 6 in 2015 and 2019, Pagume 5 in 2017, and both sides of 1 January; the leap rule; month lengths; invalid dates; **every day 1990–2100 against Node's ICU `ethiopic` calendar plus round-trip**; the `Date` wrappers in `Africa/Addis_Ababa` and `UTC` (runtime `TZ` switching verified on this machine).
+  - Web (`format.test.ts` 9, `useFormat.test.tsx` 1): Gregorian styles, the Ethiopian format and New Year/Pagume cases, approved spellings, invalid dates, numbers, relative thresholds (59 s, 60 s, 3 h, 23 h, 24 h, 6 d, 7 d in both calendars), and the hook's Gregorian default.
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 135 + shared), test:tools, depcruise, build (`dist/dates/index.js` emitted), prod-bundle scan; Playwright 49 passed + 7 skipped by design; size 174.64 kB (unchanged, since no first-load page formats dates yet); audit body-parser only.
+- **Screenshots:** isolated, on a throwaway page in a temporary folder (deleted, never committed): the formats and the grey skeleton, on mobile, desktop and desktop dark.
 
 ---
 

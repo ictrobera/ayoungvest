@@ -10,6 +10,11 @@
       "development": "./src/index.ts",
       "default": "./dist/index.js"
     },
+    "./dates": {
+      "types": "./src/dates/index.ts",
+      "development": "./src/dates/index.ts",
+      "default": "./dist/dates/index.js"
+    },
     "./locales/*": "./locales/*"
   },
   "scripts": {
