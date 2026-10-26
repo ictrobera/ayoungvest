@@ -71,6 +71,8 @@ The SRS file still describes a Supabase backend (2.1, 2.3, C-1, SI-01–SI-04, S
 | FD-6 | Open decisions documented with proposed defaults (see §13.2) | — |
 | PORT-01 (as stated by founder) | PostgreSQL now; MySQL or Supabase possible later. Keep infrastructure behind interfaces and avoid PostgreSQL-only features in business logic | Guardrails in M0.1/M0.2, check in P1.14, rehearsal in P4.5 |
 
+> **Update 2026-10-26 (D-215):** the clean **SRS v0.3** (`docs/AyoungVest — Software Requirements Specification v0.3.docx`) is now the source of truth. It adds C-8, PORT-01, SI-10 and SI-11 and the redrawn §2.1 diagram (PM0.4-S53), which closes Q-1. Traceability may now cite PORT-01 and C-8 directly.
+>
 > **Update 2026-10-26 (D-212, D-213):** SRS v0.2 (clean copy, `docs/AyoungVest — Software Requirements Specification v0.2.docx`) is now the source of truth and carries FD-3 to FD-5 (§2.1, §2.3, C-1, A-2, SI-01–SI-04, SEC-01, SEC-03, §5.1, NOT-01). Not in v0.2: the IDs C-8, SI-05–SI-11 changes and PORT-01 from the founder's earlier note, whose text was never provided; the §2.1 diagram redraw is PM0.4-S53.
 >
 > **Action for the founder:** update the SRS file (C-8, SI-01–SI-11, SEC-01–SEC-03, PORT-01, §2.1 diagram, §5.1 access rule wording) so that it matches FD-3/FD-4. Then the traceability matrix in §11 can switch from "FD interpretation" to the new IDs.

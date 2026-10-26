@@ -766,7 +766,7 @@
 ### PM0.4-S53 — Architecture diagram redraw: notes (2026-10-26)
 
 - **Done (docs only):** `docs/architecture/system-context.svg` (source) and `.png` (1336 × 790 px, the same size as the v0.1 image), rendered with Playwright's Chromium. Same layout, title, actors and external services as the v0.1 diagram; the backend box now reads "AyoungVest API and worker": REST API (/api/v1) with policy checks, background worker (BullMQ on Redis), PostgreSQL via Prisma, S3-compatible file storage, infrastructure behind interfaces. Native apps marked R3 (FD-5b). The SVG has a title and description for screen readers.
-- **Not yet done:** replacing the image inside the SRS and removing the v0.2 note under it. That's an SRS change, so it waits for the founder (proposed: add it to the v0.3 tracked-changes proposal).
+- **Done in SRS v0.3 (D-214, D-215):** the image inside the SRS replaced and the v0.2 note removed, as tracked changes; the founder approved v0.3. The clean v0.3 no longer contains the old image.
 
 ### PM0.4-S47 — Voice and tone guide: notes (2026-10-26)
 
