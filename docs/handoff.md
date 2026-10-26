@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**M0.3-S07 (API client and same-site API proxy)** on `slice/pm0.3-s07`: built (D-200, D-201: `@vercel/functions` 3.6.1 because of a zod advisory in 3.10.1); PR open, waiting for the founder's approval incl. the 15 error messages. Hosting comparison delivered: `docs/hosting/web-hosting-comparison.md`; Vercel not connected. After S07: a small bundle slice (lazy toasts + lazy dropdown internals, D-200).
+**M0.3-S12 (first-load bundle trim, D-200)** on `slice/pm0.3-s12`: lazy toasts and lazy dropdown internals; in progress. S07 merged (#44, `b58128c`). Hosting: no decision (founder leaning towards Cloudflare Pages; terms and preview estimate in `docs/hosting/web-hosting-comparison.md`).
 
 - **Merged on 2026-10-26:** M0.3-S06 (#43, `760188b`), Dependabot #39 (`c8b40db`), S05 PR A (#41) and PR B (#42), all founder-approved.
 - **Bundle:** first load 193 kB of 250 kB; analysis and options in the S06 notes (founder asked for a report only, no changes yet).
@@ -11,7 +11,7 @@
 
 ## Open items (parked by the founder, 2026-10-25)
 
-- **TRUST_PROXY (D-196):** "TRUST_PROXY=1 is wrong on Render (xffCount 3); planned fix is TRUST_PROXY=3 in one PR plus verification via the existing request log; must be fixed before any real users and no later than P1.14."
+- **TRUST_PROXY (D-196):** "TRUST_PROXY=1 is wrong on Render (xffCount 3); must be fixed before any real users and no later than P1.14." **Planned fix (founder, 2026-10-26, replaces "TRUST_PROXY=3"):** the web proxy adds a secret header; the API trusts the proxy's visitor-IP header only when the secret is present, and otherwise uses Render's chain with a freshly measured hop count (see `docs/hosting/web-hosting-comparison.md`).
   - The finding is on the local branch `slice/pm0.2-s12-trustproxy`, kept and **unpushed**.
   - **Timing (D-200):** fix after the web proxy is live; deadline unchanged: before any real users, regardless of hosting.
   - **Interacts with S07 (risk R-1):** the planned Vercel `/api/*` proxy adds a hop in front of Render, so the right count may differ for requests from the web app. Verify the count again once the proxy is live, before fixing the value.
@@ -27,7 +27,7 @@
 
 ## Next steps
 
-1. M0.3-S07: wait for the founder's answers (incl. the Vercel/D-156 decision), record them in the S07 notes and the decision log, then build it. Remaining order: S07 → S08 → S04 → S09 → S10 → S11.
+1. Finish M0.3-S12 (bundle trim), PR with before/after sizes and screenshots, ask before merging. Then: S08 → S04 → S09 → S10 → S11.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context
