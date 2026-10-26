@@ -14,6 +14,11 @@ import { toasterMounted } from './toast';
 
 import { useTheme } from '@/shared/theme/ThemeProvider';
 
+// 44 px touch targets for toast buttons (ACC-A-01); sonner's own are 24 px (PM0.3-S09).
+const toastOptions: ToasterProps['toastOptions'] = {
+  classNames: { actionButton: 'min-h-11', cancelButton: 'min-h-11' },
+};
+
 const Toaster = ({ ...props }: ToasterProps) => {
   // Our ThemeProvider replaces next-themes (PM0.3-S01).
   const { resolvedTheme } = useTheme();
@@ -31,6 +36,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         error: <OctagonXIcon className="size-4" />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
+      toastOptions={toastOptions}
       style={
         {
           '--normal-bg': 'var(--card)',

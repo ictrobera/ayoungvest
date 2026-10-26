@@ -14,6 +14,11 @@
   "states": {
     "reference": "Reference: {{id}}"
   },
+  "pwa": {
+    "updateAvailable": "A new version of AyoungVest is available",
+    "reload": "Reload",
+    "later": "Later"
+  },
   "dates": {
     "ethiopianDate": "{{month}} {{day}}, {{year}} {{era}}",
     "era": "E.C.",

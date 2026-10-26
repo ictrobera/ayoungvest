@@ -1,12 +1,67 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+// The approved default description (D-199) doubles as the install description, so it can't drift.
+const common = JSON.parse(
+  readFileSync(new URL('../../packages/shared/locales/en/common.json', import.meta.url), 'utf8'),
+) as { appName: string; meta: { description: string } };
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Installable PWA (PM0.3-S09, D-205). The service worker caches only the static app shell:
+    // never `/api/*` and no runtime caching, so no user data is ever cached. It registers only in
+    // production builds (and in test builds when a test asks, `src/app/pwa/sw-policy.ts`); dev
+    // builds have none. Kill switch: PWA_KILL_SWITCH=true at build time ships a self-unregistering
+    // worker that clears its caches (docs/runbooks/deploy.md §9).
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      selfDestroying: process.env.PWA_KILL_SWITCH === 'true',
+      devOptions: { enabled: false },
+      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
+      manifest: {
+        name: common.appName,
+        short_name: common.appName,
+        description: common.meta.description,
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        lang: 'en',
+        // Placeholder navy and white (tokens.css), replaced with the M0.4 palette (S44).
+        theme_color: '#13294b',
+        background_color: '#ffffff',
+        // Placeholder wordmark icons, replaced with the M0.4 logo (S08); `npm run pwa-icons`.
+        icons: [
+          { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+          { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: 'maskable-icon-512x512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        // The Ethiopic font stays on demand (plan M0.3 T4): installing the app doesn't download it.
+        globIgnores: ['**/noto-sans-ethiopic-*'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [],
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     // Dev serves @ayoungvest/shared from its TS sources; the production build uses its dist.

@@ -11,6 +11,7 @@
   },
   "include": [
     "vite.config.ts",
+    "pwa-assets.config.ts",
     "playwright.config.ts",
     "middleware.ts",
     "middleware.test.ts",
