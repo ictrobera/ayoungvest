@@ -546,8 +546,6 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
----
-
 **Later decisions (2026-10-26, D-216, D-217) to apply when this slice is built:**
 - **Final step "What's next":** after the 8 steps, the wizard offers **"Post a project"** (opens a new draft project, P1.6) or **"Skip for now"** (opens the profile). If P1.6 isn't live yet, only "Skip for now" is shown (no dead buttons). This completes the "Start building" path from the landing page (D-217).
 - **Labels:** use the approved S48 labels (`docs/product/action-labels.md`): "Continue" (instead of "Next"), "Back", "Skip for now", "Finish setup", in sentence case. Step headings and help text follow `docs/product/voice-and-tone.md` and need approval as usual (D-192).
