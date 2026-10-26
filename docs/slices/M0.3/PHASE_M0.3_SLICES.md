@@ -708,6 +708,22 @@
 - **react-router 8.4.0** (newest version more than 7 days old; 8.5.0 was 6 days old).
 - Build S05 with mobile and desktop screenshots; ask before merging.
 
+**Split into two PRs (founder, 2026-10-26, D-198)**
+- **Why:** built, S05 came to **~663 LOC**, against the ~460 estimate and the 500 cap: ~624 production plus the 39-line temporary layout test page.
+  - Above the estimate because of the disabled sign-in/up and legal entries (D-197), the later-release paths, translated accessible names, and the 768 px / safe-area handling.
+  - `nav-items.ts` was compacted with a helper (214 → 101 lines) before the split.
+- **PR A (`slice/pm0.3-s05a`, ~241 LOC):**
+  - `routes.ts` (A-11 paths, plus proposed paths for later-release items, not routed in R1);
+  - `nav-items.ts` (`NavItem` with `placements`, `release` and `disabled`; `CURRENT_RELEASE`; `visibleNavItems`; sign-in/up and legal entries declared but disabled);
+  - `ThemeToggle`, `SkipLink`;
+  - `common:nav.*`, `common:theme.*`, `common:a11y.*`, `legal.json`;
+  - react-router **8.4.0** (new transitive packages `cookie-es` 3.1.1 and `@remix-run/route-pattern` 0.22.1, both months old);
+  - test helper `src/test/render-app.tsx`.
+  - **Tests:** nav-item gating per placement and release, ≤ 5 bottom tabs for every release, disabled entries never shown, every label key exists in `en`, unique ids; ThemeToggle (name, 44 px, Light/Dark/System, applies and stores Dark); SkipLink (focuses main, URL unchanged).
+  - **Results (local):** lint, typecheck, format, unit tests (web 35), test:tools, depcruise, build; Playwright 14/14 (nothing mounted yet). `npm audit` shows body-parser only.
+  - **Notes for PR B:** lucide icons are `aria-hidden` by default, so no extra attribute is needed. String arguments inside JSX trip the i18n lint rule, so nav-item lookups are computed before `return`.
+- **PR B (`slice/pm0.3-s05b`, on top of A, ~420 LOC):** TopBar, SideNav, BottomTabBar, MoreSheet, PostProjectButton, the three layouts, the `LanguageSwitcher` phone tweak (label screen-reader-only below 640 px), the temporary `/__layouts` test page (dev/test builds only, removed in S06), the layout E2E tests and screenshots.
+
 ---
 
 ### PM0.3-S06 — Routing, access guards and route placeholders

@@ -2,7 +2,11 @@
 
 ## Current slice
 
-**M0.3-S05 (app navigation and layouts)** on `slice/pm0.3-s05`: clarifying questions sent to the founder (2026-10-25), not started.
+**M0.3-S05 (app navigation and layouts)**: built (founder decisions D-197); split into two PRs (D-198).
+
+- **PR A** (`slice/pm0.3-s05a`, ~241 LOC): routes, nav config, theme toggle, skip link, strings, react-router 8.4.0.
+- **PR B** (`slice/pm0.3-s05b`, on top of A): nav components, layouts, temporary `/__layouts` test page, E2E tests, screenshots.
+- Each needs the founder's approval before merging. The original combined branch `slice/pm0.3-s05` is local only; delete it once both PRs are merged.
 
 - **Merged on 2026-10-25:** M0.3-S03 (#37, `84d486e`, founder-approved), and all of M0.2: S10 PR A (#33), S10 PR B (#34), S11 (#35), S12 (#36, `026328b`).
 - **Live:** `/api/v1/health` 200 with `db: ok`, `redis: ok`.

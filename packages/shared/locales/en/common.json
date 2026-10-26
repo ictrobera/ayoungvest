@@ -10,5 +10,35 @@
   "actions": {
     "close": "Close"
   },
-  "loading": "Loading…"
+  "loading": "Loading…",
+  "nav": {
+    "mainLabel": "Main",
+    "home": "Home",
+    "network": "Network",
+    "marketplace": "Marketplace",
+    "opportunities": "Opportunities",
+    "notifications": "Notifications",
+    "profile": "Profile",
+    "settings": "Settings",
+    "more": "More",
+    "postProject": "Post a project",
+    "messages": "Messages",
+    "mentors": "Mentors",
+    "lab": "Lab",
+    "challenges": "Challenges",
+    "mentor": "Mentor",
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "admin": "Admin",
+    "backToApp": "Back to app"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "a11y": {
+    "skipToContent": "Skip to main content"
+  }
 }

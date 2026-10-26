@@ -1,0 +1,31 @@
+// Path constants for nav and router (PM0.3-S05; A-11 confirmed in D-197). S06 builds the route
+// tree from these. `/admin/*` will require admin auth (S06 guards, P1.x); `/dev/components`
+// exists only in dev/test builds, never in production.
+export const ROUTES = {
+  root: '/',
+  home: '/home',
+  network: '/network',
+  projects: '/projects', // Marketplace
+  newProject: '/projects/new',
+  opportunities: '/opportunities',
+  notifications: '/notifications',
+  profile: '/profile',
+  settings: '/settings',
+  signIn: '/sign-in',
+  signUp: '/sign-up',
+  legalTerms: '/legal/terms',
+  legalPrivacy: '/legal/privacy',
+  legalConduct: '/legal/conduct',
+  legalIp: '/legal/ip',
+  admin: '/admin',
+  devComponents: '/dev/components',
+} as const;
+
+// Paths for nav items of later releases. Not routed in R1; confirmed when the release is planned.
+export const LATER_ROUTES = {
+  messages: '/messages',
+  mentors: '/mentors',
+  lab: '/lab',
+  challenges: '/challenges',
+  mentor: '/mentor',
+} as const;
