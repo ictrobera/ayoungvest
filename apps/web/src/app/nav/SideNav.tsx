@@ -6,8 +6,10 @@ import { PostProjectButton } from './PostProjectButton';
 
 import { cn } from '@/shared/lib/cn';
 
-// Desktop navigation, 768 px and wider (PM0.3-S05, UI-01). Shown and hidden with CSS only, so
-// there is no layout flash. NavLink sets aria-current="page" on the active item.
+/**
+ * Desktop navigation, 768 px and wider (PM0.3-S05, UI-01). Shown and hidden with CSS only, so
+ * there is no layout flash. NavLink sets aria-current="page" on the active item.
+ */
 export function SideNav() {
   const { t } = useTranslation();
   const items = visibleNavItems('side');

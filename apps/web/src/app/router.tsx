@@ -27,10 +27,26 @@ const comingSoon = (path: string, titleKey: string): RouteObject => ({
   element: comingSoonPage(titleKey),
 });
 
+// The component gallery (PM0.3-S11, D-209): dev and test builds only. MODE is replaced at build
+// time, so a production build has neither this route nor the gallery chunk (prod bundle scan).
+const devRoutes: RouteObject[] =
+  import.meta.env.MODE === 'production'
+    ? []
+    : [
+        {
+          path: '/dev/components',
+          lazy: () =>
+            import('@/dev/ComponentGalleryPage').then((m) => ({
+              Component: m.ComponentGalleryPage,
+            })),
+        },
+      ];
+
 export const routes: RouteObject[] = [
   {
     errorElement: <RouteError />,
     children: [
+      ...devRoutes,
       {
         element: <PublicLayout />,
         children: [

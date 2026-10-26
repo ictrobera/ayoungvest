@@ -8,6 +8,7 @@ import { Skeleton } from '@/shared/ui/skeleton';
 
 export type SkeletonVariant = 'list' | 'card' | 'detail' | 'inline';
 
+/** Placeholder shapes for a `list`, `card`, `detail` or `inline` view while data loads (UI-03). */
 export function LoadingSkeleton({
   variant = 'list',
   count = 3,

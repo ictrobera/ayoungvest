@@ -11,6 +11,7 @@ export type EmptyStateProps = {
   action?: ReactNode;
 };
 
+/** An icon, title, optional description and action for a list or page with nothing to show (UI-03). */
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-2 px-4 py-12 text-center">

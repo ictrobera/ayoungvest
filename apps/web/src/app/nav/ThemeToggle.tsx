@@ -13,6 +13,7 @@ import { Button } from '@/shared/ui/button';
 const loadMenu = () => import('./ThemeMenu');
 const ThemeMenu = lazy(loadMenu);
 
+/** The 44 px theme button: Light, Dark or System, applied at once and remembered (UI-04). */
 export function ThemeToggle() {
   const { t } = useTranslation();
   const { resolvedTheme } = useTheme();

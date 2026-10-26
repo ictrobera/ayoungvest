@@ -2,7 +2,9 @@
 
 ## Current slice
 
-**M0.3-S10 (interim landing)** on `slice/pm0.3-s10`: built and committed locally (D-207), **not pushed** (PR freeze, D-206). Goes into the batch PR on/after 2026-10-30 00:35 UTC (D-208) with body-parser/Express (+ "Fixes #40"), `serialize-javascript` 7.1.4, the Playwright container, Dependabot monthly and the name corrections; then close #50 and #29. S09 merged (#49, `dc5267b`). Next: S11.
+**M0.3-S10 (interim landing)** on `slice/pm0.3-s10`: built and committed locally (D-207), **not pushed** (PR freeze, D-206). Goes into the batch PR on/after 2026-10-30 00:35 UTC (D-208) with body-parser/Express (+ "Fixes #40"), `serialize-javascript` 7.1.4, the Playwright container, Dependabot monthly and the name corrections; then close #50 and #29. S09 merged (#49, `dc5267b`).
+
+**M0.3-S11 (component docs and dev gallery)** on `slice/pm0.3-s11` (stacked on S10): built and committed locally (D-209), not pushed. **M0.3 is complete** once S10/S11 land in the batch PR. Next: **M0.4, starting with PM0.4-S00** (SRS gap analysis and design-tool vetting, docs only); read `docs/product/design-references.md` and `docs/product/entrepreneurial-ux-context.md` first.
 
 - **PR freeze until 2026-11-01 (D-206):** CI minutes ~80% used. Build and commit slices locally; **open no PRs unless the founder asks**. After 2026-10-30, batch: body-parser + `serialize-javascript` 7.1.3 override (one PR, "Fixes #40"), the Playwright container, the name corrections, and this branch's Dependabot-monthly change and docs.
 - **Network note:** `gh` may resolve `api.github.com` to an unreachable address from this machine; curl to `140.82.121.6` works.
@@ -36,7 +38,7 @@
 
 ## Next steps
 
-1. M0.3-S11 (send its questions; build and commit locally, no PR until asked). Then M0.4 starting with PM0.4-S00. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
+1. PM0.4-S00 (docs only): send its questions; build and commit locally (no PR until asked). On/after 2026-10-30 00:35 UTC: the batch PR (D-208). Then M0.4 starting with PM0.4-S00. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context
