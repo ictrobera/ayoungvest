@@ -774,6 +774,12 @@
 - **Done (docs only):** `docs/product/voice-and-tone.md`: voice (encouraging, plain, practical, honest, respectful, calm; employment valued), tone by situation, mechanics, words we use and avoid, errors/warnings/empty states, honesty rules (no false claims, investment informational, no fake urgency, no invented progress), inclusive language, writing for translation, a pre-submit checklist, and open points for S48/S49. Examples are either already-approved strings or marked "illustration, not approved"; the guide approves no new text.
 - **Status:** Proposed, for founder approval; committed locally on `slice/pm0.4-s47`, no PR yet (D-206/D-208).
 
+### PM0.4-S48 — Action-label glossary: notes (2026-10-26)
+
+- **Done (docs only), strings proposed for approval:** `docs/product/action-labels.md`: R1 member-facing labels by area (general, account, onboarding and profile, network, projects and teams, feed, search, opportunities, notifications, safety, account data), each with its key, the action it performs and its SRS requirement; confirmation buttons name the item; a "labels we don't use" list.
+- **Full-stop fix proposed (D-215):** `common:comingSoon.text` gains a full stop; `common:routeError.title` loses one (it's a heading); `common:pwa.updateAvailable` gains one (toast sentence). Shipped in a small code PR with test updates after approval.
+- **Not in this batch:** admin/curator/moderator labels (separate batch), the sign-up legal acceptance wording (from legal review, S01), R2+ actions.
+
 ## 5. Slice dependency graph
 
 ```
