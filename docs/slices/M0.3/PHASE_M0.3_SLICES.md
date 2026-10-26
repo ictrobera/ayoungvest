@@ -1503,6 +1503,12 @@
 
 **Founder decision (2026-10-26, D-203): interim landing.** Ship an interim landing page now: the route, page metadata, and a simple page with already-approved text only (the "AyoungVest" wordmark and the default description). PM0.4-S52 later replaces it with the full design and merges PM0.4-S09's copy sign-off.
 
+**Founder decisions before implementation (2026-10-26, D-207)**
+- **Interim page only:** the wordmark "AyoungVest" as the heading and the approved default description. **No links**; sign in/up stay hidden until P1.1. No pillars, hero copy or CTAs.
+- **Tab title:** "AyoungVest".
+- **`index.html`:** the approved description as a static `<meta name="description">` that the app updates (no duplicate tag), plus `og:title` and `og:description` with the same approved text. No `og:image` or `og:url` until the M0.4 logo and a domain exist.
+- **Delivery:** build locally, commit with screenshots, **no PR until the founder asks** (D-206).
+
 ### PM0.3-S11 — Component documentation and dev gallery
 
 **1. Identity**
