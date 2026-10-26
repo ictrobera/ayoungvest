@@ -117,7 +117,7 @@
 | PM0.4-S43 | Personal data in logs and log retention (added 2026-10-21 from PM0.2-S02) | S03 | Counsel ~0.5–1 pd | Confirm: email fields redacted, IPs shortened (IPv4 /24, IPv6 /48), user IDs logged, email-like strings scrubbed (D-168); 30-day log retention where logs are stored (D-170). Needed before P1.14 release (real users). |
 | PM0.4-S44 | Final palette (M0.4 T3) (added 2026-10-26, D-203) | S00 | Tokens only (code slice) | New token values (forest green/emerald, charcoal, warm white, restrained gold/orange accent), contrast tests passing in both themes, swatches in the PR (design-references §3–4). |
 | PM0.4-S45 | Typography and spacing (added 2026-10-26, D-203) | S44 | Small code slice | Type scale, spacing scale, `DESIGN.md` (tokens, type, spacing, components, do and don't). |
-| PM0.4-S46 | Component polish (added 2026-10-26, D-203) | S45 | Code slice | Existing shadcn primitives restyled to the system; before/after screenshots. |
+| PM0.4-S46 | Component polish (added 2026-10-26, D-203) | S45 | Code slice | Existing shadcn primitives restyled to the system; before/after screenshots. **Also (D-218):** the toast loading spinner stops with reduced motion (`motion-reduce:animate-none` in `sonner.tsx`), with a test. |
 | PM0.4-S47 | Voice and tone guide (added 2026-10-26, D-203) | S00 | Docs only | Writing guide: encouraging, plain, never belittling employment; English first, ready for Amharic and Afaan Oromoo (entrepreneurial-ux §10). |
 | PM0.4-S48 | Action-label glossary (added 2026-10-26, D-203) | S47 | Docs, then strings | Approved button labels, each with the action it must perform (public text, D-192). |
 | PM0.4-S49 | Empty-state copy (added 2026-10-26, D-203) | S47 | Docs, then strings | Approved empty-state messages and their actions (entrepreneurial-ux §7). |
@@ -790,6 +790,7 @@
 ### PM0.4-S50 — Icon mapping: notes (2026-10-26)
 
 - **Done (docs only), proposed:** `docs/product/icon-mapping.md`: rules (lucide only, default 2 px stroke, icons support words, one meaning per icon, honesty), the icons already shipped, proposed meanings for R1 content (project types, opportunity status, actions, visibility), icons to avoid (money/growth on projects, unverified badges, AI sparkles before R3, streaks), and three decisions for the founder (D1 stroke width, D2 like icon, D3 research icon). All 57 icon names checked against lucide-react 1.59.0.
+- **Approved (D-218):** as drafted; 2 px stroke, thumbs-up for like, microscope for research (flask stays for Lab).
 - **Finding for S46:** the toast loading spinner (`sonner.tsx`) keeps spinning with reduced motion; ErrorState's already stops (`motion-reduce:animate-none`).
 
 ## 5. Slice dependency graph

@@ -1,6 +1,6 @@
 ---
 title: Icon Mapping
-status: Proposed (PM0.4-S50), for founder approval; three decisions open (§5)
+status: Approved (D-218, 2026-10-26): D1 2 px stroke, D2 thumbs-up, D3 microscope (flask stays for Lab)
 slice: PM0.4-S50 (D-203)
 sources: entrepreneurial-ux-context.md §6; design-references.md §4; nav config (apps/web/src/app/nav/nav-items.ts); SRS v0.3 UI-04, ACC-A-01
 library: lucide-react 1.59.0 (exact pin); every icon below was checked to exist in this version
