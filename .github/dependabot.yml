@@ -1,12 +1,12 @@
 # Dependency update proposals (PM0.1-S06, SEC-07). Founder decisions: 7-day cooldown (version
-# rule), majors as separate PRs, open-PR limits to save CI minutes, no auto-merge.
+# rule), majors as separate PRs, open-PR limits to save CI minutes, no auto-merge. Monthly (on the
+# 1st) since D-206: the CI minutes passed 60% of the free 2,000 (D-160).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
     open-pull-requests-limit: 5
@@ -26,8 +26,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
     cooldown:
       default-days: 7
     open-pull-requests-limit: 3
