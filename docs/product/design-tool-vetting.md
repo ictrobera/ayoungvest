@@ -48,7 +48,7 @@ Global installs also write to `~/.claude` (or similar) and `~/.impeccable/` (eng
 | Code that runs | Hooks run automatically during tool calls; an engine binary | None |
 | Network and privacy | Engine download from an unnamed host; an API call for each new design; telemetry on by default | None |
 | Supply chain | A frequently updated third-party package and binary to vet on every update | Nothing new |
-| Fit with our rules | Conflicts with D-167/D-195 (secrets and scanning discipline), the 7-day rule on frequent updates, and the "nothing auto-runs" stance | Fits; reviewed like any other doc |
+| Fit with our rules | Doesn't fit our security and privacy rules (auto-running code, unnamed download host, default telemetry); every frequent update would need re-vetting under the 7-day rule | Fits; reviewed like any other doc |
 | Effort | Install and configure; vet each update | Write `DESIGN.md` in S45 (already planned) |
 
 ## 4. Reasons for the decision
