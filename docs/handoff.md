@@ -1,13 +1,10 @@
-# Handoff — 2026-10-25
+# Handoff — 2026-10-26
 
 ## Current slice
 
-**M0.3-S05 (app navigation and layouts)**: built (founder decisions D-197); split into two PRs (D-198).
+**M0.3-S06 (routing, access guards and route placeholders)** on `slice/pm0.3-s06`: built (D-199); PR open, waiting for the founder's approval (public text incl. the unapproved error-fallback strings "This page couldn't load." / "Try again").
 
-- **PR A** (`slice/pm0.3-s05a`, ~241 LOC): routes, nav config, theme toggle, skip link, strings, react-router 8.4.0.
-- **PR B** (`slice/pm0.3-s05b`, on top of A): nav components, layouts, temporary `/__layouts` test page, E2E tests, screenshots.
-- Each needs the founder's approval before merging. The original combined branch `slice/pm0.3-s05` is local only; delete it once both PRs are merged.
-
+- **Merged on 2026-10-26:** M0.3-S05 PR A (#41, `1950a4f`) and PR B (#42, `8f1295c`), both founder-approved; S05 branches deleted.
 - **Merged on 2026-10-25:** M0.3-S03 (#37, `84d486e`, founder-approved), and all of M0.2: S10 PR A (#33), S10 PR B (#34), S11 (#35), S12 (#36, `026328b`).
 - **Live:** `/api/v1/health` 200 with `db: ok`, `redis: ok`.
 
@@ -24,11 +21,13 @@
 - **body-parser:** upgrade due on or after **2026-10-29** (D-183); `inflate: false` stays. **Do not touch Dependabot PR #29** before then.
   - The upgrade PR's description must contain **"Fixes #40"** (founder, 2026-10-26), so the weekly-audit issue #40 closes on merge.
   - #40 is commented with the D-183 link and stays open until then.
-- **Dependabot #39** (10 minor/patch updates): leave it until S05 PR B merges, then review it under the 7-day rule and tell the founder which updates are eligible.
+- **Dependabot #39** (10 minor/patch updates): reviewed 2026-10-26. All 10 updates and all 29 lockfile versions are more than 7 days old (list in the S05 notes).
+  - **Not merged:** waiting for the founder.
+  - It needs a rebase onto current `main` and a fresh CI run before any merge.
 
 ## Next steps
 
-1. M0.3-S05: wait for the founder's answers to the clarifying questions, record them in the S05 notes and the decision log, then build it. Recommended order: S05 → S06 → S07 → S08 → S04 → S09 → S10 → S11.
+1. M0.3-S06: wait for the founder's answers, record them in the S06 notes and the decision log, then build it. Remaining order: S06 → S07 → S08 → S04 → S09 → S10 → S11.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context

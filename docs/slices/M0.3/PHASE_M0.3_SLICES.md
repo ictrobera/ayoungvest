@@ -729,7 +729,7 @@
   - **Dependabot #39:** leave it until PR B merges, then review it under the 7-day rule and report which updates are eligible.
   - **"Opportunities" tab label (second answer):** keep the word. Gain the missing 1–4 px with slightly tighter letter-spacing on bottom-bar labels only (about −0.02em to −0.03em), font staying 12 px. Check it fits at 360 px both normal and active (bold), and still reads well. If it still doesn't fit, keep the cut-off; no new label.
   - **Issue #40 (second answer):** add a comment linking D-183 and leave it open (done 2026-10-26). The body-parser upgrade PR's description must contain "Fixes #40".
-  - **Issue #40:** report what it is before touching it.
+  - **Issue #40:** report what it is before touching it. It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
 - **Tab-label result (2026-10-26):** bottom tabs have no side padding and `tracking-[-0.03em]`; the font stays 12 px.
   - **At 360 px (tab 72 px), exact text widths:** "Marketplace" 61.30 px; "Opportunities" 68.58 px normal, 71.31 px active (bold).
   - **Why −0.03em:** at −0.025em the bold active "Opportunities" was 72.09 px, cut off by a sliver.
@@ -740,8 +740,14 @@
   - **Founder decision (2026-10-26): strict for Marketplace only.**
     - "Marketplace" (and the short labels Home, Network, More) must never be cut off at 360 px.
     - "Opportunities" must either fit or show a clean ellipsis (`text-overflow: ellipsis`, no overflow outside the tab), with its full name kept in the link's tooltip (`title`) and accessible name.
-    - No CI change; the test doesn't claim Opportunities fits on phones. It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
+    - No CI change; the test doesn't claim Opportunities fits on phones.
 - **PR B (`slice/pm0.3-s05b`, on top of A, ~420 LOC):** TopBar, SideNav, BottomTabBar, MoreSheet, PostProjectButton, the three layouts, the `LanguageSwitcher` phone tweak (label screen-reader-only below 640 px), the temporary `/__layouts` test page (dev/test builds only, removed in S06), the layout E2E tests and screenshots.
+- **PR B merged (2026-10-26):** #42. The second CI run passed 11/11 with the revised label test; 12 screenshots attached; founder-approved. Merged as `8f1295c`; S05 branches deleted (local and remote). S05 is complete.
+- **Dependabot #39 review (2026-10-26, not merged; founder asked for the list first):** all 10 updates are more than 7 days old:
+  - `@sentry/node` 11.8.0 (10.9 d), `bullmq` 6.3.17 (7.4 d), `nodemailer` 10.1.7 (7.5 d);
+  - `lucide-react` 1.59.0 (9.1 d), `react`/`react-dom` 19.3.1 (11.6 d), `shadcn` 4.22.1 (7.6 d);
+  - `@eslint-react/eslint-plugin` 5.28.1 (8.7 d), `eslint` 10.13.0 (9.7 d), `vitest` 5.0.5 (10.7 d).
+  - All 29 package versions the lockfile adds are also more than 7 days old. Its CI passed 11/11, but against `main` before S05 merged, so it needs a rebase and a fresh CI run before any merge.
 
 ---
 
@@ -867,9 +873,58 @@
   - The dev-only mechanism (`MODE !== 'production'`) and the CI marker scan, reused by S11.
 - **Downstream:** S07 (401 handling, CSRF from the session cache), S10 (replaces `/`), S11 (dev route), P1.1 (sign-in/up, session), every UI phase.
 - **Parallel:** no; S07 and S10 need it.
-- **Unresolved:** A-3, A-7, A-11 are open for your confirmation.
+- **Unresolved:** none (A-3 and A-7 confirmed 2026-10-26, D-199; A-11 in D-197).
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Founder decisions before implementation (2026-10-26, D-199)**
+- **A-3:** the role override exists only in dev/test builds, with a test proving it's absent from the production build.
+- **A-7:** non-admins get "Page not found" on admin pages.
+- **Public text approved:**
+  - "Coming soon" page: page name as title, "This part of AyoungVest is coming soon", "Go to home"; no dates.
+  - "Page not found" page: "Page not found", "We couldn't find this page.", "Go to home".
+  - Tab titles: "Page name — AyoungVest".
+  - **Default page description, exactly:** "AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia." No numbers, no features that aren't live, no claims.
+- **Sign-in:** member pages redirect visitors to `/sign-in?next=…`, which shows "Coming soon" until P1.1, with no temporary redirect code.
+- **Legal routes** return "Page not found" until the real pages pass legal review (M0.4), consistent with the hidden footer links (D-197). This changes the spec's `/legal/:doc` → "Coming soon".
+- **@tanstack/react-query:** the newest version eligible under the 7-day rule.
+- Split S06 if it goes over 500 LOC; include screenshots; ask before merging.
+- **Dependabot #39 (same day):** approved to merge after a rebase onto `main` and CI 11/11. Any new lint findings are fixed in the same PR, and the audit must show body-parser only.
+
+**Implementation notes (2026-10-26)**
+- **Versions:** `@tanstack/react-query` **5.104.4**, the newest version more than 7 days old (published 2026-10-17; 5.104.5 is too new). `@tanstack/query-core` 5.104.4 is from the same day. `npm audit` shows body-parser only.
+- **Session:**
+  - `useSession()` is a TanStack Query hook on `keys.session()`. `fetchSession()` returns the visitor shape `{ user: null, csrfToken: null }`; P1.1 replaces only that function.
+  - **Dev override:** in dev/test builds only, `fetchSession` loads `dev-session.ts` through a dynamic import behind a build-time `MODE` check, so a production build has neither the branch nor the chunk.
+  - The override reads `localStorage['av:dev-session']`, then `VITE_DEV_SESSION` (`visitor`, `member` or `admin`; anything else means visitor).
+- **Guards:**
+  - `RequireAuth`: a visitor goes to `/sign-in?next=<path>` through `signInPath`/`safeNextPath`, which drop `//…`, `/\…` and absolute URLs.
+  - `RequireRole('admin')`: a member sees "Page not found" inside `AppLayout` (A-7).
+  - `VisitorOnly`: members on `/` go to `/home`.
+  - `AdaptiveLayout`: the member or visitor frame by session; used by `/projects`, `/opportunities` and the catch-all.
+  - `AppLayout` and `PublicLayout` accept optional `children`, so a guard can show its fallback page inside a frame.
+- **Routes** (`router.tsx`, `createBrowserRouter`):
+  - visitor frame: `/` (landing, "Coming soon" until S10), `/sign-in`, `/sign-up` ("Coming soon" until P1.1, D-199);
+  - adaptive: `/projects`, `/opportunities`, `*` → "Page not found";
+  - member: `/home`, `/network`, `/notifications`, `/profile`, `/settings`, `/projects/new`;
+  - admin: `/admin` (+ children), a lazy `AdminLayout` chunk under `assets/lazy/`.
+  - **Legal paths have no route**, so they are "Page not found" (D-199; this changes the spec's `/legal/:doc` → "Coming soon").
+  - A minimal `RouteError` (title plus "Try again") until S08's ErrorState.
+- **Pages:** `ComingSoonPage(titleKey)`, `NotFoundPage`, `PageMeta`.
+  - `PageMeta` sets `document.title` ("Page name — AyoungVest") and renders the default description through React 19 metadata.
+  - The static `<title>` stays in `index.html` as the fallback before JavaScript runs. Removing it made the no-JavaScript theme tests fail axe's document-title rule, and React 19's hoisted `<title>` would come second, so the browser would ignore it.
+- **Wiring:** `providers.tsx` adds `QueryClientProvider` (plain client; S07 sets defaults) and `SessionLocale`, which passes `user.locale` to the S03 detector only when it changes. `main.tsx` mounts `RouterProvider`. `App.tsx`/`App.test.tsx` and the temporary `/__layouts` page are removed, along with the unused `placeholder.status` string.
+- **CI:** `tools/ci/check-web-prod-bundle.mjs`, run in the `build` job after `npm run build`, scans `apps/web/dist/**/*.js` for `av:dev-session`, `VITE_DEV_SESSION`, `__AV_DEV_ONLY__` and `locales/en-XA/`.
+  - `en-XA` alone is the pseudo-locale's name constant and allowed; the spec listed it, but the production bundle legitimately contains it (found in S03).
+  - 4 `node:test` cases.
+  - Checked by hand: a test-mode build fails the scan (it names the dev-session chunk and the pseudo files); the production build passes.
+- **Strings:** `meta.title`, `meta.description` (exactly the approved text), `comingSoon.text`, `notFound.*`, `actions.goHome`. **Not yet approved:** `routeError.title` "This page couldn't load." and `actions.retry` "Try again" (the error fallback; flagged in the PR).
+- **Tests:**
+  - Unit: session stub, override and production mode; `next` sanitization; a route × session matrix (`router.test.tsx`, 20 cases) including the lazy admin chunk and the tab title/description.
+  - E2E: S05's layout tests now use the real routes with `addInitScript` setting the override. New `routing.spec.ts`: visitor redirect with `next`, legal/unknown → not found, member `/` → `/home`, member `/admin` → not found, admin `/admin`, every side-nav item resolves, deep-link reload.
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 74), test:tools (incl. the 4 new), depcruise, build, bundle scan, vite-env check; Playwright **47 passed + 7 skipped by design**.
+  - **Size: 193.14 kB** gzipped of 250 kB, up from 132 kB because the router, react-query and the layouts now load on the first page.
+- **Actual LOC:** **~451** added / 85 removed: `router.tsx` 81, `check-web-prod-bundle.mjs` 52, `dev-session.ts` 39, `useSession.ts` 35, `ComingSoonPage.tsx` 23, `NotFoundPage.tsx` 21, `providers.tsx` +20/−12, `RequireRole.tsx` 20, `RequireAuth.tsx` 18, `SessionLocale.tsx` 18, `next-path.ts` 17, `RouteError.tsx` 17, `AdaptiveLayout.tsx` 16, `PageMeta.tsx` 16, `common.json` +16/−3, `VisitorOnly.tsx` 14, the rest ≤ 8 each; tests excluded. Under 500, so no split.
 
 ---
 
