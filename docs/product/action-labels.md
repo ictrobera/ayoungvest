@@ -1,6 +1,6 @@
 ---
 title: Action-Label Glossary (R1)
-status: Approved (D-216, 2026-10-26), all labels and the full-stop fix; "Start building" reserved (§10)
+status: Approved (D-216, 2026-10-26), all labels and the full-stop fix; "Start building" plan approved (§10, D-217), shown only once sign-up is live
 slice: PM0.4-S48 (D-203, D-215)
 rules: docs/product/voice-and-tone.md (approved, D-215): sentence case, US English, specific verbs, no full stop on labels
 srs: clean SRS v0.3 (D-215)
@@ -144,7 +144,7 @@ Approved (D-216). They ship in the PM0.3-S10 PR after 2026-11-01, with their tes
 | Publish my idea (from entrepreneurial-ux) | "Idea" vs "project"; vague target | Publish project |
 | Start building | **Reserved, not unused for good:** see §10 | — until §10's conditions are met |
 
-## 10. "Start building" as the landing page's main call to action (proposal, awaiting decision)
+## 10. "Start building" as the landing page's main call to action (approved, D-217)
 
 **Why it was on the "not used" list.**
 1. **No real action yet.** Today a visitor can't sign up (Sign up stays hidden until P1.1, D-197/D-199) or create a project (P1.6). A button would be a dead end, which the no-dead-buttons rule forbids.

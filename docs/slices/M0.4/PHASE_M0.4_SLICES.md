@@ -785,6 +785,8 @@
 - **Done (docs only), strings proposed for approval:** `docs/product/empty-states.md`: 16 R1 empty states (profile, network, feed, comments, project updates and join requests, saved opportunities, hub, search, notifications, blocked members), each with title, description, at most one working action, key and requirement; own vs someone else's views differ. Two new action labels for S48: "Find people", "Explore opportunities".
 - **Not in this batch:** admin/curator/moderator queues; R2+ areas.
 
+- **S52 input (D-217):** the main call to action is "Start building" → `/sign-up`, shown only once sign-up is live (disabled in the nav config until then). S52 proposes the short line under it for approval (no pricing claim unless approved).
+
 ## 5. Slice dependency graph
 
 ```
