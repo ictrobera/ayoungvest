@@ -768,6 +768,12 @@
 - **Done (docs only):** `docs/architecture/system-context.svg` (source) and `.png` (1336 × 790 px, the same size as the v0.1 image), rendered with Playwright's Chromium. Same layout, title, actors and external services as the v0.1 diagram; the backend box now reads "AyoungVest API and worker": REST API (/api/v1) with policy checks, background worker (BullMQ on Redis), PostgreSQL via Prisma, S3-compatible file storage, infrastructure behind interfaces. Native apps marked R3 (FD-5b). The SVG has a title and description for screen readers.
 - **Not yet done:** replacing the image inside the SRS and removing the v0.2 note under it. That's an SRS change, so it waits for the founder (proposed: add it to the v0.3 tracked-changes proposal).
 
+### PM0.4-S47 — Voice and tone guide: notes (2026-10-26)
+
+- **Founder decisions (D-214):** sentence case for all labels; US English for all interface text; respectful, gender-neutral address in Amharic and Afaan Oromoo, decided by native-speaker reviewers; no Amharic or Afaan Oromoo text written by Claude.
+- **Done (docs only):** `docs/product/voice-and-tone.md`: voice (encouraging, plain, practical, honest, respectful, calm; employment valued), tone by situation, mechanics, words we use and avoid, errors/warnings/empty states, honesty rules (no false claims, investment informational, no fake urgency, no invented progress), inclusive language, writing for translation, a pre-submit checklist, and open points for S48/S49. Examples are either already-approved strings or marked "illustration, not approved"; the guide approves no new text.
+- **Status:** Proposed, for founder approval; committed locally on `slice/pm0.4-s47`, no PR yet (D-206/D-208).
+
 ## 5. Slice dependency graph
 
 ```
