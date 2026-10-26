@@ -1,6 +1,6 @@
 ---
 title: SRS Change Proposals (gap analysis of the M0.4 product inputs)
-status: Proposed: awaiting founder decisions
+status: Decided (D-212, 2026-10-26): all approved as recommended
 slice: PM0.4-S00 (D-203, D-210)
 compares: docs/product/entrepreneurial-ux-context.md and docs/product/design-references.md against "EditedAyoungVest — Software Requirements Specification.docx" (v0.1, 2026-10-11)
 next: after the decisions, SRS v0.2 as a .docx with tracked changes by "Claude"; v0.1 stays unchanged
@@ -23,16 +23,16 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
 
 | ID | Topic | SRS today | Recommendation | Release | Decision |
 |---|---|---|---|---|---|
-| SCP-01 | Palette | UI-04: navy base, emerald or teal accents | Change UI-04 to a green primary system | R1 (M0.4) | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-02 | Navigation labels | UI-01 fixed list | Keep UI-01; no change | — | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-03 | Jobs and careers | Job boards out of scope (1.4) | Keep jobs out; add "internship" and "scholarship" as opportunity types | R1 | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-04 | Project stages | PRJ-03, nine stages | Keep PRJ-03; no change | — | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-05 | Feed post types | NET-05 generic posts | Add optional post type (new NET-15) | R2 (P1) | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-06 | Home action panel | Home = feed; dashboard is R3 (AI-13) | Add a light action panel on Home (new UI-07) | R2 (P1) | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-07 | Research: experiments and findings | Lab (SUP-04) has tasks, files, milestones | Extend SUP-04 with an experiments-and-findings log | R3 (P2) | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-08 | Progress and gamification | Progress via PRJ-08 log, Lab, AI Journey Plan | No gamification; add an honesty rule (new UI-08) | R1 | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-09 | "Why this opportunity" before the AI Mentor | OPP-09 pre-filter (R2); reasons only in AI-04 (R3) | Add a rule-based reason to OPP-09 | R2 (P1) | ☐ Approve ☐ Reject ☐ Defer |
-| SCP-F | Approved stack decisions into the SRS | SRS still says Supabase | Carry FD-3 to FD-5 into v0.2 | — | ☐ Approve ☐ Reject ☐ Defer |
+| SCP-01 | Palette | UI-04: navy base, emerald or teal accents | Change UI-04 to a green primary system | R1 (M0.4) | ☑ Approved (D-212) |
+| SCP-02 | Navigation labels | UI-01 fixed list | Keep UI-01; no change | — | ☑ Approved (D-212) |
+| SCP-03 | Jobs and careers | Job boards out of scope (1.4) | Keep jobs out; add "internship" and "scholarship" as opportunity types | R1 | ☑ Approved (D-212) |
+| SCP-04 | Project stages | PRJ-03, nine stages | Keep PRJ-03; no change | — | ☑ Approved (D-212) |
+| SCP-05 | Feed post types | NET-05 generic posts | Add optional post type (new NET-15) | R2 (P1) | ☑ Approved (D-212) |
+| SCP-06 | Home action panel | Home = feed; dashboard is R3 (AI-13) | Add a light action panel on Home (new UI-07) | R2 (P1) | ☑ Approved (D-212) |
+| SCP-07 | Research: experiments and findings | Lab (SUP-04) has tasks, files, milestones | Extend SUP-04 with an experiments-and-findings log | R3 (P2) | ☑ Approved (D-212) |
+| SCP-08 | Progress and gamification | Progress via PRJ-08 log, Lab, AI Journey Plan | No gamification; add an honesty rule (new UI-08) | R1 | ☑ Approved (D-212) |
+| SCP-09 | "Why this opportunity" before the AI Mentor | OPP-09 pre-filter (R2); reasons only in AI-04 (R3) | Add a rule-based reason to OPP-09 | R2 (P1) | ☑ Approved (D-212) |
+| SCP-F | Approved stack decisions into the SRS | SRS still says Supabase | Carry FD-3 to FD-5 into v0.2 | — | ☑ Approved (D-212) |
 
 ## Part A — Already covered by the SRS (no change)
 
@@ -73,7 +73,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** Keep UI-04 as is (navy base); use green only as an accent.
   - **(c)** Hybrid: navy for text and surfaces, green as the primary action colour.
 - **Claude's recommendation: (a).** It follows your later design input, removes the mismatch S44 would otherwise build against, and puts the dark-mode readability requirement into the SRS itself. Target: **R1** (S44 sets the values).
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-02 — Navigation labels (UI-01)
 
@@ -85,7 +85,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** Replace UI-01 with the proposed labels, shown only as each capability ships.
   - **(c)** Keep UI-01's structure, and review label wording in the action-label glossary slice (S48).
 - **Claude's recommendation: (a), no SRS change.** The current list matches what R1 delivers, and UI-01 already adds Lab, Mentors and Challenges on release. Wording can still be reviewed in S48 without changing the requirement.
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-03 — Jobs and careers (1.4, 1.5 "Opportunity")
 
@@ -97,7 +97,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** Lift the exclusion: add a jobs section (new requirements, new curation load, new data).
   - **(c)** Change nothing: no internships or scholarships, and no career card.
 - **Claude's recommendation: (a).** It serves the career path with the existing hub, curation rules and verification, without a job board. If approved before **PM0.4-S12 (vocabularies)**, the two types go straight into the controlled list. Target: **R1** (definition only).
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-04 — Project stages (PRJ-03)
 
@@ -109,7 +109,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** Replace PRJ-03 with the six stages.
   - **(c)** Keep the nine stages and group them into broader phases for display only.
 - **Claude's recommendation: (a), no SRS change.** The nine stages are more precise for filters (PRJ-09) and for the AI Mentor's journey (R3). The "From Problem to Impact" story on the landing page can still use its own wording as marketing copy (Part E).
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-05 — Feed post types (new NET-15)
 
@@ -121,7 +121,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** No change: free posts plus project updates.
   - **(c)** Defer to R3 together with relevance ranking (NET-06).
 - **Claude's recommendation: (a) at P1, R2.** It keeps the R1 scope fixed and adds the types once there's enough content to filter. Types come from a translatable vocabulary.
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-06 — Home action panel (new UI-07)
 
@@ -133,7 +133,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** No change: wait for the R3 dashboard.
   - **(c)** Same as (a), but in R1.
 - **Claude's recommendation: (a) at P1, R2.** R1 keeps its scope; the panel reuses data that already exists. (c) is reasonable if you want it for the pilot's first impression.
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-07 — Research: experiments and findings (SUP-04)
 
@@ -145,7 +145,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** No change: use tasks and files.
   - **(c)** A separate research workspace with its own requirements.
 - **Claude's recommendation: (a) at P2, R3,** with the Lab. Small, and it serves both research and startup validation.
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-08 — Progress without manipulation (new UI-08)
 
@@ -157,7 +157,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(b)** No change: rely on review.
   - **(c)** Add optional gamification now (badges or points for constructive actions).
 - **Claude's recommendation: (a), in R1** (it's a rule, so no build cost). Gamification can be proposed later as its own change.
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ### SCP-09 — "Why this opportunity" before the AI Mentor (OPP-09)
 
@@ -168,7 +168,7 @@ Release key: R1 MVP, R2 closed pilot, R3 ecosystem, R4 later. Priority key: P0 M
   - **(a)** Amend **OPP-09**: "...and show which profile fields each listing matches."
   - **(b)** No change: explanations wait for AI-04 (R3).
 - **Claude's recommendation: (a) at P1, R2.**
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ## Part C — Investment and funding: informational until legal review
 
@@ -176,7 +176,7 @@ Everything below stays **discovery or information only, with no transactions**, 
 
 | Input wording | Where | Status and handling |
 |---|---|---|
-| "Invest in Ideas" card ("discover promising ventures… responsible ways to support innovation") | §3 | **Informational until legal review.** Recommendation: leave it off the landing page until then; "discover ventures" can point to the Marketplace. |
+| "Invest in Ideas" card ("discover promising ventures… responsible ways to support innovation") | §3 | **Informational until legal review.** **Decided (D-212): stays off the landing page until legal review**; "discover ventures" can point to the Marketplace. |
 | "Support This Venture" / "Support this Project" | §4, §5 | **Informational until legal review**, because "support" can read as funding. Recommendation: use concrete labels for real actions ("Request to join", "Offer to help", "Follow") via S48. |
 | "Funding or resource needs, clearly labeled" on ventures | §4 | Covered by PRJ-05 ("investment interest" as a support option). **Informational until legal review**; no amounts, offers or valuations (PRJ-15). |
 | "Capital", "investors", "responsible investors" | §2, §11 | **Informational until legal review**; investors follow and message only (SUP-06). |
@@ -211,7 +211,7 @@ These need **public-text approval (D-192)** in the copy and design slices; nothi
   - **(a)** Include these edits in v0.2's tracked changes, so the SRS matches what is built.
   - **(b)** Keep v0.2 to the M0.4 proposals only; update the stack text separately.
 - **Claude's recommendation: (a).** One review in Word covers both, and the traceability matrix (§11) can then use the real IDs.
-- **Decision:** ☐ Approve ☐ Reject ☐ Defer. Notes:
+- **Decision (founder, 2026-10-26, D-212):** ☑ Approved as recommended.
 
 ## After your decisions
 
