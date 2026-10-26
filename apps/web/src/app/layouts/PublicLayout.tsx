@@ -1,0 +1,74 @@
+import { useTranslation } from 'react-i18next';
+import { Link, Outlet } from 'react-router';
+
+import { visibleNavItems } from '../nav/nav-items';
+import { ThemeToggle } from '../nav/ThemeToggle';
+import { ROUTES } from '../routes';
+
+import { SkipLink } from './SkipLink';
+
+import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitcher';
+import { buttonVariants } from '@/shared/ui/button';
+
+// Visitor frame (PM0.3-S05). Sign in / Sign up (hidden until P1.1) and the footer legal links
+// (hidden until the pages pass legal review, M0.4) come from nav-items.ts and appear once enabled
+// there (D-197); until then there is no footer.
+export function PublicLayout() {
+  const { t } = useTranslation();
+  const headerItems = visibleNavItems('publicHeader');
+  const footerItems = visibleNavItems('footer');
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <SkipLink />
+      <header className="border-b">
+        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
+          <Link
+            to={ROUTES.root}
+            className="truncate rounded-md text-lg font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-foreground"
+          >
+            {t('common:appName')}
+          </Link>
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <LanguageSwitcher />
+            <ThemeToggle />
+            {headerItems.map(({ id, labelKey, path }, index) => (
+              <Link
+                key={id}
+                to={path}
+                className={buttonVariants({ variant: index === 0 ? 'ghost' : 'default' })}
+              >
+                {t(labelKey)}
+              </Link>
+            ))}
+          </div>
+        </div>
+      </header>
+      <main
+        id="main"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 focus:outline-none"
+      >
+        <Outlet />
+      </main>
+      {footerItems.length > 0 && <PublicFooter items={footerItems} />}
+    </div>
+  );
+}
+
+function PublicFooter({ items }: { items: ReturnType<typeof visibleNavItems> }) {
+  const { t } = useTranslation(['legal', 'common']);
+  return (
+    <footer className="border-t">
+      <ul className="mx-auto flex max-w-5xl flex-wrap gap-x-4 gap-y-2 px-4 py-6 text-sm">
+        {items.map(({ id, labelKey, path }) => (
+          <li key={id}>
+            <Link to={path} className="text-muted-foreground underline-offset-4 hover:underline">
+              {t(labelKey)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </footer>
+  );
+}

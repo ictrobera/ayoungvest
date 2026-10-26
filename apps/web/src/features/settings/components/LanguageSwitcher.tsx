@@ -16,11 +16,12 @@ export function LanguageSwitcher() {
 
   return (
     <div className="flex items-center gap-2">
-      <span id={labelId} className="text-sm text-muted-foreground">
+      {/* Visible from 640 px; on phones the label stays for screen readers, so headers fit. */}
+      <span id={labelId} className="sr-only text-sm text-muted-foreground sm:not-sr-only">
         {t('common:language.label')}
       </span>
       <Select value={current} onValueChange={(code) => void chooseLanguage(code)}>
-        <SelectTrigger aria-labelledby={labelId} className="h-11 min-w-44">
+        <SelectTrigger aria-labelledby={labelId} className="h-11 min-w-32 sm:min-w-44">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
