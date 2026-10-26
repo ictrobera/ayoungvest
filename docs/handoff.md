@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**PM0.4-S00 (SRS gap analysis and design-tool vetting)** on `slice/pm0.4-s00` (docs only, stacked on `chore/m0.3-maintenance`): `docs/product/srs-change-proposals.md` (SCP-01–09, SCP-F) is waiting for the founder's decisions; then SRS v0.2 `.docx` with tracked changes by "Claude" (v0.1 unchanged, D-210). Impeccable: not installed (D-211, `docs/product/design-tool-vetting.md`).
+**PM0.4-S00 (SRS gap analysis and design-tool vetting)** on `slice/pm0.4-s00` (docs only, stacked on `chore/m0.3-maintenance`): all proposals approved (D-212); **SRS v0.2 approved (D-213): the clean `docs/AyoungVest — Software Requirements Specification v0.2.docx` is now the SRS source of truth** (the tracked-changes copy is the record; v0.1 unchanged). S00 is complete locally; its docs-only PR follows the maintenance PR. Next M0.4 work: S44–S52 (gate passed once S00 merges) and S53 (diagram redraw). Impeccable: not installed (D-211, `docs/product/design-tool-vetting.md`).
 
 - **M0.3 complete locally:** S10 (`slice/pm0.3-s10`) and S11 (`slice/pm0.3-s11`, stacked) are built and committed, not pushed. S09 merged (#49, `dc5267b`).
 - **PR schedule (D-208 amended):** on/after 2026-10-30 00:35 UTC the maintenance PR from `chore/m0.3-maintenance` (body-parser/Express "Fixes #40", `serialize-javascript` 7.1.4, Playwright container, Dependabot monthly, name corrections, docs); then the S00 docs-only PR; on/after 2026-11-01 S10 and S11 as separate PRs rebased onto main. Ask before every merge.
