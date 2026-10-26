@@ -722,6 +722,12 @@
   - **Tests:** nav-item gating per placement and release, ≤ 5 bottom tabs for every release, disabled entries never shown, every label key exists in `en`, unique ids; ThemeToggle (name, 44 px, Light/Dark/System, applies and stores Dark); SkipLink (focuses main, URL unchanged).
   - **Results (local):** lint, typecheck, format, unit tests (web 35), test:tools, depcruise, build; Playwright 14/14 (nothing mounted yet). `npm audit` shows body-parser only.
   - **Notes for PR B:** lucide icons are `aria-hidden` by default, so no extra attribute is needed. String arguments inside JSX trip the i18n lint rule, so nav-item lookups are computed before `return`.
+- **PR A merged (2026-10-26):** #41, CI 11/11, founder-approved; merged as `1950a4f`.
+- **Founder answers (2026-10-26):**
+  - **Cut-off tab labels at 360 px** ("Marketpla…", "Opportuni…"): first try fitting them with layout only (slightly smaller font, never below 12 px; less padding). If they still don't fit, propose shorter mobile-only labels for approval, without changing the wording on my own.
+  - **Approved:** "Admin" and "Back to app"; Settings only in the mobile More sheet until P1.3.
+  - **Dependabot #39:** leave it until PR B merges, then review it under the 7-day rule and report which updates are eligible.
+  - **Issue #40:** report what it is before touching it. It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
 - **PR B (`slice/pm0.3-s05b`, on top of A, ~420 LOC):** TopBar, SideNav, BottomTabBar, MoreSheet, PostProjectButton, the three layouts, the `LanguageSwitcher` phone tweak (label screen-reader-only below 640 px), the temporary `/__layouts` test page (dev/test builds only, removed in S06), the layout E2E tests and screenshots.
 
 ---
