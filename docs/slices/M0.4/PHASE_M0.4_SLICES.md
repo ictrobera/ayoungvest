@@ -125,6 +125,7 @@
 | PM0.4-S51 | Illustration style (added 2026-10-26, D-203) | S44 | Assets (code slice) | Original light SVG/CSS motifs (seeds to trees, sketches to prototypes, connected ideas); bundle budget applies. |
 | PM0.4-S52 | Landing page (added 2026-10-26, D-203) | S44–S51, PM0.3-S10 | Code slice | Replaces the PM0.3-S10 interim page: hero, "You Can Build This", "From Problem to Impact", "Start Where You Are"; approved text and live destinations only. Includes the former S09 landing copy sign-off (D-203). |
 | PM0.4-S53 | Architecture diagram redraw (added 2026-10-26, D-213) | S00 | Docs only (image) | Redraw the SRS v0.2 §2.1 system-context diagram without Supabase: web app (PWA), Express API `/api/v1`, PostgreSQL via Prisma, Redis/BullMQ worker, S3-compatible storage, email provider, R3 AI model via the API only; replace the image in the clean SRS (tracked change) and remove the v0.2 note under it. |
+
 | | **Total** | | **~75–113 person-days (estimate, excl. S16, S20, S37, S38, S40, S42)** | |
 
 ---
@@ -762,6 +763,11 @@
 - **Rules (both documents):** SRS stays the source of truth; public text needs approval (D-192); no false claims; investment stays informational until legal review; no dead buttons; low-bandwidth first; WCAG AA and the 250 kB budget apply.
 - **Detailed specs:** written at the start of each slice, after S00 is approved.
 - **S44 requirement (founder, 2026-10-26):** the dark-mode primary must be readable as text on the dark background. Findings: the PM0.3-S10 landing heading and the PM0.3-S11 link button were navy (`#1e3a6e`) on `#0b1220` (1.68:1), so both currently fall back to the text colour in dark mode (`dark:text-foreground`). When S44 sets the palette, check the dark primary as text (≥ 4.5:1 for body text, 3:1 for large text) and remove those fallbacks if they're no longer needed.
+
+### PM0.4-S53 — Architecture diagram redraw: notes (2026-10-26)
+
+- **Done (docs only):** `docs/architecture/system-context.svg` (source) and `.png` (1336 × 790 px, the same size as the v0.1 image), rendered with Playwright's Chromium. Same layout, title, actors and external services as the v0.1 diagram; the backend box now reads "AyoungVest API and worker": REST API (/api/v1) with policy checks, background worker (BullMQ on Redis), PostgreSQL via Prisma, S3-compatible file storage, infrastructure behind interfaces. Native apps marked R3 (FD-5b). The SVG has a title and description for screen readers.
+- **Not yet done:** replacing the image inside the SRS and removing the v0.2 note under it. That's an SRS change, so it waits for the founder (proposed: add it to the v0.3 tracked-changes proposal).
 
 ## 5. Slice dependency graph
 
