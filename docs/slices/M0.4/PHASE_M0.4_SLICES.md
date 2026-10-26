@@ -753,6 +753,7 @@
 - **Landing:** PM0.3-S10 ships an interim landing page (route, metadata, approved text only: wordmark and default description). S52 later replaces it with the full design and merges S09's copy sign-off.
 - **Rules (both documents):** SRS stays the source of truth; public text needs approval (D-192); no false claims; investment stays informational until legal review; no dead buttons; low-bandwidth first; WCAG AA and the 250 kB budget apply.
 - **Detailed specs:** written at the start of each slice, after S00 is approved.
+- **S44 requirement (founder, 2026-10-26):** the dark-mode primary must be readable as text on the dark background. Findings: the PM0.3-S10 landing heading and the PM0.3-S11 link button were navy (`#1e3a6e`) on `#0b1220` (1.68:1), so both currently fall back to the text colour in dark mode (`dark:text-foreground`). When S44 sets the palette, check the dark primary as text (≥ 4.5:1 for body text, 3:1 for large text) and remove those fallbacks if they're no longer needed.
 
 ## 5. Slice dependency graph
 
