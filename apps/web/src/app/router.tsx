@@ -34,8 +34,19 @@ export const routes: RouteObject[] = [
       {
         element: <PublicLayout />,
         children: [
-          // The landing until S10; members go to /home.
-          { element: <VisitorOnly />, children: [comingSoon(ROUTES.root, 'common:appName')] },
+          // The interim landing (S10, D-207), a lazy chunk; members go to /home.
+          {
+            element: <VisitorOnly />,
+            children: [
+              {
+                path: ROUTES.root,
+                lazy: () =>
+                  import('@/features/landing/pages/LandingPage').then((m) => ({
+                    Component: m.LandingPage,
+                  })),
+              },
+            ],
+          },
           comingSoon(ROUTES.signIn, 'common:nav.signIn'), // "Coming soon" until P1.1 (D-199)
           comingSoon(ROUTES.signUp, 'common:nav.signUp'),
         ],
