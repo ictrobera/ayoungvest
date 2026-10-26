@@ -97,6 +97,7 @@ export default tseslint.config(
               'orientation',
               'htmlFor',
               'autoComplete',
+              'aria-haspopup',
               'inputMode',
               'data-.*',
             ],

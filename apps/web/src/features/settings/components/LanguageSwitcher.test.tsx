@@ -12,6 +12,8 @@ import { LANGUAGE_STORAGE_KEY } from '@/shared/i18n/detect';
 
 // jsdom lacks a few DOM APIs Radix Select uses.
 beforeAll(async () => {
+  // The real select is a lazy chunk (PM0.3-S12); load it up front so tests don't time the import.
+  await import('./LanguageSelect');
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
@@ -46,7 +48,7 @@ describe('LanguageSwitcher (PM0.3-S03, D-194)', () => {
     await act(async () => {
       fireEvent.keyDown(screen.getByRole('combobox', { name: 'Language' }), { key: 'Enter' });
     });
-    const options = screen.getAllByRole('option');
+    const options = await screen.findAllByRole('option');
     expect(options.map((o) => o.textContent)).toEqual([
       'English',
       'አማርኛcoming soon',
@@ -64,9 +66,9 @@ describe('LanguageSwitcher (PM0.3-S03, D-194)', () => {
     await act(async () => {
       fireEvent.keyDown(screen.getByRole('combobox', { name: 'Language' }), { key: 'Enter' });
     });
-    expect(screen.getByRole('option', { name: 'English' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
+    expect(
+      (await screen.findByRole('option', { name: 'English' })).getAttribute('aria-selected'),
+    ).toBe('true');
     await act(async () => {
       fireEvent.click(screen.getByRole('option', { name: /አማርኛ/ }));
     });

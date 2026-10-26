@@ -7,13 +7,18 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
+import { useEffect } from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
+
+import { toasterMounted } from './toast';
 
 import { useTheme } from '@/shared/theme/ThemeProvider';
 
 const Toaster = ({ ...props }: ToasterProps) => {
   // Our ThemeProvider replaces next-themes (PM0.3-S01).
   const { resolvedTheme } = useTheme();
+  // Loaded on the first toast (PM0.3-S12, toast.tsx), which waits for this.
+  useEffect(() => toasterMounted(), []);
 
   return (
     <Sonner

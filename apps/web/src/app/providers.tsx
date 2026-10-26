@@ -7,7 +7,7 @@ import { queryClient } from '@/shared/api/query-client';
 import { i18next } from '@/shared/i18n';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 import { Skeleton } from '@/shared/ui/skeleton';
-import { Toaster } from '@/shared/ui/sonner';
+import { ToastHost } from '@/shared/ui/toast';
 import { TooltipProvider } from '@/shared/ui/tooltip';
 
 /** App-wide providers (PM0.3-S01, S03, S06). Later slices add theirs here. */
@@ -21,7 +21,7 @@ export function Providers({ children }: { children: ReactNode }) {
           <Suspense fallback={<Skeleton className="mx-auto mt-10 h-8 w-48" />}>
             <TooltipProvider>
               {children}
-              <Toaster />
+              <ToastHost />
             </TooltipProvider>
           </Suspense>
         </I18nextProvider>

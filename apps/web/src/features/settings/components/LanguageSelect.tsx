@@ -1,0 +1,55 @@
+import { useTranslation } from 'react-i18next';
+
+import { chooseLanguage } from '@/shared/i18n';
+import { LANGUAGES } from '@/shared/i18n/languages';
+import { useOpenAfterMount } from '@/shared/lib/use-open-after-mount';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+
+// The real language select (PM0.3-S03), a lazy chunk since PM0.3-S12: LanguageSwitcher shows a
+// light stand-in until the user opens it. Disabled languages are listed as "coming soon" (D-194).
+export default function LanguageSelect({
+  labelId,
+  current,
+  openOnMount,
+}: {
+  labelId: string;
+  current: string;
+  openOnMount: boolean;
+}) {
+  const { t } = useTranslation(['common', 'vocab']);
+  const { triggerRef, open, setOpen } = useOpenAfterMount<HTMLButtonElement>(openOnMount);
+  return (
+    <Select
+      value={current}
+      open={open}
+      onOpenChange={setOpen}
+      onValueChange={(code) => void chooseLanguage(code)}
+    >
+      <SelectTrigger
+        ref={triggerRef}
+        aria-labelledby={labelId}
+        className="h-11 min-w-32 sm:min-w-44"
+      >
+        <SelectValue />
+      </SelectTrigger>
+      {/* Opened straight from the stand-in, this trigger never had focus, so return it explicitly. */}
+      <SelectContent
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          triggerRef.current?.focus();
+        }}
+      >
+        {LANGUAGES.map(({ code, enabled }) => (
+          <SelectItem key={code} value={code} disabled={!enabled}>
+            <span lang={code}>{t(`vocab:language.${code}`)}</span>
+            {!enabled && (
+              <span className="ml-2 text-xs text-muted-foreground">
+                {t('common:language.comingSoon')}
+              </span>
+            )}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}

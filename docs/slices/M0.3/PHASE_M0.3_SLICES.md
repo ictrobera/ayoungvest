@@ -1517,7 +1517,33 @@
 - Unit and Playwright tests (incl. axe) pass. The language switcher and theme menu open on the first click or keypress and work by keyboard; focus returns to the trigger on close.
 - No visible change (screenshots before/after).
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~324** added / 66 removed: `ThemeMenu.tsx` 65, `LanguageSelect.tsx` 55, `toast.tsx` 50, `LanguageSwitcher.tsx` +48/−24, `ThemeToggle.tsx` +37/−36, `use-load-on-intent.ts` 24, `use-open-after-mount.ts` 21, `idle.ts` 10, `sonner.tsx` +5, the rest ≤ 4; tests excluded.
+
+**Implementation notes (2026-10-26)**
+- **Toasts:** `shared/ui/toast.tsx`.
+  - `showToast(fn)` marks a toast as requested, loads `sonner`, waits until the lazy `<Toaster>` reports it has mounted (from `sonner.tsx`), then calls `fn(toast)`, so the first toast isn't lost.
+  - `ToastHost` (in `providers.tsx`, replacing the always-mounted `<Toaster />`) mounts the Toaster only once a toast is requested. Nothing calls `showToast` yet.
+- **Dropdowns:**
+  - `LanguageSwitcher` renders a look-alike `button role="combobox"` (same label, `aria-expanded="false"`, `aria-haspopup="listbox"`, the current endonym with its `lang`, and the same classes via `select-trigger-class.ts`).
+  - `ThemeToggle` renders a look-alike ghost icon button ("Theme", `aria-haspopup="menu"`).
+  - **Preloading** (`useLoadOnIntent`): on idle (`whenIdle`), and on `pointerenter`, `focus` or `touchstart`.
+  - **Activation:** click, Enter, Space or the arrow keys swap in the lazy `LanguageSelect` or `ThemeMenu`.
+  - **Opening:** the first version used `defaultOpen` and failed about one full Playwright run in two on the phone project, because the real control opened during its first render and could close again under load. `useOpenAfterMount` now mounts it closed, then in the next animation frame focuses its trigger and opens it, as if clicked.
+  - **Focus on close:** `onCloseAutoFocus` returns focus to the trigger explicitly.
+  - Eslint: `aria-haspopup` added to the i18n rule's non-text attributes.
+- **Measured (real production build, 2026-10-26):**
+  - **size-limit: 193.35 → 173.77 kB** gzipped (−19.6 kB).
+  - **What actually loads first** (`index.html` plus its modulepreloads): main chunk ~135 kB, a shared chunk (tailwind-merge etc.) ~24 kB, icons ~4.6 kB, small helpers ~2 kB, so **~166 kB**.
+  - size-limit also counts a 4.2 kB chunk of Radix code shared only by the two lazy menus (it sits in `assets/`, not `assets/lazy/`) that isn't loaded first.
+  - **Left the first load:** sonner, Radix Select, DropdownMenu/Menu, Collection, RovingFocus.
+  - **Still there, because the member More sheet's Dialog uses it** (option C skipped): floating-ui (~8 kB, via Popper), DismissableLayer, FocusScope, RemoveScroll.
+  - **Lazy chunks** (raw): `LanguageSelect` 28.8 kB, `ThemeMenu` 35.2 kB, `sonner` 34.5 kB.
+- **Visual check:** 8 screenshots before and after (visitor and member, mobile and desktop, both menus open) are **byte-identical**.
+- **Tests:**
+  - Unit (new `lazy-controls.test.tsx`): stand-ins have the same names and closed state; ArrowDown opens the real list and Escape returns focus; a click opens the real theme menu; nothing is mounted before the first toast, which is then shown. Existing switcher/theme tests now wait for the lazy chunk.
+  - E2E: keyboard open of both controls on first use, with focus returning on Escape.
+  - Reliability: 3 consecutive full Playwright runs clean (49/49 each), plus 40 repetitions of the keyboard and theme tests on 6 workers.
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 110), test:tools, depcruise, build, prod-bundle scan; audit body-parser only.
 
 ---
 

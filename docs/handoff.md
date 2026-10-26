@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**M0.3-S12 (first-load bundle trim, D-200)** on `slice/pm0.3-s12`: lazy toasts and lazy dropdown internals; in progress. S07 merged (#44, `b58128c`). Hosting: no decision (founder leaning towards Cloudflare Pages; terms and preview estimate in `docs/hosting/web-hosting-comparison.md`).
+**M0.3-S12 (first-load bundle trim, D-200)** on `slice/pm0.3-s12`: lazy toasts and lazy dropdown internals; built (first load 193.35 → 173.77 kB by size-limit, ~166 kB actually loaded first); PR open, waiting for the founder's approval. S07 merged (#44, `b58128c`). Hosting: no decision (founder leaning towards Cloudflare Pages; terms and preview estimate in `docs/hosting/web-hosting-comparison.md`).
 
 - **Merged on 2026-10-26:** M0.3-S06 (#43, `760188b`), Dependabot #39 (`c8b40db`), S05 PR A (#41) and PR B (#42), all founder-approved.
 - **Bundle:** first load 193 kB of 250 kB; analysis and options in the S06 notes (founder asked for a report only, no changes yet).

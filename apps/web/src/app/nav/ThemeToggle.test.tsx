@@ -5,7 +5,10 @@ import { renderApp, setupAppTest } from '../../test/render-app';
 
 import { ThemeToggle } from './ThemeToggle';
 
-beforeAll(setupAppTest);
+beforeAll(async () => {
+  await setupAppTest();
+  await import('./ThemeMenu'); // lazy chunk (PM0.3-S12), loaded up front
+});
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
@@ -23,7 +26,7 @@ describe('ThemeToggle (PM0.3-S05, UI-04)', () => {
     await act(async () => {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Theme' }), { key: 'Enter' });
     });
-    const items = screen.getAllByRole('menuitemradio');
+    const items = await screen.findAllByRole('menuitemradio');
     expect(items.map((item) => item.textContent)).toEqual(['Light', 'Dark', 'System']);
     await act(async () => {
       fireEvent.click(screen.getByRole('menuitemradio', { name: 'Dark' }));
