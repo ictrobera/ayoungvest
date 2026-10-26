@@ -873,9 +873,23 @@
   - The dev-only mechanism (`MODE !== 'production'`) and the CI marker scan, reused by S11.
 - **Downstream:** S07 (401 handling, CSRF from the session cache), S10 (replaces `/`), S11 (dev route), P1.1 (sign-in/up, session), every UI phase.
 - **Parallel:** no; S07 and S10 need it.
-- **Unresolved:** A-3, A-7, A-11 are open for your confirmation.
+- **Unresolved:** none (A-3 and A-7 confirmed 2026-10-26, D-199; A-11 in D-197).
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Founder decisions before implementation (2026-10-26, D-199)**
+- **A-3:** the role override exists only in dev/test builds, with a test proving it's absent from the production build.
+- **A-7:** non-admins get "Page not found" on admin pages.
+- **Public text approved:**
+  - "Coming soon" page: page name as title, "This part of AyoungVest is coming soon", "Go to home"; no dates.
+  - "Page not found" page: "Page not found", "We couldn't find this page.", "Go to home".
+  - Tab titles: "Page name — AyoungVest".
+  - **Default page description, exactly:** "AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia." No numbers, no features that aren't live, no claims.
+- **Sign-in:** member pages redirect visitors to `/sign-in?next=…`, which shows "Coming soon" until P1.1, with no temporary redirect code.
+- **Legal routes** return "Page not found" until the real pages pass legal review (M0.4), consistent with the hidden footer links (D-197). This changes the spec's `/legal/:doc` → "Coming soon".
+- **@tanstack/react-query:** the newest version eligible under the 7-day rule.
+- Split S06 if it goes over 500 LOC; include screenshots; ask before merging.
+- **Dependabot #39 (same day):** approved to merge after a rebase onto `main` and CI 11/11. Any new lint findings are fixed in the same PR, and the audit must show body-parser only.
 
 ---
 
