@@ -787,6 +787,11 @@
 
 - **S52 input (D-217):** the main call to action is "Start building" → `/sign-up`, shown only once sign-up is live (disabled in the nav config until then). S52 proposes the short line under it for approval (no pricing claim unless approved).
 
+### PM0.4-S50 — Icon mapping: notes (2026-10-26)
+
+- **Done (docs only), proposed:** `docs/product/icon-mapping.md`: rules (lucide only, default 2 px stroke, icons support words, one meaning per icon, honesty), the icons already shipped, proposed meanings for R1 content (project types, opportunity status, actions, visibility), icons to avoid (money/growth on projects, unverified badges, AI sparkles before R3, streaks), and three decisions for the founder (D1 stroke width, D2 like icon, D3 research icon). All 57 icon names checked against lucide-react 1.59.0.
+- **Finding for S46:** the toast loading spinner (`sonner.tsx`) keeps spinning with reduced motion; ErrorState's already stops (`motion-reduce:animate-none`).
+
 ## 5. Slice dependency graph
 
 ```
