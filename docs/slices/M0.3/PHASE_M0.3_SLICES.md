@@ -925,6 +925,34 @@
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 74), test:tools (incl. the 4 new), depcruise, build, bundle scan, vite-env check; Playwright **47 passed + 7 skipped by design**.
   - **Size: 193.14 kB** gzipped of 250 kB, up from 132 kB because the router, react-query and the layouts now load on the first page.
 - **Actual LOC:** **~451** added / 85 removed: `router.tsx` 81, `check-web-prod-bundle.mjs` 52, `dev-session.ts` 39, `useSession.ts` 35, `ComingSoonPage.tsx` 23, `NotFoundPage.tsx` 21, `providers.tsx` +20/−12, `RequireRole.tsx` 20, `RequireAuth.tsx` 18, `SessionLocale.tsx` 18, `next-path.ts` 17, `RouteError.tsx` 17, `AdaptiveLayout.tsx` 16, `PageMeta.tsx` 16, `common.json` +16/−3, `VisitorOnly.tsx` 14, the rest ≤ 8 each; tests excluded. Under 500, so no split.
+- **Dependabot #39 merged (2026-10-26):** Dependabot didn't act on `@dependabot rebase`, so GitHub rebased the branch onto `main` (`gh pr update-branch --rebase`; no force-push by us). CI 11/11; no new lint findings; lockfile `npm audit` = body-parser only. Merged as `c8b40db`; CI on `main` passed. `main` was then merged into `slice/pm0.3-s06` (clean); local checks and Playwright passed again.
+- **PR #43 merged (2026-10-26):** CI 11/11, rerun after merging `main`; 11 screenshots. Founder approved the merge, including the error-fallback strings "This page couldn't load." and "Try again". Merged as `760188b`; branch deleted. S06 is complete.
+- **First-load bundle analysis (2026-10-26, founder asked for a report, no changes):**
+  - **Method:** one production build with source maps into the session scratchpad; every byte of the first-load chunk attributed to its package or app folder; gzip shares scaled to the chunk's real gzip size. Figures are approximate (±10 %).
+  - **The chunk:** 639 kB raw / ~189 kB gzip; size-limit reports 193.14 kB for `dist/assets/*.js`. Lazy and not counted: the admin frame, the translations and the Ethiopic font.
+  - **Gzip shares:**
+
+    | Part | Share |
+    |---|---|
+    | React (react-dom, react, scheduler) | ~62 kB |
+    | Radix UI primitives, incl. floating-ui and scroll lock | ~46 kB (Select ~6, Menu ~3, floating-ui ~8, Dialog ~1.6, rest shared) |
+    | react-router | ~27 kB |
+    | i18next + react-i18next | ~15 kB |
+    | TanStack Query | ~9 kB |
+    | sonner (toasts, mounted but unused until later phases) | ~8 kB |
+    | tailwind-merge / clsx / cva | ~8 kB |
+    | Our own code (all of `src/`) | ~9 kB |
+    | lucide icons | ~4 kB |
+
+  - **Visitors vs members:** visitors already use most of the Radix code, because the language switcher (Select) and the theme toggle (DropdownMenu) are in the public header. Making only the member frame lazy saves little.
+  - **Options reported to the founder (not implemented):**
+    - (A) load the toast library on first toast, ~8 kB;
+    - (B) load the language switcher's and theme menu's Radix internals on first open, ~20–28 kB;
+    - (C) lazy member frame (AppLayout, nav and Sheet/Dialog), ~4–6 kB for visitors;
+    - (D) lazy TanStack Query: not recommended, since the session check runs on every page including the landing, and S07/P1.x build on it;
+    - (E) lazy routes for every future page, as plan §2.3 already says: no saving now, but it stops growth;
+    - (F) swapping React for Preact or dropping tailwind-merge: not recommended (compatibility risk, small gain).
+    - A + B + C together: roughly 155–160 kB. Each estimate needs confirming with a real build.
 
 ---
 
