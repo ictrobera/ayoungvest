@@ -1102,6 +1102,11 @@
 - **Tests:** `client.test.ts` (18 incl. 9 envelope-agreement samples), `error-messages.test.ts` (6: coverage, mapping, rate-limit text, no codes, retry policy), `middleware.test.ts` (7).
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 106), test:tools, depcruise, build, bundle scan, vite-env check, no API origin in the client bundle; Playwright 47 passed + 7 skipped by design; audit body-parser only.
 - **Actual LOC:** **~326** added: `client.ts` 119, `middleware.ts` 58, `api-error.ts` 31, `query-client.ts` 22, `error-messages.ts` 21, `errors.json` 19, `router.tsx` +18, `keys.ts` +11, config files +25, the rest ≤ 2. Tests excluded.
+- **PR #44 merged (2026-10-26):** CI 11/11. The e2e job took 16 min, almost all in `playwright install --with-deps` (876 s, a slow apt mirror; the tests took 68 s). Founder approved the merge incl. the 15 error messages and confirmed the 3.6.1 interpretation (D-201). Merged as `b58128c`; branch deleted. S07 is complete apart from the hosted checks, which wait for the hosting decision.
+- **Hosting follow-up (founder, 2026-10-26):** no decision yet, leaning towards Cloudflare Pages.
+  - Cloudflare's official terms checked: commercial use is allowed on the free plan, but no card data may be processed on a free web property (§2.2.1(h)).
+  - Per-PR preview work estimated: about ½ day via a GitHub Actions deploy, recommended.
+  - Both are in `docs/hosting/web-hosting-comparison.md`. The secret-header approach is recorded as the planned TRUST_PROXY fix in D-196, replacing "TRUST_PROXY=3".
 - **Bundle follow-up (same day):** options A (load the toast library on first toast) and B (load the language-switcher and theme-menu dropdown code on first open, keeping the first open fast and accessible) become a small slice after S07, verified with a real build. E (lazy routes for future pages) is the standing rule; C, D and F are skipped.
 
 ---
@@ -1482,6 +1487,63 @@
 - **Unresolved:** A-6 (gallery exempt from the i18n lint) is open for your confirmation.
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+### PM0.3-S12 — First-load bundle trim (follow-up, D-200)
+
+**1. Identity**
+- **Feature:** visitors download less on the first page.
+  - The toast library (sonner) loads on the first toast.
+  - The Radix dropdown code behind the language switcher (Select) and the theme menu (DropdownMenu) loads on first use, behind lightweight look-alike buttons with the same accessible role and name.
+  - That code also preloads when the page is idle, or when the user hovers, focuses or touches the button, so the first open stays fast.
+- **Value:** PERF-04 headroom (first load was 193 kB of 250 kB after S06/S07). Founder-approved options A and B from the S06 bundle analysis (D-200). Option E (lazy routes for future pages) is the standing rule; C, D and F are skipped.
+
+**2. Traceability**
+- **SRS:** PERF-04 (initial JS budget), ACC-A-01 (keyboard, focus, names unchanged).
+- **Decision:** D-200 (founder, 2026-10-26): "verified with a real build", "keeping first open fast and accessible".
+
+**3. Scope**
+- **Included:**
+  - `shared/ui/toast.ts`: `showToast()` loads sonner and mounts the Toaster on first use; `ToastHost` replaces the always-mounted `<Toaster />` in `providers.tsx`.
+  - `LanguageSwitcher`: a light trigger, the same size and look, as a `combobox` labelled "Language". The real `LanguageSelect` (Radix Select) is lazy and opens straight away when activated by click, Enter, Space or the arrow keys.
+  - `ThemeToggle`: a light trigger named "Theme" (`aria-haspopup="menu"`); the real `ThemeMenu` (Radix DropdownMenu) is lazy and opens straight away when activated.
+  - `shared/lib/idle.ts`: `whenIdle(fn)` (`requestIdleCallback`, with a timeout fallback) for the background preload.
+- **Excluded:** the member frame's More sheet (Dialog), option C, skipped by the founder; any visual change.
+- **Behavior after:** same UI, keyboard and screen-reader behaviour. The first-load chunk no longer contains sonner, Radix Select, DropdownMenu/Menu, or the floating-ui/popper code they need, unless the More sheet still shares some of it.
+
+**8. Acceptance criteria**
+- A real production build shows the first-load size before and after, and which packages left the first-load chunk.
+- Unit and Playwright tests (incl. axe) pass. The language switcher and theme menu open on the first click or keypress and work by keyboard; focus returns to the trigger on close.
+- No visible change (screenshots before/after).
+
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: **~324** added / 66 removed: `ThemeMenu.tsx` 65, `LanguageSelect.tsx` 55, `toast.tsx` 50, `LanguageSwitcher.tsx` +48/−24, `ThemeToggle.tsx` +37/−36, `use-load-on-intent.ts` 24, `use-open-after-mount.ts` 21, `idle.ts` 10, `sonner.tsx` +5, the rest ≤ 4; tests excluded.
+
+**Implementation notes (2026-10-26)**
+- **Toasts:** `shared/ui/toast.tsx`.
+  - `showToast(fn)` marks a toast as requested, loads `sonner`, waits until the lazy `<Toaster>` reports it has mounted (from `sonner.tsx`), then calls `fn(toast)`, so the first toast isn't lost.
+  - `ToastHost` (in `providers.tsx`, replacing the always-mounted `<Toaster />`) mounts the Toaster only once a toast is requested. Nothing calls `showToast` yet.
+- **Dropdowns:**
+  - `LanguageSwitcher` renders a look-alike `button role="combobox"` (same label, `aria-expanded="false"`, `aria-haspopup="listbox"`, the current endonym with its `lang`, and the same classes via `select-trigger-class.ts`).
+  - `ThemeToggle` renders a look-alike ghost icon button ("Theme", `aria-haspopup="menu"`).
+  - **Preloading** (`useLoadOnIntent`): on idle (`whenIdle`), and on `pointerenter`, `focus` or `touchstart`.
+  - **Activation:** click, Enter, Space or the arrow keys swap in the lazy `LanguageSelect` or `ThemeMenu`.
+  - **Opening:** the first version used `defaultOpen` and failed about one full Playwright run in two on the phone project, because the real control opened during its first render and could close again under load. `useOpenAfterMount` now mounts it closed, then in the next animation frame focuses its trigger and opens it, as if clicked.
+  - **Focus on close:** `onCloseAutoFocus` returns focus to the trigger explicitly.
+  - Eslint: `aria-haspopup` added to the i18n rule's non-text attributes.
+- **Measured (real production build, 2026-10-26):**
+  - **size-limit: 193.35 → 173.77 kB** gzipped (−19.6 kB).
+  - **What actually loads first** (`index.html` plus its modulepreloads): main chunk ~135 kB, a shared chunk (tailwind-merge etc.) ~24 kB, icons ~4.6 kB, small helpers ~2 kB, so **~166 kB**.
+  - size-limit also counts a 4.2 kB chunk of Radix code shared only by the two lazy menus (it sits in `assets/`, not `assets/lazy/`) that isn't loaded first.
+  - **Left the first load:** sonner, Radix Select, DropdownMenu/Menu, Collection, RovingFocus.
+  - **Still there, because the member More sheet's Dialog uses it** (option C skipped): floating-ui (~8 kB, via Popper), DismissableLayer, FocusScope, RemoveScroll.
+  - **Lazy chunks** (raw): `LanguageSelect` 28.8 kB, `ThemeMenu` 35.2 kB, `sonner` 34.5 kB.
+- **Visual check:** 8 screenshots before and after (visitor and member, mobile and desktop, both menus open) are **byte-identical**.
+- **Tests:**
+  - Unit (new `lazy-controls.test.tsx`): stand-ins have the same names and closed state; ArrowDown opens the real list and Escape returns focus; a click opens the real theme menu; nothing is mounted before the first toast, which is then shown. Existing switcher/theme tests now wait for the lazy chunk.
+  - E2E: keyboard open of both controls on first use, with focus returning on Escape.
+  - Reliability: 3 consecutive full Playwright runs clean (49/49 each), plus 40 repetitions of the keyboard and theme tests on 6 workers.
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 110), test:tools, depcruise, build, prod-bundle scan; audit body-parser only.
 
 ---
 

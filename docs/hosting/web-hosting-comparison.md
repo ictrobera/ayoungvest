@@ -25,6 +25,29 @@ Prepared 2026-10-26 for the founder's hosting decision (D-156 stays deferred unt
 - **Cloudflare Pages:** $0 to start (the proxy is free up to 100k API requests per day), but per-PR API mapping needs extra work.
 - **Render static:** keeps everything on one provider, but its fixed rewrites can't follow PR previews, its proxy behaviour is undocumented, and Hobby bandwidth is small.
 
+## Follow-up for Cloudflare Pages (founder leaning, 2026-10-26)
+
+### Commercial use on the free plan: allowed (official terms)
+- **Self-Serve Subscription Agreement** (last updated 2025-09-12) has no personal or non-commercial restriction. §2.6 offers free versions with no purpose limit.
+- **Restrictions that remain:**
+  - plan limits and usage quotas (§1, §2.2.1(c));
+  - no reselling access (§2.2.1(a));
+  - **no processing of personal or business credit-card data on a web property that receives Free Services (§2.2.1(h)).**
+- **The card-data clause matters later:** before AyoungVest takes any payment on the site itself, the web property must move to a paid Cloudflare plan or card entry must happen on the payment provider's own pages.
+- **Developer Platform service-specific terms** (last updated 2026-09-28) don't address commercial use or free plans. They cover usage limits, illegal or harmful content, volumetric attacks and phishing.
+
+### Per-PR previews: estimated extra work
+Cloudflare Pages gives each deployment its branch (`CF_PAGES_BRANCH`), commit and URL, but **no pull request number**. Render names PR API previews by number (`ayoungvest-api-pr-<n>`). So the web preview can't work out its API on its own.
+
+| Option | Work | Ongoing cost | Notes |
+|---|---|---|---|
+| **1. Deploy previews from GitHub Actions (recommended)** | ~½ day: a `pull_request` workflow builds the web app and runs `wrangler pages deploy --branch pr-<n>`; at build time it writes the PR's API origin into the Pages Function. About 40–60 lines of workflow plus a small change to the proxy Function, and tests. | ~1–2 Actions minutes per PR push. A **Cloudflare API token** stored as a GitHub secret (the founder creates it, scoped to Pages). | Deterministic and matches Vercel's behaviour. Production deploys from `main` the same way, or through Cloudflare's Git integration. |
+| 2. Look up the PR number at request time | ~½–1 day: the Pages Function asks GitHub's API for the open PR on its branch and caches the answer. | A GitHub token in Cloudflare (private repo), a GitHub API call per cold start, and rate limits. | More moving parts at runtime; a GitHub outage breaks previews. |
+| 3. No per-PR mapping | ~1 hour | none | Previews call one shared API, i.e. production unless a staging API is added. Previews would then touch live data, which conflicts with D-189's "previews never touch live data". Not recommended. |
+
+### TRUST_PROXY with Cloudflare
+- A Pages Function's request to Render goes from Cloudflare to Cloudflare, because Render's edge is Cloudflare too. The forwarded-IP headers Render receives must be measured once the proxy is live.
+- The planned fix (D-196, founder 2026-10-26) doesn't depend on that measurement: the Function adds a secret header, and the API trusts the visitor IP only when it's present.
 ## Sources
 
 - [Vercel pricing](https://vercel.com/pricing)
@@ -40,4 +63,7 @@ Prepared 2026-10-26 for the founder's hosting decision (D-156 stays deferred unt
 - [Render service previews](https://render.com/docs/service-previews)
 - [Render plan features](https://render.com/docs/new-workspace-plans)
 - [Render plan update (Pro $25/month flat, April 2026)](https://render.com/changelog/updated-plans-for-render-workspaces)
+- [Cloudflare Self-Serve Subscription Agreement](https://www.cloudflare.com/terms/)
+- [Cloudflare Developer Platform service-specific terms](https://www.cloudflare.com/service-specific-terms-developer-platform/)
+- [Cloudflare Pages build configuration (deployment variables)](https://developers.cloudflare.com/pages/configuration/build-configuration/)
 - [Render article with bandwidth figures (secondary)](https://render.com/articles/how-much-does-cloud-application-hosting-cost-for-small-businesses)

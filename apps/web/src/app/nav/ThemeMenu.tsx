@@ -1,0 +1,65 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useOpenAfterMount } from '@/shared/lib/use-open-after-mount';
+import { useTheme, type Theme } from '@/shared/theme/ThemeProvider';
+import { Button } from '@/shared/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/shared/ui/dropdown-menu';
+
+// The real theme menu (PM0.3-S05), a lazy chunk since PM0.3-S12: ThemeToggle shows a light stand-in
+// until the user opens it.
+
+const THEMES: readonly Theme[] = ['light', 'dark', 'system'];
+const isTheme = (value: string): value is Theme => (THEMES as readonly string[]).includes(value);
+
+export default function ThemeMenu({
+  icon,
+  openOnMount,
+}: {
+  icon: ReactNode;
+  openOnMount: boolean;
+}) {
+  const { t } = useTranslation();
+  const { theme, setTheme } = useTheme();
+  const { triggerRef, open, setOpen } = useOpenAfterMount<HTMLButtonElement>(openOnMount);
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={triggerRef}
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label={t('common:theme.label')}
+        >
+          {icon}
+        </Button>
+      </DropdownMenuTrigger>
+      {/* Opened straight from the stand-in, this trigger never had focus, so return it explicitly. */}
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          triggerRef.current?.focus();
+        }}
+      >
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(value) => isTheme(value) && setTheme(value)}
+        >
+          {THEMES.map((value) => (
+            <DropdownMenuRadioItem key={value} value={value} className="min-h-11">
+              {t(`common:theme.${value}`)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
