@@ -735,7 +735,12 @@
   - **Why −0.03em:** at −0.025em the bold active "Opportunities" was 72.09 px, cut off by a sliver.
   - **Fallback:** on devices whose font is wider, the ellipsis applies, as the founder specified.
   - **Test:** a Playwright test (phone project) checks that no bottom-tab label is cut off at 360 px, with Home, Marketplace and Opportunities each active.
-  - **Results (local):** lint, typecheck, format, unit tests (web 41), test:tools, depcruise, build; Playwright 34 passed + 6 skipped by design; size 132.14 kB (production). It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
+  - **Results (local):** lint, typecheck, format, unit tests (web 41), test:tools, depcruise, build; Playwright 34 passed + 6 skipped by design; size 132.14 kB (production).
+  - **PR #42, first CI run:** everything passed except the new cut-off test. On CI's Linux Chromium the fallback system font is wider: "Opportunities" measured **77.20 px** in the 72 px tab, even when not active (68.58 px locally with Windows' Segoe UI). The app uses each device's system font (`system-ui`), so whether the label fits depends on the device: Roboto on Android, San Francisco on iOS. Asked the founder what the test should check (2026-10-26).
+  - **Founder decision (2026-10-26): strict for Marketplace only.**
+    - "Marketplace" (and the short labels Home, Network, More) must never be cut off at 360 px.
+    - "Opportunities" must either fit or show a clean ellipsis (`text-overflow: ellipsis`, no overflow outside the tab), with its full name kept in the link's tooltip (`title`) and accessible name.
+    - No CI change; the test doesn't claim Opportunities fits on phones. It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
 - **PR B (`slice/pm0.3-s05b`, on top of A, ~420 LOC):** TopBar, SideNav, BottomTabBar, MoreSheet, PostProjectButton, the three layouts, the `LanguageSwitcher` phone tweak (label screen-reader-only below 640 px), the temporary `/__layouts` test page (dev/test builds only, removed in S06), the layout E2E tests and screenshots.
 
 ---

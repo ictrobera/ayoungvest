@@ -44,27 +44,38 @@ test.describe('phone', () => {
   });
 
   // Founder, 2026-10-26: at 360 px no English tab label is cut off, also when bold as the active
-  // tab. Compares the exact text width with the label box (scrollWidth rounds to whole pixels).
+  // tab, except "Opportunities": whether it fits depends on the device's system font (CI's Linux
+  // font is wider than phone fonts), so it must either fit or end in a clean ellipsis with its full
+  // name kept as tooltip and accessible name. Exact text width vs. label box (scrollWidth rounds).
   for (const path of ['/home', '/projects', '/opportunities']) {
-    test(`no bottom-tab label is cut off at 360 px (active: ${path})`, async ({ page }) => {
+    test(`bottom-tab labels fit at 360 px (active: ${path})`, async ({ page }) => {
       await page.goto(`/__layouts?layout=app&path=${path}`);
       await ready(page);
-      const cut = await page
-        .getByRole('navigation', { name: 'Main' })
-        .locator('li span')
-        .evaluateAll((spans) =>
-          spans
-            .map((span) => {
-              const range = document.createRange();
-              range.selectNodeContents(span);
-              const text = range.getBoundingClientRect().width;
-              const box = span.getBoundingClientRect().width;
-              return { label: span.textContent, text, box };
-            })
-            .filter(({ text, box }) => text > box + 0.01)
-            .map(({ label, text, box }) => `${label}: ${text.toFixed(2)} > ${box.toFixed(2)}`),
-        );
+      const tabBar = page.getByRole('navigation', { name: 'Main' });
+      const labels = await tabBar.locator('li span').evaluateAll((spans) =>
+        spans.map((span) => {
+          const range = document.createRange();
+          range.selectNodeContents(span);
+          const style = getComputedStyle(span);
+          return {
+            label: span.textContent ?? '',
+            text: range.getBoundingClientRect().width,
+            box: span.getBoundingClientRect().width,
+            ellipsis: style.textOverflow === 'ellipsis' && style.overflow === 'hidden',
+          };
+        }),
+      );
+      const cut = labels
+        .filter(({ label, text, box }) => label !== 'Opportunities' && text > box + 0.01)
+        .map(({ label, text, box }) => `${label}: ${text.toFixed(2)} > ${box.toFixed(2)}`);
       expect(cut).toEqual([]);
+
+      const opportunities = labels.find(({ label }) => label === 'Opportunities');
+      expect(opportunities?.ellipsis, 'Opportunities truncates with an ellipsis if needed').toBe(
+        true,
+      );
+      const link = tabBar.getByRole('link', { name: 'Opportunities', exact: true });
+      await expect(link).toHaveAttribute('title', 'Opportunities');
     });
   }
 });
