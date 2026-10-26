@@ -2,7 +2,14 @@
 
 ## Current slice
 
-**M0.3-S03 (i18n)** on `slice/pm0.3-s03`. M0.2 is complete: S10 PR A (#33), S10 PR B (#34), S11 (#35) and S12 (#36, `026328b`) were merged on 2026-10-25. Live: `/api/v1/health` 200 with `db: ok`, `redis: ok`.
+**M0.3-S05 (app navigation and layouts)**: built (founder decisions D-197); split into two PRs (D-198).
+
+- **PR A** (`slice/pm0.3-s05a`, ~241 LOC): routes, nav config, theme toggle, skip link, strings, react-router 8.4.0.
+- **PR B** (`slice/pm0.3-s05b`, on top of A): nav components, layouts, temporary `/__layouts` test page, E2E tests, screenshots.
+- Each needs the founder's approval before merging. The original combined branch `slice/pm0.3-s05` is local only; delete it once both PRs are merged.
+
+- **Merged on 2026-10-25:** M0.3-S03 (#37, `84d486e`, founder-approved), and all of M0.2: S10 PR A (#33), S10 PR B (#34), S11 (#35), S12 (#36, `026328b`).
+- **Live:** `/api/v1/health` 200 with `db: ok`, `redis: ok`.
 
 ## Open items (parked by the founder, 2026-10-25)
 
@@ -12,14 +19,14 @@
 - **Render dashboard check:** confirm `ayoungvest-db` and `ayoungvest-redis` are in Frankfurt and Key Value is set to `noeviction`.
 - **Free Postgres:**
   - created **2026-10-25**; **expires 2026-11-24** (30 days), then deleted 14 days later;
-  - **remind the founder on 2026-11-17**;
+  - **remind the founder on 2026-11-17**: tracked in issue [#38](https://github.com/ictrobera/ayoungvest/issues/38) (founder's choice; GitHub emailed when it was created but sends no automatic reminder on the date);
   - recreate steps are in `docs/runbooks/deploy.md`; D-178 covers the paid-database trigger before real users.
 - **body-parser:** upgrade due on or after **2026-10-29** (D-183); `inflate: false` stays. **Do not touch Dependabot PR #29** before then.
 
 ## Next steps
 
-1. Finish M0.3-S03: lint, typecheck, unit, Playwright, screenshots, notes, PR. **Ask the founder before merging** (public text, D-192/D-194).
-2. Then pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17.
+1. M0.3-S05: wait for the founder's answers to the clarifying questions, record them in the S05 notes and the decision log, then build it. Recommended order: S05 → S06 → S07 → S08 → S04 → S09 → S10 → S11.
+2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context
 

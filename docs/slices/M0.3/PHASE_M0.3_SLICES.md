@@ -483,6 +483,7 @@
   4. **Lint error in the review-list regex.** It contained literal invisible characters; now written as `\u` escapes.
 - **Results (local):** lint (0 errors; 4 existing warnings in `form.tsx`), typecheck, format, unit tests (web 25, API 241 + 2 skipped, tools 7), test:tools, depcruise, build; Playwright **14/14** (mobile and desktop: shell, axe, theme and fonts, `en-XA` no overflow); size **132.17 kB** gzipped of 250 kB.
 - **Acceptance note:** "the choice persists across reload" is covered at the storage level (`detect.test.ts`). With only English enabled and the switcher not yet placed, there's nothing to switch to in the UI until S05 (placement) and P2.11 (Amharic).
+- **PR #37 (2026-10-25):** CI 11/11; 6 Playwright screenshots attached (mobile and desktop). Founder checked the screenshots and approved the merge, including the public text (language names, "coming soon"). Merged as `84d486e`; branch deleted.
 
 ---
 
@@ -695,9 +696,33 @@
 - **Contracts provided:** `routes.ts` path constants; `nav-items.ts` (`NavItem`, `release`, placements, `CURRENT_RELEASE`); the three layouts with `<Outlet />` and `<main id="main">`; `ThemeToggle`.
 - **Downstream:** S06 (mounts layouts), S09 (offline notice in layouts), S10 (landing in `PublicLayout`), S11 (gallery); every UI phase (plan §12: "nav items added per phase"); P2.1 (adds `flag`); P1.4 (unread badge on the bell).
 - **Parallel:** yes, with S04.
-- **Unresolved:** A-11 (route paths) is open for your confirmation.
+- **Unresolved:** none (A-11 confirmed 2026-10-25, D-197).
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Founder decisions before implementation (2026-10-25, D-197)**
+- **Routes (A-11):** confirmed as listed. `/dev/components` exists only in dev/test builds, never in production. `/admin/*` will require admin auth later (guards come in S06; admin auth in P1.x).
+- **Footer legal links:** left out of the UI until the real pages pass legal review (M0.4); kept in the nav config, disabled.
+- **Sign in / Sign up:** hidden until P1.1; kept in the nav config, disabled.
+- **Public text approved:** the "AyoungVest" text wordmark (until the M0.4 brand work); nav labels Home, Network, Marketplace, Opportunities, Notifications, Profile, Settings, More, Post a project; theme Light, Dark, System; "Skip to main content". **"Marketplace" must never imply buying or selling investments before legal review.**
+- **react-router 8.4.0** (newest version more than 7 days old; 8.5.0 was 6 days old).
+- Build S05 with mobile and desktop screenshots; ask before merging.
+
+**Split into two PRs (founder, 2026-10-26, D-198)**
+- **Why:** built, S05 came to **~663 LOC**, against the ~460 estimate and the 500 cap: ~624 production plus the 39-line temporary layout test page.
+  - Above the estimate because of the disabled sign-in/up and legal entries (D-197), the later-release paths, translated accessible names, and the 768 px / safe-area handling.
+  - `nav-items.ts` was compacted with a helper (214 → 101 lines) before the split.
+- **PR A (`slice/pm0.3-s05a`, ~241 LOC):**
+  - `routes.ts` (A-11 paths, plus proposed paths for later-release items, not routed in R1);
+  - `nav-items.ts` (`NavItem` with `placements`, `release` and `disabled`; `CURRENT_RELEASE`; `visibleNavItems`; sign-in/up and legal entries declared but disabled);
+  - `ThemeToggle`, `SkipLink`;
+  - `common:nav.*`, `common:theme.*`, `common:a11y.*`, `legal.json`;
+  - react-router **8.4.0** (new transitive packages `cookie-es` 3.1.1 and `@remix-run/route-pattern` 0.22.1, both months old);
+  - test helper `src/test/render-app.tsx`.
+  - **Tests:** nav-item gating per placement and release, ≤ 5 bottom tabs for every release, disabled entries never shown, every label key exists in `en`, unique ids; ThemeToggle (name, 44 px, Light/Dark/System, applies and stores Dark); SkipLink (focuses main, URL unchanged).
+  - **Results (local):** lint, typecheck, format, unit tests (web 35), test:tools, depcruise, build; Playwright 14/14 (nothing mounted yet). `npm audit` shows body-parser only.
+  - **Notes for PR B:** lucide icons are `aria-hidden` by default, so no extra attribute is needed. String arguments inside JSX trip the i18n lint rule, so nav-item lookups are computed before `return`.
+- **PR B (`slice/pm0.3-s05b`, on top of A, ~420 LOC):** TopBar, SideNav, BottomTabBar, MoreSheet, PostProjectButton, the three layouts, the `LanguageSwitcher` phone tweak (label screen-reader-only below 640 px), the temporary `/__layouts` test page (dev/test builds only, removed in S06), the layout E2E tests and screenshots.
 
 ---
 
