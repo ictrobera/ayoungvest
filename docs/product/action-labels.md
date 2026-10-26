@@ -1,6 +1,6 @@
 ---
 title: Action-Label Glossary (R1)
-status: Proposed (PM0.4-S48), every string awaiting founder approval (D-192)
+status: Approved (D-216, 2026-10-26), all labels and the full-stop fix; "Start building" reserved (§10)
 slice: PM0.4-S48 (D-203, D-215)
 rules: docs/product/voice-and-tone.md (approved, D-215): sentence case, US English, specific verbs, no full stop on labels
 srs: clean SRS v0.3 (D-215)
@@ -29,7 +29,7 @@ Rule (voice-and-tone §3): no full stop on labels, titles and headings; full sen
 | `common:routeError.title` | This page couldn't load. | This page couldn't load | It's the page heading |
 | `common:pwa.updateAvailable` | A new version of AyoungVest is available | A new version of AyoungVest is available. | A toast message is a sentence |
 
-These ship in a small code PR with their test updates, after approval.
+Approved (D-216). They ship in the PM0.3-S10 PR after 2026-11-01, with their test updates.
 
 ## 2. General actions (`common:actions.*`)
 
@@ -116,6 +116,8 @@ These ship in a small code PR with their test updates, after approval.
 |---|---|---|---|
 | `common:search.submit` | Search | Runs the search | NET-09, PRJ-09, OPP-05 |
 | `common:search.clearFilters` | Clear filters | Removes all filters | NET-09, PRJ-09, OPP-05 |
+| `network:findPeople` | Find people | Opens people search (from S49 empty states) | NET-09 |
+| `opportunities:explore` | Explore opportunities | Opens the Opportunity Hub (from S49 empty states) | OPP-05 |
 | `opportunities:save` | Save | Adds the opportunity to Saved | OPP-06 |
 | `opportunities:saved` | Saved | Shown when saved; activating it removes it (accessible name "Remove from saved") | OPP-06 |
 | `opportunities:viewSource` | View source | Opens the original listing on the source's site | OPP-01, LEG-05 |
@@ -139,4 +141,32 @@ These ship in a small code PR with their test updates, after approval.
 | Support this project, Invest, Back this, Fund | Can read as funding; investment stays informational (D-212) | Request to join, Follow |
 | Apply (inside AyoungVest) | We don't process applications in R1 | Apply on their site |
 | Log in, Register | Not our approved terms | Sign in, Create account |
-| Start building, Publish my idea (from entrepreneurial-ux) | Title Case and vague targets; "idea" vs "project" | Post a project, Publish project |
+| Publish my idea (from entrepreneurial-ux) | "Idea" vs "project"; vague target | Publish project |
+| Start building | **Reserved, not unused for good:** see §10 | — until §10's conditions are met |
+
+## 10. "Start building" as the landing page's main call to action (proposal, awaiting decision)
+
+**Why it was on the "not used" list.**
+1. **No real action yet.** Today a visitor can't sign up (Sign up stays hidden until P1.1, D-197/D-199) or create a project (P1.6). A button would be a dead end, which the no-dead-buttons rule forbids.
+2. **It names a journey, not a single action.** The guide asks a label to say exactly what happens when pressed. "Start building" only passes that test if its destination is fixed and the steps after it lead straight to building.
+3. It was written in Title Case ("Start Building"); in sentence case it's "Start building". That part is easily fixed.
+
+**Proposal: how it becomes a real action.**
+
+| Who presses it | What happens |
+|---|---|
+| A visitor | Opens **Create account** (`/sign-up`, P1.1). After verifying their email they go to profile setup (ACC-02, ACC-07); its last step offers **Post a project** next to **Skip for now**, so the path leads straight to a draft project (PRJ-01). |
+| A signed-in member | Never sees it: the landing page sends members to Home (VisitorOnly, PM0.3-S06). |
+
+- **Key:** `common:landing.startBuilding` (S52), sentence case.
+- **Supporting line under it** (S52, needs approval then): a short sentence saying an account is needed and free to create, so the click holds no surprise. Wording to be proposed in S52.
+
+**When it becomes valid (conditions):**
+1. **P1.1 is live:** sign-up and email verification work in production. → The button may appear, leading to Create account.
+2. **P1.3 and P1.6 are live:** profile setup ends with the "Post a project" step, and project drafts work. → The promise "start building" is kept end to end.
+3. **R1 launch** includes both, so the CTA is valid at the public launch. Before then, S52 ships the landing page **without** it (or with only live links), and it stays disabled in the nav config, like Sign up today.
+
+**Small additions this needs (proposed, for approval):**
+- P1.3: a final onboarding step offering "Post a project" or "Skip for now" (both labels are already approved).
+- S52: the CTA, shown only when the sign-up feature flag is on.
+

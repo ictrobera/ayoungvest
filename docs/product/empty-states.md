@@ -1,6 +1,6 @@
 ---
 title: Empty-State Copy (R1)
-status: Proposed (PM0.4-S49), every string awaiting founder approval (D-192)
+status: Approved (D-216, 2026-10-26), all 16 empty states as written
 slice: PM0.4-S49 (D-203, D-215)
 rules: docs/product/voice-and-tone.md §5 (approved): say what will appear here; encourage briefly without implying anyone is behind; one action that works today, or none
 actions: labels from docs/product/action-labels.md (S48, proposed)
