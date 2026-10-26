@@ -1225,6 +1225,8 @@
   - QueryBoundary (pending → content, empty, error → retry re-runs the query, background error keeps content and shows a toast).
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 125), test:tools, depcruise, build, prod-bundle scan; Playwright 49 passed + 7 skipped by design. No new dependencies.
 - **Actual LOC:** **~218** added: `LoadingSkeleton.tsx` 66, `QueryBoundary.tsx` 55, `ErrorState.tsx` 48, `EmptyState.tsx` 23, `request-reference.ts` 15, `RouteError.tsx` +6/−6, `common.json` +3, `package.json` +1, `skeleton.tsx` +1/−1. Tests excluded.
+- **PR #46 merged (2026-10-26):** CI 11/11 (e2e install again 725 s, tests 81 s). Founder approved. Before merging, the founder asked to confirm `sideEffects: false` is safe: no module in `packages/shared` runs code on import (`deepFreeze` only freezes the object it creates; no zod registry, globals or console/process use), and the API builds with `tsc -b` on Node, which ignores the flag. Merged as `e29f03a`; branch deleted.
+- **Skeleton colour (founder, D-203):** switch `Skeleton` to the neutral grey (`muted`) in the next code PR. It's a loading convention, not a palette choice.
 
 ---
 
@@ -1431,6 +1433,8 @@
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
 ---
+
+**Founder decision (2026-10-26, D-203): interim landing.** Ship an interim landing page now: the route, page metadata, and a simple page with already-approved text only (the "AyoungVest" wordmark and the default description). PM0.4-S52 later replaces it with the full design and merges PM0.4-S09's copy sign-off.
 
 ### PM0.3-S11 — Component documentation and dev gallery
 

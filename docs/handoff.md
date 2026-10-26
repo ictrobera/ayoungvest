@@ -2,7 +2,9 @@
 
 ## Current slice
 
-**M0.3-S08 (loading, empty and error states)** on `slice/pm0.3-s08`: built (D-202); PR open, waiting for the founder's approval and the skeleton colour question. The M0.3 bundle follow-up (#45, `15f0e50`) and S07 (#44, `b58128c`) are merged.
+**Next: M0.3-S04 (Ethiopian calendar and locale formatting)**: questions sent to the founder (2026-10-26). S08 merged (#46, `e29f03a`); the skeletons switch to neutral grey in the next code PR (D-203).
+
+- **M0.4 inputs (D-203):** `docs/product/design-references.md` and `docs/product/entrepreneurial-ux-context.md` (Proposed). **Read both at the start of M0.4 and in every P1 UI slice.** M0.4 starts with PM0.4-S00 (SRS gap analysis and design-tool vetting, docs only); then S44–S52.
 
 - **Playwright container PR (D-202):** prepared on the local branch `ci/playwright-container` (CI change + the "M0.3 bundle follow-up" name corrections). **Open it on or after 2026-10-30 00:35 UTC** (image digest `sha256:47b510dd…b8ea` built 2026-10-23), show the e2e time before/after, ask before merging.
 
@@ -29,7 +31,7 @@
 
 ## Next steps
 
-1. Build M0.3-S08, PR with isolated component screenshots, ask before merging. Then: S04 → S09 → S10 → S11. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
+1. M0.3-S04 after the founder's answers; then S09 → S10 (interim landing, D-203) → S11. Then M0.4 starting with PM0.4-S00. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context
