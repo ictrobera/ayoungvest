@@ -107,3 +107,19 @@ Before P1.1 starts, set these up (the founder does it; secrets go only into the 
 4. Check: the real-account test event (M0.4-S11 / P1.14 checklists) shows up, with no email addresses or IPs.
 
 Then set `APP_ENV=production` (placeholders are refused from then on) and check `/api/v1/health` → 200.
+
+## 8. Web app and the same-site `/api` proxy (PM0.3-S07, not deployed yet)
+
+The browser always calls `/api/*` on the web app's own origin, so session cookies stay first-party (plan §1.6).
+
+- **Local:** the Vite dev and preview servers forward `/api` to the API on `http://localhost:3000` (`apps/web/vite.config.ts`). Start the API (`npm run dev:api -w @ayoungvest/api`) and the web app (`npm run dev -w @ayoungvest/web`); `http://localhost:5173/api/v1/health/live` answers from the API.
+- **Hosted (pending the hosting decision, D-156/D-200):** `apps/web/middleware.ts` is Vercel Routing Middleware for `/api/:path*`.
+  - On a PR preview (`VERCEL_ENV=preview` with `VERCEL_GIT_PULL_REQUEST_ID`), it forwards to `API_PREVIEW_ORIGIN_TEMPLATE` with `{pr}` replaced (default `https://ayoungvest-api-pr-{pr}.onrender.com`). Otherwise it forwards to `API_ORIGIN`.
+  - With no origin configured, it answers 502 with the error envelope (`UPSTREAM_UNAVAILABLE`).
+  - These are server-side Vercel project variables, never `VITE_*`.
+  - `vercel.json` keeps the SPA fallback for everything except `/api/` and disables rewrite caching for `/api`.
+- **When hosting is set up, verify:**
+  1. On a PR preview, `fetch('/api/v1/health')` in the browser console returns that PR API's health JSON.
+  2. A cookie set by the API is first-party (listed under the web origin).
+  3. Measure the `X-Forwarded-For` hop count again before the TRUST_PROXY fix (D-196, D-200). Proxied and direct requests will differ, so see `docs/hosting/web-hosting-comparison.md` for the shared-secret approach.
+- **Options compared:** `docs/hosting/web-hosting-comparison.md` (Vercel Pro, Cloudflare Pages, Render static site).

@@ -2,9 +2,10 @@
 
 ## Current slice
 
-**M0.3-S06 (routing, access guards and route placeholders)** on `slice/pm0.3-s06`: built (D-199); PR open, waiting for the founder's approval (public text incl. the unapproved error-fallback strings "This page couldn't load." / "Try again").
+**M0.3-S07 (API client and same-site API proxy)** on `slice/pm0.3-s07`: built (D-200, D-201: `@vercel/functions` 3.6.1 because of a zod advisory in 3.10.1); PR open, waiting for the founder's approval incl. the 15 error messages. Hosting comparison delivered: `docs/hosting/web-hosting-comparison.md`; Vercel not connected. After S07: a small bundle slice (lazy toasts + lazy dropdown internals, D-200).
 
-- **Merged on 2026-10-26:** M0.3-S05 PR A (#41, `1950a4f`) and PR B (#42, `8f1295c`), both founder-approved; S05 branches deleted.
+- **Merged on 2026-10-26:** M0.3-S06 (#43, `760188b`), Dependabot #39 (`c8b40db`), S05 PR A (#41) and PR B (#42), all founder-approved.
+- **Bundle:** first load 193 kB of 250 kB; analysis and options in the S06 notes (founder asked for a report only, no changes yet).
 - **Merged on 2026-10-25:** M0.3-S03 (#37, `84d486e`, founder-approved), and all of M0.2: S10 PR A (#33), S10 PR B (#34), S11 (#35), S12 (#36, `026328b`).
 - **Live:** `/api/v1/health` 200 with `db: ok`, `redis: ok`.
 
@@ -12,6 +13,8 @@
 
 - **TRUST_PROXY (D-196):** "TRUST_PROXY=1 is wrong on Render (xffCount 3); planned fix is TRUST_PROXY=3 in one PR plus verification via the existing request log; must be fixed before any real users and no later than P1.14."
   - The finding is on the local branch `slice/pm0.2-s12-trustproxy`, kept and **unpushed**.
+  - **Timing (D-200):** fix after the web proxy is live; deadline unchanged: before any real users, regardless of hosting.
+  - **Interacts with S07 (risk R-1):** the planned Vercel `/api/*` proxy adds a hop in front of Render, so the right count may differ for requests from the web app. Verify the count again once the proxy is live, before fixing the value.
 - **Migrations log line:** confirm `migrations applied` with `0000_init` in the first post-merge deploy (about 21:51–21:53 UTC on 2026-10-25), and that there are no `outbox poll failed` warnings.
 - **Render dashboard check:** confirm `ayoungvest-db` and `ayoungvest-redis` are in Frankfurt and Key Value is set to `noeviction`.
 - **Free Postgres:**
@@ -21,13 +24,10 @@
 - **body-parser:** upgrade due on or after **2026-10-29** (D-183); `inflate: false` stays. **Do not touch Dependabot PR #29** before then.
   - The upgrade PR's description must contain **"Fixes #40"** (founder, 2026-10-26), so the weekly-audit issue #40 closes on merge.
   - #40 is commented with the D-183 link and stays open until then.
-- **Dependabot #39** (10 minor/patch updates): reviewed 2026-10-26. All 10 updates and all 29 lockfile versions are more than 7 days old (list in the S05 notes).
-  - **Not merged:** waiting for the founder.
-  - It needs a rebase onto current `main` and a fresh CI run before any merge.
 
 ## Next steps
 
-1. M0.3-S06: wait for the founder's answers, record them in the S06 notes and the decision log, then build it. Remaining order: S06 → S07 → S08 → S04 → S09 → S10 → S11.
+1. M0.3-S07: wait for the founder's answers (incl. the Vercel/D-156 decision), record them in the S07 notes and the decision log, then build it. Remaining order: S07 → S08 → S04 → S09 → S10 → S11.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context

@@ -15,7 +15,9 @@ export default defineConfig(({ command }) => ({
         ? ['development', ...defaultClientConditions]
         : [...defaultClientConditions],
   },
-  server: { port: 5173, strictPort: true },
+  // Same-origin `/api/*` (PM0.3-S07): the dev and preview servers forward it to the local API.
+  server: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:3000' } },
+  preview: { proxy: { '/api': 'http://localhost:3000' } },
   build: {
     rollupOptions: {
       output: {

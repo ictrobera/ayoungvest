@@ -1,0 +1,19 @@
+{
+  "VALIDATION_FAILED": "Some details need another look. Check the form and try again.",
+  "INVALID_JSON": "Something went wrong sending this. Please try again.",
+  "PAYLOAD_TOO_LARGE": "This is too large to send. Try something smaller.",
+  "UNSUPPORTED_TYPE": "This type of content can't be sent here.",
+  "UNAUTHENTICATED": "Please sign in to continue.",
+  "EMAIL_NOT_VERIFIED": "Please confirm your email address to continue.",
+  "FORBIDDEN": "This isn't available to your account.",
+  "NOT_FOUND": "We couldn't find what you were looking for.",
+  "ROUTE_NOT_FOUND": "We couldn't find what you were looking for.",
+  "CONFLICT": "This changed in the meantime. Refresh and try again.",
+  "LIMIT_EXCEEDED": "You've reached the limit for this.",
+  "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
+  "RATE_LIMITED_RETRY_one": "Too many attempts. Please try again in {{count}} second.",
+  "RATE_LIMITED_RETRY_other": "Too many attempts. Please try again in {{count}} seconds.",
+  "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
+  "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
+  "OFFLINE": "You're offline. Check your connection and try again."
+}

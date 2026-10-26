@@ -1,0 +1,21 @@
+import { ErrorCode } from '@ayoungvest/shared';
+
+import { isApiError } from './api-error';
+
+// Error code → translated message (PM0.3-S07, UI-03, C-7). Users never see codes: unknown codes
+// and non-API errors get the general message.
+
+export type ErrorMessage = { key: string; values?: Record<string, number> };
+
+const KNOWN = new Set<string>([...Object.values(ErrorCode), 'NETWORK_ERROR', 'OFFLINE']);
+
+export function errorMessage(error: unknown): ErrorMessage {
+  if (!isApiError(error) || !KNOWN.has(error.code)) return { key: 'errors:INTERNAL_ERROR' };
+  if (error.code === ErrorCode.RATE_LIMITED && error.retryAfterSec !== undefined) {
+    return { key: 'errors:RATE_LIMITED_RETRY', values: { count: error.retryAfterSec } };
+  }
+  return { key: `errors:${error.code}` };
+}
+
+/** The translation key for an error (spec name; see `errorMessage` for interpolation values). */
+export const errorMessageKey = (error: unknown): string => errorMessage(error).key;

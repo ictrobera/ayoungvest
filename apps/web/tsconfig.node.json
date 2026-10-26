@@ -9,5 +9,12 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "e2e/**/*.ts", "scripts/**/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "middleware.ts",
+    "middleware.test.ts",
+    "e2e/**/*.ts",
+    "scripts/**/*.ts"
+  ]
 }
