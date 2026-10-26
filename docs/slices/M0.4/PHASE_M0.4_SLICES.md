@@ -125,7 +125,6 @@
 | PM0.4-S51 | Illustration style (added 2026-10-26, D-203) | S44 | Assets (code slice) | Original light SVG/CSS motifs (seeds to trees, sketches to prototypes, connected ideas); bundle budget applies. |
 | PM0.4-S52 | Landing page (added 2026-10-26, D-203) | S44–S51, PM0.3-S10 | Code slice | Replaces the PM0.3-S10 interim page: hero, "You Can Build This", "From Problem to Impact", "Start Where You Are"; approved text and live destinations only. Includes the former S09 landing copy sign-off (D-203). |
 | PM0.4-S53 | Architecture diagram redraw (added 2026-10-26, D-213) | S00 | Docs only (image) | Redraw the SRS v0.2 §2.1 system-context diagram without Supabase: web app (PWA), Express API `/api/v1`, PostgreSQL via Prisma, Redis/BullMQ worker, S3-compatible storage, email provider, R3 AI model via the API only; replace the image in the clean SRS (tracked change) and remove the v0.2 note under it. |
-
 | | **Total** | | **~75–113 person-days (estimate, excl. S16, S20, S37, S38, S40, S42)** | |
 
 ---
