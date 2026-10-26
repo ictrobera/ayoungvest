@@ -71,6 +71,7 @@
 
 | Slice ID | Deliverable | Dependencies | Estimated effort | Main deliverable / needed by |
 |---|---|---|---|---|
+| PM0.4-S00 | SRS gap analysis and design-tool vetting (added 2026-10-26, D-203) | — | ~1–2 pd (Claude, founder review) | Docs only, no code. Gap analysis of `docs/product/design-references.md`, `docs/product/entrepreneurial-ux-context.md` against the SRS (matches / proposed SRS changes / legal, "informational until legal review"), plus the design-tool vetting report (design-references §2). **First M0.4 slice;** S44–S52 start only after the founder approves it. |
 | PM0.4-S01 | Sign-up legal documents (Terms, Privacy Notice, Code of Conduct) | S03 (hosting section), S11 and S04 (processor list) | ~7–10 pd (counsel 5–8, founder 2) | `content/legal/{terms,privacy,conduct}/1.en.md` + seed values. Needed by P1.14 launch gate; placeholders until then (PP1.1-S01). |
 | PM0.4-S02 | IP notice and IP guidance | — | ~3–4 pd (counsel 2, founder 1–2) | `content/legal/ip/1.en.md` (versioned) and `content/legal/ip-guidance.md`. Needed by P1.6 (staging placeholder allowed). |
 | PM0.4-S03 | Data-hosting legal opinion and consent wording | — | ~2–4 pd counsel, 0.5 pd founder; elapsed 2–4 weeks | Counsel conclusion on D-1, confirmed region, consent checkbox text. Needed by P1.1 sign-up wording, public launch (P1.14 T23). |
@@ -78,8 +79,8 @@
 | PM0.4-S05 | Paid plans and cost limits | S04 | ~0.5 pd founder + technical lead | Instance plans, preview-environment policy, monthly cost estimate (M0.2 U-1). Needed by PM0.2-S12 merge (week 3–4). |
 | PM0.4-S06 | Domain and email authentication | S04 | ~1 pd technical lead; elapsed 1–3 days (DNS) | Domain, `app.`/`api.` subdomains, Resend domain verified with SPF, DKIM, DMARC. Needed by P1.1 production email; staging can use Mailpit. |
 | PM0.4-S07 | Repository and CI setup | — | ~0.5 pd technical lead | GitHub repository, branch protection, Dependabot alerts, repository secrets (incl. Vercel bypass). Needed by PM0.1-S05 (week 1). |
-| PM0.4-S08 | Design system and R1 wireframes | — | ~10–15 pd designer, 2 pd founder review | Final token values, logo and PWA icons, typography, wireframes (360 px first). Needed by PM0.3-S01/S09/S10 (placeholders allowed) and each R1 UI phase. |
-| PM0.4-S09 | Landing copy sign-off | S08 (optional) | ~0.5 pd founder | Approved `common:landing.*` strings (PM0.3-S10 draft). Needed before public launch; ideally at PM0.3-S10 merge. |
+| PM0.4-S08 | Design system and R1 wireframes | — | ~10–15 pd designer, 2 pd founder review | Logo and PWA icons, wireframes (360 px first). **Palette, typography and component styling moved to S44–S46 (D-203).** Needed by PM0.3-S01/S09/S10 (placeholders allowed) and each R1 UI phase. |
+| PM0.4-S09 | Landing copy sign-off | S08 (optional) | ~0.5 pd founder | **Merged into S52 (D-203).**  Approved `common:landing.*` strings (PM0.3-S10 draft). Needed before public launch; ideally at PM0.3-S10 merge. |
 | PM0.4-S10 | Seed opportunities and source terms register | — | ~8–12 pd curators | ≥ 150 listings in the OPP-01 CSV format + a source register with terms. Needed by P1.10 T9. |
 | PM0.4-S11 | Monitoring and analytics accounts | S04, S06 (domain for Plausible) | ~1 pd technical lead | Sentry (API and web projects, alert rules), Plausible site, uptime checks. Needed by PM0.2-S03 (DSN, optional), P1.14 T18. |
 | PM0.4-S12 | Controlled vocabularies confirmation | — | ~1–2 pd founder | Confirmed code lists and English labels for roles, sectors, lookingFor, canHelpWith, impactTags, postCategories. Needed by P1.3 (week 6), P1.6, P1.8; the `canHelpWith` list is also the mentor expertise vocabulary, needed by P2.9 (added 2026-10-19). |
@@ -114,6 +115,15 @@
 | PM0.4-S41 | Investor introductions: legal advice and licensed partner (added 2026-10-19 from P4.4) | S01 (Terms) | Counsel ~3–5 pd; founder partner search; lead time months | Written advice on: whether connecting founders and investors without handling money needs ECMA authorization; licensed-partner options in Ethiopia; data-sharing limits; confidentiality notice wording; sharing misconduct reports with the partner. Readiness document reviewed every 6 months. Needed before any P4.4 build trigger (D-140). |
 | PM0.4-S42 | Supabase hosting cross-border transfer review (added 2026-10-19 from P4.5) | S03 | Counsel ~1 pd | Data location of a Supabase project and the transfer basis under PDPP 1321/2024. Needed only before any real (non-synthetic) use of Supabase hosting; not needed for the P4.5 synthetic test. |
 | PM0.4-S43 | Personal data in logs and log retention (added 2026-10-21 from PM0.2-S02) | S03 | Counsel ~0.5–1 pd | Confirm: email fields redacted, IPs shortened (IPv4 /24, IPv6 /48), user IDs logged, email-like strings scrubbed (D-168); 30-day log retention where logs are stored (D-170). Needed before P1.14 release (real users). |
+| PM0.4-S44 | Final palette (M0.4 T3) (added 2026-10-26, D-203) | S00 | Tokens only (code slice) | New token values (forest green/emerald, charcoal, warm white, restrained gold/orange accent), contrast tests passing in both themes, swatches in the PR (design-references §3–4). |
+| PM0.4-S45 | Typography and spacing (added 2026-10-26, D-203) | S44 | Small code slice | Type scale, spacing scale, `DESIGN.md` (tokens, type, spacing, components, do and don't). |
+| PM0.4-S46 | Component polish (added 2026-10-26, D-203) | S45 | Code slice | Existing shadcn primitives restyled to the system; before/after screenshots. |
+| PM0.4-S47 | Voice and tone guide (added 2026-10-26, D-203) | S00 | Docs only | Writing guide: encouraging, plain, never belittling employment; English first, ready for Amharic and Afaan Oromoo (entrepreneurial-ux §10). |
+| PM0.4-S48 | Action-label glossary (added 2026-10-26, D-203) | S47 | Docs, then strings | Approved button labels, each with the action it must perform (public text, D-192). |
+| PM0.4-S49 | Empty-state copy (added 2026-10-26, D-203) | S47 | Docs, then strings | Approved empty-state messages and their actions (entrepreneurial-ux §7). |
+| PM0.4-S50 | Icon mapping (added 2026-10-26, D-203) | S00 | Docs only | Meaning-to-icon table; lucide only, one stroke style (entrepreneurial-ux §6). |
+| PM0.4-S51 | Illustration style (added 2026-10-26, D-203) | S44 | Assets (code slice) | Original light SVG/CSS motifs (seeds to trees, sketches to prototypes, connected ideas); bundle budget applies. |
+| PM0.4-S52 | Landing page (added 2026-10-26, D-203) | S44–S51, PM0.3-S10 | Code slice | Replaces the PM0.3-S10 interim page: hero, "You Can Build This", "From Problem to Impact", "Start Where You Are"; approved text and live destinations only. Includes the former S09 landing copy sign-off (D-203). |
 | | **Total** | | **~75–113 person-days (estimate, excl. S16, S20, S37, S38, S40, S42)** | |
 
 ---
@@ -724,6 +734,25 @@
 **10. Definition of done:** policy recorded and referenced by the implementing phase. Actual effort: _to record_.
 
 ---
+
+### PM0.4-S00 — SRS gap analysis and design-tool vetting (added 2026-10-26, D-203)
+
+- **Inputs (status: Proposed):** `docs/product/design-references.md`, `docs/product/entrepreneurial-ux-context.md`. Both must be read at the start of M0.4 and by every P1 UI slice.
+- **Deliverable (docs only, no code):**
+  - gap analysis: what the SRS already covers; proposed SRS changes, each with a short reason, for the founder to approve or reject; anything touching investment or funding, marked "informational until legal review";
+  - flag internal-only claims, e.g. "AI-powered" in entrepreneurial-ux §1: internal vision, never public text until true (D-199/D-203);
+  - design-tool vetting report for Impeccable or any design skill (design-references §2): repository and maintainer, latest release (7-day rule), licence, files added, code or network calls, and whether it is needed at all. **Nothing installed** without founder approval.
+- **Gate:** S44–S52 start only after the founder approves this slice.
+
+### PM0.4-S44 to S52 — Design system, copy and landing (added 2026-10-26, D-203)
+
+- **Source:** design-references §6 (palette, typography and spacing, component polish, landing) and entrepreneurial-ux §10 (voice and tone, action labels, empty states, icons, illustrations, landing). Design-tool vetting is part of S00; the landing page from both documents is one slice (S52).
+- **Order:** S00 first. Then S47 → S48 → S49 (copy); S44 → S45 → S46 (visual); S50 and S51 alongside; S52 last.
+- **Code slices (founder, D-203):** S44, S45, S46, S51 and S52 run as normal code slices under M0.4: one branch each, at most 500 lines, mobile and desktop screenshots, approval before merging.
+- **Takes over from S08:** S44–S46 take over S08's palette, typography and component parts; S08 keeps logo, PWA icons and wireframes.
+- **Landing:** PM0.3-S10 ships an interim landing page (route, metadata, approved text only: wordmark and default description). S52 later replaces it with the full design and merges S09's copy sign-off.
+- **Rules (both documents):** SRS stays the source of truth; public text needs approval (D-192); no false claims; investment stays informational until legal review; no dead buttons; low-bandwidth first; WCAG AA and the 250 kB budget apply.
+- **Detailed specs:** written at the start of each slice, after S00 is approved.
 
 ## 5. Slice dependency graph
 
