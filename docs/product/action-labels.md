@@ -159,7 +159,7 @@ Approved (D-216). They ship in the PM0.3-S10 PR after 2026-11-01, with their tes
 | A signed-in member | Never sees it: the landing page sends members to Home (VisitorOnly, PM0.3-S06). |
 
 - **Key:** `common:landing.startBuilding` (S52), sentence case.
-- **Supporting line under it** (S52, needs approval then): a short sentence saying an account is needed and free to create, so the click holds no surprise. Wording to be proposed in S52.
+- **Supporting line under it** (S52, needs approval then): a short sentence saying the next step is creating an account, so the click holds no surprise. (No pricing claim unless approved.) Wording to be proposed in S52.
 
 **When it becomes valid (conditions):**
 1. **P1.1 is live:** sign-up and email verification work in production. → The button may appear, leading to Create account.
