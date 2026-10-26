@@ -1073,7 +1073,8 @@
   - First the founder gets a short comparison of Vercel Pro, Cloudflare Pages and a Render static site: commercial-use terms, cost, PR previews, how the same-site `/api` proxy works, and the effect on TRUST_PROXY hops. It uses current official pricing pages, with sources.
 - **Error messages:** draft all 15 (13 M0.2 codes, plus network and offline) in the PR for approval: plain, short, no blame, no technical codes shown to users.
 - **TRUST_PROXY (D-196):** the fix waits until the web proxy is live, but the deadline stays: before any real users, regardless of hosting.
-- **`@vercel/functions` 3.10.1:** approved.
+- **`@vercel/functions` 3.10.1:** approved. **Superseded by D-201:** 3.10.1 pulls in zod 4.1.11 (high advisory GHSA-mrhx-c7xc-m3w5) via `@vercel/oidc` → `@vercel/cli-config`, so it's pinned at **3.6.1** (no zod copy, same `rewrite()`; audit body-parser only). Founder rule: accept a newer `@vercel/functions` from Dependabot only if the audit stays clean.
+- **Hosting comparison:** delivered in `docs/hosting/web-hosting-comparison.md` (2026-10-26).
 - Ask before merging.
 - **Bundle follow-up (same day):** options A (load the toast library on first toast) and B (load the language-switcher and theme-menu dropdown code on first open, keeping the first open fast and accessible) become a small slice after S07, verified with a real build. E (lazy routes for future pages) is the standing rule; C, D and F are skipped.
 
