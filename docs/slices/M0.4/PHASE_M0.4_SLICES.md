@@ -743,6 +743,10 @@
   - flag internal-only claims, e.g. "AI-powered" in entrepreneurial-ux §1: internal vision, never public text until true (D-199/D-203);
   - design-tool vetting report for Impeccable or any design skill (design-references §2): repository and maintainer, latest release (7-day rule), licence, files added, code or network calls, and whether it is needed at all. **Nothing installed** without founder approval.
 - **Gate:** S44–S52 start only after the founder approves this slice.
+- **Founder decisions (2026-10-26, D-210):**
+  - Output: `docs/product/srs-change-proposals.md` (reason; neutral options; then a labelled recommendation; target release; approve/reject column). After the founder decides: SRS v0.2 `.docx` with tracked changes by "Claude"; v0.1 unchanged.
+  - Impeccable vetting: name, source, version and size reported first; tarball only, downloaded to a scratch folder outside the repo, read without executing anything, then deleted. Compared only with "no tool, just `DESIGN.md`".
+  - Delivery: commit locally; a separate docs-only PR after the 2026-10-30 maintenance PR.
 
 ### PM0.4-S44 to S52 — Design system, copy and landing (added 2026-10-26, D-203)
 
