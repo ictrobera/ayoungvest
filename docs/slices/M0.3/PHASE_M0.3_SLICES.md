@@ -1611,6 +1611,13 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder decisions before implementation (2026-10-26, D-209)**
+- **Foundations section:** left out; PM0.4-S44–S46 add it with the final palette and typography. S11 shows primitives, state components and navigation.
+- **No `eslint-plugin-jsdoc`:** write doc comments on every exported shared component and hook, without the lint rule (no new dependency).
+- **Ethiopic sample:** reuse "አማርኛ" and "ሰላም ዓለም" from the repo; no new Ge'ez text.
+- **Gallery labels:** dev-only tooling, no translation or approval. Keep a test proving `/dev/components` is absent from production builds.
+- **Delivery:** build locally and commit; no PR until the batch PR on/after 2026-10-30 (D-208).
+
 ---
 
 ### PM0.3-S12 — First-load bundle trim (follow-up, D-200)
