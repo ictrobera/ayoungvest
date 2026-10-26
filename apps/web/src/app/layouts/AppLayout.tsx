@@ -5,6 +5,7 @@ import { BottomTabBar } from '../nav/BottomTabBar';
 import { PostProjectButton } from '../nav/PostProjectButton';
 import { SideNav } from '../nav/SideNav';
 import { TopBar } from '../nav/TopBar';
+import { OfflineNotice } from '../pwa/OfflineNotice';
 
 import { SkipLink } from './SkipLink';
 
@@ -16,6 +17,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
     <div className="min-h-dvh bg-background text-foreground">
       <SkipLink />
       <TopBar />
+      <OfflineNotice />
       <BottomTabBar />
       <PostProjectButton variant="fab" />
       <div className="flex">

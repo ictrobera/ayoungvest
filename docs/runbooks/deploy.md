@@ -123,3 +123,30 @@ The browser always calls `/api/*` on the web app's own origin, so session cookie
   2. A cookie set by the API is first-party (listed under the web origin).
   3. Measure the `X-Forwarded-For` hop count again before the TRUST_PROXY fix (D-196, D-200). Proxied and direct requests will differ, so see `docs/hosting/web-hosting-comparison.md` for the shared-secret approach.
 - **Options compared:** `docs/hosting/web-hosting-comparison.md` (Vercel Pro, Cloudflare Pages, Render static site).
+
+## 9. Service worker (PWA) and its kill switch (PM0.3-S09, D-205)
+
+**What it does:**
+- The web app's service worker caches **only the static app shell**: the built JS, CSS, HTML and icons. The Ethiopic font is left out, so it still loads only when needed (plan M0.3 T4). It never caches `/api/*` or any user data: no runtime caching, and `/api/` is excluded from the offline fallback.
+- It registers only in production builds. Dev builds have none, and test builds have one only when a browser test opens a page with `?sw=1`.
+- After a deploy, an open tab shows "A new version of AyoungVest is available" with Reload and Later. Nothing reloads without the user's choice.
+
+**Installing:**
+- Chrome and Android offer "Install app".
+- iOS Safari has no install prompt: use **Share → Add to Home Screen**. The manifest and `apple-touch-icon` apply.
+- A first visit while offline shows the browser's own offline page, because no service worker is installed yet.
+
+**Kill switch: when a bad service worker is stuck on users' devices.** Use it if a deployed version keeps serving a broken shell, e.g. users stay on an old build even after Reload.
+1. Set `PWA_KILL_SWITCH=true` in the hosting provider's **build** environment and redeploy the web app.
+   - That build ships a *self-destroying* service worker (`vite-plugin-pwa` `selfDestroying`).
+   - When a browser next checks for an update (on the next visit or navigation, and at least every 24 hours), it installs that worker. The worker unregisters itself, deletes its caches and reloads open pages from the network.
+   - The app keeps working, just without offline support.
+2. Check:
+   - **Locally first:** in a browser's DevTools → Application → Service workers, no worker is registered after a reload, and Cache Storage is empty.
+   - **Then on the live site,** the same check.
+3. Fix the underlying problem. Keep the kill switch on for at least two weeks, so devices that open the app rarely also pick it up.
+4. Then remove `PWA_KILL_SWITCH` (or set it to `false`) and redeploy to turn the service worker back on.
+
+**When web hosting is set up:** serve `sw.js` with `Cache-Control: no-cache` (browsers already skip the HTTP cache for the worker script, but a CDN cache could still hold an old one), so a fix or the kill switch reaches users on their next visit.
+
+**Test the kill switch before relying on it.** Build locally with `PWA_KILL_SWITCH=true npm run build -w @ayoungvest/web`: the generated `dist/sw.js` must contain the self-unregister code and no precache list.

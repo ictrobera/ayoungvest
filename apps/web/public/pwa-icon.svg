@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AyoungVest">
+  <!-- Placeholder icon (PM0.3-S09, D-205): the text wordmark on the navy token. Replaced by the M0.4 logo (PM0.4-S08). -->
+  <rect width="512" height="512" fill="#13294b"/>
+  <text x="256" y="276" text-anchor="middle" dominant-baseline="middle" fill="#ffffff"
+        font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-weight="600" font-size="78">AyoungVest</text>
+</svg>

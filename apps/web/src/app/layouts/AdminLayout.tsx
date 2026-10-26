@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet } from 'react-router';
 
 import { ThemeToggle } from '../nav/ThemeToggle';
+import { OfflineNotice } from '../pwa/OfflineNotice';
 import { ROUTES } from '../routes';
 
 import { SkipLink } from './SkipLink';
@@ -30,6 +31,7 @@ export function AdminLayout() {
           </div>
         </div>
       </header>
+      <OfflineNotice />
       <main id="main" tabIndex={-1} className="px-4 py-6 focus:outline-none">
         <Outlet />
       </main>

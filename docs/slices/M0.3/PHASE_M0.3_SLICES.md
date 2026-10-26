@@ -1372,6 +1372,39 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder decisions before implementation (2026-10-26, D-205)**
+- **Checks:** (b) a local installability test now (Chrome `Page.getInstallabilityErrors` in the regular `e2e` job). The Lighthouse workflow (`lighthouse.yml`, `lighthouserc.json`) waits until web hosting is decided (D-200). `@lhci/cli` is skipped for now.
+- **Dependencies:** `vite-plugin-pwa` and `@vite-pwa/assets-generator` (dev) approved at versions passing the 7-day rule. List every transitive package they add in the PR.
+- **Placeholders:** icons from the text wordmark and the navy theme colour, both replaced in M0.4 (S08 logo, S44 palette).
+- **Public text approved:** app name "AyoungVest"; the reused offline message with "Try again"; the toast "A new version of AyoungVest is available" with "Reload" and "Later".
+- **Size:** +3–5 kB first load is fine.
+- **Safety requirements:**
+  - never cache `/api/*` or any user-specific data; cache only the static app shell;
+  - no service worker in dev or test builds unless a test needs it;
+  - a documented kill switch (a self-unregistering service worker) in the runbook.
+- Ask before merging.
+
+**Implementation notes (2026-10-26)**
+- **Dependencies:** `vite-plugin-pwa` **2.0.0** and `@vite-pwa/assets-generator` **2.0.0** (dev), installed with `npm --before` a date 7 days back, so every transitive package also passes the 7-day rule. They add **288 transitive packages** (listed in the PR; mostly Workbox and its Babel/Rollup build chain, plus `sharp` for the icon generator). No existing package changed.
+- **Audit:** one new **low** advisory, build-time only: `serialize-javascript` 7.1.2 (GHSA-m5mm-p8h7-m29v) via `vite-plugin-pwa` → `workbox-build` → `@rollup/plugin-terser`. The fix (7.1.3) was published 2026-10-22, so it passes the 7-day rule on 2026-10-29. Question to the founder in the PR.
+- **Service worker (`vite.config.ts`):** `generateSW`, `registerType: 'prompt'`, `injectRegister: false`, dev mode off.
+  - Precache: the built `js, css, html, svg, png, ico, woff2` files. **The Ethiopic font is excluded** (`globIgnores`), so it stays on demand as plan M0.3 T4 requires; an English user installing the app doesn't download it. Production precache: 37 files, 716 KiB uncompressed (about 200 kB over the wire), almost all of it the JS the app already loads.
+  - `navigateFallback: '/index.html'` with `/api/` denied; `runtimeCaching: []`; `cleanupOutdatedCaches`.
+  - Manifest: name, short name and description read from `common.json` (`appName`, the approved default description, D-199), so they can't drift; `start_url` and `scope` `/`, `standalone`, `lang: en`, theme `#13294b`, background `#ffffff`, icons 64/192/512 and maskable 512.
+- **Where the worker registers (`src/app/pwa/sw-policy.ts`):** production builds only; test builds only with `?sw=1` (used by `pwa.spec.ts`); never in dev. `ReloadPrompt` and its Workbox code are a lazy chunk, mounted only where allowed.
+- **Kill switch:** `PWA_KILL_SWITCH=true` at build time sets `selfDestroying`: the shipped `sw.js` unregisters itself, deletes all caches and reloads open tabs. Verified locally (the generated `sw.js` contains only that code). Steps in `docs/runbooks/deploy.md` §9, plus serving `sw.js` with `Cache-Control: no-cache` once hosting exists.
+- **Icons:** `public/pwa-icon.svg` (placeholder wordmark, white on navy) → `npm run pwa-icons` (`pwa-assets.config.ts`, minimal-2023 preset) → `favicon.ico`, `pwa-64/192/512`, `maskable-icon-512x512.png`, `apple-touch-icon-180x180.png`. The maskable and Apple icons are padded with navy instead of white. They live in `public/` (not `public/icons/`), the generator's default layout. `index.html` links the favicon and Apple icon.
+- **`ReloadPrompt`:** the approved toast, with no time limit, "Reload" → `updateServiceWorker(true)`, "Later" → dismiss. Nothing reloads without the user's choice.
+- **`OfflineNotice`:** in all three layouts below the header: `role="status"`, the reused `errors:OFFLINE` message and a 44 px "Try again" (reused `common:actions.retry`) that re-runs the active queries. No new offline strings; the `common:pwa.*` strings are the three approved toast texts.
+- **Found while taking screenshots:** sonner's toast buttons are 24 px. The shared `Toaster` now gives every toast's action and cancel buttons `min-h-11` (44 px, ACC-A-01).
+- **Tests:**
+  - unit (10): `useOnlineStatus` (events), `OfflineNotice` (hidden online; message, Try again refetches, hides on reconnect), `ReloadPrompt` (toast, 44 px buttons, Reload updates, Later dismisses without reload), `sw-policy` (production yes; test only with `?sw`; dev never);
+  - e2e `pwa.spec.ts` (3 × 2 projects): installability errors `[]` plus manifest fields and icons; offline after one visit `/projects` shows the shell and the offline notice, an `/api/` request fails, Cache Storage has `index.html` but nothing under `/api` and no Ethiopic font; without `?sw=1` the test build registers no worker.
+- **Manual check (scripted, not committed):** installed a test build, then served a different production build: the open tab showed the update toast, and Reload loaded the new version (mobile and desktop). These are the PR screenshots.
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 143, all workspaces green), test:tools 87, build, prod-bundle scan clean, Playwright 55 passed + 7 skipped by design. **First load 175.78 kB** (+1.1 kB).
+- **Actual LOC:** **~206** added: `vite.config.ts` +56/−1, `ReloadPrompt.tsx` 30, `OfflineNotice.tsx` 34, `pwa-assets.config.ts` 25, `useOnlineStatus.ts` 21, `sw-policy.ts` 7, `providers.tsx` +8/−2, layouts +6, `common.json` +5, `package.json` +5/−2, `index.html` +3, `sonner.tsx` +2, `pwa-icon.svg` 6, tsconfigs +2/−1. Tests, icons (binary) and lockfile excluded.
+- **Not done (per D-205):** `lighthouse.yml`, `lighthouserc.json`, `@lhci/cli`: these wait for the hosting decision. The Vercel bypass secret (R-3) isn't needed yet.
+
 ---
 
 ### PM0.3-S10 — Public landing page and page metadata

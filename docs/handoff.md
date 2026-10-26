@@ -2,7 +2,9 @@
 
 ## Current slice
 
-**M0.3-S04 (Ethiopian calendar and locale formatting)** on `slice/pm0.3-s04`: built (D-204, incl. the grey skeletons); PR open, waiting for the founder's approval. S08 merged (#46, `e29f03a`); the skeletons switch to neutral grey in the next code PR (D-203).
+**M0.3-S09 (installable PWA)** on `slice/pm0.3-s09`: built (D-205); PR open, waiting for the founder's approval and two answers (the `serialize-javascript` low advisory, fixable on or after 2026-10-29; the Ethiopic font excluded from the precache). S04 merged (#48, `09e7f8e`). Next: S10 (interim landing, D-203), then S11.
+
+- **PWA kill switch:** `PWA_KILL_SWITCH=true` at build time ships a self-unregistering service worker (`docs/runbooks/deploy.md` §9). Lighthouse CI waits for the hosting decision (D-205).
 
 - **M0.4 inputs (D-203):** `docs/product/design-references.md` and `docs/product/entrepreneurial-ux-context.md` (Proposed). **Read both at the start of M0.4 and in every P1 UI slice.** M0.4 starts with PM0.4-S00 (SRS gap analysis and design-tool vetting, docs only); then S44–S52.
 
@@ -31,7 +33,7 @@
 
 ## Next steps
 
-1. M0.3-S04 after the founder's answers; then S09 → S10 (interim landing, D-203) → S11. Then M0.4 starting with PM0.4-S00. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
+1. M0.3-S09 after the founder's approval; then S10 (interim landing, D-203) → S11. Then M0.4 starting with PM0.4-S00. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context

@@ -4,6 +4,7 @@ import { Link, Outlet } from 'react-router';
 
 import { visibleNavItems } from '../nav/nav-items';
 import { ThemeToggle } from '../nav/ThemeToggle';
+import { OfflineNotice } from '../pwa/OfflineNotice';
 import { ROUTES } from '../routes';
 
 import { SkipLink } from './SkipLink';
@@ -45,6 +46,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
           </div>
         </div>
       </header>
+      <OfflineNotice />
       <main
         id="main"
         tabIndex={-1}
