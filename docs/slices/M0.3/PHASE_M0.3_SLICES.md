@@ -1191,6 +1191,14 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder decisions before implementation (2026-10-26, D-202)**
+- **Request reference:** shown short.
+  - The API's IDs are `randomUUID()` (v4), so the first 8 characters are shown. For a UUID v7 (time-based), the last 8 (random part) are shown. Other client-supplied IDs of 12 characters or fewer are shown whole.
+  - The shown part must be searchable in the logs: it's a substring of the logged `reqId`. Add a test.
+- **Public text:** "Reference: {{id}}" approved.
+- **Screenshots:** isolated component screenshots; no page added to the app.
+- Ask before merging.
+
 ---
 
 ### PM0.3-S09 — Installable PWA with offline shell

@@ -2,7 +2,9 @@
 
 ## Current slice
 
-**M0.3-S12 (first-load bundle trim, D-200)** on `slice/pm0.3-s12`: lazy toasts and lazy dropdown internals; built (first load 193.35 → 173.77 kB by size-limit, ~166 kB actually loaded first); PR open, waiting for the founder's approval. S07 merged (#44, `b58128c`). Hosting: no decision (founder leaning towards Cloudflare Pages; terms and preview estimate in `docs/hosting/web-hosting-comparison.md`).
+**M0.3-S08 (loading, empty and error states)** on `slice/pm0.3-s08`: founder decisions recorded (D-202); in progress. The M0.3 bundle follow-up (#45, `15f0e50`) and S07 (#44, `b58128c`) are merged.
+
+- **Playwright container PR (D-202):** prepared on the local branch `ci/playwright-container` (CI change + the "M0.3 bundle follow-up" name corrections). **Open it on or after 2026-10-30 00:35 UTC** (image digest `sha256:47b510dd…b8ea` built 2026-10-23), show the e2e time before/after, ask before merging.
 
 - **Merged on 2026-10-26:** M0.3-S06 (#43, `760188b`), Dependabot #39 (`c8b40db`), S05 PR A (#41) and PR B (#42), all founder-approved.
 - **Bundle:** first load 193 kB of 250 kB; analysis and options in the S06 notes (founder asked for a report only, no changes yet).
@@ -27,7 +29,7 @@
 
 ## Next steps
 
-1. Finish M0.3-S12 (bundle trim), PR with before/after sizes and screenshots, ask before merging. Then: S08 → S04 → S09 → S10 → S11.
+1. Build M0.3-S08, PR with isolated component screenshots, ask before merging. Then: S04 → S09 → S10 → S11. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context
