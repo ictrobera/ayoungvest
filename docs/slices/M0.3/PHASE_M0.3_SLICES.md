@@ -1067,6 +1067,16 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder decisions before implementation (2026-10-26, D-200)**
+- **Vercel:** build S07 with the Routing Middleware unit-tested, but don't connect Vercel (D-156 stays deferred).
+  - The live preview check (§7 manual step, §8 second criterion) stays open until hosting is decided.
+  - First the founder gets a short comparison of Vercel Pro, Cloudflare Pages and a Render static site: commercial-use terms, cost, PR previews, how the same-site `/api` proxy works, and the effect on TRUST_PROXY hops. It uses current official pricing pages, with sources.
+- **Error messages:** draft all 15 (13 M0.2 codes, plus network and offline) in the PR for approval: plain, short, no blame, no technical codes shown to users.
+- **TRUST_PROXY (D-196):** the fix waits until the web proxy is live, but the deadline stays: before any real users, regardless of hosting.
+- **`@vercel/functions` 3.10.1:** approved.
+- Ask before merging.
+- **Bundle follow-up (same day):** options A (load the toast library on first toast) and B (load the language-switcher and theme-menu dropdown code on first open, keeping the first open fast and accessible) become a small slice after S07, verified with a real build. E (lazy routes for future pages) is the standing rule; C, D and F are skipped.
+
 ---
 
 ### PM0.3-S08 — Loading, empty and error states

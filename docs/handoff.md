@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**M0.3-S07 (API client and same-site API proxy)** on `slice/pm0.3-s07`: clarifying questions sent to the founder (2026-10-26), not started. S07 hits the D-156 revisit trigger (Vercel deployment needed for the Edge Middleware).
+**M0.3-S07 (API client and same-site API proxy)** on `slice/pm0.3-s07`: founder decisions recorded (D-200): build with the middleware unit-tested, Vercel not connected; hosting comparison (Vercel Pro / Cloudflare Pages / Render static) owed to the founder. After S07: a small bundle slice (lazy toasts + lazy dropdown internals, D-200).
 
 - **Merged on 2026-10-26:** M0.3-S06 (#43, `760188b`), Dependabot #39 (`c8b40db`), S05 PR A (#41) and PR B (#42), all founder-approved.
 - **Bundle:** first load 193 kB of 250 kB; analysis and options in the S06 notes (founder asked for a report only, no changes yet).
@@ -13,6 +13,7 @@
 
 - **TRUST_PROXY (D-196):** "TRUST_PROXY=1 is wrong on Render (xffCount 3); planned fix is TRUST_PROXY=3 in one PR plus verification via the existing request log; must be fixed before any real users and no later than P1.14."
   - The finding is on the local branch `slice/pm0.2-s12-trustproxy`, kept and **unpushed**.
+  - **Timing (D-200):** fix after the web proxy is live; deadline unchanged: before any real users, regardless of hosting.
   - **Interacts with S07 (risk R-1):** the planned Vercel `/api/*` proxy adds a hop in front of Render, so the right count may differ for requests from the web app. Verify the count again once the proxy is live, before fixing the value.
 - **Migrations log line:** confirm `migrations applied` with `0000_init` in the first post-merge deploy (about 21:51–21:53 UTC on 2026-10-25), and that there are no `outbox poll failed` warnings.
 - **Render dashboard check:** confirm `ayoungvest-db` and `ayoungvest-redis` are in Frankfurt and Key Value is set to `noeviction`.
