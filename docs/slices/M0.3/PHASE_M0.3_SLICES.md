@@ -727,7 +727,15 @@
   - **Cut-off tab labels at 360 px** ("Marketpla…", "Opportuni…"): first try fitting them with layout only (slightly smaller font, never below 12 px; less padding). If they still don't fit, propose shorter mobile-only labels for approval, without changing the wording on my own.
   - **Approved:** "Admin" and "Back to app"; Settings only in the mobile More sheet until P1.3.
   - **Dependabot #39:** leave it until PR B merges, then review it under the 7-day rule and report which updates are eligible.
-  - **Issue #40:** report what it is before touching it. It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
+  - **"Opportunities" tab label (second answer):** keep the word. Gain the missing 1–4 px with slightly tighter letter-spacing on bottom-bar labels only (about −0.02em to −0.03em), font staying 12 px. Check it fits at 360 px both normal and active (bold), and still reads well. If it still doesn't fit, keep the cut-off; no new label.
+  - **Issue #40 (second answer):** add a comment linking D-183 and leave it open (done 2026-10-26). The body-parser upgrade PR's description must contain "Fixes #40".
+  - **Issue #40:** report what it is before touching it.
+- **Tab-label result (2026-10-26):** bottom tabs have no side padding and `tracking-[-0.03em]`; the font stays 12 px.
+  - **At 360 px (tab 72 px), exact text widths:** "Marketplace" 61.30 px; "Opportunities" 68.58 px normal, 71.31 px active (bold).
+  - **Why −0.03em:** at −0.025em the bold active "Opportunities" was 72.09 px, cut off by a sliver.
+  - **Fallback:** on devices whose font is wider, the ellipsis applies, as the founder specified.
+  - **Test:** a Playwright test (phone project) checks that no bottom-tab label is cut off at 360 px, with Home, Marketplace and Opportunities each active.
+  - **Results (local):** lint, typecheck, format, unit tests (web 41), test:tools, depcruise, build; Playwright 34 passed + 6 skipped by design; size 132.14 kB (production). It's the automatic "Weekly security audit failed" issue (2026-10-26) for the known body-parser advisory (D-183).
 - **PR B (`slice/pm0.3-s05b`, on top of A, ~420 LOC):** TopBar, SideNav, BottomTabBar, MoreSheet, PostProjectButton, the three layouts, the `LanguageSwitcher` phone tweak (label screen-reader-only below 640 px), the temporary `/__layouts` test page (dev/test builds only, removed in S06), the layout E2E tests and screenshots.
 
 ---

@@ -42,6 +42,31 @@ test.describe('phone', () => {
     for (const name of LATER_ITEMS)
       await expect(page.getByText(name, { exact: true })).toHaveCount(0);
   });
+
+  // Founder, 2026-10-26: at 360 px no English tab label is cut off, also when bold as the active
+  // tab. Compares the exact text width with the label box (scrollWidth rounds to whole pixels).
+  for (const path of ['/home', '/projects', '/opportunities']) {
+    test(`no bottom-tab label is cut off at 360 px (active: ${path})`, async ({ page }) => {
+      await page.goto(`/__layouts?layout=app&path=${path}`);
+      await ready(page);
+      const cut = await page
+        .getByRole('navigation', { name: 'Main' })
+        .locator('li span')
+        .evaluateAll((spans) =>
+          spans
+            .map((span) => {
+              const range = document.createRange();
+              range.selectNodeContents(span);
+              const text = range.getBoundingClientRect().width;
+              const box = span.getBoundingClientRect().width;
+              return { label: span.textContent, text, box };
+            })
+            .filter(({ text, box }) => text > box + 0.01)
+            .map(({ label, text, box }) => `${label}: ${text.toFixed(2)} > ${box.toFixed(2)}`),
+        );
+      expect(cut).toEqual([]);
+    });
+  }
 });
 
 test.describe('desktop', () => {
