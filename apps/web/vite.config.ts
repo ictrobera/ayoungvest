@@ -35,9 +35,9 @@ export default defineConfig(({ command }) => ({
         scope: '/',
         display: 'standalone',
         lang: 'en',
-        // Placeholder navy and white (tokens.css), replaced with the M0.4 palette (S44).
-        theme_color: '#13294b',
-        background_color: '#ffffff',
+        // The M0.4 palette (PM0.4-S44, D-219): primary green and the light page background.
+        theme_color: '#17643f',
+        background_color: '#fbfaf7',
         // Placeholder wordmark icons, replaced with the M0.4 logo (S08); `npm run pwa-icons`.
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },

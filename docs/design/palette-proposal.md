@@ -1,6 +1,6 @@
 ---
 title: Final Palette Proposal (M0.4 T3)
-status: Proposed (PM0.4-S44), for founder approval; nothing changed in code yet
+status: Approved and applied (D-219, 2026-10-26); code committed locally on slice/pm0.4-s44, PR after S10 and S11
 slice: PM0.4-S44 (D-203, D-212 SCP-01, D-218)
 srs: clean SRS v0.3 UI-04 (green primary; charcoal text; warm white and neutral greys; sparing gold or sunrise-orange accent; status with icon or text; WCAG 2.2 AA in both themes, including the primary used as text in dark mode)
 swatches: docs/design/palette-swatches-proposal.png (light and dark, with sample UI)
@@ -78,3 +78,18 @@ Normal text needs 4.5:1; large text and UI parts (borders, inputs, focus ring, i
 - `index.html` theme-color metas; the PWA manifest `theme_color`.
 - Remove the S10/S11 dark fallbacks (P4) and check that the dark-mode accessibility scans (landing, gallery) still pass.
 - Screenshots: the gallery (S11) and main pages, light and dark, mobile and desktop.
+
+## 5. Implementation notes (2026-10-26)
+
+- **Founder decisions (D-219):** values approved as proposed; **P2** gold only on page and card surfaces, never on green fills; **P3** success green kept (always with icon or text); **P4** the dark-mode workarounds removed.
+- **Changed:**
+  - `tokens.css`: both themes; header comment states the gold rule.
+  - `tokens.test.ts`: new pairs (primary on background and card, foreground on accent, gold on card); the gold-on-primary pair is replaced by a check that gold is only paired with background or card.
+  - Browser theme colours: `index.html` and `ThemeProvider` (`#fbfaf7` / `#0e1311`).
+  - PWA: manifest `theme_color` `#17643f`, `background_color` `#fbfaf7`; placeholder icons regenerated on the primary green (D-205: navy replaced by the S44 palette; the wordmark stays until the S08 logo).
+  - Dark workarounds removed: link button, and the wordmark in the public header and the top bar (all used `dark:text-foreground`).
+  - The e2e dark-background check (`rgb(14, 19, 17)`).
+- **Checks (local):** lint (0 errors), typecheck, format, unit tests (145, incl. the token contrast test in both themes), Playwright 61 passed + 7 skipped (incl. the dark-mode axe scans of the landing and gallery, now without workarounds), build, prod-bundle scan; first load 175.88 kB.
+- **Screenshots:** landing and Marketplace (mobile and desktop) and the gallery (desktop, full page), light and dark, sent to the founder.
+- **Branch note:** built on `slice/pm0.3-s11` (stacked on S10). Rebase onto main after S10 and S11 merge.
+
