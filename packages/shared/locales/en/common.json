@@ -14,6 +14,30 @@
   "states": {
     "reference": "Reference: {{id}}"
   },
+  "dates": {
+    "ethiopianDate": "{{month}} {{day}}, {{year}} {{era}}",
+    "era": "E.C.",
+    "justNow": "just now",
+    "calendar": {
+      "gregorian": "Gregorian",
+      "ethiopian": "Ethiopian"
+    },
+    "ethiopianMonth": {
+      "1": "Meskerem",
+      "2": "Tikimt",
+      "3": "Hidar",
+      "4": "Tahsas",
+      "5": "Tir",
+      "6": "Yekatit",
+      "7": "Megabit",
+      "8": "Miyazya",
+      "9": "Ginbot",
+      "10": "Sene",
+      "11": "Hamle",
+      "12": "Nehase",
+      "13": "Pagume"
+    }
+  },
   "routeError": {
     "title": "This page couldn't load."
   },

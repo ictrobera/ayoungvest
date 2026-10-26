@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**Next: M0.3-S04 (Ethiopian calendar and locale formatting)**: questions sent to the founder (2026-10-26). S08 merged (#46, `e29f03a`); the skeletons switch to neutral grey in the next code PR (D-203).
+**M0.3-S04 (Ethiopian calendar and locale formatting)** on `slice/pm0.3-s04`: built (D-204, incl. the grey skeletons); PR open, waiting for the founder's approval. S08 merged (#46, `e29f03a`); the skeletons switch to neutral grey in the next code PR (D-203).
 
 - **M0.4 inputs (D-203):** `docs/product/design-references.md` and `docs/product/entrepreneurial-ux-context.md` (Proposed). **Read both at the start of M0.4 and in every P1 UI slice.** M0.4 starts with PM0.4-S00 (SRS gap analysis and design-tool vetting, docs only); then S44–S52.
 
