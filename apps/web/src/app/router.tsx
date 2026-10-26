@@ -1,0 +1,81 @@
+import { createBrowserRouter, type RouteObject } from 'react-router';
+
+import { RequireAuth } from './guards/RequireAuth';
+import { RequireRole } from './guards/RequireRole';
+import { VisitorOnly } from './guards/VisitorOnly';
+import { AdaptiveLayout } from './layouts/AdaptiveLayout';
+import { AppLayout } from './layouts/AppLayout';
+import { PublicLayout } from './layouts/PublicLayout';
+import { RouteError } from './RouteError';
+import { ROUTES } from './routes';
+
+import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
+import { NotFoundPage } from '@/shared/components/NotFoundPage';
+
+// The R1 route tree (PM0.3-S06). Later phases replace a route's ComingSoonPage with the real page.
+// Legal pages have no route until they pass legal review (M0.4, D-199), so they are "Page not
+// found", like their hidden footer links. Guards are UX only; the API enforces access (C-1).
+
+const comingSoonPage = (titleKey: string) => <ComingSoonPage titleKey={titleKey} />;
+const comingSoon = (path: string, titleKey: string): RouteObject => ({
+  path,
+  element: comingSoonPage(titleKey),
+});
+
+export const routes: RouteObject[] = [
+  {
+    errorElement: <RouteError />,
+    children: [
+      {
+        element: <PublicLayout />,
+        children: [
+          // The landing until S10; members go to /home.
+          { element: <VisitorOnly />, children: [comingSoon(ROUTES.root, 'common:appName')] },
+          comingSoon(ROUTES.signIn, 'common:nav.signIn'), // "Coming soon" until P1.1 (D-199)
+          comingSoon(ROUTES.signUp, 'common:nav.signUp'),
+        ],
+      },
+      {
+        element: <AdaptiveLayout />,
+        children: [
+          comingSoon(ROUTES.projects, 'common:nav.marketplace'),
+          comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              comingSoon(ROUTES.home, 'common:nav.home'),
+              comingSoon(ROUTES.network, 'common:nav.network'),
+              comingSoon(ROUTES.notifications, 'common:nav.notifications'),
+              comingSoon(ROUTES.profile, 'common:nav.profile'),
+              comingSoon(ROUTES.settings, 'common:nav.settings'),
+              comingSoon(ROUTES.newProject, 'common:nav.postProject'),
+            ],
+          },
+          {
+            element: <RequireRole role="admin" />,
+            children: [
+              {
+                // A separate lazy chunk (PERF-04, plan §2.3); admin pages add their own routes.
+                path: ROUTES.admin,
+                lazy: () =>
+                  import('./layouts/AdminLayout').then((m) => ({ Component: m.AdminLayout })),
+                children: [
+                  { index: true, element: comingSoonPage('common:nav.admin') },
+                  { path: '*', element: comingSoonPage('common:nav.admin') },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const createAppRouter = () => createBrowserRouter(routes);

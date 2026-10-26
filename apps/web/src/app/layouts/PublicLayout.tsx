@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet } from 'react-router';
 
@@ -12,8 +13,8 @@ import { buttonVariants } from '@/shared/ui/button';
 
 // Visitor frame (PM0.3-S05). Sign in / Sign up (hidden until P1.1) and the footer legal links
 // (hidden until the pages pass legal review, M0.4) come from nav-items.ts and appear once enabled
-// there (D-197); until then there is no footer.
-export function PublicLayout() {
+// there (D-197); until then there is no footer. Renders `children` when given, else the route's page.
+export function PublicLayout({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
   const headerItems = visibleNavItems('publicHeader');
   const footerItems = visibleNavItems('footer');
@@ -49,7 +50,7 @@ export function PublicLayout() {
         tabIndex={-1}
         className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 focus:outline-none"
       >
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
       {footerItems.length > 0 && <PublicFooter items={footerItems} />}
     </div>

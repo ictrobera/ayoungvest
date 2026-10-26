@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 
-// App navigation and layouts (PM0.3-S05). Until S06 adds the route tree these run against the
-// temporary test page `/__layouts` (test builds only); S06 points them at the real routes.
+// App navigation and layouts (PM0.3-S05), on the real routes (PM0.3-S06) with the dev/test-only
+// session override set before the page loads (A-3, D-199).
 
 const LATER_ITEMS = ['Messages', 'Mentors', 'Lab', 'Challenges', 'Mentor'];
 // Declared before the test body runs, so a skipped test never opens a page (or gets an axe scan).
@@ -11,6 +11,10 @@ const phoneOnly = () => test.skip(({ isMobile }) => !isMobile, 'phone layout');
 const desktopOnly = () => test.skip(({ isMobile }) => isMobile, 'desktop layout');
 // The page loads lazily; wait for it before using the keyboard.
 const ready = (page: Page) => page.getByRole('heading', { level: 1 }).waitFor();
+const open = async (page: Page, as: 'visitor' | 'member' | 'admin', path: string) => {
+  await page.addInitScript((role) => window.localStorage.setItem('av:dev-session', role), as);
+  await page.goto(path);
+};
 
 test.describe('phone', () => {
   phoneOnly();
@@ -18,7 +22,7 @@ test.describe('phone', () => {
   test('mobile: 5 bottom tabs, FAB, bell in the top bar, More sheet by keyboard', async ({
     page,
   }) => {
-    await page.goto('/__layouts?layout=app&path=/home');
+    await open(page, 'member', '/home');
 
     const tabBar = page.getByRole('navigation', { name: 'Main' });
     const tabs = tabBar.getByRole('listitem');
@@ -49,7 +53,7 @@ test.describe('phone', () => {
   // name kept as tooltip and accessible name. Exact text width vs. label box (scrollWidth rounds).
   for (const path of ['/home', '/projects', '/opportunities']) {
     test(`bottom-tab labels fit at 360 px (active: ${path})`, async ({ page }) => {
-      await page.goto(`/__layouts?layout=app&path=${path}`);
+      await open(page, 'member', path);
       await ready(page);
       const tabBar = page.getByRole('navigation', { name: 'Main' });
       const labels = await tabBar.locator('li span').evaluateAll((spans) =>
@@ -84,7 +88,7 @@ test.describe('desktop', () => {
   desktopOnly();
 
   test('desktop: side nav in UI-01 order with Post a project; no bottom bar', async ({ page }) => {
-    await page.goto('/__layouts?layout=app&path=/home');
+    await open(page, 'member', '/home');
 
     const side = page.getByRole('navigation', { name: 'Main' });
     await expect(side.getByRole('link')).toHaveText([
@@ -107,7 +111,7 @@ test.describe('desktop', () => {
 
   test('exactly 768 px uses the desktop layout', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 800 });
-    await page.goto('/__layouts?layout=app&path=/home');
+    await open(page, 'member', '/home');
     await expect(
       page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home' }),
     ).toBeVisible();
@@ -119,7 +123,7 @@ test('the theme toggle switches dark and light, and the choice survives a reload
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/__layouts?layout=app&path=/home');
+  await open(page, 'member', '/home');
   const html = page.locator('html');
 
   await page.getByRole('button', { name: 'Theme' }).click();
@@ -134,7 +138,7 @@ test('the theme toggle switches dark and light, and the choice survives a reload
 });
 
 test('the skip link is the first tab stop and moves focus to main', async ({ page }) => {
-  await page.goto('/__layouts?layout=app&path=/home');
+  await open(page, 'member', '/home');
   await ready(page);
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Skip to main content' });
@@ -143,9 +147,13 @@ test('the skip link is the first tab stop and moves focus to main', async ({ pag
   await expect(page.getByRole('main')).toBeFocused();
 });
 
-for (const layout of ['app', 'public', 'admin']) {
+for (const [layout, as, path] of [
+  ['app', 'member', '/home'],
+  ['public', 'visitor', '/'],
+  ['admin', 'admin', '/admin'],
+] as const) {
   test(`${layout} layout: en-XA labels don't overflow horizontally`, async ({ page }) => {
-    await page.goto(`/__layouts?layout=${layout}&path=/home&lng=en-XA`);
+    await open(page, as, `${path}?lng=en-XA`);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('[!!');
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
@@ -155,13 +163,13 @@ for (const layout of ['app', 'public', 'admin']) {
 }
 
 test('public layout: no sign in/up and no footer yet (D-197)', async ({ page }) => {
-  await page.goto('/__layouts?layout=public&path=/');
+  await open(page, 'visitor', '/');
   await expect(page.getByRole('banner').getByRole('link', { name: 'AyoungVest' })).toBeVisible();
   await expect(page.getByRole('link', { name: /sign (in|up)/i })).toHaveCount(0);
   await expect(page.getByRole('contentinfo')).toHaveCount(0);
 });
 
 test('admin layout: link back to the app', async ({ page }) => {
-  await page.goto('/__layouts?layout=admin&path=/admin');
+  await open(page, 'admin', '/admin');
   await expect(page.getByRole('link', { name: 'Back to app' })).toBeVisible();
 });

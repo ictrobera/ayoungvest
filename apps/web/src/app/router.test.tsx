@@ -1,0 +1,118 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { setupAppTest } from '../test/render-app';
+
+import { routes } from './router';
+
+import { DEV_SESSION_KEY } from '@/features/auth/dev-session';
+import { ThemeProvider } from '@/shared/theme/ThemeProvider';
+
+// The route × session matrix (PM0.3-S06): each path renders the expected frame and page.
+
+beforeAll(setupAppTest);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+function open(path: string, as: 'visitor' | 'member' | 'admin') {
+  window.localStorage.setItem(DEV_SESSION_KEY, as);
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <I18nextProvider i18n={i18next}>
+          <RouterProvider router={router} />
+        </I18nextProvider>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+const heading = () => screen.findByRole('heading', { level: 1 });
+// The member frame has the Notifications bell in its top bar; the visitor frame doesn't.
+const inMemberFrame = () =>
+  within(screen.getByRole('banner')).queryByRole('link', { name: 'Notifications' }) !== null;
+
+describe('routes for a visitor', () => {
+  it('/ is the landing ("Coming soon") in the visitor frame', async () => {
+    open('/', 'visitor');
+    expect((await heading()).textContent).toBe('AyoungVest');
+    expect(screen.getByText('This part of AyoungVest is coming soon')).toBeTruthy();
+    expect(inMemberFrame()).toBe(false);
+  });
+
+  it.each(['/home', '/settings', '/projects/new', '/admin'])(
+    '%s redirects to /sign-in?next=… ("Coming soon" until P1.1)',
+    async (path) => {
+      const router = open(path, 'visitor');
+      expect((await heading()).textContent).toBe('Sign in');
+      expect(router.state.location.pathname).toBe('/sign-in');
+      expect(router.state.location.search).toBe(`?next=${encodeURIComponent(path)}`);
+    },
+  );
+
+  it('/projects and /opportunities are open, in the visitor frame', async () => {
+    open('/projects', 'visitor');
+    expect((await heading()).textContent).toBe('Marketplace');
+    expect(inMemberFrame()).toBe(false);
+  });
+
+  it.each(['/nope', '/legal/terms', '/legal/privacy'])('%s is "Page not found"', async (path) => {
+    open(path, 'visitor');
+    expect((await heading()).textContent).toBe('Page not found');
+  });
+});
+
+describe('routes for a member', () => {
+  it('/ redirects to /home in the member frame', async () => {
+    const router = open('/', 'member');
+    expect((await heading()).textContent).toBe('Home');
+    expect(router.state.location.pathname).toBe('/home');
+    expect(inMemberFrame()).toBe(true);
+  });
+
+  it.each([
+    ['/network', 'Network'],
+    ['/notifications', 'Notifications'],
+    ['/profile', 'Profile'],
+    ['/settings', 'Settings'],
+    ['/projects/new', 'Post a project'],
+    ['/projects', 'Marketplace'],
+    ['/opportunities', 'Opportunities'],
+  ])('%s shows "Coming soon" for %s in the member frame', async (path, title) => {
+    open(path, 'member');
+    expect((await heading()).textContent).toBe(title);
+    expect(inMemberFrame()).toBe(true);
+  });
+
+  it('/admin is "Page not found" for a non-admin (A-7)', async () => {
+    open('/admin', 'member');
+    expect((await heading()).textContent).toBe('Page not found');
+    expect(inMemberFrame()).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Back to app' })).toBeNull();
+  });
+});
+
+describe('routes for an admin', () => {
+  it('/admin loads the admin frame (lazy chunk)', async () => {
+    open('/admin', 'admin');
+    expect((await heading()).textContent).toBe('Admin');
+    expect(await screen.findByRole('link', { name: 'Back to app' })).toBeTruthy();
+  });
+
+  it('sets the tab title "Page name — AyoungVest" and the default description', async () => {
+    open('/home', 'admin');
+    await heading();
+    await waitFor(() => expect(document.title).toBe('Home — AyoungVest'));
+    expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
+      'AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia.',
+    );
+  });
+});

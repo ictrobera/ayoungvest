@@ -891,6 +891,41 @@
 - Split S06 if it goes over 500 LOC; include screenshots; ask before merging.
 - **Dependabot #39 (same day):** approved to merge after a rebase onto `main` and CI 11/11. Any new lint findings are fixed in the same PR, and the audit must show body-parser only.
 
+**Implementation notes (2026-10-26)**
+- **Versions:** `@tanstack/react-query` **5.104.4**, the newest version more than 7 days old (published 2026-10-17; 5.104.5 is too new). `@tanstack/query-core` 5.104.4 is from the same day. `npm audit` shows body-parser only.
+- **Session:**
+  - `useSession()` is a TanStack Query hook on `keys.session()`. `fetchSession()` returns the visitor shape `{ user: null, csrfToken: null }`; P1.1 replaces only that function.
+  - **Dev override:** in dev/test builds only, `fetchSession` loads `dev-session.ts` through a dynamic import behind a build-time `MODE` check, so a production build has neither the branch nor the chunk.
+  - The override reads `localStorage['av:dev-session']`, then `VITE_DEV_SESSION` (`visitor`, `member` or `admin`; anything else means visitor).
+- **Guards:**
+  - `RequireAuth`: a visitor goes to `/sign-in?next=<path>` through `signInPath`/`safeNextPath`, which drop `//…`, `/\…` and absolute URLs.
+  - `RequireRole('admin')`: a member sees "Page not found" inside `AppLayout` (A-7).
+  - `VisitorOnly`: members on `/` go to `/home`.
+  - `AdaptiveLayout`: the member or visitor frame by session; used by `/projects`, `/opportunities` and the catch-all.
+  - `AppLayout` and `PublicLayout` accept optional `children`, so a guard can show its fallback page inside a frame.
+- **Routes** (`router.tsx`, `createBrowserRouter`):
+  - visitor frame: `/` (landing, "Coming soon" until S10), `/sign-in`, `/sign-up` ("Coming soon" until P1.1, D-199);
+  - adaptive: `/projects`, `/opportunities`, `*` → "Page not found";
+  - member: `/home`, `/network`, `/notifications`, `/profile`, `/settings`, `/projects/new`;
+  - admin: `/admin` (+ children), a lazy `AdminLayout` chunk under `assets/lazy/`.
+  - **Legal paths have no route**, so they are "Page not found" (D-199; this changes the spec's `/legal/:doc` → "Coming soon").
+  - A minimal `RouteError` (title plus "Try again") until S08's ErrorState.
+- **Pages:** `ComingSoonPage(titleKey)`, `NotFoundPage`, `PageMeta`.
+  - `PageMeta` sets `document.title` ("Page name — AyoungVest") and renders the default description through React 19 metadata.
+  - The static `<title>` stays in `index.html` as the fallback before JavaScript runs. Removing it made the no-JavaScript theme tests fail axe's document-title rule, and React 19's hoisted `<title>` would come second, so the browser would ignore it.
+- **Wiring:** `providers.tsx` adds `QueryClientProvider` (plain client; S07 sets defaults) and `SessionLocale`, which passes `user.locale` to the S03 detector only when it changes. `main.tsx` mounts `RouterProvider`. `App.tsx`/`App.test.tsx` and the temporary `/__layouts` page are removed, along with the unused `placeholder.status` string.
+- **CI:** `tools/ci/check-web-prod-bundle.mjs`, run in the `build` job after `npm run build`, scans `apps/web/dist/**/*.js` for `av:dev-session`, `VITE_DEV_SESSION`, `__AV_DEV_ONLY__` and `locales/en-XA/`.
+  - `en-XA` alone is the pseudo-locale's name constant and allowed; the spec listed it, but the production bundle legitimately contains it (found in S03).
+  - 4 `node:test` cases.
+  - Checked by hand: a test-mode build fails the scan (it names the dev-session chunk and the pseudo files); the production build passes.
+- **Strings:** `meta.title`, `meta.description` (exactly the approved text), `comingSoon.text`, `notFound.*`, `actions.goHome`. **Not yet approved:** `routeError.title` "This page couldn't load." and `actions.retry` "Try again" (the error fallback; flagged in the PR).
+- **Tests:**
+  - Unit: session stub, override and production mode; `next` sanitization; a route × session matrix (`router.test.tsx`, 20 cases) including the lazy admin chunk and the tab title/description.
+  - E2E: S05's layout tests now use the real routes with `addInitScript` setting the override. New `routing.spec.ts`: visitor redirect with `next`, legal/unknown → not found, member `/` → `/home`, member `/admin` → not found, admin `/admin`, every side-nav item resolves, deep-link reload.
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 74), test:tools (incl. the 4 new), depcruise, build, bundle scan, vite-env check; Playwright **47 passed + 7 skipped by design**.
+  - **Size: 193.14 kB** gzipped of 250 kB, up from 132 kB because the router, react-query and the layouts now load on the first page.
+- **Actual LOC:** **~451** added / 85 removed: `router.tsx` 81, `check-web-prod-bundle.mjs` 52, `dev-session.ts` 39, `useSession.ts` 35, `ComingSoonPage.tsx` 23, `NotFoundPage.tsx` 21, `providers.tsx` +20/−12, `RequireRole.tsx` 20, `RequireAuth.tsx` 18, `SessionLocale.tsx` 18, `next-path.ts` 17, `RouteError.tsx` 17, `AdaptiveLayout.tsx` 16, `PageMeta.tsx` 16, `common.json` +16/−3, `VisitorOnly.tsx` 14, the rest ≤ 8 each; tests excluded. Under 500, so no split.
+
 ---
 
 ### PM0.3-S07 — API client and same-site API proxy

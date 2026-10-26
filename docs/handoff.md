@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**M0.3-S06 (routing, access guards and route placeholders)** on `slice/pm0.3-s06`: clarifying questions sent to the founder (2026-10-26), not started.
+**M0.3-S06 (routing, access guards and route placeholders)** on `slice/pm0.3-s06`: built (D-199); PR open, waiting for the founder's approval (public text incl. the unapproved error-fallback strings "This page couldn't load." / "Try again").
 
 - **Merged on 2026-10-26:** M0.3-S05 PR A (#41, `1950a4f`) and PR B (#42, `8f1295c`), both founder-approved; S05 branches deleted.
 - **Merged on 2026-10-25:** M0.3-S03 (#37, `84d486e`, founder-approved), and all of M0.2: S10 PR A (#33), S10 PR B (#34), S11 (#35), S12 (#36, `026328b`).

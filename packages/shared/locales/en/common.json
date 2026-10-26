@@ -1,14 +1,27 @@
 {
   "appName": "AyoungVest",
-  "placeholder": {
-    "status": "Web app skeleton — shared package loaded (limits keys: {{count}})"
+  "meta": {
+    "title": "{{page}} — {{app}}",
+    "description": "AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia."
+  },
+  "comingSoon": {
+    "text": "This part of AyoungVest is coming soon"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "We couldn't find this page."
+  },
+  "routeError": {
+    "title": "This page couldn't load."
   },
   "language": {
     "label": "Language",
     "comingSoon": "coming soon"
   },
   "actions": {
-    "close": "Close"
+    "close": "Close",
+    "goHome": "Go to home",
+    "retry": "Try again"
   },
   "loading": "Loading…",
   "nav": {
