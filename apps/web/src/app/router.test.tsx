@@ -41,10 +41,17 @@ const inMemberFrame = () =>
   within(screen.getByRole('banner')).queryByRole('link', { name: 'Notifications' }) !== null;
 
 describe('routes for a visitor', () => {
-  it('/ is the landing ("Coming soon") in the visitor frame', async () => {
+  it('/ is the interim landing (lazy chunk) in the visitor frame, without links', async () => {
     open('/', 'visitor');
     expect((await heading()).textContent).toBe('AyoungVest');
-    expect(screen.getByText('This part of AyoungVest is coming soon')).toBeTruthy();
+    const main = screen.getByRole('main');
+    expect(
+      within(main).getByText(
+        'AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia.',
+      ),
+    ).toBeTruthy();
+    expect(within(main).queryAllByRole('link')).toEqual([]);
+    await waitFor(() => expect(document.title).toBe('AyoungVest'));
     expect(inMemberFrame()).toBe(false);
   });
 
@@ -114,5 +121,7 @@ describe('routes for an admin', () => {
     expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBe(
       'AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia.',
     );
+    // PageMeta updates the one description tag instead of adding another (S10, D-207).
+    expect(document.querySelectorAll('meta[name="description"]')).toHaveLength(1);
   });
 });
