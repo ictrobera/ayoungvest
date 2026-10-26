@@ -1519,6 +1519,7 @@
 - **Screenshots:** mobile and desktop light, desktop dark, sent to the founder (not committed, as in earlier slices).
 - **Actual LOC:** **~52** added: `LandingPage.tsx` 18, `PageMeta.tsx` +14/−4, `router.tsx` +13/−2, `index.html` +11. Tests excluded.
 - **Status:** committed on `slice/pm0.3-s10`, **not pushed** (D-206); it goes into the batch PR after 2026-10-30 (D-208) unless the founder asks earlier.
+- **Full-stop fix added (D-216):** approved in PM0.4-S48 and shipped in this PR to save a CI run: `common:comingSoon.text` "This part of AyoungVest is coming soon." (body sentence), `common:routeError.title` "This page couldn't load" (heading), `common:pwa.updateAvailable` "A new version of AyoungVest is available." (toast sentence); tests and comments updated. Unit tests (145) and the routing and PWA browser tests pass.
 
 ### PM0.3-S11 — Component documentation and dev gallery
 

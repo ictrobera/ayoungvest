@@ -16,7 +16,7 @@ test('visitor: /home redirects to /sign-in?next=%2Fhome, which is "Coming soon"'
   await page.goto('/home');
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fhome$/);
   await expect(heading(page)).toHaveText('Sign in');
-  await expect(page.getByText('This part of AyoungVest is coming soon')).toBeVisible();
+  await expect(page.getByText('This part of AyoungVest is coming soon.')).toBeVisible();
   await expect(page).toHaveTitle('Sign in — AyoungVest');
 });
 
