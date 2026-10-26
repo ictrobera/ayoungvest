@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**M0.3-S07 (API client and same-site API proxy)** on `slice/pm0.3-s07`: founder decisions recorded (D-200): build with the middleware unit-tested, Vercel not connected; hosting comparison (Vercel Pro / Cloudflare Pages / Render static) owed to the founder. After S07: a small bundle slice (lazy toasts + lazy dropdown internals, D-200).
+**M0.3-S07 (API client and same-site API proxy)** on `slice/pm0.3-s07`: built (D-200, D-201: `@vercel/functions` 3.6.1 because of a zod advisory in 3.10.1); PR open, waiting for the founder's approval incl. the 15 error messages. Hosting comparison delivered: `docs/hosting/web-hosting-comparison.md`; Vercel not connected. After S07: a small bundle slice (lazy toasts + lazy dropdown internals, D-200).
 
 - **Merged on 2026-10-26:** M0.3-S06 (#43, `760188b`), Dependabot #39 (`c8b40db`), S05 PR A (#41) and PR B (#42), all founder-approved.
 - **Bundle:** first load 193 kB of 250 kB; analysis and options in the S06 notes (founder asked for a report only, no changes yet).

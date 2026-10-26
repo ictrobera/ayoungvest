@@ -1,4 +1,14 @@
-// TanStack Query key factory (PM0.3-S06); S07 adds more keys.
+// TanStack Query key factory (PM0.3-S06/S07). Each feature adds one entry with the same shape, so
+// invalidation can target a whole feature or one list:
+//
+//   projects: {
+//     all: () => ['projects'] as const,
+//     list: (params: ProjectListParams) => ['projects', 'list', params] as const,
+//     detail: (id: string) => ['projects', 'detail', id] as const,
+//   },
+//
+// `queryClient.invalidateQueries({ queryKey: keys.projects.all() })` then refreshes every projects
+// query. Params objects must be serialisable (plain values only).
 export const keys = {
   session: () => ['session'] as const,
 };

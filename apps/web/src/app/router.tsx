@@ -9,12 +9,17 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
 
+import { signInPath } from '@/features/auth/next-path';
+import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 
 // The R1 route tree (PM0.3-S06). Later phases replace a route's ComingSoonPage with the real page.
 // Legal pages have no route until they pass legal review (M0.4, D-199), so they are "Page not
 // found", like their hidden footer links. Guards are UX only; the API enforces access (C-1).
+
+/** Route `handle`: marks the subtree behind RequireAuth, so a 401 there redirects to sign-in. */
+type RouteHandle = { requiresAuth?: boolean };
 
 const comingSoonPage = (titleKey: string) => <ComingSoonPage titleKey={titleKey} />;
 const comingSoon = (path: string, titleKey: string): RouteObject => ({
@@ -45,6 +50,7 @@ export const routes: RouteObject[] = [
       },
       {
         element: <RequireAuth />,
+        handle: { requiresAuth: true } satisfies RouteHandle,
         children: [
           {
             element: <AppLayout />,
@@ -78,4 +84,15 @@ export const routes: RouteObject[] = [
   },
 ];
 
-export const createAppRouter = () => createBrowserRouter(routes);
+export function createAppRouter() {
+  const router = createBrowserRouter(routes);
+  // A 401 from the API (PM0.3-S07): on member routes go to sign-in with `next`; public routes
+  // (e.g. /projects) stay where they are.
+  setUnauthorizedHandler(() => {
+    const { matches, location } = router.state;
+    if (matches.some((match) => (match.route.handle as RouteHandle | undefined)?.requiresAuth)) {
+      void router.navigate(signInPath(location.pathname + location.search), { replace: true });
+    }
+  });
+  return router;
+}

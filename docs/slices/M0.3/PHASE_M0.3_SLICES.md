@@ -1076,6 +1076,32 @@
 - **`@vercel/functions` 3.10.1:** approved. **Superseded by D-201:** 3.10.1 pulls in zod 4.1.11 (high advisory GHSA-mrhx-c7xc-m3w5) via `@vercel/oidc` → `@vercel/cli-config`, so it's pinned at **3.6.1** (no zod copy, same `rewrite()`; audit body-parser only). Founder rule: accept a newer `@vercel/functions` from Dependabot only if the audit stays clean.
 - **Hosting comparison:** delivered in `docs/hosting/web-hosting-comparison.md` (2026-10-26).
 - Ask before merging.
+
+**Implementation notes (2026-10-26)**
+- **Client** (`shared/api/client.ts`): `apiFetch<T>(path, { method, body, signal, schema })`.
+  - **Requests:** base `VITE_API_BASE_URL ?? '/api/v1'`; `credentials: 'include'`; `Accept: application/json`; JSON body with `Content-Type`. `X-CSRF-Token` comes from the session cache on POST/PUT/PATCH/DELETE when present.
+  - **Responses:** `{ data }` is unwrapped; list responses (`nextCursor`) are returned whole; 204 → `undefined`. An optional `schema` is checked in dev/test builds only.
+  - **Errors:** an error envelope becomes `ApiError { code, status, message, details, requestId, retryAfterSec }`. A non-JSON or malformed body becomes `INTERNAL_ERROR` with the status and `X-Request-Id`. A rejected fetch becomes `NetworkError` (`OFFLINE` when `navigator.onLine` is false, else `NETWORK_ERROR`); an abort is rethrown.
+  - **401:** resets `keys.session()` and calls the handler that `createAppRouter` registers. It redirects to `/sign-in?next=…` only when the current match is under the `RequireAuth` route (`handle.requiresAuth`), so public routes stay put.
+- **Envelope check without Zod (deviation from §3, founder's bundle concern):** `isErrorEnvelope` mirrors `errorEnvelopeSchema`, so Zod stays out of the first load. A unit test runs 9 samples through both and requires the same verdict. First load 193.35 kB (+0.2 kB).
+- **Messages** (`error-messages.ts`, `errors.json`): `errorMessage(error)` → `{ key, values }`, and `errorMessageKey` for the spec name.
+  - Unknown codes and non-API errors get the general message; `RATE_LIMITED` with `Retry-After` uses the plural `RATE_LIMITED_RETRY_one/_other`.
+  - **15 messages** (13 M0.2 codes, plus `NETWORK_ERROR` and `OFFLINE`) and one plural variant, **drafted for the founder's approval in the PR**. A test fails if any message contains a code-like token or a 3-digit status.
+- **Query client** (`query-client.ts`): one shared `queryClient`. 4xx is never retried; 5xx and network errors are retried up to twice; `staleTime` 30 s; refetch on focus; mutations don't retry.
+- **Keys:** `keys.ts` documents the per-feature factory pattern.
+- **Proxy:**
+  - `vite.config.ts` forwards `server.proxy` and `preview.proxy` `/api` to `http://localhost:3000`.
+  - `middleware.ts`: `upstreamOrigin(env)` allows numeric PR ids only and http(s) origins only; `proxyToApi` rewrites with path and query, or answers 502 `UPSTREAM_UNAVAILABLE`. It uses `rewrite()` from `@vercel/functions/middleware` 3.6.1 (D-201).
+  - `vercel.json`: SPA fallback `/((?!api/).*)`, and `x-vercel-enable-rewrite-caching: 0` for `/api/(.*)`. Vercel now caches external rewrites by default when upstream sends cache headers.
+- **Env:** `.env.example` replaces `VITE_API_BASE_URL=http://localhost:3000`, which would have made calls cross-origin, with a commented `/api/v1` default and notes on the Vercel-only middleware variables. The runbook entry is in `deploy.md` §8; `local-dev.md` doesn't exist.
+- **Local acceptance (2026-10-26):** with the API and web dev servers running, `http://localhost:5173/api/v1/health/live` → 200 `{"data":{"status":"ok"}}` through the Vite proxy. `/api/v1/nope` → 404 with the API's envelope (`ROUTE_NOT_FOUND`, `requestId`). `/api/v1/health` → 503 only because Docker (DB/Redis) was down.
+- **Not done / open:**
+  - The PR-preview check and first-party-cookie check: Vercel isn't connected (D-200).
+  - The spec's E2E mock step (§6.7): no page calls the API yet; unit tests cover the client, and S08/P1.1 add UI callers.
+  - R-1 (middleware proxying on Vercel) stays unverified.
+- **Tests:** `client.test.ts` (18 incl. 9 envelope-agreement samples), `error-messages.test.ts` (6: coverage, mapping, rate-limit text, no codes, retry policy), `middleware.test.ts` (7).
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 106), test:tools, depcruise, build, bundle scan, vite-env check, no API origin in the client bundle; Playwright 47 passed + 7 skipped by design; audit body-parser only.
+- **Actual LOC:** **~326** added: `client.ts` 119, `middleware.ts` 58, `api-error.ts` 31, `query-client.ts` 22, `error-messages.ts` 21, `errors.json` 19, `router.tsx` +18, `keys.ts` +11, config files +25, the rest ≤ 2. Tests excluded.
 - **Bundle follow-up (same day):** options A (load the toast library on first toast) and B (load the language-switcher and theme-menu dropdown code on first open, keeping the first open fast and accessible) become a small slice after S07, verified with a real build. E (lazy routes for future pages) is the standing rule; C, D and F are skipped.
 
 ---

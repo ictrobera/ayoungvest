@@ -1,16 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Suspense, type ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 
 import { SessionLocale } from '@/features/auth/SessionLocale';
+import { queryClient } from '@/shared/api/query-client';
 import { i18next } from '@/shared/i18n';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 import { Skeleton } from '@/shared/ui/skeleton';
 import { Toaster } from '@/shared/ui/sonner';
 import { TooltipProvider } from '@/shared/ui/tooltip';
-
-// A plain client for now; S07 sets the defaults (retries, stale times, error handling).
-const queryClient = new QueryClient();
 
 /** App-wide providers (PM0.3-S01, S03, S06). Later slices add theirs here. */
 export function Providers({ children }: { children: ReactNode }) {
