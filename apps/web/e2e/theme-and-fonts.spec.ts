@@ -2,7 +2,7 @@ import { expect, test } from './fixtures';
 
 // Theme and font checks for PM0.3-S01 (D-192), kept as browser tests so they run on every change.
 
-const DARK_BACKGROUND = 'rgb(11, 18, 32)'; // --background in .dark (tokens.css)
+const DARK_BACKGROUND = 'rgb(14, 19, 17)'; // --background in .dark (tokens.css)
 const ETHIOPIC = 'ሰላም ዓለም'; // "hello world" in Amharic
 
 test('an English page downloads no Ethiopic font', async ({ page }) => {

@@ -20,7 +20,7 @@ export function TopBar() {
       <div className="flex h-14 items-center gap-2 px-4">
         <Link
           to={ROUTES.home}
-          className="truncate rounded-md text-lg font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-foreground"
+          className="truncate rounded-md text-lg font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           {t('common:appName')}
         </Link>
