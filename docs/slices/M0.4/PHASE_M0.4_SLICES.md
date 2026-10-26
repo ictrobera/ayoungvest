@@ -780,6 +780,11 @@
 - **Full-stop fix proposed (D-215):** `common:comingSoon.text` gains a full stop; `common:routeError.title` loses one (it's a heading); `common:pwa.updateAvailable` gains one (toast sentence). Shipped in a small code PR with test updates after approval.
 - **Not in this batch:** admin/curator/moderator labels (separate batch), the sign-up legal acceptance wording (from legal review, S01), R2+ actions.
 
+### PM0.4-S49 — Empty-state copy: notes (2026-10-26)
+
+- **Done (docs only), strings proposed for approval:** `docs/product/empty-states.md`: 16 R1 empty states (profile, network, feed, comments, project updates and join requests, saved opportunities, hub, search, notifications, blocked members), each with title, description, at most one working action, key and requirement; own vs someone else's views differ. Two new action labels for S48: "Find people", "Explore opportunities".
+- **Not in this batch:** admin/curator/moderator queues; R2+ areas.
+
 ## 5. Slice dependency graph
 
 ```
