@@ -5,7 +5,7 @@ import { LANGUAGES } from '@/shared/i18n/languages';
 import { useOpenAfterMount } from '@/shared/lib/use-open-after-mount';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 
-// The real language select (PM0.3-S03), a lazy chunk since PM0.3-S12: LanguageSwitcher shows a
+// The real language select (PM0.3-S03), a lazy chunk since M0.3 bundle follow-up: LanguageSwitcher shows a
 // light stand-in until the user opens it. Disabled languages are listed as "coming soon" (D-194).
 export default function LanguageSelect({
   labelId,

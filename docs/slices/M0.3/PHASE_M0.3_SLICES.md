@@ -1609,7 +1609,9 @@
 
 ---
 
-### PM0.3-S12 — First-load bundle trim (follow-up, D-200)
+### M0.3 bundle follow-up — lazy toasts and dropdowns (D-200)
+
+_Founder, 2026-10-26: this is the M0.3 bundle follow-up, not a numbered slice ("S12" was a working name)._
 
 **1. Identity**
 - **Feature:** visitors download less on the first page.
@@ -1663,6 +1665,7 @@
   - E2E: keyboard open of both controls on first use, with focus returning on Escape.
   - Reliability: 3 consecutive full Playwright runs clean (49/49 each), plus 40 repetitions of the keyboard and theme tests on 6 workers.
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 110), test:tools, depcruise, build, prod-bundle scan; audit body-parser only.
+- **PR #45 merged (2026-10-26):** CI 11/11 (the e2e job took 15m53s, 833 s of it installing Linux packages). Founder approved; the PR title was corrected to "M0.3 bundle follow-up: lazy toasts and dropdowns" before merging, and the notes, decision log and code comments were renamed in the next PR. Merged as `15f0e50`; branch deleted.
 
 ---
 
