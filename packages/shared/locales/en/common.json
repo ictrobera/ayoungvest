@@ -11,6 +11,9 @@
     "title": "Page not found",
     "text": "We couldn't find this page."
   },
+  "states": {
+    "reference": "Reference: {{id}}"
+  },
   "routeError": {
     "title": "This page couldn't load."
   },
