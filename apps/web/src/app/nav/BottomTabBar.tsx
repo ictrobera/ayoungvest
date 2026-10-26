@@ -5,8 +5,10 @@ import { MoreSheet } from './MoreSheet';
 import { MAX_BOTTOM_TABS, visibleNavItems } from './nav-items';
 import { TAB_CLASS } from './tab-class';
 
-// Mobile navigation, narrower than 768 px (PM0.3-S05, UI-02): the `bottom` items plus More, at most
-// 5 tabs, fixed to the bottom above the safe area. Hidden with CSS from 768 px.
+/**
+ * Mobile navigation, narrower than 768 px (PM0.3-S05, UI-02): the `bottom` items plus More, at most
+ * 5 tabs, fixed to the bottom above the safe area. Hidden with CSS from 768 px.
+ */
 export function BottomTabBar() {
   const { t } = useTranslation();
   const items = visibleNavItems('bottom');

@@ -1,5 +1,5 @@
 // Dev-only code must never ship (PM0.3-S06, A-3/D-199): scans the production web build for markers
-// of the dev session override and the pseudo-locale files. Run after `vite build` (CI build job).
+// of the dev session override, the component gallery and the pseudo-locale files. Run after `vite build` (CI build job).
 // Usage: node tools/ci/check-web-prod-bundle.mjs [dist-dir]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -10,6 +10,7 @@ export const DEV_MARKERS = [
   'av:dev-session',
   'VITE_DEV_SESSION',
   '__AV_DEV_ONLY__',
+  'dev/components', // the component gallery route (PM0.3-S11)
   'locales/en-XA/',
 ];
 

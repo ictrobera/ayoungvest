@@ -134,3 +134,11 @@ The API writes one JSON object per line to stdout (pino). To read them comfortab
 - Every request has an `X-Request-Id` (yours, if valid, or a generated UUID); the request log line carries it as `reqId`.
 - Never logged: request/response bodies, query strings, cookies, `Authorization`, CSRF tokens, passwords, tokens, email fields, message contents (D-168). Email-like text in messages is replaced by `[email]`; IP addresses are shortened (IPv4 /24, IPv6 /48); the user ID is logged once sessions exist (P1.1).
 - **Retention (D-170):** policy is 30 days (or the counsel-approved value) where logs are stored. Current gap: Render's Hobby plan keeps logs for 7 days (Pro 14, Scale/Enterprise 30); verified at the P1.14 release.
+
+## 9. Component gallery (PM0.3-S11, D-209)
+
+- **Open it:** `npm run dev -w @ayoungvest/web`, then <http://localhost:5173/dev/components>. It shows every shared primitive (variants, sizes, disabled and error states), the loading, empty and error states, `QueryBoundary` in each state, the navigation pieces and an Ethiopic sample. Theme and `en`/`en-XA` switches are in its header.
+- **Dev and test builds only.** Production builds have no `/dev` route and no gallery code; the CI prod-bundle scan fails if the markers `__AV_DEV_ONLY__` or `dev/components` appear. The browser tests run the accessibility scan on it in light and dark mode.
+- **Labels are developer text:** not translated and not public text (D-209).
+- **When you add a shared component**, add it to the matching section in `apps/web/src/dev/sections/` and give it a doc comment (`/** … */`).
+- **Not yet in it:** colour tokens, type scale and spacing ("Foundations"). PM0.4-S44–S46 add them with the final palette and typography.

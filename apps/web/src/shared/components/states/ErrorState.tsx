@@ -7,9 +7,10 @@ import { isApiError, NetworkError } from '@/shared/api/api-error';
 import { errorMessage } from '@/shared/api/error-messages';
 import { Button } from '@/shared/ui/button';
 
-// Something failed (PM0.3-S08, UI-03): the translated message for the error (S07), a 44 px retry,
-// and a short reference users can quote (D-202). Announced as an alert.
-
+/**
+ * Something failed (PM0.3-S08, UI-03): the translated message for the error (S07), a 44 px retry,
+ * and a short reference users can quote (D-202). Announced as an alert.
+ */
 export function ErrorState({
   error,
   onRetry,

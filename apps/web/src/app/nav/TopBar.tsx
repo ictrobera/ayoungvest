@@ -8,8 +8,10 @@ import { ThemeToggle } from './ThemeToggle';
 
 import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitcher';
 
-// App top bar (PM0.3-S05): the text wordmark (until the M0.4 brand work, D-197), Notifications,
-// theme toggle, and on desktop the language switcher (mobile has it in the More sheet).
+/**
+ * App top bar (PM0.3-S05): the text wordmark (until the M0.4 brand work, D-197), Notifications,
+ * theme toggle, and on desktop the language switcher (mobile has it in the More sheet).
+ */
 export function TopBar() {
   const { t } = useTranslation();
   const items = visibleNavItems('top');

@@ -1619,6 +1619,26 @@
 - **Gallery labels:** dev-only tooling, no translation or approval. Keep a test proving `/dev/components` is absent from production builds.
 - **Delivery:** build locally and commit; no PR until the batch PR on/after 2026-10-30 (D-208).
 
+**Implementation notes (2026-10-26)**
+- **Doc comments:** every exported component and hook in `src/shared/**` (except generated `ui/` primitives; our own `ToastHost` included) and `src/app/nav/**` has a `/** … */` comment. Where a `//` description already sat above the export, it became the doc comment (no duplicated text). No lint rule (D-209).
+- **Gallery (`src/dev/`):** `ComponentGalleryPage` with a sticky header (section links, `en`/`en-XA` buttons, the theme toggle) and four sections:
+  - **Primitives:** buttons (6 variants, 4 sizes, icon, disabled), badges, input/textarea/label (normal, disabled, error), checkbox, switch, radio group, select, tabs, avatar, tooltip, skeleton, dialog, sheet, dropdown menu, toast, command, and a react-hook-form field with its error state;
+  - **States:** `LoadingSkeleton` variants, `EmptyState`, `ErrorState` (API error with reference, network error while retrying), `QueryBoundary` with fake queries (pending, error, empty, success);
+  - **Navigation:** `TopBar`, `SideNav` and `BottomTabBar` in frames. They switch with CSS at 768 px, so a desktop window shows the side nav and a phone-width one the tab bar.
+  - **Ethiopic:** "አማርኛ" (`vocab:language.am`) and "ሰላም ዓለም", in heading and body sizes, `lang="am"`.
+  - Foundations left for S44–S46.
+- **Dev-only:** the route is added behind `import.meta.env.MODE === 'production'`, so production builds drop it and the chunk. The gallery renders the `__AV_DEV_ONLY__` marker; `dev/components` is now also a prod-scan marker. The unused `ROUTES.devComponents` constant (from S06) was removed, since it put the path into the production bundle (the new marker caught it). Verified: production `dist` has no gallery code.
+- **Lint:** `src/dev/**` is exempt from `i18next/no-literal-string` (dev tooling, D-209).
+- **Accessibility findings from the gallery (fixed):**
+  - inactive **tab** labels used shadcn's `text-foreground/60`, 4.41:1 on `muted` in light mode (under AA) → `text-muted-foreground`;
+  - **link buttons** used `text-primary`, navy on the dark background (1.68:1) → `dark:text-foreground`.
+  - Neither was used on a real page yet. **Input for PM0.4-S44:** the dark `--primary` (`#1e3a6e`) can't be used as text on the dark background (also the S10 heading); the palette should give dark mode a readable primary.
+- **Tests:** `e2e/gallery.spec.ts` (sections and the Ethiopic sample; axe scan in light and dark, both projects); the bundle-scan tool tests cover the new marker.
+- **Results (local):** lint (0 errors), typecheck, format, depcruise, unit tests (web 145), test:tools 87, build, prod-bundle scan clean; Playwright 61 passed + 7 skipped by design. First load **175.9 kB** (unchanged).
+- **Actual LOC:** **~475** code lines added (blank lines and comments excluded), of which **~455 are the dev-only gallery** (`PrimitivesSection.tsx` alone ~230, half of it imports and JSX). The plan's estimate was ~260; the gallery shows more states than estimated. Shipped production code changes: ~20 lines (router, `button`/`tabs` classes, removed constant). Under the 500 cap.
+- **Screenshots:** desktop light and dark, mobile light (full page), sent to the founder.
+- **Status:** committed on `slice/pm0.3-s11` (stacked on `slice/pm0.3-s10`), **not pushed**; goes into the batch PR (D-208).
+
 ---
 
 ### M0.3 bundle follow-up — lazy toasts and dropdowns (D-200)

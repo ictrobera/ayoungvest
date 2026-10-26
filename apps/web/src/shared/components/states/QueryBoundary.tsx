@@ -21,6 +21,7 @@ type QueryState<T> = {
   refetch: () => Promise<unknown>;
 };
 
+/** Renders a query's pending, error, empty or loaded state; `children` gets the data (UI-03). */
 export function QueryBoundary<T>({
   query,
   skeleton = 'list',

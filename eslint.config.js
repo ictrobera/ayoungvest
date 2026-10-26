@@ -106,5 +106,11 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // The dev-only component gallery (PM0.3-S11, D-209): developer tooling that never ships (its
+    // route exists only in dev/test builds; the prod bundle scan checks), so no translated labels.
+    files: ['apps/web/src/dev/**/*.{ts,tsx}'],
+    rules: { 'i18next/no-literal-string': 'off' },
+  },
   prettier,
 );

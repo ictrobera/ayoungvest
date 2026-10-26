@@ -5,8 +5,10 @@ import { PageMeta } from './PageMeta';
 
 import { buttonVariants } from '@/shared/ui/button';
 
-// The shared placeholder for every route a later phase implements (PM0.3-S06, D-199): the page's
-// name, "This part of AyoungVest is coming soon." (never dates) and a link home.
+/**
+ * The shared placeholder for every route a later phase implements (PM0.3-S06, D-199): the page's
+ * name, "This part of AyoungVest is coming soon." (never dates) and a link home.
+ */
 export function ComingSoonPage({ titleKey }: { titleKey: string }) {
   const { t } = useTranslation();
   const title = t(titleKey);
