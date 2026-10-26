@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 
 import common from '../../../../packages/shared/locales/en/common.json';
+import errors from '../../../../packages/shared/locales/en/errors.json';
 import legal from '../../../../packages/shared/locales/en/legal.json';
 import vocab from '../../../../packages/shared/locales/en/vocab.json';
 import { ThemeProvider } from '../shared/theme/ThemeProvider';
@@ -29,7 +30,7 @@ export async function setupAppTest(): Promise<void> {
   if (!i18next.isInitialized) {
     await i18next.use(initReactI18next).init({
       lng: 'en',
-      resources: { en: { common, vocab, legal } },
+      resources: { en: { common, vocab, legal, errors } },
       defaultNS: 'common',
       interpolation: { escapeValue: false },
       react: { useSuspense: false },

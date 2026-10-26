@@ -1,17 +1,17 @@
 import { useTranslation } from 'react-i18next';
+import { useRouteError } from 'react-router';
 
-import { Button } from '@/shared/ui/button';
+import { ErrorState } from '@/shared/components/states/ErrorState';
 
-// Minimal route error (PM0.3-S06), e.g. the lazy admin chunk failing to load while offline. S08's
-// ErrorState replaces it.
+// Route error (PM0.3-S06/S08), e.g. a lazy page chunk failing to load while offline. Retry reloads
+// the page, so a failed chunk is fetched again.
 export function RouteError() {
   const { t } = useTranslation();
+  const error = useRouteError();
   return (
     <main id="main" className="mx-auto max-w-xl px-4 py-12 text-center">
       <h1 className="text-2xl font-semibold">{t('common:routeError.title')}</h1>
-      <Button variant="outline" className="mt-6 h-11" onClick={() => window.location.reload()}>
-        {t('common:actions.retry')}
-      </Button>
+      <ErrorState error={error} onRetry={() => window.location.reload()} />
     </main>
   );
 }

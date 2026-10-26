@@ -1199,6 +1199,33 @@
 - **Screenshots:** isolated component screenshots; no page added to the app.
 - Ask before merging.
 
+**Implementation notes (2026-10-26)**
+- **`LoadingSkeleton`** (`list`, `card`, `detail`, `inline`, `count`): a `role="status"` region with `aria-busy="true"` and a visually hidden "Loading…" (reused `common:loading`). The shapes are `aria-hidden`.
+  - `Skeleton` now has `motion-reduce:animate-none` (used everywhere).
+- **`EmptyState`:** icon, `title` (h2), `description`, `action`; text comes translated from the feature.
+- **`ErrorState`:** `role="alert"`; the message comes from `errorMessage()` (S07), or `errors:OFFLINE` for a `NetworkError` while `navigator.onLine` is false. Unknown errors get the general message.
+  - A 44 px "Try again" (reused `common:actions.retry`), disabled with a spinner while `retrying`.
+  - "Reference: {{id}}" with `shortReference(requestId)` (D-202).
+- **`shortReference`:** UUID v4 → first 8 characters; UUID v7 → last 8; other IDs of 12 characters or fewer → whole, longer → first 8. The API uses `randomUUID()` (v4). A test checks the shown part is always a substring of the logged `reqId`.
+- **`QueryBoundary<T>`:**
+  - `isPending` → skeleton; error without data → `ErrorState` with `refetch` and `retrying={isFetching}`; `isEmpty(data)` → `EmptyState`; otherwise `children(data)`.
+  - A failed background refetch with data keeps the content and shows an error toast (lazy `showToast`, M0.3 bundle follow-up).
+  - It accepts plain and infinite query results, since it uses only the fields it needs.
+- **Route errors:** `RouteError` uses `useRouteError()` and `ErrorState`. The heading "This page couldn't load." is unchanged; Retry reloads the page.
+- **Strings:** only `common:states.reference` is new (approved). Loading, retry and offline reuse approved strings.
+- **Bundle fix found while finishing:** the route error screen now imports the error-message mapping, which imports `ErrorCode` from `@ayoungvest/shared`. That pulled **zod (~23 kB gzipped) into the first load** (size-limit 199.77 kB), because the shared package didn't declare itself side-effect-free.
+  - Fixed with `"sideEffects": false` in `packages/shared/package.json` (constants, codes and schemas only; bundlers only, Node ignores it).
+  - First load **174.65 kB** (+0.9 kB over the bundle follow-up), with zod absent from the first-load chunk.
+- **Screenshots:** the components rendered on a throwaway page in a temporary folder (`apps/web/.tmp-states-shots`, deleted afterwards, never committed). Mobile and desktop, light, plus desktop dark. The empty-state text in them is example copy, not shipped.
+- **Design point for the founder:** `Skeleton` uses the `accent` token, which in our palette is the brand teal, so loading placeholders look strongly saturated (shadcn's default accent is a light grey). Proposal: switch `Skeleton` to `bg-muted`. Not changed; asked in the PR.
+- **Tests (`states.test.tsx`, 15):**
+  - `shortReference` (v4, v7, short/long client IDs, substring);
+  - skeleton variants (count, busy, label); EmptyState;
+  - ErrorState (mapped message without codes, short reference, retry once, disabled while retrying, offline, generic);
+  - QueryBoundary (pending → content, empty, error → retry re-runs the query, background error keeps content and shows a toast).
+- **Results (local):** lint (0 errors), typecheck, format, unit tests (web 125), test:tools, depcruise, build, prod-bundle scan; Playwright 49 passed + 7 skipped by design. No new dependencies.
+- **Actual LOC:** **~218** added: `LoadingSkeleton.tsx` 66, `QueryBoundary.tsx` 55, `ErrorState.tsx` 48, `EmptyState.tsx` 23, `request-reference.ts` 15, `RouteError.tsx` +6/−6, `common.json` +3, `package.json` +1, `skeleton.tsx` +1/−1. Tests excluded.
+
 ---
 
 ### PM0.3-S09 — Installable PWA with offline shell

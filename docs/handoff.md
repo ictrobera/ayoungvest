@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**M0.3-S08 (loading, empty and error states)** on `slice/pm0.3-s08`: founder decisions recorded (D-202); in progress. The M0.3 bundle follow-up (#45, `15f0e50`) and S07 (#44, `b58128c`) are merged.
+**M0.3-S08 (loading, empty and error states)** on `slice/pm0.3-s08`: built (D-202); PR open, waiting for the founder's approval and the skeleton colour question. The M0.3 bundle follow-up (#45, `15f0e50`) and S07 (#44, `b58128c`) are merged.
 
 - **Playwright container PR (D-202):** prepared on the local branch `ci/playwright-container` (CI change + the "M0.3 bundle follow-up" name corrections). **Open it on or after 2026-10-30 00:35 UTC** (image digest `sha256:47b510dd…b8ea` built 2026-10-23), show the e2e time before/after, ask before merging.
 
