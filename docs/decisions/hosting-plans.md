@@ -1,6 +1,6 @@
 ---
 title: Paid plans and cost limits (draft)
-status: DRAFT (PM0.4-S05), for the founder to decide; prices marked "unverified" must be confirmed in the Render dashboard before choosing
+status: Decided (D-220, 2026-10-27); exact prices to be read in the Render dashboard (§8) before the upgrade
 slice: PM0.4-S05 (SRS v0.3 A-2, AVL-01, AVL-02; D-178)
 date: 2026-10-26
 ---
@@ -60,6 +60,25 @@ Render can create a separate environment per pull request. Previews never touch 
 1. **For 2026-11-24:** if real users aren't expected before December, **recreate the free database** (test data only, about 15 minutes). Otherwise upgrade to option B now.
 2. **Before the first real users:** option **B** (~$40/month): no sleeping server, a persistent queue, daily point-in-time recovery, plus the nightly 30-day export (§4).
 3. **Billing alerts:** set a monthly spending alert in Render (for example $60) and on each other platform as accounts are created.
+
+## 7. Decision (founder, D-220, 2026-10-27)
+
+1. **Before 2026-11-24:** recreate the free PostgreSQL (test data only), following the recreate steps in `docs/runbooks/deploy.md`.
+2. **Before any real users:** upgrade to **option B** (~$40/month), but only after you've read the **exact prices in your Render dashboard** (§8) and they match or are close to this table.
+3. **Pre-launch task:** the nightly encrypted EU database export kept 30 days, plus the quarterly restore test (§4, AVL-02).
+
+## 8. Reading the exact prices in your Render dashboard (before upgrading)
+
+Render's pricing tables don't appear in a plain page fetch, so the dashboard is the source of truth. Menu names can differ slightly; look for the instance or plan list.
+
+1. **Web service (API):** dashboard → `ayoungvest-api` → **Settings** → **Instance Type**. Write down the monthly price shown for **Starter** (and Standard, for comparison).
+2. **PostgreSQL:** dashboard → the database (`ayoungvest-db`) → **Info** or **Settings** → **instance type / plan** (for a free database, the upgrade option lists the paid types). Write down **Basic-256mb** and **Basic-1gb**, and the **storage** price per GB.
+3. **Key Value (Redis):** dashboard → `ayoungvest-redis` → **Settings** → **Instance Type**. Write down **Starter**.
+4. **Workspace:** **Workspace Settings** → **Billing** (or Plan). Confirm **Hobby** is $0 and note the **Pro** price.
+5. **Bandwidth:** in Billing, note the included bandwidth for your workspace plan.
+6. Send me the numbers. I'll put them into §2, replacing every "unverified" row, and recompute §3 before you upgrade.
+
+**Nothing in these steps changes your plan;** it only reads prices. The upgrade itself is a separate step you confirm.
 
 ## Sources
 

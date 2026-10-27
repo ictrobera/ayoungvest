@@ -31,6 +31,7 @@
   - **Interacts with S07 (risk R-1):** the planned Vercel `/api/*` proxy adds a hop in front of Render, so the right count may differ for requests from the web app. Verify the count again once the proxy is live, before fixing the value.
 - **Migrations log line:** confirm `migrations applied` with `0000_init` in the first post-merge deploy (about 21:51–21:53 UTC on 2026-10-25), and that there are no `outbox poll failed` warnings.
 - **Render dashboard check:** confirm `ayoungvest-db` and `ayoungvest-redis` are in Frankfurt and Key Value is set to `noeviction`.
+- **Database plan (D-220):** recreate the free PostgreSQL **before 2026-11-24** (founder, runbook §5); upgrade to option B (~$40/month) before any real users, after the founder reads exact dashboard prices (`docs/decisions/hosting-plans.md` §8); nightly encrypted 30-day EU export added to PP1.14-S08.
 - **Free Postgres:**
   - created **2026-10-25**; **expires 2026-11-24** (30 days), then deleted 14 days later;
   - **remind the founder on 2026-11-17**: tracked in issue [#38](https://github.com/ictrobera/ayoungvest/issues/38) (founder's choice; GitHub emailed when it was created but sends no automatic reminder on the date);
