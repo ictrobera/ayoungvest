@@ -17,7 +17,7 @@ export function PostProjectButton({ variant }: { variant: 'side' | 'fab' }) {
 
   if (variant === 'side') {
     return (
-      <Link to={ROUTES.newProject} className={cn(buttonVariants(), 'h-11 w-full')}>
+      <Link to={ROUTES.newProject} className={cn(buttonVariants(), 'w-full')}>
         <PlusIcon />
         <span className="truncate">{label}</span>
       </Link>

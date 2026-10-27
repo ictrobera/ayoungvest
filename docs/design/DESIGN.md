@@ -64,7 +64,9 @@ Tokens live in `tokens.css`; components use the token names, never raw hex value
 
 - **Primitives:** shadcn components in `apps/web/src/shared/ui` (button, input, select, dialog, sheet, tabs, toast and others), restyled to these tokens (S46). The dev gallery at `/dev/components` shows them all (dev and test builds only).
 - **States (UI-03):** `LoadingSkeleton`, `EmptyState`, `ErrorState` and `QueryBoundary`. Every list and page uses them.
-- **Focus:** a visible 2 px ring in the primary colour on every interactive element.
+- **Heights (D-222):** buttons, inputs, selects, tabs and icon buttons are **44 px by default**; button sizes differ only in padding and text size (`lg` is 48 px). No manual height overrides on these components.
+- **Focus (D-222):** **one indicator everywhere:** the global 2 px outline in the ring colour, offset 2 px. Components never turn it off or add a second ring.
+- **Flat controls (D-222):** no shadows on buttons and inputs; borders carry the shape. The selected tab keeps its subtle shadow.
 - **Buttons:** one primary button per view; secondary actions use outline or ghost styles. Labels follow `docs/product/action-labels.md`.
 
 ## 5. Icons

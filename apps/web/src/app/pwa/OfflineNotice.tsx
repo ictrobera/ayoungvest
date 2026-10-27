@@ -22,7 +22,7 @@ export function OfflineNotice() {
     >
       <WifiOffIcon className="size-4 shrink-0" />
       <span>{t('errors:OFFLINE')}</span>
-      <Button variant="outline" size="sm" className="h-11" onClick={retry}>
+      <Button variant="outline" size="sm" onClick={retry}>
         {t('common:actions.retry')}
       </Button>
     </div>

@@ -25,11 +25,7 @@ export default function LanguageSelect({
       onOpenChange={setOpen}
       onValueChange={(code) => void chooseLanguage(code)}
     >
-      <SelectTrigger
-        ref={triggerRef}
-        aria-labelledby={labelId}
-        className="h-11 min-w-32 sm:min-w-44"
-      >
+      <SelectTrigger ref={triggerRef} aria-labelledby={labelId} className="min-w-32 sm:min-w-44">
         <SelectValue />
       </SelectTrigger>
       {/* Opened straight from the stand-in, this trigger never had focus, so return it explicitly. */}
