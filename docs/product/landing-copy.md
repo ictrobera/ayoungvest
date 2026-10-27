@@ -1,6 +1,6 @@
 ---
 title: Landing page copy (PM0.4-S52)
-status: Proposed, every string awaiting founder approval (D-192, D-226)
+status: Approved (D-227, 2026-10-27); string 4 changed by the founder
 rules: docs/product/voice-and-tone.md (sentence case, US English, no claims, no numbers, no investment wording); only approved text ships (D-207); "Start building" hidden until sign-up is live (D-217)
 keys: common:landing.* (translation file packages/shared/locales/en/common.json)
 ---
@@ -24,7 +24,7 @@ keys: common:landing.* (translation file packages/shared/locales/en/common.json)
 | — | `meta.description` | AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia. | **(approved, D-199)**, reused |
 | — | `landing.startBuilding` | Start building | **(approved, D-217)**; **hidden until sign-up is live** |
 | 3 | `landing.startBuildingHint` | First, you'll create your account. | Shown under "Start building", so the click holds no surprise. Hidden with it. No pricing claim |
-| 4 | `landing.status` | AyoungVest isn't open yet. | **Shown only while sign-up isn't live**, in place of the button, so the page doesn't imply features people can use today |
+| 4 | `landing.status` | AyoungVest is getting ready to open. | **Shown only while sign-up isn't live**, in place of the button, so the page doesn't imply features people can use today |
 
 ## What you can build here
 
