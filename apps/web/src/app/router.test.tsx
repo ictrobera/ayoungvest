@@ -41,16 +41,20 @@ const inMemberFrame = () =>
   within(screen.getByRole('banner')).queryByRole('link', { name: 'Notifications' }) !== null;
 
 describe('routes for a visitor', () => {
-  it('/ is the interim landing (lazy chunk) in the visitor frame, without links', async () => {
+  it('/ is the landing (lazy chunk) in the visitor frame, without links before sign-up', async () => {
     open('/', 'visitor');
-    expect((await heading()).textContent).toBe('AyoungVest');
+    expect((await heading()).textContent).toBe(
+      "The future isn't just something you find. It's something you build.",
+    );
     const main = screen.getByRole('main');
     expect(
       within(main).getByText(
         'AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia.',
       ),
     ).toBeTruthy();
+    // "Start building" stays hidden until sign-up is live (D-217); the status line shows instead.
     expect(within(main).queryAllByRole('link')).toEqual([]);
+    expect(within(main).getByText('AyoungVest is getting ready to open.')).toBeTruthy();
     await waitFor(() => expect(document.title).toBe('AyoungVest'));
     expect(inMemberFrame()).toBe(false);
   });

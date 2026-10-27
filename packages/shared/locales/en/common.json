@@ -85,5 +85,56 @@
   },
   "a11y": {
     "skipToContent": "Skip to main content"
+  },
+  "landing": {
+    "hero": {
+      "title": "The future isn't just something you find. It's something you build.",
+      "tagline": "Where young ideas meet opportunity."
+    },
+    "startBuilding": "Start building",
+    "startBuildingHint": "First, you'll create your account.",
+    "status": "AyoungVest is getting ready to open.",
+    "build": {
+      "title": "What you can build here",
+      "venture": {
+        "title": "Start a venture",
+        "text": "Turn a problem you care about into a project, and a project into a business."
+      },
+      "invention": {
+        "title": "Prototype an invention",
+        "text": "Share what you're making and get feedback from people who know the field."
+      },
+      "team": {
+        "title": "Find people to build with",
+        "text": "Meet co-founders, mentors and collaborators who bring the skills you need."
+      }
+    },
+    "journey": {
+      "title": "From problem to impact",
+      "problem": {
+        "title": "Notice a problem",
+        "text": "Start with something that matters to you or your community."
+      },
+      "idea": {
+        "title": "Shape an idea",
+        "text": "Describe it, even roughly. It doesn't need to be perfect."
+      },
+      "build": {
+        "title": "Build and test",
+        "text": "Make a first version and learn from real feedback."
+      },
+      "grow": {
+        "title": "Grow your impact",
+        "text": "Find the people and opportunities to take it further."
+      }
+    },
+    "start": {
+      "title": "Start where you are",
+      "intro": "You can begin with just one of these:",
+      "problem": "A problem you want to solve",
+      "question": "A question you want to research",
+      "idea": "A rough idea",
+      "skill": "A skill you want to put to work"
+    }
   }
 }

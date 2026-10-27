@@ -1,4 +1,5 @@
 import {
+  ArrowRightIcon,
   BellIcon,
   CompassIcon,
   FileTextIcon,
@@ -23,7 +24,7 @@ import { LATER_ROUTES, ROUTES } from '../routes';
 // one entry here; items of later releases stay hidden (P2.1 replaces release gating with flags).
 
 export type Release = 'R1' | 'R2' | 'R3';
-export type Placement = 'side' | 'bottom' | 'top' | 'more' | 'publicHeader' | 'footer';
+export type Placement = 'side' | 'bottom' | 'top' | 'more' | 'publicHeader' | 'footer' | 'landing';
 
 export type NavItem = {
   id: string;
@@ -78,6 +79,11 @@ export const NAV_ITEMS: readonly NavItem[] = [
   item('mentor', HandshakeIcon, LATER_ROUTES.mentor, 'R3', ['side', 'more']),
   item('signIn', LogInIcon, ROUTES.signIn, 'R1', ['publicHeader'], { disabled: AFTER_P1_1 }),
   item('signUp', UserPlusIcon, ROUTES.signUp, 'R1', ['publicHeader'], { disabled: AFTER_P1_1 }),
+  // The landing page's main call to action (PM0.4-S52, D-217): leads to sign-up, hidden until it's live.
+  item('startBuilding', ArrowRightIcon, ROUTES.signUp, 'R1', ['landing'], {
+    labelKey: 'common:landing.startBuilding',
+    disabled: AFTER_P1_1,
+  }),
   ...Object.entries(LEGAL_PAGES).map(([page, path]) =>
     item(`legal-${page}`, FileTextIcon, path, 'R1', ['footer'], {
       labelKey: `legal:footer.${page}`,
