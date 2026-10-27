@@ -34,6 +34,7 @@
   - web hosting (M0.4-S04);
   - **the TRUST_PROXY fix before any real users (D-196)**, since sign-in rate limits and `ip_hash` depend on the client IP;
   - the paid database plan (D-220).
+- **Legal pages (D-229):** v0 drafts render only in dev and test builds; **in production a legal page shows "Page not found" until a real version (v1+) exists** (keeps D-199). **Public sign-up depends on the v1 legal texts (M0.4-S01)**: S11's consent links and S04's recorded document versions need them, so Sign up and "Start building" stay disabled in production until v1 is published. S01's v0 seed rows exist in every environment (sign-up in dev and test records v0); the web hides v0 in production.
 - **Branch base:** S01 onward builds on top of `slice/pm0.4-s52` (the local stack), one branch per slice; PRs follow the earlier ones, from 2026-11-01.
 
 ---
