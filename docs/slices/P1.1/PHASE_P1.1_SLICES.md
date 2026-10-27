@@ -1,10 +1,40 @@
 # Phase P1.1 — Identity: sign-up, verification, sessions, password reset, legal acceptance: implementation slices
 
 **Source plan:** `docs/IMPLEMENTATION_PLAN.md` §5 "P1.1 — Identity" (tasks T1–T11), with §1.4, §1.5, §1.6, §2.1, §2.2, §2.4, §2.6, §2.7, §12 and §13.
-**Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
+**Authoritative SRS:** written against `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1); **since D-215 the clean SRS v0.3** (`docs/AyoungVest — Software Requirements Specification v0.3.docx`). The ACC, PRF, TRS, LEG and SEC IDs used here are unchanged; SEC-01 and SEC-03 now name API policy checks, Argon2id and server-side sessions, as this plan already assumed.
 **Prerequisite decompositions:** `docs/slices/M0.1/`, `docs/slices/M0.2/`, `docs/slices/M0.3/`. These phases are planned but **not built**; their slice specs are treated as the delivered baseline.
 **Slice ID format:** `PP1.1-Sxx`.
-**Status:** planning only. No code has been written.
+**Status:** planning complete; implementation started 2026-10-27 (D-228). M0.1–M0.3 are built (M0.3-S10/S11 and M0.4's design slices are committed locally, PRs from 2026-11-01).
+
+### Updates since this plan was written (2026-10-27, D-228)
+
+- **Assumptions A-1 to A-15 (§10): approved as written.**
+- **Dependencies:**
+  - `react-markdown` approved, **raw HTML disabled** (no `rehype-raw`; links and headings only, as plan §2.4 requires);
+  - password hashing: `argon2` or `@node-rs/argon2`, whichever installs cleanly on Windows, CI and Render and passes the 7-day rule (chosen in S02, recorded in the decision log);
+  - every transitive package listed in the PR. `react-hook-form` 7.90.0 and `@hookform/resolvers` 5.9.2 are already installed.
+- **Public text (D-192):** before building each web slice (S10–S13), a **numbered copy list** goes to the founder for approval; S04's emails (verification, "someone tried to sign up", reset) get their own list. The **data-hosting consent sentence stays a placeholder** until counsel answers (M0.4-S03).
+- **Approved labels (M0.4-S48, `docs/product/action-labels.md`):**
+  - S10: Sign in, Sign out;
+  - S05/S11: Resend verification email;
+  - S11: **Create account** (not "Sign up" on the button);
+  - S12: Send reset link, Set new password;
+  - S13: Save changes.
+  - Error texts reuse `errors.json`. Sentence case, US English, voice guide (`docs/product/voice-and-tone.md`).
+- **Turning things on (D-217):**
+  - S10 enables the **Sign in** nav item;
+  - S11 enables **Sign up** and the landing page's **"Start building"** (nav item `startBuilding`, which replaces the status line).
+  - Each stays disabled in production until P1.1 is live there (see the prerequisites below).
+  - Verification already opens `/onboarding`; P1.3 adds the final "Post a project / Skip for now" step.
+- **CI (D-228):** the full-stack browser test job (API, worker, PostgreSQL, Redis, Mailpit) runs **only on PRs that change `apps/api/**`, `packages/shared/**` or the web auth pages, and on `main`**.
+- **Production prerequisites (they don't block building):**
+  - real legal documents v1 (M0.4-S01; v0 drafts carry a "draft" banner, A-8);
+  - consent wording (M0.4-S03 counsel);
+  - the email domain with SPF, DKIM and DMARC, plus Resend (M0.4-S04, S06);
+  - web hosting (M0.4-S04);
+  - **the TRUST_PROXY fix before any real users (D-196)**, since sign-in rate limits and `ip_hash` depend on the client IP;
+  - the paid database plan (D-220).
+- **Branch base:** S01 onward builds on top of `slice/pm0.4-s52` (the local stack), one branch per slice; PRs follow the earlier ones, from 2026-11-01.
 
 ---
 
