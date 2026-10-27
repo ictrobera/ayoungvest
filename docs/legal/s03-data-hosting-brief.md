@@ -13,7 +13,24 @@ AyoungVest is a professional network and venture platform for young builders, st
 
 Your answer decides whether we can launch on the current hosting, need to add steps first, or must move the data. We'd like a short written conclusion we can record (the full opinion stays outside our code repository).
 
-## 2. What AyoungVest does (first release, "R1")
+## 2. The law and the authority
+
+- **Law:** **Personal Data Protection Proclamation No. 1321/2024** (Federal Democratic Republic of Ethiopia), published in the Federal Negarit Gazette in 2024. Sources differ on the exact dates (April and July 2024 are both cited); please confirm the Gazette issue and date.
+- **Supervisory authority:** the **Ethiopian Communications Authority (ECA)**, designated as the data protection regulator. The commentaries describe it as keeping a register of data controllers and processors, which controllers must join.
+- **What commentaries say about transfers abroad (to be confirmed against the official text):**
+  - transfers are described as allowed where the ECA has found the destination's protection adequate, or with safeguards such as ECA-approved standard contract clauses or the person's explicit, informed consent;
+  - **one commentary reports a rule that personal data collected in Ethiopia be stored in Ethiopia (cited as Article 22)**, while another describes no such rule. This point decides our hosting.
+- **Implementing rules:** one analysis reports that the ECA had not yet issued the implementing directives or opened registration. Please confirm the current status.
+
+**Sources:**
+- text as published by Africa Data Protection: https://africadataprotection.org/lois/Ethiopia-Personal%20Data%20Protection.pdf (country page: https://www.africadataprotection.org/en/pays/ethiopie.html);
+- 5A Law Firm LLP, *Business Compliance Guide* (Mondaq, 30 March 2026): https://www.mondaq.com/privacy-protection/1766200/ethiopian-personal-data-protection-law-proclamation-13212024-business-compliance-guide;
+- CIPIT, Strathmore University (12 November 2024): https://cipit.strathmore.edu/ethiopias-personal-data-protection-proclamation-of-2024-and-its-budding-digital-identity-regime/;
+- Law Lab Africa, enforcement analysis: https://www.lawlab.africa/analysis/ethiopia-enforcement-gap.html.
+
+These are summaries for orientation; we rely on your reading of the official text.
+
+## 3. What AyoungVest does (first release, "R1")
 
 - People sign up with **name, email and password**, verify their email, and fill in a profile.
 - They publish **projects** (startups, ideas, inventions, research, social innovations) and choose who can see each one: public summary, members only, invited collaborators, or private.
@@ -22,7 +39,7 @@ Your answer decides whether we can launch on the current hosting, need to add st
 - Moderators handle **reports** of abuse, scams or IP concerns; admins manage the platform.
 - **Not in R1:** private messaging (R2), an AI mentor (R3, with its own consent), payments, and any investment or fundraising features (excluded until separate legal advice).
 
-## 3. What personal data we collect (R1)
+## 4. What personal data we collect (R1)
 
 | Category | Examples | Why |
 |---|---|---|
@@ -44,7 +61,7 @@ Your answer decides whether we can launch on the current hosting, need to add st
 
 **User rights we plan to support:** access, correction, deletion, data export (within 7 days), restriction and objection, all from account settings.
 
-## 4. Where the data goes
+## 5. Where the data goes
 
 | Service | What it holds or sees | Where | Status |
 |---|---|---|---|
@@ -57,15 +74,15 @@ Your answer decides whether we can launch on the current hosting, need to add st
 
 Users in Ethiopia reach these services over the internet. No data is stored on servers in Ethiopia.
 
-## 5. How we plan to ask for consent
+## 6. How we plan to ask for consent
 
 At sign-up, next to accepting the Terms, Privacy Notice and Code of Conduct, a **separate checkbox** would say, in one sentence, that the user agrees to their data being stored outside Ethiopia (in the EU), with a link to the relevant part of the Privacy Notice. We record the date and the wording version they agreed to. **The exact sentence is for you to approve.**
 
-## 6. Questions we need answered
+## 7. Questions we need answered
 
 **A. Hosting outside Ethiopia**
-1. Under Proclamation No. 1321/2024, may we store and process Ethiopian users' personal data in Germany (EU)? If so, on what legal basis?
-2. Is the user's **explicit consent** at sign-up enough on its own? If not, what else is required: for example, an approval, registration or notification with the supervisory authority; an assessment of the destination country; or specific contract terms with our providers?
+1. Under Proclamation No. 1321/2024, may we store and process Ethiopian users' personal data in Germany (EU)? If so, on what legal basis? In particular, **is there a rule that personal data collected in Ethiopia must be stored in Ethiopia** (the "Article 22" point in §2), and if so, does it apply to us and are there exceptions?
+2. Is the user's **explicit consent** at sign-up enough on its own? If not, what else is required: for example, an ECA adequacy finding for Germany or the EU, ECA-approved contract clauses with our providers, or an approval or notification?
 3. If consent is the basis, what happens when a user **withdraws** it? Must we then delete the account, or offer something else?
 
 **B. Other providers and data in transit**
@@ -75,7 +92,7 @@ At sign-up, next to accepting the Terms, Privacy Notice and Code of Conduct, a *
 
 **C. Registration and roles**
 
-6. Must AyoungVest register with, or notify, the data protection authority before launch? Must we appoint a data protection officer or a local representative?
+6. Must AyoungVest **register with the ECA** as a controller before launch, and must our providers register as processors? How is that done if registration isn't open yet? Must we appoint a data protection officer or a local representative?
 
 **D. The data itself**
 
@@ -93,21 +110,26 @@ At sign-up, next to accepting the Terms, Privacy Notice and Code of Conduct, a *
 
 13. Please approve or rewrite the **consent sentence** for the sign-up checkbox (§5) and the **hosting paragraph** for the Privacy Notice.
 
-## 7. What would change our hosting
+## 8. What would change our hosting
 
 We'd need to change course before launch if your advice says any of the following:
 
+- **Personal data collected in Ethiopia must be stored in Ethiopia** (the Article 22 point). Then the platform's data moves to hosting in Ethiopia, or to whatever setup the rule allows.
+
 - **Consent isn't enough**, and the other conditions (for example an authority approval) can't be met in time. Then we'd move to hosting in Ethiopia or to an approved location before launch. Our requirements already list this fallback (SRS assumption A-3).
-- **Some data must stay in Ethiopia** (a localization requirement). Then the affected data moves, or the platform is hosted locally.
 - **Data passing through a worldwide network needs its own basis.** Then we'd choose a web host or a setup that keeps traffic within approved regions, or add it to the consent and notice.
 - **A provider's country isn't acceptable** (for example, for email). Then we'd choose a provider in an acceptable location.
 
 Our system is built so that hosting providers can be swapped, but a move takes time: please tell us as early as possible if any of these applies.
 
-## 8. What we're asking you to deliver
+## 9. What we're asking you to deliver
 
 1. A short written conclusion on questions 1–3: allowed or not allowed, and the conditions.
 2. Answers to questions 4–12, or which of them need more time.
 3. The approved consent sentence and Privacy Notice hosting paragraph (question 13).
 
 **Contact:** the founder. Timing: we hope to launch after the first release is complete; this advice is the main item that could block it.
+
+## 10. Fee request (for contacting firms)
+
+> We'd like a **fixed-fee quote** for a short written opinion on the questions in this brief (sections 7 and 9), including approval of one consent sentence and one Privacy Notice paragraph. Please state the fee, what it includes (one round of follow-up questions), and the expected delivery time. Our budget is limited as an early-stage startup; if some questions need separate work, please quote them separately.
