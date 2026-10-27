@@ -41,7 +41,7 @@
   --font-sans:
     system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Ethiopic',
     sans-serif;
-  /* Type scale 12/14/16/18/20/24/30/36 px with matching line heights. */
+  /* Type scale 12/14/16/18/20/24/30/36 px, plus 48 px display (PM0.4-S45, D-221); docs/design/DESIGN.md. */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
   --text-sm: 0.875rem;
@@ -58,6 +58,8 @@
   --text-3xl--line-height: 2.25rem;
   --text-4xl: 2.25rem;
   --text-4xl--line-height: 2.5rem;
+  --text-5xl: 3rem;
+  --text-5xl--line-height: 3.5rem;
 }
 
 @layer base {
@@ -69,6 +71,15 @@
   }
   html.dark {
     color-scheme: dark;
+  }
+  /* Ethiopic script is taller and denser: line height ~1.7 (PM0.4-S45, D-221). Text-size classes read
+     --tw-leading first, so this applies to them too; an explicit leading-* class still wins. */
+  :lang(am),
+  :lang(am) *,
+  :lang(ti),
+  :lang(ti) * {
+    --tw-leading: 1.7;
+    line-height: 1.7;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
