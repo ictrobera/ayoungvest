@@ -793,6 +793,12 @@
 - **Approved (D-218):** as drafted; 2 px stroke, thumbs-up for like, microscope for research (flask stays for Lab).
 - **Finding for S46:** the toast loading spinner (`sonner.tsx`) keeps spinning with reduced motion; ErrorState's already stops (`motion-reduce:animate-none`).
 
+### PM0.4-S44 and S45 — notes (2026-10-27)
+
+- **S44 (D-219):** final palette applied on `slice/pm0.4-s44` (code; details and checks in `docs/design/palette-proposal.md` §5 on that branch). PR after S10 and S11.
+- **S45 (D-221):** on `slice/pm0.4-s45` (stacked on S44): system font stack kept; 48 px display size (`text-5xl`); Ethiopic line height 1.7 for `lang="am"`/`"ti"` (base layer, also under text-size classes; browser test, verified to fail without the rule); 8 px radius and 4 px spacing kept; `docs/design/DESIGN.md` written. Checks: lint, typecheck, unit 145, Playwright 61 + 7 skipped, build, bundle scan; first load 175.88 kB.
+- **Logo concept:** recorded in DESIGN.md §9 as "logo concept, final files in S08". The two SVG files weren't found on this machine yet (asked the founder).
+
 ## 5. Slice dependency graph
 
 ```
