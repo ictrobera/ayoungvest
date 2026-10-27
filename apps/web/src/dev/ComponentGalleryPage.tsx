@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { EthiopicSection } from './sections/EthiopicSection';
+import { IllustrationsSection } from './sections/IllustrationsSection';
 import { NavigationSection } from './sections/NavigationSection';
 import { PrimitivesSection } from './sections/PrimitivesSection';
 import { StatesSection } from './sections/StatesSection';
@@ -24,6 +25,7 @@ const SECTIONS = [
   ['states', 'States'],
   ['navigation', 'Navigation'],
   ['ethiopic', 'Ethiopic'],
+  ['illustrations', 'Illustrations'],
 ] as const;
 
 export function ComponentGalleryPage() {
@@ -61,6 +63,7 @@ export function ComponentGalleryPage() {
         <StatesSection />
         <NavigationSection />
         <EthiopicSection />
+        <IllustrationsSection />
       </main>
     </div>
   );

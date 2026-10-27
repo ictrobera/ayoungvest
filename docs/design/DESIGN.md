@@ -77,6 +77,15 @@ lucide only, 2 px stroke, one meaning per icon, icons support words rather than 
 
 Subtle and meaningful: progress, loading, opening and closing. Nothing moves for decoration. **Everything stops when the system asks for reduced motion** (`motion-reduce:animate-none`; the toast spinner is fixed in S46).
 
+## 6a. Illustrations (PM0.4-S51, D-225)
+
+- **Three landing motifs,** in `apps/web/src/features/landing/illustrations/Illustrations.tsx`: **seed to tree** (growth), **sketch to prototype** (building) and **connected nodes** (collaboration).
+- **Style:** abstract line drawings, no human figures. Lines are 2 px at any size, like the icons.
+- **Colours (Logo A):** charcoal lines (`--foreground`), green highlights (`--primary`, emerald in dark mode), gold (`--highlight`) **only for milestone dots**, always on the page surface. Taken from the tokens, so dark mode is automatic.
+- **Decorative:** hidden from screen readers; no information only in a picture.
+- **Weight:** all three together are about 1.7 kB compressed; they load with the landing page only.
+- **Review:** the dev gallery's Illustrations section (`/dev/components#illustrations`).
+
 ## 7. Writing
 
 Sentence case, US English, specific verbs, honest claims. Full guide: `docs/product/voice-and-tone.md`; approved labels and empty states: `docs/product/action-labels.md`, `docs/product/empty-states.md`.
