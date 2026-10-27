@@ -106,12 +106,12 @@ Sentence case, US English, specific verbs, honest claims. Full guide: `docs/prod
 | `ayoungvest-icon-dark.svg` | Icon for dark contexts | White mark, emerald arm, on charcoal |
 | `ayoungvest-avatar.svg` | Round social avatar | Charcoal mark, green arm, on warm white |
 
-**Placement (Logo A everywhere, approved; wired in S08). The header option below is proposed and confirmed in S08:**
-- **Header:** the mark (about 28 px) plus "AyoungVest" as live text. At header size the full logo's lettering would be under 10 px, which is too small to read.
+**Placement (Logo A everywhere, approved; wired in S08). Header layout approved (D-224):**
+- **Header (approved, D-224):** the mark (about 28 px) plus "AyoungVest" as live text. At header size the full logo's lettering would be under 10 px, which is too small to read.
 - **Favicon:** from the square app icon (16, 32, 48 px). It stays readable on light and dark browser tabs.
 - **Install icons:** generated from `ayoungvest-app-icon-square.svg` (the OS adds its own mask and rounding).
 - **Larger uses** (landing page, link previews, emails): the full logo.
 
 **Checked (2026-10-27):** all eight files are plain vector shapes with fill colours (one stroked line for the wordmark's first "A"); no scripts, links, embedded images or styles.
 
-**Done in this set** (previously S08 items): clean vector wordmark, white mark, square app icon. **Still for S08:** the trademark search; wiring into the app; optionally converting the wordmark's stroked "A" to an outline so it scales identically everywhere.
+**Done in this set** (previously S08 items): clean vector wordmark, white mark, square app icon. **Still for S08:** the trademark search; wiring into the app; **converting the wordmark's stroked "A" to an outline** (approved, D-224) so it scales identically everywhere.
