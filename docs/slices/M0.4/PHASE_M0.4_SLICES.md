@@ -799,6 +799,14 @@
 - **S45 (D-221):** on `slice/pm0.4-s45` (stacked on S44): system font stack kept; 48 px display size (`text-5xl`); Ethiopic line height 1.7 for `lang="am"`/`"ti"` (base layer, also under text-size classes; browser test, verified to fail without the rule); 8 px radius and 4 px spacing kept; `docs/design/DESIGN.md` written. Checks: lint, typecheck, unit 145, Playwright 61 + 7 skipped, build, bundle scan; first load 175.88 kB.
 - **Logo concept:** recorded in DESIGN.md §9 as "logo concept, final files in S08". The two SVG files weren't found on this machine yet (asked the founder).
 
+### PM0.4-S08 — inputs recorded (2026-10-27, D-223, D-224)
+
+- **Logo A final set** in `docs/design/logo/` (8 SVGs; see `docs/design/DESIGN.md` §9 on the design branch stack). Done by the founder: clean Jost 500 wordmark, white mark, square app icon.
+- **S08 still does:**
+  - the trademark search;
+  - wiring Logo A everywhere: the header (mark + "AyoungVest" live text, D-224), favicon and install icons from `ayoungvest-app-icon-square.svg`, the dark icon, the social avatar;
+  - converting the wordmark's stroked "A" to an outline (D-224).
+
 ## 5. Slice dependency graph
 
 ```
