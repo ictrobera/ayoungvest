@@ -93,18 +93,25 @@ Sentence case, US English, specific verbs, honest claims. Full guide: `docs/prod
 
 ## 9. Logo
 
-**Chosen logo concept: direction A** ("refined original", D-223): a charcoal mark whose **V's rising arm is forest green** `#17643f` (emerald `#4cc48a` on dark backgrounds), with the "AyoungVest" wordmark. **Final production files and the trademark search come in S08.**
+**Logo A** ("refined original", D-223): a charcoal mark whose **V's rising arm is forest green** `#17643f` (emerald `#4cc48a` on dark backgrounds), with the wordmark set in **Jost 500, converted to outlines** (Jost is licensed under the SIL Open Font License). **Logo A is used in every application:** header, app and install icons, dark icon, favicon and social avatar. **Wiring into the app happens in S08, after the trademark search** (approved).
 
-| File (`docs/design/logo/`) | What it is | Colours |
+| File (`docs/design/logo/`) | Use | Colours |
 |---|---|---|
-| `ayoungvest-logo.svg` | Mark + wordmark, for light backgrounds | Charcoal `#1c211e`, arm `#17643f` |
-| `ayoungvest-logo-white.svg` | Mark + wordmark, for dark backgrounds | Warm white `#fbfaf7`, arm `#4cc48a` |
-| `ayoungvest-mark.svg` | Mark only, light backgrounds | Charcoal, arm `#17643f` |
-| `ayoungvest-app-icon.svg` | App icon: warm-white mark on a green rounded square | `#17643f` background |
+| `ayoungvest-logo.svg` | Full logo (mark + wordmark) on light backgrounds | Charcoal `#1c211e`, arm `#17643f` |
+| `ayoungvest-logo-white.svg` | Full logo on dark backgrounds | Warm white `#fbfaf7`, arm `#4cc48a` |
+| `ayoungvest-mark.svg` | Mark alone, light backgrounds (header) | Charcoal, arm `#17643f` |
+| `ayoungvest-mark-white.svg` | Mark alone, dark backgrounds (header in dark mode) | Warm white, arm `#4cc48a` |
+| `ayoungvest-app-icon.svg` | App icon with rounded corners (store and marketing use) | White mark on `#17643f` |
+| `ayoungvest-app-icon-square.svg` | Full-bleed square master for install icons (PWA, maskable, Apple touch) and the favicon | White mark on `#17643f` |
+| `ayoungvest-icon-dark.svg` | Icon for dark contexts | White mark, emerald arm, on charcoal |
+| `ayoungvest-avatar.svg` | Round social avatar | Charcoal mark, green arm, on warm white |
 
-- **Checked (2026-10-27):** plain vector paths only; no scripts, links, embedded images or styles.
-- **Not wired into the app yet:** the header shows the text wordmark, and the app icons are the green placeholder (S44). Where each file would go is a separate proposal; nothing changes without the founder's approval.
-- **Notes for S08's production files:**
-  - the wordmark letters are traced polygons, small next to the mark (about a fifth of its height), so they're unreadable at header size: redraw them as clean vectors;
-  - add a white version of the mark alone;
-  - make full-bleed square app icons (the OS applies its own mask and rounding).
+**Placement (approved, wired in S08):**
+- **Header:** the mark (about 28 px) plus "AyoungVest" as live text. At header size the full logo's lettering would be under 10 px, which is too small to read.
+- **Favicon:** from the square app icon (16, 32, 48 px). It stays readable on light and dark browser tabs.
+- **Install icons:** generated from `ayoungvest-app-icon-square.svg` (the OS adds its own mask and rounding).
+- **Larger uses** (landing page, link previews, emails): the full logo.
+
+**Checked (2026-10-27):** all eight files are plain vector shapes with fill colours (one stroked line for the wordmark's first "A"); no scripts, links, embedded images or styles.
+
+**Done in this set** (previously S08 items): clean vector wordmark, white mark, square app icon. **Still for S08:** the trademark search; wiring into the app; optionally converting the wordmark's stroked "A" to an outline so it scales identically everywhere.
