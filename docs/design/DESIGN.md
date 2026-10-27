@@ -91,8 +91,20 @@ Sentence case, US English, specific verbs, honest claims. Full guide: `docs/prod
 | One icon set, one stroke | Emoji as icons; mixed icon styles |
 | Test both themes and Ethiopic text | Colour as the only signal |
 
-## 9. Logo concept
+## 9. Logo
 
-- **Files:** `docs/design/logo/ayoungvest-logo.svg` (full logo) and `docs/design/logo/ayoungvest-mark.svg` (mark), traced by the founder from their logo concept.
-- **Status:** **logo concept; final files in S08.** Not wired into the app: the header still shows the text wordmark, and the app icons are the green placeholder (S44).
-- **Where it could go** (proposed separately; nothing changes without the founder's approval): the header wordmark, the app and install icons, the favicon.
+**Chosen logo concept: direction A** ("refined original", D-223): a charcoal mark whose **V's rising arm is forest green** `#17643f` (emerald `#4cc48a` on dark backgrounds), with the "AyoungVest" wordmark. **Final production files and the trademark search come in S08.**
+
+| File (`docs/design/logo/`) | What it is | Colours |
+|---|---|---|
+| `ayoungvest-logo.svg` | Mark + wordmark, for light backgrounds | Charcoal `#1c211e`, arm `#17643f` |
+| `ayoungvest-logo-white.svg` | Mark + wordmark, for dark backgrounds | Warm white `#fbfaf7`, arm `#4cc48a` |
+| `ayoungvest-mark.svg` | Mark only, light backgrounds | Charcoal, arm `#17643f` |
+| `ayoungvest-app-icon.svg` | App icon: warm-white mark on a green rounded square | `#17643f` background |
+
+- **Checked (2026-10-27):** plain vector paths only; no scripts, links, embedded images or styles.
+- **Not wired into the app yet:** the header shows the text wordmark, and the app icons are the green placeholder (S44). Where each file would go is a separate proposal; nothing changes without the founder's approval.
+- **Notes for S08's production files:**
+  - the wordmark letters are traced polygons, small next to the mark (about a fifth of its height), so they're unreadable at header size: redraw them as clean vectors;
+  - add a white version of the mark alone;
+  - make full-bleed square app icons (the OS applies its own mask and rounding).
