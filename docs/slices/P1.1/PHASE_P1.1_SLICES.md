@@ -348,6 +348,23 @@
 
 ---
 
+**Implementation notes (2026-10-27)**
+- **Built on `slice/pp1.1-s02`** (on top of `slice/pm0.4-s52`), commit `1e6371d`; not pushed as a PR (PRs from 2026-11-01).
+- **Files:**
+  - `domain/password-policy.ts`: 10–128 code points; field error code `PASSWORD_LENGTH`, which the web form translates;
+  - `domain/token.ts`: generate (32 bytes, base64url), SHA-256 hash, TTLs, expiry, token state;
+  - `domain/lockout.ts`;
+  - `domain/user.ts`: `normalizeEmail`, `signInEligibility` (A-2, A-3);
+  - `application/ports.ts`: `PasswordHasher`;
+  - `infrastructure/argon2.hasher.ts`;
+  - shared `limits.auth`.
+- **Hashing library (D-228): `@node-rs/argon2` 2.2.2.** It exports `Algorithm` as a TypeScript const enum, which `isolatedModules` can't import as a value, so the code uses its value `2` (Argon2id) with a type-only import. `verifyDummy` hashes a fixed dummy once per process with the same parameters.
+- **Dependencies added (for the PR's transitive list):** `@node-rs/argon2` 2.2.2, plus 13 optional per-platform binaries at 2.2.2 (npm installs only the matching one): `android-arm-eabi`, `android-arm64`, `darwin-arm64`, `darwin-x64`, `freebsd-x64`, `linux-arm-gnueabihf`, `linux-arm64-gnu`, `linux-arm64-musl`, `linux-x64-gnu`, `linux-x64-musl`, `win32-arm64-msvc`, `win32-ia32-msvc`, `win32-x64-msvc`. No other package changed.
+- **Tests:** 20 unit tests (password lengths 9/10/128/129 and emoji; token format, TTLs, the exact-expiry boundary, used state; lockout at 4/5/6; normalization; every eligibility branch; Argon2id parameters, salt, verify, malformed hash, `needsRehash`, dummy timing within 3×). All workspaces green; lint, format, architecture rules, typecheck.
+- **Actual LOC:** about 140 production lines (estimate ~155).
+
+---
+
 ### PP1.1-S03 — Session management and request guards
 
 **1. Identity**
