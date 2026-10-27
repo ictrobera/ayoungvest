@@ -106,7 +106,7 @@ Sentence case, US English, specific verbs, honest claims. Full guide: `docs/prod
 | `ayoungvest-icon-dark.svg` | Icon for dark contexts | White mark, emerald arm, on charcoal |
 | `ayoungvest-avatar.svg` | Round social avatar | Charcoal mark, green arm, on warm white |
 
-**Placement (approved, wired in S08):**
+**Placement (Logo A everywhere, approved; wired in S08). The header option below is proposed and confirmed in S08:**
 - **Header:** the mark (about 28 px) plus "AyoungVest" as live text. At header size the full logo's lettering would be under 10 px, which is too small to read.
 - **Favicon:** from the square app icon (16, 32, 48 px). It stays readable on light and dark browser tabs.
 - **Install icons:** generated from `ayoungvest-app-icon-square.svg` (the OS adds its own mask and rounding).
