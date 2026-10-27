@@ -807,6 +807,18 @@
   - wiring Logo A everywhere: the header (mark + "AyoungVest" live text, D-224), favicon and install icons from `ayoungvest-app-icon-square.svg`, the dark icon, the social avatar;
   - converting the wordmark's stroked "A" to an outline (D-224).
 
+### PM0.4-S46 to S52 — notes (2026-10-27)
+
+- **S46 (D-222):** 44 px defaults, one focus outline, flat buttons and inputs, toast spinner reduced-motion fix; `slice/pm0.4-s46`.
+- **S51 (D-225):** three line illustrations (seed to tree, sketch to prototype, connected nodes) in Logo A colours, about 1.7 kB compressed in total; gallery section; `slice/pm0.4-s51`.
+- **S52 (D-226, D-227):** the landing page replaces the S10 interim page on `slice/pm0.4-s52`:
+  - **Hero:** headline, tagline, approved description, status line "AyoungVest is getting ready to open.".
+  - **"Start building":** a disabled nav item (`landing` placement, hidden until P1.1); a unit test covers both states.
+  - **Sections:** 3 informational cards, 4 stages, 4 starting points.
+  - **Headline wrap:** balanced, 3 lines on a 360 px phone and on desktop.
+  - **Checks:** unit 149, Playwright 61 + 7 skipped; first load 176.48 kB.
+- **Design track complete locally.** Branch stack: `slice/pm0.3-s10` → `s11` → `pm0.4-s44` → `s45` → `s46` → `s51` → `s52`. PRs from 2026-11-01, in that order, each asking before merging.
+
 ## 5. Slice dependency graph
 
 ```
