@@ -263,6 +263,35 @@
 
 ---
 
+**Implementation notes (2026-10-28)**
+- **Branch:** `slice/pp1.1-s01` (on top of S02); commits `4e55040` (database and API), `4404b01` (web), `b372db3` (lockfile). Not opened as a PR (from 2026-11-01).
+- **Database:** migration `0001_p1_1_identity` with the eight identity tables as specified, plus `created_at`/`updated_at` on every non-join table (plan §2.2). Applied cleanly; `db:drift` shows no difference.
+- **One shared list of published legal documents** (`packages/shared/src/constants/legal-documents.ts`), read by both the API seed and the web pages, so they can't disagree. *Deviation from the spec:* the web page doesn't call `GET /legal/current` (browser tests run without the API until S10). The endpoint exists for sign-up (S04) to record accepted versions.
+- **Seed:** `npm run db:seed` (idempotent; Prisma's seed hook; runbook §10). v0 publication date 2026-10-28.
+- **API:** identity module registered first; public `GET /api/v1/legal/current?locale=` (latest per type, English fallback; validation errors are 422).
+- **`EmailRecipients` from the users table (D-184):** banned counts as suspended, and pending deletion as deleted.
+- **Web:**
+  - `/legal/:doc` and `/legal/:doc/:version` (lazy, adaptive layout), with the approved titles, "Version …" and "Published …" (D-230);
+  - Markdown via `react-markdown` 10.1.0 without raw HTML;
+  - the publication date is a calendar date shown as the same day in every timezone (a UTC-midnight bug caught in screenshots, now tested);
+  - the `legal` namespace loads on demand.
+- **D-229:**
+  - v0 drafts show only in dev and test builds;
+  - **production bundles only versions ≥ 1**, and the prod-bundle scan checks for the draft text;
+  - production `/legal/*` shows "Page not found" until v1.
+- **Footer labels** renamed "Privacy Notice", "IP Notice" (still hidden).
+- **Tests:**
+  - API: 2 route tests and 8 integration tests (unique email, cascades, activity PK, seed idempotency, current versions, newer version, locale fallback, recipients);
+  - web: 6 unit tests (every document has its file, titles, banner, specific/unknown versions, production hides v0, date in any timezone, raw HTML not rendered);
+  - browser: 4 legal pages plus "Page not found", with axe on phone and desktop.
+  - Older tests that expected `/legal/terms` to be "Page not found" were updated for D-229.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 263, web 155, shared 27), integration 48, Playwright 71 + 7 skipped, tools 87, prod-bundle scan clean; first load 177.66 kB.
+- **Dependencies:**
+  - `react-markdown` 10.1.0 (2025-03-07). It adds **78 transitive packages**, all published before 2026-10-21 (7-day rule), with no existing package changed: @types/debug@4.1.13, @types/estree-jsx@1.0.5, @types/hast@3.0.5, @types/mdast@4.0.4, @types/ms@2.1.0, @types/unist@3.0.3, @ungap/structured-clone@1.4.0, bail@2.0.2, ccount@2.0.1, character-entities@2.0.2, character-entities-html4@2.1.0, character-entities-legacy@3.0.0, character-reference-invalid@2.0.1, comma-separated-tokens@2.0.3, decode-named-character-reference@1.3.0, devlop@1.1.0, estree-util-is-identifier-name@3.0.0, extend@3.0.2, hast-util-to-jsx-runtime@2.3.6, hast-util-whitespace@3.0.0, html-url-attributes@3.0.1, inline-style-parser@0.2.7, is-alphabetical@2.0.1, is-alphanumerical@2.0.1, is-decimal@2.0.1, is-hexadecimal@2.0.1, longest-streak@3.1.0, mdast-util-from-markdown@2.1.0, mdast-util-mdx-expression@2.0.1, mdast-util-mdx-jsx@3.2.0, mdast-util-mdxjs-esm@2.0.1, mdast-util-phrasing@4.1.0, mdast-util-to-hast@13.2.1, mdast-util-to-markdown@2.2.0, mdast-util-to-string@4.0.0, micromark@4.0.3, micromark-core-commonmark@2.0.4, micromark-factory-destination@2.0.1, micromark-factory-label@2.0.1, micromark-factory-space@2.1.0, micromark-factory-title@2.0.1, micromark-factory-whitespace@2.0.1, micromark-util-character@2.1.1, micromark-util-chunked@2.0.1, micromark-util-classify-character@2.0.1, micromark-util-combine-extensions@2.0.1, micromark-util-decode-numeric-character-reference@2.0.2, micromark-util-decode-string@2.0.1, micromark-util-edit-map@1.0.0, micromark-util-encode@2.0.1, micromark-util-html-tag-name@2.0.1, micromark-util-normalize-identifier@2.0.1, micromark-util-resolve-all@2.0.1, micromark-util-sanitize-uri@2.0.1, micromark-util-subtokenize@2.1.0, micromark-util-symbol@2.0.1, micromark-util-types@2.0.3, parse-entities@4.0.2, @types/unist@2.0.11, property-information@7.2.0, react-markdown@10.1.0, remark-parse@11.0.0, remark-rehype@11.1.2, space-separated-tokens@2.0.2, stringify-entities@4.0.4, style-to-js@1.1.21, style-to-object@1.0.14, trim-lines@3.0.1, trough@2.2.0, unified@11.0.5, unist-util-is@6.0.1, unist-util-position@5.0.0, unist-util-stringify-position@4.0.0, unist-util-visit@5.1.0, unist-util-visit-parents@6.0.2, vfile@6.0.3, vfile-message@4.0.3, zwitch@2.0.4.
+  - The only production audit advisory is the known `body-parser` one (maintenance PR, D-208).
+
+---
+
 ### PP1.1-S02 — Credential and account-state rules
 
 **1. Identity**
