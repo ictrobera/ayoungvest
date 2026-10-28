@@ -558,7 +558,7 @@
 **2. Traceability**
 - **SRS:** ACC-01, TRS-08, LEG-04 (acceptance recorded), LEG-01 (data-hosting consent), SEC-05 (sign-up), COM-03 (essential emails, no unsubscribe link).
 - **Plan tasks:** P1.1 T4 (session creation moved to S05 by your decision), T11 (verify template). API row `POST /auth/sign-up` (modified: 202, no 409). Files `auth.service.ts`, `prisma-*.repository.ts`, `identity/email/verify-email.ts`, `packages/shared/src/schemas/auth.ts`, `packages/shared/locales/en/{auth,email}.json`.
-- **Inherited acceptance:** plan tests "[ACC-01] sign-up creates an unverified user and sends exactly one email; a 9-char password → 422; missing legal acceptance → 422; an old document version → 422; consents recorded with versions (TRS-08)" and "Rate limit: the 6th sign-up per hour from one IP → 429".
+- **Inherited acceptance:** plan tests "[ACC-01] sign-up creates an unverified user and sends exactly one email; a 9-char password → 422; missing legal acceptance → 422; an old document version → 422; consents recorded with versions (TRS-08)" and "Rate limit: the 6th sign-up per hour from one IP → 429" — **amended by D-188/D-232: the 21st** (20 sign-ups per hour per IP address).
 
 **3. Scope**
 - **Included:**
@@ -589,7 +589,7 @@
   - Validation errors (9-character password, missing consent, old version) return 422 before any lookup, so they reveal nothing about the email.
   - Concurrent sign-ups for the same new email → the unique index on `email_normalized` makes one fail; the service catches the conflict and treats it as the "existing unverified" branch (still 202).
   - The email is stored as entered (`email`) and normalized (`email_normalized`).
-  - The 6th sign-up per hour from one IP → 429 `RATE_LIMITED` (applies to all branches).
+  - The 21st sign-up per hour from one IP → 429 `RATE_LIMITED` (applies to all branches). The limit is 20 per hour per address (D-188, D-232): many Ethiopian users share one IP (campuses, offices, mobile networks).
   - Logs never contain the password, token or email body (log-capture test extended).
 
 **4. File-level plan**
@@ -648,7 +648,7 @@
   - Existing unverified email → 202; the old token is marked used/invalid; one new verification email; the stored password hash and name are unchanged.
   - Same response body and status for the three branches; response time within the same order of magnitude (a coarse check: no branch skips the Argon2 hash; asserted with a hasher spy, not wall-clock).
   - Concurrent identical new sign-ups → both 202; one user row.
-  - [SEC-05] 6th sign-up from one IP within an hour → 429.
+  - [SEC-05] 21st sign-up from one IP within an hour → 429 (20 per hour, D-188, D-232).
 - **`[SEC-01] authorization`:** public endpoint; a signed-in caller gets the same behavior (no session effects).
 - **Log capture:** no password, raw token or verification link in logs.
 - **Regression risk:** a future change returning different statuses per branch; the "same response" test guards enumeration.
@@ -681,7 +681,7 @@
 - **Token delivery (design note):** the outbox handler creates the token in the worker; outbox rows hold only the user ID (tested: the raw token is in no row). The email's idempotency key is the token's ID, not the event's. If a handler reruns after a crash, the newest email carries a working link: the worst case is a duplicate email, never a dead link.
 - **Existing-account notice:** at most one an hour per account (`RateLimiter`, A-5), with one "Sign in" button (D-231).
 - **Wiring:** the identity module exports `registerEmailTemplates` and `registerOutboxHandlers`, called from `jobs/index.ts`, where the `email.send` worker and dispatcher run (separate or in-process, D-178). The email queue is a small port (`AccountEmailQueue`), so `application/` doesn't import the jobs code.
-- **Rate limit:** the test checks the **21st** sign-up per IP per hour, not the 6th: the `signUp` policy allows 20 an hour (D-188).
+- **Rate limit:** 20 sign-ups per hour per IP address (D-188, confirmed in D-232); the test checks that the 21st is refused. The spec above now says the same.
 - **Field error codes** (for the S11 page): `NAME_LENGTH`, `EMAIL_INVALID`, `PASSWORD_LENGTH`, `LEGAL_ACCEPTANCE_REQUIRED`.
 - **Tests:**
   - shared schema: 3;
