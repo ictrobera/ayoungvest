@@ -1,14 +1,22 @@
-import type { SessionResponse } from '@ayoungvest/shared';
-import { Router } from 'express';
+import { signUpRequestSchema, type SessionResponse, type SignUpRequest } from '@ayoungvest/shared';
+import { Router, type RequestHandler } from 'express';
 
+import { validate } from '../../../shared/http/middleware/validate.js';
 import { noContent } from '../../../shared/http/respond.js';
+import type { AuthService } from '../application/auth.service.js';
 import type { SessionService } from '../application/session.service.js';
 
 import { clearSessionCookie } from './session-cookie.js';
 
-// GET /auth/session and POST /auth/sign-out (PP1.1-S03). Sign-up, sign-in and the email flows
-// join this router in S04–S08.
-export function authRoutes(sessions: SessionService, cookieName: string): Router {
+// Auth routes (PP1.1-S03, S04): session, sign-out, sign-up. Sign-in and the email flows join this
+// router in S05–S08.
+export function authRoutes(deps: {
+  sessions: SessionService;
+  auth: AuthService;
+  cookieName: string;
+  signUpLimit: RequestHandler[];
+}): Router {
+  const { sessions, auth, cookieName } = deps;
   const router = Router();
 
   router.get('/auth/session', async (req, res) => {
@@ -27,6 +35,17 @@ export function authRoutes(sessions: SessionService, cookieName: string): Router
     clearSessionCookie(res, cookieName);
     noContent(res);
   });
+
+  // Public; CSRF allow-listed (Origin check only). 202 whatever the account state (no enumeration).
+  router.post(
+    '/auth/sign-up',
+    ...deps.signUpLimit,
+    validate({ body: signUpRequestSchema }),
+    async (req, res) => {
+      const data = await auth.signUp(req.valid.body as SignUpRequest);
+      res.status(202).json({ data });
+    },
+  );
 
   return router;
 }

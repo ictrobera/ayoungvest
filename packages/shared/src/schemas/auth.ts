@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
-// Sessions (PP1.1-S03, ACC-04): GET /api/v1/auth/session. Sign-up and sign-in contracts follow
-// in S04–S06.
+import { limits } from '../constants/limits.js';
+
+// Sessions (PP1.1-S03, ACC-04): GET /api/v1/auth/session. Sign-in and password contracts follow
+// in S06–S08.
 
 export const userStatuses = [
   'active',
@@ -32,3 +34,33 @@ export const sessionResponseSchema = z.object({
   csrfToken: z.string().nullable(),
 });
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
+
+// Sign-up (PP1.1-S04, ACC-01, TRS-08, LEG-01). Field errors are codes the web app translates.
+
+const codePoints = (value: string) => [...value].length;
+
+/** The documents a new member accepts; the IP Notice is informational only. */
+export const signUpDocumentTypes = ['terms', 'privacy', 'code_of_conduct'] as const;
+
+export const signUpRequestSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .refine((v) => codePoints(v) >= 1 && codePoints(v) <= limits.auth.nameMax, 'NAME_LENGTH'),
+  email: z.string().trim().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
+  password: z
+    .string()
+    .refine(
+      (v) => codePoints(v) >= limits.auth.passwordMin && codePoints(v) <= limits.auth.passwordMax,
+      'PASSWORD_LENGTH',
+    ),
+  acceptedDocuments: z
+    .array(z.object({ type: z.enum(signUpDocumentTypes), version: z.string().min(1).max(20) }))
+    .max(signUpDocumentTypes.length),
+  dataHostingConsent: z.boolean(),
+});
+export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
+
+/** Always the same answer, whether or not the email already has an account (no enumeration). */
+export const signUpResponseSchema = z.object({ status: z.literal('check_email') });
+export type SignUpResponse = z.infer<typeof signUpResponseSchema>;

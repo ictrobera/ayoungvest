@@ -1,0 +1,78 @@
+import type { DomainEvent } from '../../../shared/application/events.js';
+import type { RateLimiter } from '../../../shared/application/ports.js';
+import type { Clock } from '../../../shared/domain/clock.js';
+import { generateToken, tokenExpiresAt } from '../domain/token.js';
+
+import './events.js';
+import type { AccountEmailQueue, AuthTokenRepository, UserRepository } from './ports.js';
+
+// Outbox handlers for sign-up (PP1.1-S04). The verification token is created here, in the worker,
+// so the raw token exists only in the email and never in a database row (design note).
+// Delivery is at least once: a rerun creates a fresh token and a new email whose idempotency key
+// is that token's ID, so the link that arrives last always works.
+
+export const VERIFY_EMAIL_TEMPLATE = 'verify-email';
+export const SIGNUP_EXISTING_TEMPLATE = 'signup-existing-account';
+const NOTICE_WINDOW_SEC = 60 * 60; // at most one "someone tried to sign up" email an hour (A-5)
+
+type Deps = {
+  users: UserRepository;
+  tokens: AuthTokenRepository;
+  emails: AccountEmailQueue;
+  rateLimiter: RateLimiter;
+  clock: Clock;
+  newId: () => string;
+  appOrigin: string;
+};
+
+export function identityHandlers(deps: Deps) {
+  /** Replaces any unused verification link with a new one and emails it. */
+  async function sendVerification(userId: string): Promise<void> {
+    const user = await deps.users.findById(userId);
+    if (!user || user.emailVerifiedAt) return; // gone, or verified in the meantime
+    const now = deps.clock.now();
+    await deps.tokens.invalidateUnused(userId, 'email_verify', now);
+    const { raw, hash } = generateToken();
+    const tokenId = deps.newId();
+    await deps.tokens.create({
+      id: tokenId,
+      userId,
+      purpose: 'email_verify',
+      tokenHash: hash,
+      expiresAt: tokenExpiresAt('email_verify', now),
+    });
+    await deps.emails.enqueue({
+      templateId: VERIFY_EMAIL_TEMPLATE,
+      userId,
+      locale: user.locale,
+      vars: { verifyUrl: `${deps.appOrigin}/verify-email?token=${raw}` },
+      idempotencyKey: `verify-${tokenId}`,
+    });
+  }
+
+  return {
+    UserSignedUp: (event: DomainEvent<'UserSignedUp'>) => sendVerification(event.payload.userId),
+    VerificationRequested: (event: DomainEvent<'VerificationRequested'>) =>
+      sendVerification(event.payload.userId),
+    SignUpAttemptedOnExistingAccount: async (
+      event: DomainEvent<'SignUpAttemptedOnExistingAccount'>,
+    ) => {
+      const { userId } = event.payload;
+      const user = await deps.users.findById(userId);
+      if (!user) return;
+      const { allowed } = await deps.rateLimiter.hit(
+        `signup-notice:${userId}`,
+        NOTICE_WINDOW_SEC,
+        1,
+      );
+      if (!allowed) return;
+      await deps.emails.enqueue({
+        templateId: SIGNUP_EXISTING_TEMPLATE,
+        userId,
+        locale: user.locale,
+        vars: { signInUrl: `${deps.appOrigin}/sign-in` },
+        idempotencyKey: `signup-notice-${event.id}`,
+      });
+    },
+  };
+}

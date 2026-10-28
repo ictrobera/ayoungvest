@@ -17,11 +17,13 @@ export class DomainError extends Error {
 export type FieldErrors = Record<string, string[]>;
 
 export class ValidationError extends DomainError {
+  /** `extra` adds details next to fieldErrors, e.g. the current legal versions (PP1.1-S04). */
   constructor(
     readonly fieldErrors: FieldErrors,
     code: Code = 'VALIDATION_FAILED',
+    extra: Record<string, unknown> = {},
   ) {
-    super(code, { fieldErrors });
+    super(code, { ...extra, fieldErrors });
   }
 }
 

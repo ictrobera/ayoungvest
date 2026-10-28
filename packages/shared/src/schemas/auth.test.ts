@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sessionResponseSchema } from './auth.js';
+import { sessionResponseSchema, signUpRequestSchema } from './auth.js';
 
 describe('auth schemas (PP1.1-S03)', () => {
   const user = {
@@ -24,5 +24,38 @@ describe('auth schemas (PP1.1-S03)', () => {
       sessionResponseSchema.safeParse({ user: { ...user, ...patch }, csrfToken: 'x' }).success;
     expect(bad({ roles: ['owner'] })).toBe(false);
     expect(bad({ status: 'anonymous' })).toBe(false);
+  });
+});
+
+describe('sign-up request (PP1.1-S04)', () => {
+  const valid = {
+    name: '  Abebe Kebede ',
+    email: ' Abebe@Example.com ',
+    password: 'ten chars!',
+    acceptedDocuments: [{ type: 'terms', version: '1' }],
+    dataHostingConsent: true,
+  };
+  const errors = (patch: object) => {
+    const result = signUpRequestSchema.safeParse({ ...valid, ...patch });
+    return result.success ? [] : result.error.issues.map((i) => `${i.path[0]}:${i.message}`);
+  };
+
+  it('trims the name and email; the password is kept as typed', () => {
+    const parsed = signUpRequestSchema.parse(valid);
+    expect(parsed).toMatchObject({ name: 'Abebe Kebede', email: 'Abebe@Example.com' });
+    expect(parsed.password).toBe('ten chars!');
+  });
+
+  it('counts characters, not UTF-16 units, for the password and name limits', () => {
+    expect(errors({ password: 'nine char' })).toEqual(['password:PASSWORD_LENGTH']);
+    expect(errors({ password: '😀'.repeat(10) })).toEqual([]);
+    expect(errors({ password: 'x'.repeat(129) })).toEqual(['password:PASSWORD_LENGTH']);
+    expect(errors({ name: '   ' })).toEqual(['name:NAME_LENGTH']);
+    expect(errors({ name: 'n'.repeat(101) })).toEqual(['name:NAME_LENGTH']);
+  });
+
+  it('rejects invalid emails and unknown document types', () => {
+    expect(errors({ email: 'not-an-email' })).toEqual(['email:EMAIL_INVALID']);
+    expect(errors({ acceptedDocuments: [{ type: 'ip_notice', version: '1' }] })).toHaveLength(1);
   });
 });

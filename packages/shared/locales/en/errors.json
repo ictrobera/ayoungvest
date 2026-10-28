@@ -15,6 +15,7 @@
   "RATE_LIMITED_RETRY_other": "Too many attempts. Please try again in {{count}} seconds.",
   "CSRF_INVALID": "This page is out of date. Refresh it and try again.",
   "REAUTH_REQUIRED": "For your security, please enter your password again to continue.",
+  "LEGAL_ACCEPTANCE_REQUIRED": "To create an account, please accept the Terms of Service, Privacy Notice and Code of Conduct, and agree to how your data is hosted.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

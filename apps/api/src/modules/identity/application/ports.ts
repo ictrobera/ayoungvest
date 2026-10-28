@@ -60,6 +60,62 @@ export type AuthUser = {
   displayName: string | null;
 };
 
+export type NewUser = {
+  id: string;
+  email: string;
+  emailNormalized: string;
+  passwordHash: string;
+  displayName: string;
+  locale: string;
+};
+
 export interface UserRepository {
   findById(id: string): Promise<AuthUser | null>;
+  findByEmailNormalized(emailNormalized: string): Promise<AuthUser | null>;
+  /** Creates the account with the `member` role and its profile. Throws ConflictError when the
+   *  normalized email is taken (e.g. a concurrent sign-up won the race). */
+  create(user: NewUser, tx: Tx): Promise<void>;
+}
+
+/** Single-use email tokens (PP1.1-S04): only the hash is stored. */
+export type NewAuthToken = {
+  id: string;
+  userId: string;
+  purpose: 'email_verify' | 'password_reset';
+  tokenHash: string;
+  expiresAt: Date;
+};
+
+export interface AuthTokenRepository {
+  create(token: NewAuthToken): Promise<void>;
+  /** Marks every unused token of `purpose` for the user as used at `at`, so older links stop working. */
+  invalidateUnused(userId: string, purpose: NewAuthToken['purpose'], at: Date): Promise<void>;
+}
+
+/** Consent kinds (TRS-08, LEG-01): the three accepted documents plus data hosting. */
+export type ConsentKind = 'terms' | 'privacy' | 'code_of_conduct' | 'data_hosting';
+
+export type NewConsent = {
+  id: string;
+  userId: string;
+  kind: ConsentKind;
+  documentVersion: string;
+  grantedAt: Date;
+};
+
+export interface ConsentRepository {
+  createMany(consents: NewConsent[], tx: Tx): Promise<void>;
+}
+
+/** An email for the `email.send` job (wired to `enqueueEmail` in the module's index). */
+export type AccountEmail = {
+  templateId: string;
+  userId: string;
+  locale: string;
+  vars: Record<string, string>;
+  idempotencyKey: string;
+};
+
+export interface AccountEmailQueue {
+  enqueue(email: AccountEmail): Promise<void>;
 }

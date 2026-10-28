@@ -3,5 +3,17 @@
     "signature": "— The AyoungVest team",
     "ignoreNotice": "If you didn't expect this email, you can ignore it.",
     "footer": "AyoungVest · You received this email because of activity on your AyoungVest account."
+  },
+  "verifyEmail": {
+    "subject": "Confirm your email for AyoungVest",
+    "intro": "Welcome to AyoungVest. Please confirm your email address to finish creating your account.",
+    "action": "Confirm email address",
+    "expiry": "This link works for 24 hours. If it expires, you can ask for a new one from the sign-in page."
+  },
+  "signUpExistingAccount": {
+    "subject": "Someone tried to sign up with your email",
+    "intro": "Someone tried to create a new AyoungVest account with this email address. You already have an account, so no new account was created.",
+    "signIn": "If this was you, sign in with your existing password. Forgot it? You can reset it from the sign-in page.",
+    "action": "Sign in"
   }
 }
