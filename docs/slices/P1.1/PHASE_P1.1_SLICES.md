@@ -522,7 +522,27 @@
 - **Parallel:** with S04 (S04 does not need sessions).
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: ~550 production lines with comments (estimate 410).
+
+**Implementation notes (2026-10-28)**
+- **Branch:** `slice/pp1.1-s03` (on top of S01); commit `d2de4a5`. Not opened as a PR (from 2026-11-01).
+- **Session service** as specified: the cookie value is 32 random bytes (43 characters) and only its SHA-256 hash is stored; CSRF token; `ip_hash` = HMAC-SHA256 with `IP_HASH_SALT`; user agent cut to 512 characters. `resolve()` deletes expired sessions and sessions of missing, banned, deleted or pending-deletion accounts, and slides the expiry when the last write is over a day old. Suspended accounts keep their sessions (P1.11).
+- **Lifetime rules** (30 days, slide after 1 day, which statuses end sessions) live in `domain/session.ts`.
+- **Cookie:** `av_sid; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000` (asserted in an integration test). Cleared when the cookie matches no usable session.
+- **Deviations from the spec:**
+  - *CSRF without a session:* the token check applies only when there is a session. Without one there is no signed-in authority to misuse, and the guards answer 401 where a route needs a member. This makes sign-out as a visitor return 204, as the spec's own test expects. The Origin check still applies to every mutating request.
+  - *`IP_HASH_SALT` on Render* uses `generateValue: true` (like `SESSION_SECRET` and `RATE_LIMIT_PEPPER`, D-182) instead of `sync: false`, so nobody has to type a secret into the dashboard. PR previews get a fresh random value.
+  - *Layer rule (D-153):* `http/` reads `SESSION_TTL_MS` and `anonymousActor` through the application layer (`session.service.ts` and the new `shared/application/actor.ts` re-export).
+- **Container:** a `logger` override, used only by the log-capture test helper.
+- **Error messages (public text, waiting for approval):**
+  - `CSRF_INVALID`: "This page is out of date. Refresh it and try again."
+  - `REAUTH_REQUIRED`: "For your security, please enter your password again to continue."
+- **Tests:**
+  - unit: lifetime rules (3), session service (7), CSRF (6), guards (3), shared schemas (2);
+  - integration `identity.session.test.ts` (14): visitor and member session, unknown cookie cleared, IP hash and user agent stored, cookie flags, slide once a day, SEC-03 (29 d 23 h valid; 30 d + 1 s rejected and deleted), banned vs suspended, sign-out without/with token, repeated, as a visitor, another user's token, foreign Origin, `req.actor` seen by another module (health log line has the user ID), no cookie value or CSRF token in any log line.
+  - One web router test (from S01) timed out once under full-suite load while loading the legal chunk; its heading wait is now 5 s.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 283 + 2 skipped, web 155, shared 29), integration 62, tools 87, build.
+- **Dependencies:** none added.
 
 ---
 
