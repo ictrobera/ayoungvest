@@ -673,6 +673,27 @@
 - Verify email: subject "Confirm your email for AyoungVest"; "Welcome to AyoungVest. Please confirm your email address to finish creating your account."; button "Confirm email address"; "This link works for 24 hours. If it expires, you can ask for a new one from the sign-in page." (item 7 adjusted: unverified accounts can't sign in).
 - Existing-account notice: subject "Someone tried to sign up with your email"; "Someone tried to create a new AyoungVest account with this email address. You already have an account, so no new account was created."; "If this was you, sign in with your existing password. Forgot it? You can reset it from the sign-in page."; one button "Sign in" (instead of sign-in and reset links).
 
+
+**Implementation notes (2026-10-28)**
+- **Branch:** `slice/pp1.1-s04` (on top of S03); commit `286c088`. Not opened as a PR (from 2026-11-01).
+- **Flow as specified:** always 202 `check_email`; the password is hashed in every branch; each branch writes one outbox event in one transaction; a concurrent sign-up that loses the unique-email race continues as an existing account.
+- **Legal check:** the three documents must match the versions currently published in English. Otherwise the answer is 422 `LEGAL_ACCEPTANCE_REQUIRED`, with `details.current` listing the three versions. If a required document isn't published at all, that is a deployment fault (500), not a user error. `ValidationError` gained an optional `extra` argument for these details.
+- **Token delivery (design note):** the outbox handler creates the token in the worker; outbox rows hold only the user ID (tested: the raw token is in no row). The email's idempotency key is the token's ID, not the event's. If a handler reruns after a crash, the newest email carries a working link: the worst case is a duplicate email, never a dead link.
+- **Existing-account notice:** at most one an hour per account (`RateLimiter`, A-5), with one "Sign in" button (D-231).
+- **Wiring:** the identity module exports `registerEmailTemplates` and `registerOutboxHandlers`, called from `jobs/index.ts`, where the `email.send` worker and dispatcher run (separate or in-process, D-178). The email queue is a small port (`AccountEmailQueue`), so `application/` doesn't import the jobs code.
+- **Rate limit:** the test checks the **21st** sign-up per IP per hour, not the 6th: the `signUp` policy allows 20 an hour (D-188).
+- **Field error codes** (for the S11 page): `NAME_LENGTH`, `EMAIL_INVALID`, `PASSWORD_LENGTH`, `LEGAL_ACCEPTANCE_REQUIRED`.
+- **Tests:**
+  - shared schema: 3;
+  - integration `identity.sign-up.test.ts` (12), end to end through the outbox dispatcher and the `email.send` worker with a fake mailer:
+    - new account, consents, 422 cases and the old version;
+    - verified and unverified existing accounts;
+    - the same answer and an Argon2 hash in every branch;
+    - concurrent sign-ups, the rate limit, a signed-in caller, a foreign Origin;
+    - logs contain no password, token, link or email address.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 283 + 2 skipped, web 155, shared 32), integration 74, tools 87, build.
+- **Dependencies:** none added.
+
 ---
 
 ### PP1.1-S05 — Email verification and resend
