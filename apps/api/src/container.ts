@@ -3,6 +3,7 @@ import type { Redis } from 'ioredis';
 
 import { ConfigError, type Config } from './config/env.js';
 import { JobRegistry } from './jobs/registry.js';
+import { PrismaEmailRecipients } from './modules/identity/infrastructure/prisma-email-recipients.js';
 import type {
   ErrorReporter,
   EmailRecipients,
@@ -61,13 +62,8 @@ export type Container = {
   readonly rateLimit: (policy: PolicyName) => RequestHandler[];
   /** Domain-level counters (ACC-04, NET-03, …). */
   readonly rateLimiter: RateLimiter;
-  /** Current address of an account at send time; implemented from the users table in P1.1. */
+  /** Current address of an account at send time, from the users table (PP1.1-S01, D-184). */
   readonly emailRecipients: EmailRecipients;
-};
-
-// No user directory exists before P1.1 (D-184): fail clearly if a userId email is sent earlier.
-const noRecipientsYet: EmailRecipients = {
-  lookup: () => Promise.reject(new Error('EmailRecipients is not available before P1.1')),
 };
 
 export type ContainerOverrides = {
@@ -126,6 +122,6 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
       errorReporter,
     }),
     rateLimiter: new RedisRateLimiter({ redis, logger, errorReporter }),
-    emailRecipients: overrides.emailRecipients ?? noRecipientsYet,
+    emailRecipients: overrides.emailRecipients ?? new PrismaEmailRecipients(prisma),
   };
 }

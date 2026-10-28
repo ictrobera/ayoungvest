@@ -1,3 +1,4 @@
 export { limits } from './constants/limits.js';
 export { ErrorCode } from './errors/codes.js';
 export * from './schemas/common.js';
+export * from './schemas/legal.js';

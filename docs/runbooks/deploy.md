@@ -150,3 +150,11 @@ The browser always calls `/api/*` on the web app's own origin, so session cookie
 **When web hosting is set up:** serve `sw.js` with `Cache-Control: no-cache` (browsers already skip the HTTP cache for the worker script, but a CDN cache could still hold an old one), so a fix or the kill switch reaches users on their next visit.
 
 **Test the kill switch before relying on it.** Build locally with `PWA_KILL_SWITCH=true npm run build -w @ayoungvest/web`: the generated `dist/sw.js` must contain the self-unregister code and no precache list.
+
+## 10. Reference data seed (PP1.1-S01)
+
+- **What:** `npm run db:seed -w @ayoungvest/api` inserts reference data every environment needs. Today that's the published legal documents (version 0 drafts of the Terms, Privacy Notice, Code of Conduct and IP Notice).
+- **When:** after migrations, on each deploy that adds seed data. It's idempotent: existing rows and their publication dates are left alone.
+- **Render:** Shell tab of `ayoungvest-api` → `npm run db:seed -w @ayoungvest/api`. Running it from the start command is a later decision.
+- **Legal versions (D-229):** v0 rows exist everywhere, but the web app shows v0 drafts only in dev and test builds. Production shows "Page not found" for a legal page until a v1 row and its Markdown file are published, and public sign-up waits for v1.
+

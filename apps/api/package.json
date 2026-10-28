@@ -17,6 +17,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx --conditions=development --env-file-if-exists=.env prisma/seed/index.ts",
     "db:reset:test": "node scripts/with-test-db.mjs prisma migrate reset --force",
     "postinstall": "prisma generate",
     "db:deploy:test": "node scripts/with-test-db.mjs prisma migrate deploy",
