@@ -9,7 +9,7 @@ import { createPrismaClient } from '../../src/shared/infrastructure/prisma.js';
 const config = loadConfig();
 const prisma = createPrismaClient(config, createLogger(config, { service: 'worker' }));
 try {
-  await seedLegalDocuments(prisma, new Date(), createIdGenerator());
+  await seedLegalDocuments(prisma, createIdGenerator());
   console.log('seed: legal documents ok');
 } finally {
   await prisma.$disconnect();

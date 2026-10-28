@@ -69,9 +69,9 @@ describe('identity schema (PP1.1-S01)', () => {
 });
 
 describe('legal documents (PP1.1-S01, LEG-04)', () => {
-  it('the seed is idempotent: four v0 documents, publication dates kept on re-run', async () => {
-    await seedLegalDocuments(prisma, t0, newId);
-    await seedLegalDocuments(prisma, new Date('2026-02-01T00:00:00.000Z'), newId);
+  it('the seed is idempotent: the four v0 documents from the shared list, with their dates', async () => {
+    await seedLegalDocuments(prisma, newId);
+    await seedLegalDocuments(prisma, newId);
     const rows = await prisma.legalDocument.findMany({ orderBy: { type: 'asc' } });
     expect(rows.map((r) => [r.type, r.version, r.locale, r.url])).toEqual([
       ['terms', '0', 'en', '/legal/terms'],
@@ -79,11 +79,13 @@ describe('legal documents (PP1.1-S01, LEG-04)', () => {
       ['code_of_conduct', '0', 'en', '/legal/conduct'],
       ['ip_notice', '0', 'en', '/legal/ip'],
     ]);
-    expect(rows.every((r) => r.publishedAt.getTime() === t0.getTime())).toBe(true);
+    expect(rows.every((r) => r.publishedAt.toISOString() === '2026-10-28T00:00:00.000Z')).toBe(
+      true,
+    );
   });
 
   it('GET /api/v1/legal/current is public and lists the four current versions', async () => {
-    await seedLegalDocuments(prisma, t0, newId);
+    await seedLegalDocuments(prisma, newId);
     const res = await request(app).get('/api/v1/legal/current');
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(4);
@@ -91,7 +93,7 @@ describe('legal documents (PP1.1-S01, LEG-04)', () => {
   });
 
   it('a newer version supersedes v0; an unpublished locale falls back to English', async () => {
-    await seedLegalDocuments(prisma, t0, newId);
+    await seedLegalDocuments(prisma, newId);
     await prisma.legalDocument.create({
       data: {
         id: newId(),
@@ -99,7 +101,7 @@ describe('legal documents (PP1.1-S01, LEG-04)', () => {
         version: '1',
         locale: 'en',
         url: '/legal/terms',
-        publishedAt: new Date('2026-03-01T00:00:00.000Z'),
+        publishedAt: new Date('2026-11-01T00:00:00.000Z'),
       },
     });
     const res = await request(app).get('/api/v1/legal/current?locale=am');

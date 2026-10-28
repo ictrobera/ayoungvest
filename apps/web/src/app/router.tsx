@@ -15,8 +15,8 @@ import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 
 // The R1 route tree (PM0.3-S06). Later phases replace a route's ComingSoonPage with the real page.
-// Legal pages have no route until they pass legal review (M0.4, D-199), so they are "Page not
-// found", like their hidden footer links. Guards are UX only; the API enforces access (C-1).
+// Legal pages (PP1.1-S01): drafts (v0) show only in dev and test builds; production shows "Page
+// not found" until a real version exists (D-199, D-229), like their hidden footer links. Guards are UX only; the API enforces access (C-1).
 
 /** Route `handle`: marks the subtree behind RequireAuth, so a 401 there redirects to sign-in. */
 type RouteHandle = { requiresAuth?: boolean };
@@ -72,6 +72,13 @@ export const routes: RouteObject[] = [
         children: [
           comingSoon(ROUTES.projects, 'common:nav.marketplace'),
           comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
+          ...['/legal/:doc', '/legal/:doc/:version'].map((path): RouteObject => ({
+            path,
+            lazy: () =>
+              import('@/features/legal/pages/LegalDocumentPage').then((m) => ({
+                Component: m.LegalDocumentPage,
+              })),
+          })),
           { path: '*', element: <NotFoundPage /> },
         ],
       },

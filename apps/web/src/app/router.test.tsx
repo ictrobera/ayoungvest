@@ -75,7 +75,9 @@ describe('routes for a visitor', () => {
     expect(inMemberFrame()).toBe(false);
   });
 
-  it.each(['/nope', '/legal/terms', '/legal/privacy'])('%s is "Page not found"', async (path) => {
+  // Legal pages render their v0 drafts in test builds (D-229); production is covered in
+  // LegalDocumentPage.test.tsx. Unknown documents and versions stay "Page not found".
+  it.each(['/nope', '/legal/cookies', '/legal/terms/9'])('%s is "Page not found"', async (path) => {
     open(path, 'visitor');
     expect((await heading()).textContent).toBe('Page not found');
   });

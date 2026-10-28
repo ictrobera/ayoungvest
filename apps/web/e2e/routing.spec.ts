@@ -20,9 +20,9 @@ test('visitor: /home redirects to /sign-in?next=%2Fhome, which is "Coming soon"'
   await expect(page).toHaveTitle('Sign in — AyoungVest');
 });
 
-test('visitor: legal pages and unknown paths are "Page not found"', async ({ page }) => {
+test('visitor: unknown legal pages and unknown paths are "Page not found"', async ({ page }) => {
   await asRole(page, 'visitor');
-  for (const path of ['/legal/terms', '/nope']) {
+  for (const path of ['/legal/cookies', '/nope']) {
     await page.goto(path);
     await expect(heading(page)).toHaveText('Page not found');
   }
