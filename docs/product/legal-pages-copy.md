@@ -1,6 +1,6 @@
 ---
 title: Legal pages copy (PP1.1-S01)
-status: Proposed, every string awaiting founder approval (D-192, D-229)
+status: Approved (D-230, 2026-10-28): strings 1–6 and the footer rename; items 7–11 are dev-only and need no approval
 rules: docs/product/voice-and-tone.md; v0 drafts render only in dev and test builds (D-229)
 keys: legal:* (packages/shared/locales/en/legal.json)
 ---
