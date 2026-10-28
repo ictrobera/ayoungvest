@@ -529,12 +529,12 @@
 - **Session service** as specified: the cookie value is 32 random bytes (43 characters) and only its SHA-256 hash is stored; CSRF token; `ip_hash` = HMAC-SHA256 with `IP_HASH_SALT`; user agent cut to 512 characters. `resolve()` deletes expired sessions and sessions of missing, banned, deleted or pending-deletion accounts, and slides the expiry when the last write is over a day old. Suspended accounts keep their sessions (P1.11).
 - **Lifetime rules** (30 days, slide after 1 day, which statuses end sessions) live in `domain/session.ts`.
 - **Cookie:** `av_sid; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000` (asserted in an integration test). Cleared when the cookie matches no usable session.
-- **Deviations from the spec:**
+- **Deviations from the spec (approved, D-231):**
   - *CSRF without a session:* the token check applies only when there is a session. Without one there is no signed-in authority to misuse, and the guards answer 401 where a route needs a member. This makes sign-out as a visitor return 204, as the spec's own test expects. The Origin check still applies to every mutating request.
   - *`IP_HASH_SALT` on Render* uses `generateValue: true` (like `SESSION_SECRET` and `RATE_LIMIT_PEPPER`, D-182) instead of `sync: false`, so nobody has to type a secret into the dashboard. PR previews get a fresh random value.
   - *Layer rule (D-153):* `http/` reads `SESSION_TTL_MS` and `anonymousActor` through the application layer (`session.service.ts` and the new `shared/application/actor.ts` re-export).
 - **Container:** a `logger` override, used only by the log-capture test helper.
-- **Error messages (public text, waiting for approval):**
+- **Error messages (approved, D-231):**
   - `CSRF_INVALID`: "This page is out of date. Refresh it and try again."
   - `REAUTH_REQUIRED`: "For your security, please enter your password again to continue."
 - **Tests:**
@@ -667,6 +667,11 @@
 - **Unresolved:** A-5, A-12.
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Approved copy (D-231)**
+- `LEGAL_ACCEPTANCE_REQUIRED`: "To create an account, please accept the Terms of Service, Privacy Notice and Code of Conduct, and agree to how your data is hosted." The consent wording on the form stays a placeholder until counsel answers (D-228).
+- Verify email: subject "Confirm your email for AyoungVest"; "Welcome to AyoungVest. Please confirm your email address to finish creating your account."; button "Confirm email address"; "This link works for 24 hours. If it expires, you can ask for a new one from the sign-in page." (item 7 adjusted: unverified accounts can't sign in).
+- Existing-account notice: subject "Someone tried to sign up with your email"; "Someone tried to create a new AyoungVest account with this email address. You already have an account, so no new account was created."; "If this was you, sign in with your existing password. Forgot it? You can reset it from the sign-in page."; one button "Sign in" (instead of sign-in and reset links).
 
 ---
 
