@@ -74,11 +74,13 @@ export type ContainerOverrides = {
   queuePrefix?: string;
   mailer?: Mailer;
   emailRecipients?: EmailRecipients;
+  /** Log capture in tests (PP1.1-S03): a logger writing to a test stream. */
+  logger?: Logger;
 };
 
 export function buildContainer(config: Config, overrides: ContainerOverrides = {}): Container {
   const lifecycle = new Lifecycle();
-  const logger = createLogger(config, { service: overrides.service ?? 'api' });
+  const logger = overrides.logger ?? createLogger(config, { service: overrides.service ?? 'api' });
   const errorReporter = overrides.errorReporter ?? createErrorReporter(config);
   // Prisma and Redis connect lazily on first use, so startup never needs either service.
   const prisma = createPrismaClient(config, logger);

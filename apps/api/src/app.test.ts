@@ -31,6 +31,7 @@ const testContainer = () =>
       SESSION_SECRET: 'change-me',
       SESSION_COOKIE_NAME: 'av_sid',
       RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
+      IP_HASH_SALT: 'change-me-ip-hash-salt',
     }),
   );
 

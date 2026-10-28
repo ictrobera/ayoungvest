@@ -145,6 +145,7 @@ describe('createMailer', () => {
     SESSION_SECRET: 'change-me',
     SESSION_COOKIE_NAME: 'av_sid',
     RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
+    IP_HASH_SALT: 'change-me-ip-hash-salt',
   };
 
   it('fails with "email not configured" when the SMTP host is a placeholder (D-189)', async () => {

@@ -34,6 +34,7 @@ const live = {
   SESSION_SECRET: LIVE_SECRET,
   SESSION_COOKIE_NAME: 'av_sid',
   RATE_LIMIT_PEPPER: LIVE_PEPPER,
+  IP_HASH_SALT: 'live-ip-hash-salt-0123456789abcdef0123',
   WORKER_MODE: 'in-process',
 };
 
@@ -70,7 +71,7 @@ describe('preview mode (IS_PULL_REQUEST=true, D-189/D-190)', () => {
     expect(config.WORKER_MODE).toBe('separate');
   });
 
-  it('replaces SESSION_SECRET and RATE_LIMIT_PEPPER with fresh random values (≥ 32 bytes)', () => {
+  it('replaces SESSION_SECRET, RATE_LIMIT_PEPPER and IP_HASH_SALT with fresh random values (≥ 32 bytes)', () => {
     const a = loadConfig({ ...live, IS_PULL_REQUEST: 'true' });
     const b = loadConfig({ ...live, IS_PULL_REQUEST: 'true' });
 
@@ -79,6 +80,7 @@ describe('preview mode (IS_PULL_REQUEST=true, D-189/D-190)', () => {
       expect(config.RATE_LIMIT_PEPPER).not.toBe(LIVE_PEPPER);
       expect(config.SESSION_SECRET).toMatch(/^[0-9a-f]{64}$/);
       expect(config.RATE_LIMIT_PEPPER).toMatch(/^[0-9a-f]{64}$/);
+      expect(config.IP_HASH_SALT).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(a.SESSION_SECRET).not.toBe(b.SESSION_SECRET);
     expect(a.SESSION_SECRET).not.toBe(a.RATE_LIMIT_PEPPER);

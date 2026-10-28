@@ -60,6 +60,8 @@ const schema = z.object({
   SESSION_COOKIE_NAME: text,
   // HMAC pepper for rate-limit keys (D-169): its own secret, rotatable (old counters just expire).
   RATE_LIMIT_PEPPER: text,
+  // HMAC salt for session IP hashes (PP1.1-S03, PRIV-01): raw IPs are never stored.
+  IP_HASH_SALT: text,
   // Optional JSON overrides of the rate-limit policy table (D-188); checked per policy at startup.
   RATE_LIMIT_OVERRIDES: z
     .string()
@@ -112,6 +114,7 @@ const EXPECTED: Record<Name, string> = {
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   RATE_LIMIT_PEPPER: 'a non-empty secret (at least 32 characters in hosted environments)',
+  IP_HASH_SALT: 'a non-empty secret (at least 32 characters in hosted environments)',
   RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
   SENTRY_DSN: 'an https:// DSN, or empty to disable',
   WORKER_MODE: 'separate or in-process',
@@ -184,6 +187,9 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     }
     if (raw.SESSION_SECRET && raw.SESSION_SECRET.length < 32) {
       problems.push(`SESSION_SECRET — invalid (expected at least 32 characters in ${appEnv})`);
+    }
+    if (raw.IP_HASH_SALT && raw.IP_HASH_SALT.length < 32) {
+      problems.push(`IP_HASH_SALT — invalid (expected at least 32 characters in ${appEnv})`);
     }
   }
   if (STRICT.has(appEnv)) {

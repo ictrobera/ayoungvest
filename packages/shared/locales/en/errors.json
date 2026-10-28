@@ -13,6 +13,8 @@
   "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
   "RATE_LIMITED_RETRY_one": "Too many attempts. Please try again in {{count}} second.",
   "RATE_LIMITED_RETRY_other": "Too many attempts. Please try again in {{count}} seconds.",
+  "CSRF_INVALID": "This page is out of date. Refresh it and try again.",
+  "REAUTH_REQUIRED": "For your security, please enter your password again to continue.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

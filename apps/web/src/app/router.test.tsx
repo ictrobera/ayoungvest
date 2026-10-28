@@ -35,7 +35,8 @@ function open(path: string, as: 'visitor' | 'member' | 'admin') {
   return router;
 }
 
-const heading = () => screen.findByRole('heading', { level: 1 });
+// Lazy chunks (the legal page brings react-markdown) can take over a second under full-suite load.
+const heading = () => screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
 // The member frame has the Notifications bell in its top bar; the visitor frame doesn't.
 const inMemberFrame = () =>
   within(screen.getByRole('banner')).queryByRole('link', { name: 'Notifications' }) !== null;
