@@ -1,6 +1,13 @@
-# Handoff — 2026-10-26
+# Handoff — 2026-10-28
 
 ## Current slice
+
+**P1.1 (sign-up and sign-in), built locally; no PRs before 2026-11-01.** Stacked branches: `slice/pm0.4-s52` → `slice/pp1.1-s02` → `slice/pp1.1-s01` → `slice/pp1.1-s03` → `slice/pp1.1-s04`, all pushed as backup. Done: S02 (credential rules, Argon2id), S01 (identity tables, legal seed, legal pages, D-229/D-230), S03 (sessions, CSRF, guards; D-231), S04 (sign-up with consents and emails; D-231, D-232: 20 sign-ups per hour per IP). Notes for each slice: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-232**.
+
+- **Next step (founder, 2026-10-28):** S05 (verify email → session, resend). **First send the founder the numbered list of S05 error messages** (e.g. "This link has expired.") for approval, then build S05 on `slice/pp1.1-s05` from `slice/pp1.1-s04`. Then S06 onward; web slices and emails send their copy lists first (D-228).
+- **End of day:** push the branches (not `main` or `slice/pm0.2-s12-trustproxy`), write a new bundle in `Documents/ayoungvest-backups/`, stop Docker. 2026-10-28 bundle: `ayoungvest-2026-10-28.bundle`.
+
+## Earlier state (2026-10-26)
 
 **PM0.4-S00 (SRS gap analysis and design-tool vetting)** on `slice/pm0.4-s00` (docs only, stacked on `chore/m0.3-maintenance`): all proposals approved (D-212); **SRS v0.2 approved (D-213): the clean `docs/AyoungVest — Software Requirements Specification v0.2.docx` is now the SRS source of truth** (the tracked-changes copy is the record; v0.1 unchanged). S00 is complete locally; its docs-only PR follows the maintenance PR. Next M0.4 work: S44–S52 (gate passed once S00 merges) and S53 (diagram redraw). Impeccable: not installed (D-211, `docs/product/design-tool-vetting.md`).
 
