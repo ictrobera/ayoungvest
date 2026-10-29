@@ -713,7 +713,7 @@
   - `AuthService.verifyEmail(token, ctx)`: hash → find `email_verify` token → `tokenState`: expired → `TOKEN_EXPIRED` (410); used or missing → `TOKEN_INVALID` (400); valid → transaction: set `emailVerifiedAt` (if not already), mark token used, `SessionService.create`; return the session user. A user who is banned or deleted cannot be signed in this way (`signInEligibility` checked; ineligible → `TOKEN_INVALID`, no session).
   - `AuthService.resendVerification(email)`: normalize; if a user exists and is unverified, publish `VerificationRequested` (handler from S04 invalidates older tokens and emails a new link); otherwise do nothing; always 202.
   - Routes with `validate`; `rateLimit('resendVerification')`; both CSRF allow-listed.
-  - Rate-limit policy change (M0.2 policy table): `resendVerification` becomes `3/h per email` and `10/h per IP` (it was per user; there is no session now).
+  - Rate-limit policy change (M0.2 policy table): `resendVerification` becomes `3/h per email` and `20/h per IP` (it was per user; there is no session now). **20 per IP, not 10 (D-233):** many users share one IP.
   - Error codes `TOKEN_EXPIRED` (410 — a new status; M0.2's error handler maps a `GoneError` added here to 410) and `TOKEN_INVALID` (400 via a `BadRequestError`); messages.
 - **Excluded:** the verify and check-email pages (S11).
 - **Behavior after:** a valid link verifies, returns the user, and sets the session cookie; the browser is signed in.
@@ -779,6 +779,10 @@
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Approved copy (D-233)**
+- `TOKEN_EXPIRED`: "This link has expired. You can ask for a new one from the sign-in page."
+- `TOKEN_INVALID`: "This link isn't valid or has already been used. If you've already confirmed your email, you can sign in."
 
 ---
 
