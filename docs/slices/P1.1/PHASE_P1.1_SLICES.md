@@ -778,11 +778,21 @@
 - **Parallel:** with S06, S07.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: ~200 production lines with comments (estimate 120).
 
 **Approved copy (D-233)**
 - `TOKEN_EXPIRED`: "This link has expired. You can ask for a new one from the sign-in page."
 - `TOKEN_INVALID`: "This link isn't valid or has already been used. If you've already confirmed your email, you can sign in."
+
+**Implementation notes (2026-10-31)**
+- **Branch:** `slice/pp1.1-s05` (on top of S04); commit `95cf313`. Not opened as a PR.
+- **Verify:** as specified, in one transaction. `markUsed` is a conditional update, so two clicks at once give one 200, one 400 and one session. An account that is banned, deleted or pending deletion gets `TOKEN_INVALID` and is not verified. A malformed token is 422 (`TOKEN_INVALID` field code).
+- **Addition to the spec:** if the browser already had a session, it is ended when the link signs in another account, because its cookie is replaced.
+- **Bug caught by the tests:** the per-email rate limit reads the *validated* body, so `validate()` must run before the limit. With the limit first, the email rule silently fell back to the IP key: 3 resends per hour per IP, which would have broken D-233 on shared networks. Fixed by the route order, with a comment; the test sends 20 requests from one IP with different emails.
+- **Rate-limit tests:** the policy table test is updated; the old "counts per user" test now uses the `post` policy.
+- **Tests:** shared schemas (2), error mapping (2), integration `identity.verify.test.ts` (12): valid link signs in with the cookie flags, exactly 24 h valid, 24 h + 1 s 410, reuse, unknown and malformed links, two clicks at once, banned account, already verified account, a signed-in browser switching account, resend (new link replaces the old one; unknown or verified email gives the same 202 and no email), 4th per email and 21st per IP refused, foreign Origin, no token or cookie in logs.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 285 + 2 skipped, web 155, shared 34), integration 86, tools 87, build.
+- **Dependencies:** none added.
 
 ---
 
