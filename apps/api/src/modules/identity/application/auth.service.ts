@@ -1,29 +1,40 @@
 import {
   signUpDocumentTypes,
   type LegalDocumentSummary,
+  type SessionUser,
   type SignUpRequest,
   type SignUpResponse,
 } from '@ayoungvest/shared';
 
 import type { EventPublisher, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Clock } from '../../../shared/domain/clock.js';
-import { ConflictError, ValidationError } from '../../../shared/domain/errors.js';
+import {
+  BadRequestError,
+  ConflictError,
+  GoneError,
+  ValidationError,
+} from '../../../shared/domain/errors.js';
 import { validatePassword } from '../domain/password-policy.js';
+import { endsSessions } from '../domain/session.js';
+import { hashToken, tokenState } from '../domain/token.js';
 import { normalizeEmail } from '../domain/user.js';
 
 import './events.js';
 import type {
+  AuthTokenRepository,
   ConsentRepository,
   LegalDocumentRepository,
   NewConsent,
   PasswordHasher,
   UserRepository,
 } from './ports.js';
+import type { ClientInfo, SessionService } from './session.service.js';
 
 // Sign-up (PP1.1-S04, ACC-01, TRS-08, LEG-01). Every valid request gets the same answer, "check
 // your email", whether the address is new, unverified or already verified; what differs is the
 // email sent afterwards (through the outbox). Each branch hashes the password and writes one
 // outbox event in one transaction, so timing and side effects look the same from outside.
+// Verification (PP1.1-S05, ACC-02): the link proves the email and signs the user in.
 
 const SIGN_UP_LOCALE = 'en';
 
@@ -32,6 +43,8 @@ export class AuthService {
     private readonly deps: {
       users: UserRepository;
       consents: ConsentRepository;
+      tokens: AuthTokenRepository;
+      sessions: SessionService;
       legal: LegalDocumentRepository;
       hasher: PasswordHasher;
       tx: TransactionRunner;
@@ -69,6 +82,51 @@ export class AuthService {
           : { type: 'VerificationRequested', payload: { userId: user.id } },
       ),
     );
+    return { status: 'check_email' };
+  }
+
+  /**
+   * Verifies the email behind a link and starts a session, in one transaction: the token is marked
+   * used (only once, even with two clicks), the email verified, and the session created. Expired
+   * links → 410 TOKEN_EXPIRED; unknown, used or unusable ones (banned, deleted) → 400 TOKEN_INVALID.
+   */
+  async verifyEmail(
+    rawToken: string,
+    client: ClientInfo,
+  ): Promise<{ cookieValue: string; user: SessionUser }> {
+    const now = this.deps.clock.now();
+    const token = await this.deps.tokens.findByHash(hashToken(rawToken), 'email_verify');
+    if (!token) throw new BadRequestError('TOKEN_INVALID');
+    const state = tokenState(token, now);
+    if (state === 'expired') throw new GoneError('TOKEN_EXPIRED');
+    if (state === 'used') throw new BadRequestError('TOKEN_INVALID');
+    const account = await this.deps.users.findById(token.userId);
+    // Same answer as an unknown link, so the reason isn't revealed (D-233).
+    if (!account || endsSessions(account.status)) throw new BadRequestError('TOKEN_INVALID');
+
+    const { cookieValue } = await this.deps.tx.run(async (tx) => {
+      if (!(await this.deps.tokens.markUsed(token.id, now, tx))) {
+        throw new BadRequestError('TOKEN_INVALID'); // a concurrent request used it first
+      }
+      await this.deps.users.markVerified(account.id, now, tx);
+      return this.deps.sessions.create(account.id, client, tx);
+    });
+    const user = await this.deps.sessions.sessionUser(account.id);
+    if (!user) throw new Error('account missing after verification');
+    return { cookieValue, user };
+  }
+
+  /** Always "check your email"; only an existing unverified account gets a new link (S04 handler). */
+  async resendVerification(email: string): Promise<SignUpResponse> {
+    const user = await this.deps.users.findByEmailNormalized(normalizeEmail(email));
+    if (user && !user.emailVerifiedAt && !endsSessions(user.status)) {
+      await this.deps.tx.run((tx) =>
+        this.deps.events.publish(tx, {
+          type: 'VerificationRequested',
+          payload: { userId: user.id },
+        }),
+      );
+    }
     return { status: 'check_email' };
   }
 

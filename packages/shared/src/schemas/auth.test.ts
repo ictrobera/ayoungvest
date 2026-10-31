@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { sessionResponseSchema, signUpRequestSchema } from './auth.js';
+import {
+  resendVerificationRequestSchema,
+  sessionResponseSchema,
+  signUpRequestSchema,
+  verifyEmailRequestSchema,
+} from './auth.js';
 
 describe('auth schemas (PP1.1-S03)', () => {
   const user = {
@@ -57,5 +62,20 @@ describe('sign-up request (PP1.1-S04)', () => {
   it('rejects invalid emails and unknown document types', () => {
     expect(errors({ email: 'not-an-email' })).toEqual(['email:EMAIL_INVALID']);
     expect(errors({ acceptedDocuments: [{ type: 'ip_notice', version: '1' }] })).toHaveLength(1);
+  });
+});
+
+describe('verify and resend requests (PP1.1-S05)', () => {
+  it('a token is exactly 43 base64url characters', () => {
+    expect(verifyEmailRequestSchema.safeParse({ token: 'a'.repeat(43) }).success).toBe(true);
+    expect(verifyEmailRequestSchema.safeParse({ token: 'a'.repeat(42) }).success).toBe(false);
+    expect(verifyEmailRequestSchema.safeParse({ token: `${'a'.repeat(42)}=` }).success).toBe(false);
+  });
+
+  it('resend takes a trimmed email', () => {
+    expect(resendVerificationRequestSchema.parse({ email: ' a@example.com ' })).toEqual({
+      email: 'a@example.com',
+    });
+    expect(resendVerificationRequestSchema.safeParse({ email: 'nope' }).success).toBe(false);
   });
 });

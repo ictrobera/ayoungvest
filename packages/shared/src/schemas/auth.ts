@@ -64,3 +64,24 @@ export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 /** Always the same answer, whether or not the email already has an account (no enumeration). */
 export const signUpResponseSchema = z.object({ status: z.literal('check_email') });
 export type SignUpResponse = z.infer<typeof signUpResponseSchema>;
+
+// Email verification and resend (PP1.1-S05, ACC-02). The token is the 43-character base64url
+// value from the email link.
+
+export const verifyEmailRequestSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'TOKEN_INVALID'),
+});
+export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
+
+/** The link signs the user in: the response carries the session user, and the cookie is set. */
+export const verifyEmailResponseSchema = z.object({
+  verified: z.literal(true),
+  user: sessionUserSchema,
+});
+export type VerifyEmailResponse = z.infer<typeof verifyEmailResponseSchema>;
+
+/** Always answered with 202 `check_email`, whether or not the email has an account. */
+export const resendVerificationRequestSchema = z.object({
+  email: z.string().trim().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
+});
+export type ResendVerificationRequest = z.infer<typeof resendVerificationRequestSchema>;

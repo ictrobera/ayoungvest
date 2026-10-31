@@ -78,10 +78,10 @@ describe('rateLimit (memory store)', () => {
 
   it('counts per user when req.actor is set, per IP otherwise', async () => {
     const { app } = setup();
-    const a = app('resendVerification', [actor('user-a')]);
-    for (let i = 0; i < 3; i += 1) expect((await request(a).post('/t')).status).toBe(200);
+    const a = app('post', [actor('user-a')]);
+    for (let i = 0; i < 20; i += 1) expect((await request(a).post('/t')).status).toBe(200);
     expect((await request(a).post('/t')).status).toBe(429);
-    const b = app('resendVerification', [actor('user-b')]);
+    const b = app('post', [actor('user-b')]);
     expect((await request(b).post('/t')).status).toBe(200);
   });
 
@@ -186,7 +186,10 @@ describe('rate-limit policies (D-187, D-188)', () => {
         { windowSec: 3600, max: 5, keyBy: 'token' },
         { windowSec: 3600, max: 30, keyBy: 'ip' },
       ],
-      resendVerification: [{ windowSec: 3600, max: 3, keyBy: 'user' }],
+      resendVerification: [
+        { windowSec: 3600, max: 3, keyBy: 'email' },
+        { windowSec: 3600, max: 20, keyBy: 'ip' },
+      ],
       post: [{ windowSec: 3600, max: 20, keyBy: 'user' }],
       comment: [{ windowSec: 3600, max: 60, keyBy: 'user' }],
       connectionRequest: [{ windowSec: 3600, max: 30, keyBy: 'user' }],

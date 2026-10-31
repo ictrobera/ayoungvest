@@ -7,9 +7,11 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 
 import {
+  BadRequestError,
   ConflictError,
   EmailNotVerifiedError,
   ForbiddenError,
+  GoneError,
   LimitExceededError,
   NotFoundError,
   RateLimitedError,
@@ -49,6 +51,8 @@ function setup() {
     .get('/forbidden', throwing(new ForbiddenError()))
     .get('/not-found', throwing(new NotFoundError('PROJECT_NOT_FOUND')))
     .get('/conflict', throwing(new ConflictError()))
+    .get('/bad', throwing(new BadRequestError('TOKEN_INVALID')))
+    .get('/gone', throwing(new GoneError('TOKEN_EXPIRED')))
     .get('/limit', throwing(new LimitExceededError(59.2)))
     .get('/rate', throwing(new RateLimitedError(0)))
     .get('/boom', throwing(new Error('db password is hunter2-Secret')))
@@ -67,6 +71,8 @@ describe('errorHandler (plan §2.1 mapping)', () => {
     ['/forbidden', 403, 'FORBIDDEN'],
     ['/not-found', 404, 'PROJECT_NOT_FOUND'],
     ['/conflict', 409, 'CONFLICT'],
+    ['/bad', 400, 'TOKEN_INVALID'],
+    ['/gone', 410, 'TOKEN_EXPIRED'],
     ['/limit', 429, 'LIMIT_EXCEEDED'],
     ['/rate', 429, 'RATE_LIMITED'],
     ['/boom', 500, 'INTERNAL_ERROR'],

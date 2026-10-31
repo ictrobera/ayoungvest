@@ -1,4 +1,13 @@
-import { signUpRequestSchema, type SessionResponse, type SignUpRequest } from '@ayoungvest/shared';
+import {
+  resendVerificationRequestSchema,
+  signUpRequestSchema,
+  verifyEmailRequestSchema,
+  type ResendVerificationRequest,
+  type SessionResponse,
+  type SignUpRequest,
+  type VerifyEmailRequest,
+  type VerifyEmailResponse,
+} from '@ayoungvest/shared';
 import { Router, type RequestHandler } from 'express';
 
 import { validate } from '../../../shared/http/middleware/validate.js';
@@ -6,15 +15,16 @@ import { noContent } from '../../../shared/http/respond.js';
 import type { AuthService } from '../application/auth.service.js';
 import type { SessionService } from '../application/session.service.js';
 
-import { clearSessionCookie } from './session-cookie.js';
+import { clearSessionCookie, setSessionCookie } from './session-cookie.js';
 
-// Auth routes (PP1.1-S03, S04): session, sign-out, sign-up. Sign-in and the email flows join this
-// router in S05–S08.
+// Auth routes (PP1.1-S03–S05): session, sign-out, sign-up, email verification and resend. Sign-in
+// and the password flows join this router in S06–S08.
 export function authRoutes(deps: {
   sessions: SessionService;
   auth: AuthService;
   cookieName: string;
   signUpLimit: RequestHandler[];
+  resendLimit: RequestHandler[];
 }): Router {
   const { sessions, auth, cookieName } = deps;
   const router = Router();
@@ -44,6 +54,35 @@ export function authRoutes(deps: {
     async (req, res) => {
       const data = await auth.signUp(req.valid.body as SignUpRequest);
       res.status(202).json({ data });
+    },
+  );
+
+  // Public; CSRF allow-listed. A valid link verifies the email and signs the user in (ACC-02).
+  router.post(
+    '/auth/verify-email',
+    validate({ body: verifyEmailRequestSchema }),
+    async (req, res) => {
+      const { token } = req.valid.body as VerifyEmailRequest;
+      const { cookieValue, user } = await auth.verifyEmail(token, {
+        ip: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      // The browser had another session: end it, since its cookie is replaced now.
+      if (req.session) await sessions.revoke(req.session.id);
+      setSessionCookie(res, cookieName, cookieValue);
+      const data: VerifyEmailResponse = { verified: true, user };
+      res.json({ data });
+    },
+  );
+
+  // Public, by email; always 202 (never reveals whether the email has an account).
+  router.post(
+    '/auth/verification/resend',
+    validate({ body: resendVerificationRequestSchema }), // first: the limit keys on the valid email
+    ...deps.resendLimit,
+    async (req, res) => {
+      const { email } = req.valid.body as ResendVerificationRequest;
+      res.status(202).json({ data: await auth.resendVerification(email) });
     },
   );
 

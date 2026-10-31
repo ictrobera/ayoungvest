@@ -75,6 +75,8 @@ export interface UserRepository {
   /** Creates the account with the `member` role and its profile. Throws ConflictError when the
    *  normalized email is taken (e.g. a concurrent sign-up won the race). */
   create(user: NewUser, tx: Tx): Promise<void>;
+  /** Sets the verification time unless the email is already verified (S05). */
+  markVerified(id: string, at: Date, tx: Tx): Promise<void>;
 }
 
 /** Single-use email tokens (PP1.1-S04): only the hash is stored. */
@@ -86,8 +88,19 @@ export type NewAuthToken = {
   expiresAt: Date;
 };
 
+/** A stored token, without its hash. */
+export type AuthTokenRecord = {
+  id: string;
+  userId: string;
+  expiresAt: Date;
+  usedAt: Date | null;
+};
+
 export interface AuthTokenRepository {
   create(token: NewAuthToken): Promise<void>;
+  findByHash(tokenHash: string, purpose: NewAuthToken['purpose']): Promise<AuthTokenRecord | null>;
+  /** Marks the token used only if it is still unused; false when another request got there first. */
+  markUsed(id: string, at: Date, tx: Tx): Promise<boolean>;
   /** Marks every unused token of `purpose` for the user as used at `at`, so older links stop working. */
   invalidateUnused(userId: string, purpose: NewAuthToken['purpose'], at: Date): Promise<void>;
 }

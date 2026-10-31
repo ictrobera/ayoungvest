@@ -3,7 +3,7 @@ import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { AuthUser, NewUser, UserRepository } from '../application/ports.js';
 
-// Accounts in the `users` table with their roles and profile name (PP1.1-S03, S04). Sign-in adds
+// Accounts in the `users` table with their roles and profile name (PP1.1-S03–S05). Sign-in adds
 // its methods in S06.
 
 const AUTH_USER = {
@@ -62,5 +62,12 @@ export class PrismaUserRepository implements UserRepository {
       if (isUniqueViolation(error)) throw new ConflictError('EMAIL_TAKEN');
       throw error;
     }
+  }
+
+  async markVerified(id: string, at: Date, tx: Tx): Promise<void> {
+    await asPrismaTx(tx).user.updateMany({
+      where: { id, emailVerifiedAt: null },
+      data: { emailVerifiedAt: at },
+    });
   }
 }

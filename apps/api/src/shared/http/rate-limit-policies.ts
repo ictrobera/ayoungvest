@@ -22,7 +22,11 @@ export const defaultRateLimitPolicies = {
     { windowSec: H, max: 5, keyBy: 'token' },
     { windowSec: H, max: 30, keyBy: 'ip' },
   ],
-  resendVerification: [{ windowSec: H, max: 3, keyBy: 'user' }],
+  // Public, by email (PP1.1-S05): nobody is signed in; 20 per IP for shared IPs (D-233).
+  resendVerification: [
+    { windowSec: H, max: 3, keyBy: 'email' },
+    { windowSec: H, max: 20, keyBy: 'ip' },
+  ],
   post: [{ windowSec: H, max: 20, keyBy: 'user' }],
   comment: [{ windowSec: H, max: 60, keyBy: 'user' }],
   connectionRequest: [{ windowSec: H, max: 30, keyBy: 'user' }], // + NET-03 (P1.5)

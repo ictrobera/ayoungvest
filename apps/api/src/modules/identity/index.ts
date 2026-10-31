@@ -38,6 +38,8 @@ export function register(container: Container, router: Router): void {
   const auth = new AuthService({
     users,
     consents: new PrismaConsentRepository(),
+    tokens: new PrismaAuthTokenRepository(prisma),
+    sessions,
     legal,
     hasher: new Argon2PasswordHasher(),
     tx: container.tx,
@@ -48,7 +50,13 @@ export function register(container: Container, router: Router): void {
   router.use(sessionMiddleware(sessions, cookieName));
   router.use(csrf({ allowedOrigins: [config.APP_ORIGIN, config.API_ORIGIN] }));
   router.use(
-    authRoutes({ sessions, auth, cookieName, signUpLimit: container.rateLimit('signUp') }),
+    authRoutes({
+      sessions,
+      auth,
+      cookieName,
+      signUpLimit: container.rateLimit('signUp'),
+      resendLimit: container.rateLimit('resendVerification'),
+    }),
   );
   router.use(legalRoutes(legal));
 }

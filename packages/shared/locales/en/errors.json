@@ -16,6 +16,8 @@
   "CSRF_INVALID": "This page is out of date. Refresh it and try again.",
   "REAUTH_REQUIRED": "For your security, please enter your password again to continue.",
   "LEGAL_ACCEPTANCE_REQUIRED": "To create an account, please accept the Terms of Service, Privacy Notice and Code of Conduct, and agree to how your data is hosted.",
+  "TOKEN_EXPIRED": "This link has expired. You can ask for a new one from the sign-in page.",
+  "TOKEN_INVALID": "This link isn't valid or has already been used. If you've already confirmed your email, you can sign in.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."
