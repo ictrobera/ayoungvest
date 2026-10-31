@@ -816,7 +816,7 @@
     3. Wrong password or missing user → `recordFailure`; if it reaches 5 → `lock`; respond 401 `INVALID_CREDENTIALS`.
     4. Correct password → `clear`; then `signInEligibility`: `unverified` → 403 `EMAIL_NOT_VERIFIED` (with `details.canResend: true`); `suspended(until)` → 403 `ACCOUNT_SUSPENDED` (`details.suspendedUntil`); `banned` → 403 `ACCOUNT_BANNED`; `unavailable` → 401 `INVALID_CREDENTIALS` (A-3); suspended with `until` in the past → status set to `active` (A-2).
     5. `needsRehash` → rehash and store; revoke the caller's existing session if a cookie was sent (session fixation, A-6); `SessionService.create`; set `last_active_at`; set the cookie; return `SessionUser`.
-  - Route with `validate` and `rateLimit('signIn')` (10/15 min/IP, M0.2), CSRF allow-listed.
+  - Route with `validate` **before** `rateLimit('signIn')` (10 per 15 min per email and 50 per IP, D-188, D-235; the email rule keys on the validated body), CSRF allow-listed.
   - Error codes `INVALID_CREDENTIALS`, `SIGN_IN_LOCKED`, `ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`; messages.
 - **Excluded:** sign-in page (S10); reason and appeal link (P1.11); Google sign-in (P2.5).
 - **Behavior after:** verified users sign in and get a session; the lockout and status rules apply as above.
@@ -885,6 +885,14 @@
 - **Unresolved:** A-2, A-3, A-6.
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Approved copy and rules (D-235)**
+- `INVALID_CREDENTIALS`: "That email or password isn't right. Check them and try again."
+- `SIGN_IN_LOCKED`: "Too many sign-in attempts. Please wait up to 15 minutes and try again."
+- `ACCOUNT_SUSPENDED_UNTIL`: "Your account is suspended until {{date}}."
+- `ACCOUNT_SUSPENDED`: "Your account is suspended."
+- `ACCOUNT_BANNED`: "This account has been banned and can no longer sign in."
+- Lockout behaves the same for emails that don't exist. Suspended and banned messages come only after the correct password; a wrong password always gives `INVALID_CREDENTIALS`.
 
 ---
 
