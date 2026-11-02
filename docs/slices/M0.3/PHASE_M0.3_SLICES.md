@@ -1516,9 +1516,9 @@
 - **Found while taking screenshots:** the heading first used `text-primary` (navy), which is unreadable in dark mode (axe `color-contrast`, serious). It now uses the normal text colour. A new e2e test runs the axe scan on the landing in dark mode; it fails with the old colour (checked).
 - **Tests:** router (landing in the visitor frame, no links in `main`, title "AyoungVest"; one description tag after navigation), `index-html-meta.test.ts` (2), e2e `shell.spec.ts` (landing text, no links, title, one description, OG tags; dark-mode scan).
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 145), build, prod-bundle scan; Playwright 57 passed + 7 skipped by design. **First load 175.9 kB** (+0.1 kB; the page is a lazy chunk).
-- **Screenshots:** mobile and desktop light, desktop dark, sent to the founder (not committed, as in earlier slices).
+- **Screenshots:** desktop and mobile, light and dark, from a production build, committed in `docs/screenshots/pm0.3-s10/` so the PR can show them (2026-11-02).
 - **Actual LOC:** **~52** added: `LandingPage.tsx` 18, `PageMeta.tsx` +14/−4, `router.tsx` +13/−2, `index.html` +11. Tests excluded.
-- **Status:** committed on `slice/pm0.3-s10`, **not pushed** (D-206); it goes into the batch PR after 2026-10-30 (D-208) unless the founder asks earlier.
+- **Status:** opened from `slice/pm0.3-s10-rebased`, made from current `main` without rewriting `slice/pm0.3-s10` (no force-push). Docs commits already on `main` drop out (D-208, D-234).
 - **Full-stop fix added (D-216):** approved in PM0.4-S48 and shipped in this PR to save a CI run: `common:comingSoon.text` "This part of AyoungVest is coming soon." (body sentence), `common:routeError.title` "This page couldn't load" (heading), `common:pwa.updateAvailable` "A new version of AyoungVest is available." (toast sentence); tests and comments updated. Unit tests (145) and the routing and PWA browser tests pass.
 
 ### PM0.3-S11 — Component documentation and dev gallery
