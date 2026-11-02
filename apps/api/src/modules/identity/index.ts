@@ -20,6 +20,7 @@ import { PrismaConsentRepository } from './infrastructure/prisma-consent.reposit
 import { PrismaLegalDocumentRepository } from './infrastructure/prisma-legal-document.repository.js';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
 import { PrismaUserRepository } from './infrastructure/prisma-user.repository.js';
+import { RedisAttemptCounter } from './infrastructure/redis-attempt-counter.js';
 
 // Identity module (PP1.1): accounts, sessions, sign-up and sign-in, legal documents. Registered
 // first, so the session middleware and the CSRF check (S03) run before every other module's routes.
@@ -40,6 +41,12 @@ export function register(container: Container, router: Router): void {
     consents: new PrismaConsentRepository(),
     tokens: new PrismaAuthTokenRepository(prisma),
     sessions,
+    attempts: new RedisAttemptCounter({
+      redis: container.redis,
+      pepper: config.RATE_LIMIT_PEPPER,
+      logger: container.logger,
+      errorReporter: container.errorReporter,
+    }),
     legal,
     hasher: new Argon2PasswordHasher(),
     tx: container.tx,
@@ -56,6 +63,7 @@ export function register(container: Container, router: Router): void {
       cookieName,
       signUpLimit: container.rateLimit('signUp'),
       resendLimit: container.rateLimit('resendVerification'),
+      signInLimit: container.rateLimit('signIn'),
     }),
   );
   router.use(legalRoutes(legal));

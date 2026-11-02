@@ -1,9 +1,12 @@
 import {
   resendVerificationRequestSchema,
+  signInRequestSchema,
   signUpRequestSchema,
   verifyEmailRequestSchema,
   type ResendVerificationRequest,
   type SessionResponse,
+  type SignInRequest,
+  type SignInResponse,
   type SignUpRequest,
   type VerifyEmailRequest,
   type VerifyEmailResponse,
@@ -17,14 +20,15 @@ import type { SessionService } from '../application/session.service.js';
 
 import { clearSessionCookie, setSessionCookie } from './session-cookie.js';
 
-// Auth routes (PP1.1-S03–S05): session, sign-out, sign-up, email verification and resend. Sign-in
-// and the password flows join this router in S06–S08.
+// Auth routes (PP1.1-S03–S06): session, sign-out, sign-up, email verification, resend and sign-in.
+// The password flows join this router in S07 and S08.
 export function authRoutes(deps: {
   sessions: SessionService;
   auth: AuthService;
   cookieName: string;
   signUpLimit: RequestHandler[];
   resendLimit: RequestHandler[];
+  signInLimit: RequestHandler[];
 }): Router {
   const { sessions, auth, cookieName } = deps;
   const router = Router();
@@ -83,6 +87,23 @@ export function authRoutes(deps: {
     async (req, res) => {
       const { email } = req.valid.body as ResendVerificationRequest;
       res.status(202).json({ data: await auth.resendVerification(email) });
+    },
+  );
+
+  // Public; CSRF allow-listed. Validation comes first: the limit keys on the valid email (D-235).
+  router.post(
+    '/auth/sign-in',
+    validate({ body: signInRequestSchema }),
+    ...deps.signInLimit,
+    async (req, res) => {
+      const { cookieValue, user } = await auth.signIn(
+        req.valid.body as SignInRequest,
+        { ip: req.ip, userAgent: req.get('user-agent') },
+        req.session?.id,
+      );
+      setSessionCookie(res, cookieName, cookieValue);
+      const data: SignInResponse = { user };
+      res.json({ data });
     },
   );
 

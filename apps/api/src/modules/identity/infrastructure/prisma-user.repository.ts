@@ -1,10 +1,9 @@
 import { ConflictError } from '../../../shared/application/errors.js';
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
-import type { AuthUser, NewUser, UserRepository } from '../application/ports.js';
+import type { AuthUser, NewUser, SignInAccount, UserRepository } from '../application/ports.js';
 
-// Accounts in the `users` table with their roles and profile name (PP1.1-S03–S05). Sign-in adds
-// its methods in S06.
+// Accounts in the `users` table with their roles and profile name (PP1.1-S03–S06).
 
 const AUTH_USER = {
   id: true,
@@ -69,5 +68,30 @@ export class PrismaUserRepository implements UserRepository {
       where: { id, emailVerifiedAt: null },
       data: { emailVerifiedAt: at },
     });
+  }
+
+  async findForSignIn(emailNormalized: string): Promise<SignInAccount | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { emailNormalized },
+      select: { ...AUTH_USER, passwordHash: true, suspendedUntil: true },
+    });
+    if (!user) return null;
+    const { passwordHash, suspendedUntil, ...row } = user;
+    return { ...toAuthUser(row), passwordHash, suspendedUntil };
+  }
+
+  async updatePasswordHash(id: string, passwordHash: string, tx: Tx): Promise<void> {
+    await asPrismaTx(tx).user.update({ where: { id }, data: { passwordHash } });
+  }
+
+  async reactivate(id: string, tx: Tx): Promise<void> {
+    await asPrismaTx(tx).user.update({
+      where: { id },
+      data: { status: 'active', suspendedUntil: null },
+    });
+  }
+
+  async touchLastActive(id: string, at: Date, tx: Tx): Promise<void> {
+    await asPrismaTx(tx).user.update({ where: { id }, data: { lastActiveAt: at } });
   }
 }

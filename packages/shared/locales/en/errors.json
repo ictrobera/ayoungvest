@@ -18,6 +18,11 @@
   "LEGAL_ACCEPTANCE_REQUIRED": "To create an account, please accept the Terms of Service, Privacy Notice and Code of Conduct, and agree to how your data is hosted.",
   "TOKEN_EXPIRED": "This link has expired. You can ask for a new one from the sign-in page.",
   "TOKEN_INVALID": "This link isn't valid or has already been used. If you've already confirmed your email, you can sign in.",
+  "INVALID_CREDENTIALS": "That email or password isn't right. Check them and try again.",
+  "SIGN_IN_LOCKED": "Too many sign-in attempts. Please wait up to 15 minutes and try again.",
+  "ACCOUNT_SUSPENDED": "Your account is suspended.",
+  "ACCOUNT_SUSPENDED_UNTIL": "Your account is suspended until {{date}}.",
+  "ACCOUNT_BANNED": "This account has been banned and can no longer sign in.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

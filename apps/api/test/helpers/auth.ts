@@ -19,6 +19,8 @@ type UserOverrides = {
   verified?: boolean;
   status?: 'active' | 'suspended' | 'banned' | 'pending_deletion' | 'deleted';
   roles?: ('member' | 'curator' | 'moderator' | 'admin')[];
+  passwordHash?: string;
+  suspendedUntil?: Date;
 };
 
 let counter = 0;
@@ -38,6 +40,8 @@ export async function createVerifiedUser(
       emailNormalized: email.trim().toLowerCase(),
       emailVerifiedAt: overrides.verified === false ? null : clock.now(),
       status: overrides.status ?? 'active',
+      passwordHash: overrides.passwordHash ?? null,
+      suspendedUntil: overrides.suspendedUntil ?? null,
       roles: { create: (overrides.roles ?? ['member']).map((role) => ({ role })) },
       ...(overrides.displayName === null
         ? {}

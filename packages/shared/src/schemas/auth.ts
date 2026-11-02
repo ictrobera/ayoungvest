@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 import { limits } from '../constants/limits.js';
 
-// Sessions (PP1.1-S03, ACC-04): GET /api/v1/auth/session. Sign-in and password contracts follow
-// in S06–S08.
+// Sessions (PP1.1-S03, ACC-04): GET /api/v1/auth/session. Password contracts follow
+// in S07 and S08.
 
 export const userStatuses = [
   'active',
@@ -85,3 +85,18 @@ export const resendVerificationRequestSchema = z.object({
   email: z.string().trim().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
 });
 export type ResendVerificationRequest = z.infer<typeof resendVerificationRequestSchema>;
+
+// Sign-in (PP1.1-S06, ACC-04). The password's length rule isn't checked here: the form must not
+// hint at it, and only the stored hash decides. The cap just bounds the work (4 bytes a character).
+
+export const signInRequestSchema = z.object({
+  email: z.string().trim().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
+  password: z
+    .string()
+    .min(1, 'PASSWORD_REQUIRED')
+    .max(limits.auth.passwordMax * 4, 'PASSWORD_REQUIRED'),
+});
+export type SignInRequest = z.infer<typeof signInRequestSchema>;
+
+export const signInResponseSchema = z.object({ user: sessionUserSchema });
+export type SignInResponse = z.infer<typeof signInResponseSchema>;

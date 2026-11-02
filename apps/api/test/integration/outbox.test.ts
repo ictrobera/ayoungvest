@@ -264,7 +264,7 @@ describe('OutboxDispatcher (real PostgreSQL)', () => {
     expect(await d.pollOnce()).toBe(100);
     expect(await d.pollOnce()).toBe(50);
     expect(seen).toEqual([...Array(150).keys()]);
-  });
+  }, 30_000); // 150 one-at-a-time transactions: slow on a busy machine; this tests count and order, not speed
 
   it('stop() waits for the running batch', async () => {
     let finished = false;

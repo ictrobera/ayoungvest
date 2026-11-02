@@ -11,7 +11,7 @@ import { describeError } from './connection-log.js';
 const COMMAND_TIMEOUT_MS = 500;
 const OUTAGE_REPORT_MS = 60_000;
 
-function withTimeout<T>(promise: Promise<T>): Promise<T> {
+export function withTimeout<T>(promise: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error('Redis command timed out')), COMMAND_TIMEOUT_MS);

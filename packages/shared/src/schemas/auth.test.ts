@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   resendVerificationRequestSchema,
   sessionResponseSchema,
+  signInRequestSchema,
   signUpRequestSchema,
   verifyEmailRequestSchema,
 } from './auth.js';
@@ -77,5 +78,15 @@ describe('verify and resend requests (PP1.1-S05)', () => {
       email: 'a@example.com',
     });
     expect(resendVerificationRequestSchema.safeParse({ email: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('sign-in request (PP1.1-S06)', () => {
+  it('needs an email and a password, but applies no password length rule', () => {
+    const ok = (body: object) => signInRequestSchema.safeParse(body).success;
+    expect(ok({ email: 'a@example.com', password: 'x' })).toBe(true);
+    expect(ok({ email: 'a@example.com', password: '' })).toBe(false);
+    expect(ok({ email: 'nope', password: 'x' })).toBe(false);
+    expect(ok({ email: 'a@example.com', password: 'x'.repeat(513) })).toBe(false);
   });
 });

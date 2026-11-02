@@ -60,6 +60,11 @@ export type AuthUser = {
   displayName: string | null;
 };
 
+export type SignInAccount = AuthUser & {
+  passwordHash: string | null;
+  suspendedUntil: Date | null;
+};
+
 export type NewUser = {
   id: string;
   email: string;
@@ -77,6 +82,23 @@ export interface UserRepository {
   create(user: NewUser, tx: Tx): Promise<void>;
   /** Sets the verification time unless the email is already verified (S05). */
   markVerified(id: string, at: Date, tx: Tx): Promise<void>;
+  /** The account with what sign-in needs; the hash is null for accounts without a password. */
+  findForSignIn(emailNormalized: string): Promise<SignInAccount | null>;
+  updatePasswordHash(id: string, passwordHash: string, tx: Tx): Promise<void>;
+  /** Ends a suspension whose date has passed (A-2). */
+  reactivate(id: string, tx: Tx): Promise<void>;
+  touchLastActive(id: string, at: Date, tx: Tx): Promise<void>;
+}
+
+/** Failed-attempt counting for lockouts (PP1.1-S06, ACC-04); fails open if the store is down. */
+export interface AttemptCounter {
+  /** Seconds left on the lock for this key; 0 when not locked. */
+  lockedFor(key: string): Promise<number>;
+  /** Counts a failure in a window that starts at the first one; returns the count so far. */
+  recordFailure(key: string, windowSec: number): Promise<number>;
+  lock(key: string, seconds: number): Promise<void>;
+  /** Forgets the failures and any lock. */
+  clear(key: string): Promise<void>;
 }
 
 /** Single-use email tokens (PP1.1-S04): only the hash is stored. */

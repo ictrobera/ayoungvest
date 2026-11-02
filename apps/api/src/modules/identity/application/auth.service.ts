@@ -2,6 +2,7 @@ import {
   signUpDocumentTypes,
   type LegalDocumentSummary,
   type SessionUser,
+  type SignInRequest,
   type SignUpRequest,
   type SignUpResponse,
 } from '@ayoungvest/shared';
@@ -11,16 +12,22 @@ import type { Clock } from '../../../shared/domain/clock.js';
 import {
   BadRequestError,
   ConflictError,
+  EmailNotVerifiedError,
+  ForbiddenError,
   GoneError,
+  LimitExceededError,
+  UnauthenticatedError,
   ValidationError,
 } from '../../../shared/domain/errors.js';
+import { evaluateLockout, LOCKOUT } from '../domain/lockout.js';
 import { validatePassword } from '../domain/password-policy.js';
 import { endsSessions } from '../domain/session.js';
 import { hashToken, tokenState } from '../domain/token.js';
-import { normalizeEmail } from '../domain/user.js';
+import { normalizeEmail, signInEligibility } from '../domain/user.js';
 
 import './events.js';
 import type {
+  AttemptCounter,
   AuthTokenRepository,
   ConsentRepository,
   LegalDocumentRepository,
@@ -35,6 +42,8 @@ import type { ClientInfo, SessionService } from './session.service.js';
 // email sent afterwards (through the outbox). Each branch hashes the password and writes one
 // outbox event in one transaction, so timing and side effects look the same from outside.
 // Verification (PP1.1-S05, ACC-02): the link proves the email and signs the user in.
+// Sign-in (PP1.1-S06, ACC-04): the account's state is revealed only after the correct password,
+// and failures count the same for emails without an account, so nothing shows which ones exist.
 
 const SIGN_UP_LOCALE = 'en';
 
@@ -45,6 +54,7 @@ export class AuthService {
       consents: ConsentRepository;
       tokens: AuthTokenRepository;
       sessions: SessionService;
+      attempts: AttemptCounter;
       legal: LegalDocumentRepository;
       hasher: PasswordHasher;
       tx: TransactionRunner;
@@ -83,6 +93,66 @@ export class AuthService {
       ),
     );
     return { status: 'check_email' };
+  }
+
+  /**
+   * Checks the password and starts a session. Locked → 429 SIGN_IN_LOCKED. Wrong password, no such
+   * account, or an account being deleted → 401 INVALID_CREDENTIALS, and the failure counts toward
+   * the lockout. Only after the correct password: 403 EMAIL_NOT_VERIFIED, ACCOUNT_SUSPENDED or
+   * ACCOUNT_BANNED (D-235). `currentSessionId` is the browser's old session, ended here (A-6).
+   */
+  async signIn(
+    input: SignInRequest,
+    client: ClientInfo,
+    currentSessionId?: string,
+  ): Promise<{ cookieValue: string; user: SessionUser }> {
+    const { attempts, hasher, users, clock } = this.deps;
+    const emailNormalized = normalizeEmail(input.email);
+    const key = `signin:${emailNormalized}`;
+    const lockedSec = await attempts.lockedFor(key);
+    if (lockedSec > 0) throw new LimitExceededError(lockedSec, 'SIGN_IN_LOCKED');
+
+    const account = await users.findForSignIn(emailNormalized);
+    const passwordHash = account?.passwordHash ?? null;
+    let correct = false;
+    if (passwordHash) correct = await hasher.verify(passwordHash, input.password);
+    else await hasher.verifyDummy(input.password); // no timing hint about the account
+
+    const now = clock.now();
+    const eligibility = account && correct ? signInEligibility(account, now) : null;
+    if (!account || !passwordHash || !eligibility || eligibility.kind === 'unavailable') {
+      await this.recordSignInFailure(key);
+      throw new UnauthenticatedError('INVALID_CREDENTIALS');
+    }
+    await attempts.clear(key);
+    if (eligibility.kind === 'unverified') {
+      throw new EmailNotVerifiedError('EMAIL_NOT_VERIFIED', { canResend: true });
+    }
+    if (eligibility.kind === 'suspended') {
+      const suspendedUntil = eligibility.until?.toISOString() ?? null;
+      throw new ForbiddenError('ACCOUNT_SUSPENDED', { suspendedUntil });
+    }
+    if (eligibility.kind === 'banned') throw new ForbiddenError('ACCOUNT_BANNED');
+
+    // Hashing is slow, so it stays outside the transaction.
+    const newHash = hasher.needsRehash(passwordHash) ? await hasher.hash(input.password) : null;
+    const { cookieValue } = await this.deps.tx.run(async (tx) => {
+      if (newHash) await users.updatePasswordHash(account.id, newHash, tx);
+      if (account.status === 'suspended') await users.reactivate(account.id, tx); // it has ended (A-2)
+      await users.touchLastActive(account.id, now, tx);
+      return this.deps.sessions.create(account.id, client, tx);
+    });
+    if (currentSessionId) await this.deps.sessions.revoke(currentSessionId);
+    const user = await this.deps.sessions.sessionUser(account.id);
+    if (!user) throw new Error('account missing after sign-in');
+    return { cookieValue, user };
+  }
+
+  private async recordSignInFailure(key: string): Promise<void> {
+    const failures = await this.deps.attempts.recordFailure(key, LOCKOUT.windowSec);
+    if (evaluateLockout(failures) === 'locked') {
+      await this.deps.attempts.lock(key, LOCKOUT.lockSec);
+    }
   }
 
   /**
