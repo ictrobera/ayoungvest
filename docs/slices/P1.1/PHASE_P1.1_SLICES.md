@@ -884,7 +884,14 @@
 - **Parallel:** with S05, S07.
 - **Unresolved:** A-2, A-3, A-6.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 279 non-test lines added, comments included, across 10 files (estimate ~175); 623 with tests.
+
+**Implementation notes (2026-11-02)**
+- **Commit order (D-236):** `4bf7fd4` was committed before integration tests because Docker was being reinstalled after the Windows rebuild, and its message says so. `test:int` then passed on that commit with no fixes, so no follow-up commit was needed.
+- **Deviations:** accounts pending deletion or deleted with the correct password count as a failure toward lockout, the same as an unknown email. Redis keys are HMACs under `RATE_LIMIT_PEPPER`, not `login_fail:<email>` (D-169), so no email address sits in Redis. The spec's "11th per IP" test became 11th per email and 51st per IP (D-188, D-235). The response is `{ data: { user } }`.
+- **Redis down:** the attempt counter fails open and reports once a minute, so an outage skips lockout.
+- **Test timeout:** the "handles at most 100 events" case in `outbox.test.ts` hit the 5-second default intermittently and now has 30 seconds; the exact cause is unknown.
+- **Results (local, 2026-11-02):** lint, format, typecheck, architecture and raw-SQL checks, unit (API 287 + 2 skipped, web 155, shared 35), integration 101, tools 87, build.
 
 **Approved copy and rules (D-235)**
 - `INVALID_CREDENTIALS`: "That email or password isn't right. Check them and try again."
