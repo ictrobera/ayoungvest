@@ -2,7 +2,10 @@
 
 ## Current slice
 
-**M0.3-S09 (installable PWA)** on `slice/pm0.3-s09`: built (D-205); PR open, waiting for the founder's approval and two answers (the `serialize-javascript` low advisory, fixable on or after 2026-10-29; the Ethiopic font excluded from the precache). S04 merged (#48, `09e7f8e`). Next: S10 (interim landing, D-203), then S11.
+**M0.3-S10 (interim landing)** on `slice/pm0.3-s10`: questions sent to the founder. S09 merged (#49, `dc5267b`, D-205/D-206).
+
+- **PR freeze until 2026-11-01 (D-206):** CI minutes ~80% used. Build and commit slices locally; **open no PRs unless the founder asks**. After 2026-10-30, batch: body-parser + `serialize-javascript` 7.1.3 override (one PR, "Fixes #40"), the Playwright container, the name corrections, and this branch's Dependabot-monthly change and docs.
+- **Network note:** `gh` may resolve `api.github.com` to an unreachable address from this machine; curl to `140.82.121.6` works.
 
 - **PWA kill switch:** `PWA_KILL_SWITCH=true` at build time ships a self-unregistering service worker (`docs/runbooks/deploy.md` §9). Lighthouse CI waits for the hosting decision (D-205).
 
@@ -33,7 +36,7 @@
 
 ## Next steps
 
-1. M0.3-S09 after the founder's approval; then S10 (interim landing, D-203) → S11. Then M0.4 starting with PM0.4-S00. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
+1. M0.3-S10 (interim landing, D-203) after the founder's answers (commit locally, no PR); then S11. Then M0.4 starting with PM0.4-S00. On/after 2026-10-30 00:35 UTC: the Playwright container PR.
 2. Pick up the open items above when the founder asks, and send the Postgres reminder on 2026-11-17 (issue #38).
 
 ## Useful context

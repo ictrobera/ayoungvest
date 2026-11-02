@@ -1,6 +1,6 @@
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 
-// Toasts on demand (PM0.3-S12): sonner and its <Toaster> load on the first `showToast()`, not on
+// Toasts on demand (M0.3 bundle follow-up): sonner and its <Toaster> load on the first `showToast()`, not on
 // every page. `ToastHost` sits in the providers and mounts the Toaster once a toast is requested;
 // `showToast` waits for it, so the first toast isn't lost.
 

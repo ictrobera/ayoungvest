@@ -1403,6 +1403,10 @@
 - **Manual check (scripted, not committed):** installed a test build, then served a different production build: the open tab showed the update toast, and Reload loaded the new version (mobile and desktop). These are the PR screenshots.
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 143, all workspaces green), test:tools 87, build, prod-bundle scan clean, Playwright 55 passed + 7 skipped by design. **First load 175.78 kB** (+1.1 kB).
 - **Actual LOC:** **~206** added: `vite.config.ts` +56/−1, `ReloadPrompt.tsx` 30, `OfflineNotice.tsx` 34, `pwa-assets.config.ts` 25, `useOnlineStatus.ts` 21, `sw-policy.ts` 7, `providers.tsx` +8/−2, layouts +6, `common.json` +5, `package.json` +5/−2, `index.html` +3, `sonner.tsx` +2, `pwa-icon.svg` 6, tsconfigs +2/−1. Tests, icons (binary) and lockfile excluded.
+- **Founder answers on the PR (2026-10-26, D-206):**
+  - `serialize-javascript`: merge #49 once CI passes; pin 7.1.3 on or after 2026-10-29 in the body-parser PR (one CI run).
+  - **Ethiopic font not precached: approved.** An offline user who has switched to Amharic sees the system font until back online; Amharic is still "coming soon", so nobody is affected today.
+- **PR #49 merged (2026-10-26):** CI 11/11 green; founder-approved (D-206). Squash-merged as `dc5267b`; branch deleted. `gh` couldn't reach GitHub from this machine (DNS gave an unreachable API address), so the merge went through the REST API directly.
 - **Not done (per D-205):** `lighthouse.yml`, `lighthouserc.json`, `@lhci/cli`: these wait for the hosting decision. The Vercel bypass secret (R-3) isn't needed yet.
 
 ---
@@ -1499,6 +1503,12 @@
 
 **Founder decision (2026-10-26, D-203): interim landing.** Ship an interim landing page now: the route, page metadata, and a simple page with already-approved text only (the "AyoungVest" wordmark and the default description). PM0.4-S52 later replaces it with the full design and merges PM0.4-S09's copy sign-off.
 
+**Founder decisions before implementation (2026-10-26, D-207)**
+- **Interim page only:** the wordmark "AyoungVest" as the heading and the approved default description. **No links**; sign in/up stay hidden until P1.1. No pillars, hero copy or CTAs.
+- **Tab title:** "AyoungVest".
+- **`index.html`:** the approved description as a static `<meta name="description">` that the app updates (no duplicate tag), plus `og:title` and `og:description` with the same approved text. No `og:image` or `og:url` until the M0.4 logo and a domain exist.
+- **Delivery:** build locally, commit with screenshots, **no PR until the founder asks** (D-206).
+
 ### PM0.3-S11 — Component documentation and dev gallery
 
 **1. Identity**
@@ -1590,9 +1600,18 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+**Founder decisions before implementation (2026-10-26, D-209)**
+- **Foundations section:** left out; PM0.4-S44–S46 add it with the final palette and typography. S11 shows primitives, state components and navigation.
+- **No `eslint-plugin-jsdoc`:** write doc comments on every exported shared component and hook, without the lint rule (no new dependency).
+- **Ethiopic sample:** reuse "አማርኛ" and "ሰላም ዓለም" from the repo; no new Ge'ez text.
+- **Gallery labels:** dev-only tooling, no translation or approval. Keep a test proving `/dev/components` is absent from production builds.
+- **Delivery:** build locally and commit; no PR until the batch PR on/after 2026-10-30 (D-208).
+
 ---
 
-### PM0.3-S12 — First-load bundle trim (follow-up, D-200)
+### M0.3 bundle follow-up — lazy toasts and dropdowns (D-200)
+
+_Founder, 2026-10-26: this is the M0.3 bundle follow-up, not a numbered slice ("S12" was a working name)._
 
 **1. Identity**
 - **Feature:** visitors download less on the first page.
@@ -1646,6 +1665,7 @@
   - E2E: keyboard open of both controls on first use, with focus returning on Escape.
   - Reliability: 3 consecutive full Playwright runs clean (49/49 each), plus 40 repetitions of the keyboard and theme tests on 6 workers.
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 110), test:tools, depcruise, build, prod-bundle scan; audit body-parser only.
+- **PR #45 merged (2026-10-26):** CI 11/11 (the e2e job took 15m53s, 833 s of it installing Linux packages). Founder approved; the PR title was corrected to "M0.3 bundle follow-up: lazy toasts and dropdowns" before merging, and the notes, decision log and code comments were renamed in the next PR. Merged as `15f0e50`; branch deleted.
 
 ---
 
