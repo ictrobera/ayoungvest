@@ -1324,8 +1324,18 @@
 - **Parallel:** with S12, S13.
 - **Unresolved:** A-12 (consent wording).
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 458 non-test lines added across 9 files (comments and locale strings included).
 
+
+**Implementation notes (2026-11-04)**
+- **Commit:** `faa0602` on `slice/pp1.1-s11` (from `slice/pp1.1-s10`), pushed; no PR yet (D-241).
+- **Production guard (D-245):** `/sign-up` is the form only when `import.meta.env.MODE !== 'production'`; production keeps "Coming soon". Checked on a production build: the sign-up page code is absent; only the lazy `auth` locale chunk still contains the placeholder sentence (never shown). Replace `auth:signUp.hostingConsentPlaceholder` and remove the guard when counsel's wording is approved (D-229).
+- **Deviations:** `useLegalCurrent` did not exist (the spec assumed S01 built it); added in `features/auth/hooks.ts` with `keys.legalCurrent`. The form keeps four booleans and builds `acceptedDocuments` from the current versions; on `LEGAL_ACCEPTANCE_REQUIRED` it reloads them and clears the three document boxes (the hosting box stays). The verify page has the default tab title. Check-email takes the email from navigation state only, never the URL.
+- **Verify page:** one call even under StrictMode (ref guard), the token is removed with `history.replaceState` before the call, success fetches the session fresh (as in S10) and opens `/onboarding`; expired → `TOKEN_EXPIRED`, anything else → `TOKEN_INVALID` (D-233 texts), each with an Email field and the resend button.
+- **Tests:** `e2e/auth/sign-up.spec.ts` (plan E2E: sign up → Mailpit → verify → onboarding; invalid link; required boxes); `SignUpFlow.test.tsx` (verify once under StrictMode, token removed, expired link, check-email texts, documents changed). The test setup gained a `ResizeObserver` stub for the Radix checkbox.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 167, shared 39), integration 132, tools 87, build, prod-bundle scan, size 196.22 kB of 250; Playwright 84 passed, 11 skipped, 2 local-only PWA failures (S10 notes).
+- **Open, small:** with a too-short password, "Use 10 to 128 characters." shows as both the hint and the error (both approved texts).
+- **Screenshots:** `docs/screenshots/pp1.1-s11/` (sign-up desktop and mobile in light and dark, errors, invalid link).
 
 **Approved copy and decisions (D-245, 2026-11-04)**
 - Sign-up, check-email, verify and onboarding texts as listed in D-245; expired and invalid links reuse D-233.
