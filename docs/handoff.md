@@ -2,9 +2,9 @@
 
 ## Current slice
 
-**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S10 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09` → `slice/pp1.1-s10`; none merged yet. **Rebase caveat:** the stack predates #54 (see S10 notes, CI). Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-244**.
+**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S10 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09` → `slice/pp1.1-s10`; none merged yet. **Rebase caveat:** the stack predates #54 (see S10 notes, CI). Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-245**.
 
-- **Next step:** PP1.1-S11 (sign-up, verify and check-email pages). Send the founder its new screen text first, then build it on `slice/pp1.1-s11` from `slice/pp1.1-s10` (S10 done: `c96b98a`). Browser tests run full stack: `PW_CHANNEL=chrome npx playwright test` in `apps/web` (Docker services up, port 3000 free).
+- **Next step:** build PP1.1-S11 (sign-up, check-email, verify pages) on `slice/pp1.1-s11` from `slice/pp1.1-s10`; copy approved (D-245). The data-hosting wording is a dev/test placeholder: production keeps `/sign-up` "Coming soon" until counsel approves (D-229).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

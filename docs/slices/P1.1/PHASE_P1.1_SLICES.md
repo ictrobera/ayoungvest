@@ -1326,6 +1326,12 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+
+**Approved copy and decisions (D-245, 2026-11-04)**
+- Sign-up, check-email, verify and onboarding texts as listed in D-245; expired and invalid links reuse D-233.
+- **Data-hosting checkbox wording is a dev/test placeholder** (not counsel-approved): production builds keep `/sign-up` as "Coming soon" until counsel's wording replaces it (D-229).
+- Check-email never reveals whether an email has an account.
+
 ---
 
 ### PP1.1-S12 — Web password reset
