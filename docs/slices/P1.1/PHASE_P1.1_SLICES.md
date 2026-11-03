@@ -1237,6 +1237,13 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+
+**Approved copy and decisions (D-244, 2026-11-03)**
+- Sign-in page: heading "Sign in"; "Email"; "Password"; button "Sign in"; "Forgot your password?"; "New to AyoungVest? Create account"; `EMAIL_INVALID` "Enter a valid email address."; `PASSWORD_REQUIRED` "Enter your password."
+- Lockout countdown "Too many sign-in attempts. You can try again in {{time}}."; unverified: approved `EMAIL_NOT_VERIFIED` message + "Resend verification email" (60 s), then "If an unverified account exists for this email, we sent a new link."
+- Account menu: accessible name "Account menu"; "Settings"; "Sign out".
+- CI e2e runs the full stack (measure the cost on the first PR run). The dev session override is removed; browser tests use seeded accounts.
+
 ---
 
 ### PP1.1-S11 — Web sign-up and email verification

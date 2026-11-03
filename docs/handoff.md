@@ -2,9 +2,9 @@
 
 ## Current slice
 
-**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S09 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09`; none merged yet. Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-243**.
+**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S09 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09`; none merged yet. Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-244**.
 
-- **Next step:** PP1.1-S10 (web session, sign-in and sign-out, full-stack E2E). It is a web slice: send the founder its new screen text for approval first, then build it on `slice/pp1.1-s10` from `slice/pp1.1-s09` (S09 done: `738f112`). Read `docs/product/*` first.
+- **Next step:** build PP1.1-S10 (web session, sign-in and sign-out, full-stack E2E) on `slice/pp1.1-s10` from `slice/pp1.1-s09`; copy and decisions approved (D-244). Start with the E2E harness (plan step 1). Take screenshots for the founder.
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.
