@@ -29,7 +29,7 @@ type Problem =
 
 /** A field's error code (from Zod or the server), translated. */
 function FieldError() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['auth', 'errors']);
   const { error, formMessageId } = useFormField();
   if (!error?.message) return null;
   return (
@@ -51,7 +51,7 @@ function useCountdown(): [number, (seconds: number) => void] {
 }
 
 export function SignInPage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['auth', 'errors', 'common']); // loads the auth namespace
   const { formatDate, formatNumber } = useFormat();
   const [params] = useSearchParams();
   const navigate = useNavigate();

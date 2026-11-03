@@ -12,7 +12,7 @@ import { Button } from '@/shared/ui/button';
 const REST_MS = 60_000;
 
 export function ResendVerificationButton({ email }: { email: string }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation(['auth', 'errors']);
   const resend = useResendVerification();
   const [resting, setResting] = useState(false);
 

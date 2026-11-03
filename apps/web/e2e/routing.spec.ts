@@ -9,14 +9,14 @@ import { signInAs } from './support/accounts';
 const asRole = (page: Page, as: 'visitor' | 'member' | 'admin') => signInAs(page, as);
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
-test('visitor: /home redirects to /sign-in?next=%2Fhome, which is "Coming soon"', async ({
+test('visitor: /home redirects to the sign-in page with next=%2Fhome (PP1.1-S10)', async ({
   page,
 }) => {
   await asRole(page, 'visitor');
   await page.goto('/home');
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fhome$/);
   await expect(heading(page)).toHaveText('Sign in');
-  await expect(page.getByText('This part of AyoungVest is coming soon')).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page).toHaveTitle('Sign in — AyoungVest');
 });
 

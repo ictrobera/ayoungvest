@@ -22,7 +22,7 @@ setup(
     expect(seed.status, seed.stderr || seed.stdout).toBe(0);
 
     for (const role of ['member', 'admin'] as const) {
-      const context = await playwright.request.newContext({ baseURL });
+      const context = await playwright.request.newContext(baseURL ? { baseURL } : {});
       const res = await context.post('/api/v1/auth/sign-in', {
         data: { email: E2E_EMAIL[role], password: E2E_PASSWORD },
       });

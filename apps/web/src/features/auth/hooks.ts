@@ -15,7 +15,12 @@ export function useSignIn() {
   return useMutation({
     mutationFn: (body: SignInRequest) => signIn(body),
     onSuccess: async () => {
-      await queryClient.fetchQuery({ queryKey: keys.session(), queryFn: fetchSession });
+      // staleTime 0: the cached visitor answer is still "fresh" by the app default (30 s).
+      await queryClient.fetchQuery({
+        queryKey: keys.session(),
+        queryFn: fetchSession,
+        staleTime: 0,
+      });
     },
   });
 }

@@ -10,7 +10,8 @@ import { buttonVariants } from '@/shared/ui/button';
  * name, "This part of AyoungVest is coming soon" (never dates) and a link home.
  */
 export function ComingSoonPage({ titleKey }: { titleKey: string }) {
-  const { t } = useTranslation();
+  // Load the title's namespace too (e.g. auth: for /forgot-password, PP1.1-S10).
+  const { t } = useTranslation(['common', titleKey.split(':')[0] ?? 'common']);
   const title = t(titleKey);
   return (
     <section className="mx-auto max-w-xl py-12 text-center">

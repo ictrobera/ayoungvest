@@ -268,6 +268,56 @@ jobs:
     needs: install
     if: needs.install.outputs.web == 'true'
     runs-on: ubuntu-latest
+    # Full stack since PP1.1-S10 (D-244): the browser tests sign in for real against the API and
+    # worker on this database and read emails from Mailpit. Local-only CI credentials, as in the
+    # integration job; never real secrets.
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: ayoungvest
+          POSTGRES_PASSWORD: ayoungvest
+          POSTGRES_DB: ayoungvest_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4.11
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.31.5
+        ports: ['1025:1025', '8025:8025']
+    env:
+      NODE_ENV: test
+      APP_ENV: test
+      DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      REDIS_URL: redis://localhost:6379
+      MAIL_PROVIDER: smtp
+      MAIL_SMTP_HOST: localhost
+      MAIL_SMTP_PORT: '1025'
+      MAIL_FROM: AyoungVest <no-reply@localhost>
+      APP_ORIGIN: http://localhost:4173
+      API_ORIGIN: http://localhost:3000
+      PORT: '3000'
+      SESSION_SECRET: change-me
+      SESSION_COOKIE_NAME: av_sid
+      RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
+      IP_HASH_SALT: change-me-ip-hash-salt
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ayoungvest-local
+      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
+      S3_BUCKET_PUBLIC: av-public
+      S3_BUCKET_PRIVATE: av-private
+      S3_PUBLIC_BASE_URL: http://localhost:9000/av-public
+      S3_FORCE_PATH_STYLE: 'true'
+      # The API is built in a step below, so Playwright's start script doesn't build it again.
+      E2E_SKIP_BUILD: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -278,6 +328,8 @@ jobs:
       # Playwright's own webServer builds the web app in test mode (dev/test overrides compile only
       # into test builds, PM0.3-S06); the shared package must be built first.
       - run: npm run build -w @ayoungvest/shared
+      - run: npm run db:deploy -w @ayoungvest/api
+      - run: npm run build -w @ayoungvest/api
       - name: Playwright version
         id: pw
         run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"

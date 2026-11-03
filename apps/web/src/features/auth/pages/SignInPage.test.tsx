@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
@@ -11,6 +11,7 @@ import { sessionFor } from '../../../test/session';
 import { SignInPage } from './SignInPage';
 
 import { ROUTES } from '@/app/routes';
+import { createQueryClient } from '@/shared/api/query-client';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 
 // The sign-in page (PP1.1-S10, D-244): each API answer shows its approved message, typed values
@@ -56,7 +57,7 @@ function fakeApi(signIn: () => Response, resend?: () => Response) {
 }
 
 function renderPage(path = '/sign-in') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = createQueryClient(); // the app's defaults (a 30 s staleTime hid a bug once)
   render(
     <QueryClientProvider client={client}>
       <ThemeProvider>
