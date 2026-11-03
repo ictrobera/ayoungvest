@@ -3,13 +3,13 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { setupAppTest } from '../test/render-app';
+import { stubSession } from '../test/session';
 
 import { routes } from './router';
 
-import { DEV_SESSION_KEY } from '@/features/auth/dev-session';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 
 // The route × session matrix (PM0.3-S06): each path renders the expected frame and page.
@@ -18,10 +18,11 @@ beforeAll(setupAppTest);
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 function open(path: string, as: 'visitor' | 'member' | 'admin') {
-  window.localStorage.setItem(DEV_SESSION_KEY, as);
+  stubSession(as);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <QueryClientProvider client={new QueryClient()}>

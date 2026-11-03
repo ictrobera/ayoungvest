@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { signInAs } from './support/accounts';
 
-// Routing and guards (PM0.3-S06) on the test build, with the dev/test-only session override
-// (A-3, D-199). Guards are UX only; the API enforces access (C-1).
+// Routing and guards (PM0.3-S06) on the test build, with real seeded sessions since PP1.1-S10
+// (D-244). Guards are UX only; the API enforces access (C-1).
 
-const asRole = (page: Page, as: 'visitor' | 'member' | 'admin') =>
-  page.addInitScript((role) => window.localStorage.setItem('av:dev-session', role), as);
+const asRole = (page: Page, as: 'visitor' | 'member' | 'admin') => signInAs(page, as);
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 
 test('visitor: /home redirects to /sign-in?next=%2Fhome, which is "Coming soon"', async ({
