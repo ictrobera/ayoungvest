@@ -1,12 +1,13 @@
-# Handoff — 2026-11-02
+# Handoff — 2026-11-03
 
 ## Current slice
 
-**P1.1 (sign-up and sign-in), built locally.** Stacked branches: `slice/pm0.4-s52` → `slice/pp1.1-s02` → `slice/pp1.1-s01` → `slice/pp1.1-s03` → `slice/pp1.1-s04` → `slice/pp1.1-s05` → `slice/pp1.1-s06`. Done: S02 (credential rules, Argon2id), S01 (identity tables, legal seed, legal pages, D-229/D-230), S03 (sessions, CSRF, guards; D-231), S04 (sign-up with consents and emails; D-231, D-232: 20 sign-ups per hour per IP), S05 (email verification and resend; D-233), S06 (sign-in with lockout; D-235, D-236). Notes for each slice: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-236**.
+**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S06 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06`; none merged yet. Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-240**.
 
-- **Next step:** push S06, `chore/m0.3-maintenance` and this branch (blocked on the founder's `gh auth login`, then `gh auth setup-git`), open the maintenance PR, show the CI results, ask before merging. Then S07: **first send the founder the numbered list of its messages** for approval. **Back up at the end of each slice.**
+- **Next step:** PP1.1-S07 (password reset). Its copy (reset email items 1–6 and a new `RESET_LINK_INVALID` error, item 7) was sent to the founder on 2026-11-03 and **is waiting for approval**; build it on `slice/pp1.1-s07` from `slice/pp1.1-s06` after approval.
+- **Open PR #58** (CI `npm ci` flags): report the timing comparison and ask before merging.
+- **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.
-- **After the maintenance PR (D-234):** S10 and S11 only after it merges; ask before each merge.
 - **End of day:** push the branches (not `main` or `slice/pm0.2-s12-trustproxy`), write a new bundle in `Documents/ayoungvest-backups/`, stop Docker. 2026-10-28 bundle: `ayoungvest-2026-10-28.bundle`.
 
 ## Earlier state (2026-10-26)
