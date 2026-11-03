@@ -983,8 +983,19 @@
 - **Parallel:** with S05, S06.
 - **Unresolved:** A-1.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 195 non-test lines added (comments and the 7 approved strings included) across 14 files (estimate ~160); 498 with tests.
 
+
+**Implementation notes (2026-11-03)**
+- **Commit:** `c7ec10f` on `slice/pp1.1-s07` (from `slice/pp1.1-s06`), pushed; no PR yet (D-241).
+- **Deviations:** expired links answer `TOKEN_EXPIRED` and every other bad link `RESET_LINK_INVALID` (D-241), not `TOKEN_INVALID`.
+  A link for an account deleted since it was sent is `RESET_LINK_INVALID`. Forgot skips accounts pending deletion or deleted; banned and suspended accounts get the email (`allowedAccountStates: ['suspended']`, banned counts as suspended for email) and may reset.
+  The rate limit is the one already configured, 3/h per email and 20/h per IP (D-233); `passwordReset` keys on the token (5/h) and the IP (30/h).
+- **Email order:** the layout puts paragraphs before the button, so the email reads intro, expiry, sign-out note, "stays the same" line, then the button (as in the verification email).
+- **Sessions:** `revokeAll` and `deleteAllForUser` take an optional transaction, so the hash change, the token, the sessions and the verification commit together. If the browser that resets has a session, its cookie is cleared too.
+- **Password rule:** `validatePassword` takes the field name, so a short password is reported on `newPassword`; it runs before the link is touched, so the link still works afterwards.
+- **Tests:** `identity.password-reset.test.ts` (14): ACC-05 cases, newest link wins, account states, the 4th request per email → 429, Origin, malformed input, 9-character password, lockout cleared, A-1, banned, deleted since, logs. Shared schema tests (2). A deliberate break (sessions not ended) made the ACC-05 test fail, so the tests check the real behaviour.
+- **Results (local):** format, lint (0 errors; 4 existing warnings in `apps/web/src/shared/ui/form.tsx`), typecheck, architecture and raw-SQL checks, unit (API 287 + 2 skipped, web 155, shared 37), integration 115, tools 87, build.
 
 **Approved copy and scope (D-241, 2026-11-03)**
 - Email `resetPassword`: subject "Reset your AyoungVest password"; intro "Someone asked to reset the password for your AyoungVest account. If it was you, choose a new password below."; button "Choose a new password"; expiry "This link works for 1 hour and can be used once. If it expires, you can ask for a new one from the sign-in page."; "Choosing a new password signs you out on all your devices."; "Your password stays the same unless you use this link."
