@@ -985,6 +985,12 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+
+**Approved copy and scope (D-241, 2026-11-03)**
+- Email `resetPassword`: subject "Reset your AyoungVest password"; intro "Someone asked to reset the password for your AyoungVest account. If it was you, choose a new password below."; button "Choose a new password"; expiry "This link works for 1 hour and can be used once. If it expires, you can ask for a new one from the sign-in page."; "Choosing a new password signs you out on all your devices."; "Your password stays the same unless you use this link."
+- `RESET_LINK_INVALID`: "This link isn't valid or has already been used. You can ask for a new one from the sign-in page." Expired links: `TOKEN_EXPIRED` as approved.
+- No "password changed" email (G-4, decide with S08). Rate limit as built: 3/h per email, 20/h per IP (D-233).
+
 ---
 
 ### PP1.1-S08 — Re-authentication and password change

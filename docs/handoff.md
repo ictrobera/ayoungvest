@@ -2,9 +2,9 @@
 
 ## Current slice
 
-**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S06 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06`; none merged yet. Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-240**.
+**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S06 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06`; none merged yet. Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-241**.
 
-- **Next step:** PP1.1-S07 (password reset). Its copy (reset email items 1–6 and a new `RESET_LINK_INVALID` error, item 7) was sent to the founder on 2026-11-03 and **is waiting for approval**; build it on `slice/pp1.1-s07` from `slice/pp1.1-s06` after approval.
+- **Next step:** build PP1.1-S07 (password reset) on `slice/pp1.1-s07` from `slice/pp1.1-s06`; copy approved (D-241). Keep building P1.1 locally through S13, then open PRs one slice at a time.
 - **Open PR #58** (CI `npm ci` flags): report the timing comparison and ask before merging.
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.
