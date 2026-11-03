@@ -1135,7 +1135,16 @@
 - **Parallel:** with S04–S08.
 - **Unresolved:** A-7.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 111 non-test lines added (comments included) across 6 files (estimate ~55); 243 with tests.
+
+**Implementation notes (2026-11-03)**
+- **Commit:** `738f112` on `slice/pp1.1-s09` (from `slice/pp1.1-s08`), pushed; no PR yet (D-241). No public text and no decisions needed (A-7 approved with A-1 to A-15).
+- **Deviation (layering):** the Redis flag and the write sit in `application/activity.service.ts` behind two ports (`DailyFlags`, `UserActivityRepository`), with `infrastructure/redis-daily-flags.ts` and `prisma-user-activity.repository.ts`; the middleware only calls the service on `finish`. The spec put the Redis logic in the middleware, which `http/` may not import (D-153). That is why the LOC is about twice the estimate.
+- **Behaviour:** UTC day from the clock; `SET activity:<userId>:<day> 1 NX EX 172800` with the 500 ms Redis timeout; any Redis error → write anyway (no extra report: the rate limiter and attempt counter already report outages). Skips visitors and `/health*`. Duplicates (P2002) and an account deleted before the write (P2003) are ignored.
+- **Found by the full run:** the first version logged `{ err: { name } }`, which the logger's `err` serializer can't handle (it expects an Error), so a failed write after a test cleared the database became an unhandled error. Now it logs `{ errorName }`, the log call is guarded, and P2003 is treated as nothing to record.
+- **Tests:** `identity.activity.test.ts` (5): one row for three requests, a second row the next UTC day, visitors and health checks skipped, a lost Redis flag still one row, parallel writes one row, a deleted account. `activity.service.test.ts` (4) covers Redis unavailable. Removing the health skip made its test fail.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 155, shared 39), integration 132, tools 87, build.
+- **For P1.12/P1.14:** the privacy notice must mention daily activity records (ADM-02); the v0 legal drafts are dev/test only (D-229).
 
 ---
 
