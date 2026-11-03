@@ -1492,6 +1492,10 @@
 
 ---
 
+**Approved copy and decisions (D-247, 2026-11-04)**
+- Settings hub, account page and re-authentication dialog texts as listed in D-247; existing messages reused.
+- The size budget counts only what `index.html` loads.
+
 ## 5. Slice dependency graph
 
 ```
