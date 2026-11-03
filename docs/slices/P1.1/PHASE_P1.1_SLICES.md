@@ -1403,6 +1403,10 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+
+**Approved copy and decisions (D-246, 2026-11-04)**
+- Forgot and reset page texts as listed in D-246; link errors reuse D-241; the hint hides while the length error shows.
+
 ---
 
 ### PP1.1-S13 — Web settings hub and password change
