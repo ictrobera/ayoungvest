@@ -1,5 +1,6 @@
 import {
   signUpDocumentTypes,
+  type ForgotPasswordResponse,
   type LegalDocumentSummary,
   type SessionUser,
   type SignInRequest,
@@ -44,6 +45,7 @@ import type { ClientInfo, SessionService } from './session.service.js';
 // Verification (PP1.1-S05, ACC-02): the link proves the email and signs the user in.
 // Sign-in (PP1.1-S06, ACC-04): the account's state is revealed only after the correct password,
 // and failures count the same for emails without an account, so nothing shows which ones exist.
+// Password reset (PP1.1-S07, ACC-05): forgot answers the same for every email; a link resets once.
 
 const SIGN_UP_LOCALE = 'en';
 
@@ -198,6 +200,56 @@ export class AuthService {
       );
     }
     return { status: 'check_email' };
+  }
+
+  /**
+   * Forgot password (ACC-05): always "check your email". Only an existing account that isn't being
+   * deleted gets a link (the handler creates and emails it). One indexed lookup and at most one
+   * outbox insert, so the answer takes about as long either way.
+   */
+  async forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+    const user = await this.deps.users.findByEmailNormalized(normalizeEmail(email));
+    if (user && user.status !== 'deleted' && user.status !== 'pending_deletion') {
+      await this.deps.tx.run((tx) =>
+        this.deps.events.publish(tx, {
+          type: 'PasswordResetRequested',
+          payload: { userId: user.id },
+        }),
+      );
+    }
+    return { status: 'check_email' };
+  }
+
+  /**
+   * Sets a new password from a reset link (ACC-05), in one transaction: the link is used up (only
+   * once, even with two clicks), the hash replaced, every session ended, and an unverified email
+   * marked verified, since the link proves the address (A-1). Then the sign-in lockout is cleared.
+   * Expired → 410 TOKEN_EXPIRED; unknown, used, or for an account being deleted → 400
+   * RESET_LINK_INVALID (D-241). A banned account may reset; sign-in still refuses it (D-235).
+   */
+  async resetPassword(rawToken: string, newPassword: string): Promise<void> {
+    validatePassword(newPassword, 'newPassword'); // before the link is touched, so it stays usable
+    const now = this.deps.clock.now();
+    const token = await this.deps.tokens.findByHash(hashToken(rawToken), 'password_reset');
+    if (!token) throw new BadRequestError('RESET_LINK_INVALID');
+    const state = tokenState(token, now);
+    if (state === 'expired') throw new GoneError('TOKEN_EXPIRED');
+    if (state === 'used') throw new BadRequestError('RESET_LINK_INVALID');
+    const account = await this.deps.users.findById(token.userId);
+    if (!account || account.status === 'deleted' || account.status === 'pending_deletion') {
+      throw new BadRequestError('RESET_LINK_INVALID');
+    }
+
+    const passwordHash = await this.deps.hasher.hash(newPassword); // slow: outside the transaction
+    await this.deps.tx.run(async (tx) => {
+      if (!(await this.deps.tokens.markUsed(token.id, now, tx))) {
+        throw new BadRequestError('RESET_LINK_INVALID'); // a concurrent request used it first
+      }
+      await this.deps.users.updatePasswordHash(account.id, passwordHash, tx);
+      await this.deps.sessions.revokeAll(account.id, { tx });
+      await this.deps.users.markVerified(account.id, now, tx);
+    });
+    await this.deps.attempts.clear(`signin:${normalizeEmail(account.email)}`);
   }
 
   /**

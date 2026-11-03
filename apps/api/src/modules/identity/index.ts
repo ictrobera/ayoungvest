@@ -64,17 +64,19 @@ export function register(container: Container, router: Router): void {
       signUpLimit: container.rateLimit('signUp'),
       resendLimit: container.rateLimit('resendVerification'),
       signInLimit: container.rateLimit('signIn'),
+      forgotLimit: container.rateLimit('passwordForgot'),
+      resetLimit: container.rateLimit('passwordReset'),
     }),
   );
   router.use(legalRoutes(legal));
 }
 
-/** Sign-up emails (PP1.1-S04); registered where the email.send job runs. */
+/** Account emails (PP1.1-S04, S07); registered where the email.send job runs. */
 export function registerEmailTemplates(registry: EmailTemplateRegistry): void {
   for (const template of identityEmailTemplates) registry.register(template);
 }
 
-/** Outbox handlers that create verification tokens and enqueue the sign-up emails (PP1.1-S04). */
+/** Outbox handlers that create verification and reset tokens and enqueue their emails (S04, S07). */
 export function registerOutboxHandlers(registry: OutboxHandlerRegistry, container: Container) {
   const handlers = identityHandlers({
     users: new PrismaUserRepository(container.prisma),
@@ -88,4 +90,5 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
   registry.on('UserSignedUp', handlers.UserSignedUp);
   registry.on('VerificationRequested', handlers.VerificationRequested);
   registry.on('SignUpAttemptedOnExistingAccount', handlers.SignUpAttemptedOnExistingAccount);
+  registry.on('PasswordResetRequested', handlers.PasswordResetRequested);
 }

@@ -101,9 +101,10 @@ export class SessionService {
     return this.deps.sessions.delete(sessionId);
   }
 
-  /** Ends every session of a user, optionally keeping the current one (password change, S07). */
-  revokeAll(userId: string, options: { except?: string } = {}): Promise<void> {
-    return this.deps.sessions.deleteAllForUser(userId, options.except);
+  /** Ends every session of a user, optionally keeping the current one; inside `tx` when given
+   *  (password reset, S07; password change, S08). */
+  revokeAll(userId: string, options: { except?: string; tx?: Tx } = {}): Promise<void> {
+    return this.deps.sessions.deleteAllForUser(userId, options.except, options.tx);
   }
 
   /** The signed-in user for GET /auth/session, or null when the account is gone. */

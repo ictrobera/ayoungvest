@@ -100,3 +100,25 @@ export type SignInRequest = z.infer<typeof signInRequestSchema>;
 
 export const signInResponseSchema = z.object({ user: sessionUserSchema });
 export type SignInResponse = z.infer<typeof signInResponseSchema>;
+
+// Password reset (PP1.1-S07, ACC-05). Forgot is always 202 `check_email`, like sign-up; reset is
+// 204. A malformed link gets the reset's own code (D-241), not the email-confirmation one.
+
+export const forgotPasswordRequestSchema = z.object({
+  email: z.string().trim().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
+});
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+
+export const forgotPasswordResponseSchema = z.object({ status: z.literal('check_email') });
+export type ForgotPasswordResponse = z.infer<typeof forgotPasswordResponseSchema>;
+
+export const resetPasswordRequestSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'RESET_LINK_INVALID'),
+  newPassword: z
+    .string()
+    .refine(
+      (v) => codePoints(v) >= limits.auth.passwordMin && codePoints(v) <= limits.auth.passwordMax,
+      'PASSWORD_LENGTH',
+    ),
+});
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;

@@ -6,13 +6,14 @@ import { generateToken, tokenExpiresAt } from '../domain/token.js';
 import './events.js';
 import type { AccountEmailQueue, AuthTokenRepository, UserRepository } from './ports.js';
 
-// Outbox handlers for sign-up (PP1.1-S04). The verification token is created here, in the worker,
-// so the raw token exists only in the email and never in a database row (design note).
+// Outbox handlers for sign-up (PP1.1-S04) and password reset (PP1.1-S07). Tokens are created here,
+// in the worker, so a raw token exists only in the email and never in a database row (design note).
 // Delivery is at least once: a rerun creates a fresh token and a new email whose idempotency key
 // is that token's ID, so the link that arrives last always works.
 
 export const VERIFY_EMAIL_TEMPLATE = 'verify-email';
 export const SIGNUP_EXISTING_TEMPLATE = 'signup-existing-account';
+export const RESET_PASSWORD_TEMPLATE = 'reset-password';
 const NOTICE_WINDOW_SEC = 60 * 60; // at most one "someone tried to sign up" email an hour (A-5)
 
 type Deps = {
@@ -50,7 +51,33 @@ export function identityHandlers(deps: Deps) {
     });
   }
 
+  /** Replaces any unused reset link with a new one and emails it (ACC-05); the newest link wins. */
+  async function sendPasswordReset(userId: string): Promise<void> {
+    const user = await deps.users.findById(userId);
+    if (!user || user.status === 'deleted' || user.status === 'pending_deletion') return;
+    const now = deps.clock.now();
+    await deps.tokens.invalidateUnused(userId, 'password_reset', now);
+    const { raw, hash } = generateToken();
+    const tokenId = deps.newId();
+    await deps.tokens.create({
+      id: tokenId,
+      userId,
+      purpose: 'password_reset',
+      tokenHash: hash,
+      expiresAt: tokenExpiresAt('password_reset', now),
+    });
+    await deps.emails.enqueue({
+      templateId: RESET_PASSWORD_TEMPLATE,
+      userId,
+      locale: user.locale,
+      vars: { resetUrl: `${deps.appOrigin}/reset-password?token=${raw}` },
+      idempotencyKey: `reset-${tokenId}`,
+    });
+  }
+
   return {
+    PasswordResetRequested: (event: DomainEvent<'PasswordResetRequested'>) =>
+      sendPasswordReset(event.payload.userId),
     UserSignedUp: (event: DomainEvent<'UserSignedUp'>) => sendVerification(event.payload.userId),
     VerificationRequested: (event: DomainEvent<'VerificationRequested'>) =>
       sendVerification(event.payload.userId),

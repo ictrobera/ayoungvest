@@ -8,6 +8,8 @@ declare module '../../../shared/application/events.js' {
     VerificationRequested: { userId: string };
     /** Sign-up with an email that already has a verified account: tell its owner (A-5). */
     SignUpAttemptedOnExistingAccount: { userId: string };
+    /** Forgot password (PP1.1-S07): replace any unused reset link with a new one and email it. */
+    PasswordResetRequested: { userId: string };
   }
 }
 

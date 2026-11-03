@@ -1,9 +1,13 @@
 import { defineEmailTemplate } from '../../../shared/infrastructure/email/templates.js';
-import { SIGNUP_EXISTING_TEMPLATE, VERIFY_EMAIL_TEMPLATE } from '../application/handlers.js';
+import {
+  RESET_PASSWORD_TEMPLATE,
+  SIGNUP_EXISTING_TEMPLATE,
+  VERIFY_EMAIL_TEMPLATE,
+} from '../application/handlers.js';
 
-// Sign-up emails (PP1.1-S04, T11; copy approved in D-231). Both are about account security, so
-// they go to the account's current address, verified or not, and have no unsubscribe link
-// (essential email, COM-03).
+// Account emails (PP1.1-S04 and S07, T11; copy approved in D-231 and D-241). All are about account
+// security, so they go to the account's current address, verified or not, and have no unsubscribe
+// link (essential email, COM-03).
 
 export const verifyEmailTemplate = defineEmailTemplate({
   id: VERIFY_EMAIL_TEMPLATE,
@@ -22,4 +26,26 @@ export const signUpExistingAccountTemplate = defineEmailTemplate({
   recipient: 'current',
 });
 
-export const identityEmailTemplates = [verifyEmailTemplate, signUpExistingAccountTemplate];
+/**
+ * Password reset (PP1.1-S07, copy D-241). Suspended and banned accounts get it too (banned counts
+ * as suspended for email): the password may change, but sign-in still refuses a ban (D-235).
+ */
+export const resetPasswordTemplate = defineEmailTemplate({
+  id: RESET_PASSWORD_TEMPLATE,
+  subjectKey: 'resetPassword.subject',
+  paragraphKeys: [
+    'resetPassword.intro',
+    'resetPassword.expiry',
+    'resetPassword.signOutNote',
+    'resetPassword.unchanged',
+  ],
+  action: { labelKey: 'resetPassword.action', urlVar: 'resetUrl' },
+  recipient: 'current',
+  allowedAccountStates: ['suspended'],
+});
+
+export const identityEmailTemplates = [
+  verifyEmailTemplate,
+  signUpExistingAccountTemplate,
+  resetPasswordTemplate,
+];

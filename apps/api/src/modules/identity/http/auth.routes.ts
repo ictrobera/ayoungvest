@@ -1,9 +1,13 @@
 import {
+  forgotPasswordRequestSchema,
   resendVerificationRequestSchema,
+  resetPasswordRequestSchema,
   signInRequestSchema,
   signUpRequestSchema,
   verifyEmailRequestSchema,
+  type ForgotPasswordRequest,
   type ResendVerificationRequest,
+  type ResetPasswordRequest,
   type SessionResponse,
   type SignInRequest,
   type SignInResponse,
@@ -20,8 +24,8 @@ import type { SessionService } from '../application/session.service.js';
 
 import { clearSessionCookie, setSessionCookie } from './session-cookie.js';
 
-// Auth routes (PP1.1-S03–S06): session, sign-out, sign-up, email verification, resend and sign-in.
-// The password flows join this router in S07 and S08.
+// Auth routes (PP1.1-S03–S07): session, sign-out, sign-up, email verification, resend, sign-in and
+// password reset. Password change joins this router in S08.
 export function authRoutes(deps: {
   sessions: SessionService;
   auth: AuthService;
@@ -29,6 +33,8 @@ export function authRoutes(deps: {
   signUpLimit: RequestHandler[];
   resendLimit: RequestHandler[];
   signInLimit: RequestHandler[];
+  forgotLimit: RequestHandler[];
+  resetLimit: RequestHandler[];
 }): Router {
   const { sessions, auth, cookieName } = deps;
   const router = Router();
@@ -104,6 +110,32 @@ export function authRoutes(deps: {
       setSessionCookie(res, cookieName, cookieValue);
       const data: SignInResponse = { user };
       res.json({ data });
+    },
+  );
+
+  // Public, by email; CSRF allow-listed. Always 202 (ACC-05): never reveals whether the email has an
+  // account. Validation first: the limit keys on the valid email (3/h per email, 20/h per IP).
+  router.post(
+    '/auth/password/forgot',
+    validate({ body: forgotPasswordRequestSchema }),
+    ...deps.forgotLimit,
+    async (req, res) => {
+      const { email } = req.valid.body as ForgotPasswordRequest;
+      res.status(202).json({ data: await auth.forgotPassword(email) });
+    },
+  );
+
+  // Public; CSRF allow-listed. A valid link sets the new password once and ends every session,
+  // including this browser's (its cookie is cleared); the user signs in again with the new one.
+  router.post(
+    '/auth/password/reset',
+    validate({ body: resetPasswordRequestSchema }), // first: the limit keys on the valid token
+    ...deps.resetLimit,
+    async (req, res) => {
+      const { token, newPassword } = req.valid.body as ResetPasswordRequest;
+      await auth.resetPassword(token, newPassword);
+      if (req.session) clearSessionCookie(res, cookieName);
+      noContent(res);
     },
   );
 

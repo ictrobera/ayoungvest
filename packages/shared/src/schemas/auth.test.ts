@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  forgotPasswordRequestSchema,
   resendVerificationRequestSchema,
+  resetPasswordRequestSchema,
   sessionResponseSchema,
   signInRequestSchema,
   signUpRequestSchema,
@@ -88,5 +90,32 @@ describe('sign-in request (PP1.1-S06)', () => {
     expect(ok({ email: 'a@example.com', password: '' })).toBe(false);
     expect(ok({ email: 'nope', password: 'x' })).toBe(false);
     expect(ok({ email: 'a@example.com', password: 'x'.repeat(513) })).toBe(false);
+  });
+});
+
+describe('forgot and reset requests (PP1.1-S07)', () => {
+  it('forgot takes a trimmed email', () => {
+    expect(forgotPasswordRequestSchema.parse({ email: ' a@example.com ' })).toEqual({
+      email: 'a@example.com',
+    });
+    expect(forgotPasswordRequestSchema.safeParse({ email: 'nope' }).success).toBe(false);
+  });
+
+  it('reset needs a 43-character token and a 10–128 character password', () => {
+    const issues = (body: object) => {
+      const result = resetPasswordRequestSchema.safeParse(body);
+      return result.success ? [] : result.error.issues.map((i) => `${i.path[0]}:${i.message}`);
+    };
+    const token = 'a'.repeat(43);
+    expect(issues({ token, newPassword: 'x'.repeat(10) })).toEqual([]);
+    expect(issues({ token, newPassword: '🙂'.repeat(10) })).toEqual([]); // code points, not bytes
+    expect(issues({ token, newPassword: 'x'.repeat(9) })).toEqual(['newPassword:PASSWORD_LENGTH']);
+    expect(issues({ token, newPassword: 'x'.repeat(129) })).toEqual([
+      'newPassword:PASSWORD_LENGTH',
+    ]);
+    // A malformed link gets the reset's own code (D-241), not the email-confirmation one.
+    expect(issues({ token: 'short', newPassword: 'x'.repeat(10) })).toEqual([
+      'token:RESET_LINK_INVALID',
+    ]);
   });
 });

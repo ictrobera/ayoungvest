@@ -45,7 +45,7 @@ export interface SessionRepository {
   setReauth(id: string, at: Date): Promise<void>;
   /** Idempotent: deleting a missing session is not an error. */
   delete(id: string): Promise<void>;
-  deleteAllForUser(userId: string, exceptId?: string): Promise<void>;
+  deleteAllForUser(userId: string, exceptId?: string, tx?: Tx): Promise<void>;
 }
 
 /** An account as sessions see it: who it is, its state, its roles and its name. */
