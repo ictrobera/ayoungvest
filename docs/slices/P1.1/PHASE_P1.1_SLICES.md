@@ -1235,8 +1235,17 @@
 - **Parallel:** no; S11–S13 build on it.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: about 568 non-test lines added and 78 removed across the three commits (including the CI job, locale files and comments; estimate ~425).
 
+
+**Implementation notes (2026-11-03)**
+- **Commits:** `b15eb96` (harness, real session), `71e8dda` (page, menu), `c96b98a` (sign-in spec, CI, screenshots) on `slice/pp1.1-s10`, pushed; no PR yet (D-241).
+- **Harness:** Playwright starts `e2e/support/start-api.mjs` (builds the API unless `E2E_SKIP_BUILD`, then runs `dist/main.js` and `dist/worker.js` with `DATABASE_URL = DATABASE_URL_TEST` and `APP_ORIGIN = http://localhost:4173`; never reuses a server on port 3000, which would be the development API) and the web preview. A `setup` project runs `apps/api/test/e2e-seed.ts` (refuses any database but the test one; four accounts, legal documents, clears sign-in counters and rate limits) and saves member and admin sessions; specs load them as cookies (`openAs`, `signInAs`).
+- **Deviations:** the saved sessions come from the sign-in API in the setup project, not from typing into the page (the page is tested by the sign-in spec). The sign-in route is not under `VisitorOnly`: the page redirects signed-in visitors itself, so `next` is kept. `/forgot-password` is "Coming soon" until S12 (no dead link). The account menu is a lazy chunk like the theme menu (first load 193.23 kB of 250). `PW_CHANNEL=chrome` lets local runs use an installed Chrome; under it the two PWA installability tests fail locally ("in-incognito", branded Chrome only); CI uses Playwright's Chromium.
+- **Bugs the browser tests found (fixed):** the `auth` namespace was never loaded (pages must list it in `useTranslation`; `ComingSoonPage` now loads its title's namespace); sign-in reused the cached visitor session (app `staleTime` 30 s) so members bounced back to sign-in, now `fetchQuery(..., staleTime: 0)`; the lockout countdown counted from page load, now from `Retry-After`.
+- **CI caveat (rebase):** the P1.1 stack predates #54, so this branch's e2e job has no Playwright container. When P1.1 is rebased onto `main`, the full-stack services must be added to the container job, where services are reached by name (`postgres`, `redis`, `mailpit`, and `MAILPIT_URL=http://mailpit:8025`), not `localhost`. Measure the extra CI minutes on that first run (D-244).
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 163, shared 39), integration 132, tools 87, build, prod-bundle scan, size 193.23 kB; Playwright 78 passed, 11 skipped by design, 2 local-only PWA failures as above. The S3 integration tests failed once with `RequestTimeTooSkewed` from the local RustFS container; restarting it fixed it (environment, no code change).
+- **Screenshots:** `docs/screenshots/pp1.1-s10/` (sign-in desktop and mobile in light and dark, wrong password, unverified after resend, locked, account menu).
 
 **Approved copy and decisions (D-244, 2026-11-03)**
 - Sign-in page: heading "Sign in"; "Email"; "Password"; button "Sign in"; "Forgot your password?"; "New to AyoungVest? Create account"; `EMAIL_INVALID` "Enter a valid email address."; `PASSWORD_REQUIRED` "Enter your password."
