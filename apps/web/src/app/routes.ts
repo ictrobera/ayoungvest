@@ -13,6 +13,7 @@ export const ROUTES = {
   settings: '/settings',
   signIn: '/sign-in',
   signUp: '/sign-up',
+  forgotPassword: '/forgot-password',
   legalTerms: '/legal/terms',
   legalPrivacy: '/legal/privacy',
   legalConduct: '/legal/conduct',

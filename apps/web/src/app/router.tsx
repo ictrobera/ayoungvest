@@ -63,7 +63,13 @@ export const routes: RouteObject[] = [
               },
             ],
           },
-          comingSoon(ROUTES.signIn, 'common:nav.signIn'), // "Coming soon" until P1.1 (D-199)
+          // Sign-in (PP1.1-S10): redirects members itself, to `next` or /home.
+          {
+            path: ROUTES.signIn,
+            lazy: () =>
+              import('@/features/auth/pages/SignInPage').then((m) => ({ Component: m.SignInPage })),
+          },
+          comingSoon(ROUTES.forgotPassword, 'auth:signIn.forgotPassword'), // the page is S12
           comingSoon(ROUTES.signUp, 'common:nav.signUp'),
         ],
       },

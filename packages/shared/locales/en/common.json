@@ -75,7 +75,9 @@
     "signIn": "Sign in",
     "signUp": "Sign up",
     "admin": "Admin",
-    "backToApp": "Back to app"
+    "backToApp": "Back to app",
+    "accountMenu": "Account menu",
+    "signOut": "Sign out"
   },
   "theme": {
     "label": "Theme",
