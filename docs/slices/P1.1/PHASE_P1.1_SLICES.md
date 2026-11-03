@@ -1401,8 +1401,17 @@
 - **Parallel:** with S11, S13.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 313 non-test lines added across 10 files (comments and locale strings included).
 
+
+**Implementation notes (2026-11-04)**
+- **Commit:** `bf6119d` on `slice/pp1.1-s12` (from `slice/pp1.1-s11`), pushed; no PR yet (D-241).
+- **Deviations:** the reset page removes the token from the URL on arrival (the spec said after submit), so it never stays in history or a referrer; the token is kept in component state. The reset form reuses `changePasswordRequestSchema` (same 10–128 rule, field `newPassword`). The "password changed" email after a reset was already added in S07 (D-243), so the spec's G-4 exclusion no longer applies.
+- **Shared:** `PasswordHint` (hides the rule while the length error shows, D-246) on sign-up and reset. A fifth seed account `e2e-reset@example.com`: a reset ends all its sessions, so no other spec may use it.
+- **Tests:** `e2e/auth/password-reset.spec.ts` (forgot → Mailpit → short password inline error with the hint hidden → new password → sign-in confirmation → sign in; the "password changed" email; unknown email same answer; invalid link). The S11 verify unit test got a 5 s wait (it timed out once under full-suite load).
+- **Size budget (found here):** `size-limit` read 234.08 kB, but `index.html` loads only 178.95 kB gzipped. Chunks shared between lazy pages (form, dropdown menu, input, ...) are not dynamic entries, so `vite.config.ts` writes them to `assets/`, not `assets/lazy/`, and the budget counts them. Proposed to the founder: measure what `index.html` loads.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 167 twice, shared 39), integration 132, tools 87, build, prod-bundle scan; Playwright 88 passed, 13 skipped, 2 local-only PWA failures (S10 notes).
+- **Screenshots:** `docs/screenshots/pp1.1-s12/` (forgot and sent on desktop and mobile, short password, invalid link).
 
 **Approved copy and decisions (D-246, 2026-11-04)**
 - Forgot and reset page texts as listed in D-246; link errors reuse D-241; the hint hides while the length error shows.
