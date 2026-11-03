@@ -1,11 +1,15 @@
 import {
+  changePasswordRequestSchema,
   forgotPasswordRequestSchema,
+  reauthenticateRequestSchema,
   resendVerificationRequestSchema,
   resetPasswordRequestSchema,
   signInRequestSchema,
   signUpRequestSchema,
   verifyEmailRequestSchema,
+  type ChangePasswordRequest,
   type ForgotPasswordRequest,
+  type ReauthenticateRequest,
   type ResendVerificationRequest,
   type ResetPasswordRequest,
   type SessionResponse,
@@ -17,6 +21,8 @@ import {
 } from '@ayoungvest/shared';
 import { Router, type RequestHandler } from 'express';
 
+import { requireAuth } from '../../../shared/http/middleware/require-auth.js';
+import { requireRecentAuth } from '../../../shared/http/middleware/require-recent-auth.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
 import { noContent } from '../../../shared/http/respond.js';
 import type { AuthService } from '../application/auth.service.js';
@@ -24,8 +30,8 @@ import type { SessionService } from '../application/session.service.js';
 
 import { clearSessionCookie, setSessionCookie } from './session-cookie.js';
 
-// Auth routes (PP1.1-S03–S07): session, sign-out, sign-up, email verification, resend, sign-in and
-// password reset. Password change joins this router in S08.
+// Auth routes (PP1.1-S03–S08): session, sign-out, sign-up, email verification, resend, sign-in,
+// password reset, re-authentication and password change.
 export function authRoutes(deps: {
   sessions: SessionService;
   auth: AuthService;
@@ -35,6 +41,7 @@ export function authRoutes(deps: {
   signInLimit: RequestHandler[];
   forgotLimit: RequestHandler[];
   resetLimit: RequestHandler[];
+  clock: { now(): Date };
 }): Router {
   const { sessions, auth, cookieName } = deps;
   const router = Router();
@@ -135,6 +142,31 @@ export function authRoutes(deps: {
       const { token, newPassword } = req.valid.body as ResetPasswordRequest;
       await auth.resetPassword(token, newPassword);
       if (req.session) clearSessionCookie(res, cookieName);
+      noContent(res);
+    },
+  );
+
+  // Signed in, with CSRF (not on the allow-list). Opens the 10-minute window for sensitive actions
+  // (SEC-03); failures count on the sign-in lockout (A-4).
+  router.post(
+    '/auth/reauthenticate',
+    requireAuth,
+    validate({ body: reauthenticateRequestSchema }),
+    async (req, res) => {
+      const { password } = req.valid.body as ReauthenticateRequest;
+      await auth.reauthenticate(req.session!.id, req.actor.userId!, password);
+      noContent(res);
+    },
+  );
+
+  // Signed in, with CSRF, re-authenticated within 10 minutes. Other sessions end; this one stays.
+  router.post(
+    '/auth/password/change',
+    requireRecentAuth(deps.clock),
+    validate({ body: changePasswordRequestSchema }),
+    async (req, res) => {
+      const { newPassword } = req.valid.body as ChangePasswordRequest;
+      await auth.changePassword(req.actor.userId!, req.session!.id, newPassword);
       noContent(res);
     },
   );

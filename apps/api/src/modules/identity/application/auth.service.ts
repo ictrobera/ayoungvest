@@ -46,6 +46,8 @@ import type { ClientInfo, SessionService } from './session.service.js';
 // Sign-in (PP1.1-S06, ACC-04): the account's state is revealed only after the correct password,
 // and failures count the same for emails without an account, so nothing shows which ones exist.
 // Password reset (PP1.1-S07, ACC-05): forgot answers the same for every email; a link resets once.
+// Re-authentication and password change (PP1.1-S08, SEC-03): a re-entered password opens a
+// 10-minute window for sensitive actions; wrong guesses count on the sign-in lockout.
 
 const SIGN_UP_LOCALE = 'en';
 
@@ -255,6 +257,48 @@ export class AuthService {
       });
     });
     await this.deps.attempts.clear(`signin:${normalizeEmail(account.email)}`);
+  }
+
+  /**
+   * Re-enters the password in a session (SEC-03), stamping its re-authentication time so
+   * requireRecentAuth lets sensitive actions through for 10 minutes. Failures count on the sign-in
+   * lockout for the account's email (A-4, D-243): locked → 429 SIGN_IN_LOCKED; wrong password, or
+   * an account without one → 401 INVALID_CREDENTIALS.
+   */
+  async reauthenticate(sessionId: string, userId: string, password: string): Promise<void> {
+    const { attempts, hasher, users } = this.deps;
+    const user = await users.findById(userId);
+    if (!user) throw new UnauthenticatedError();
+    const emailNormalized = normalizeEmail(user.email);
+    const key = `signin:${emailNormalized}`;
+    const lockedSec = await attempts.lockedFor(key);
+    if (lockedSec > 0) throw new LimitExceededError(lockedSec, 'SIGN_IN_LOCKED');
+
+    const passwordHash = (await users.findForSignIn(emailNormalized))?.passwordHash ?? null;
+    let correct = false;
+    if (passwordHash) correct = await hasher.verify(passwordHash, password);
+    else await hasher.verifyDummy(password); // same cost without a password
+    if (!correct) {
+      await this.recordSignInFailure(key);
+      throw new UnauthenticatedError('INVALID_CREDENTIALS');
+    }
+    await attempts.clear(key);
+    await this.deps.sessions.markReauthenticated(sessionId);
+  }
+
+  /**
+   * Sets a new password for a signed-in member who re-authenticated recently (requireRecentAuth
+   * on the route), in one transaction: the hash, every other session ended (this one stays), and a
+   * "password changed" email queued (D-243). Changing to the same password is allowed.
+   */
+  async changePassword(userId: string, sessionId: string, newPassword: string): Promise<void> {
+    validatePassword(newPassword, 'newPassword');
+    const passwordHash = await this.deps.hasher.hash(newPassword); // slow: outside the transaction
+    await this.deps.tx.run(async (tx) => {
+      await this.deps.users.updatePasswordHash(userId, passwordHash, tx);
+      await this.deps.sessions.revokeAll(userId, { except: sessionId, tx });
+      await this.deps.events.publish(tx, { type: 'PasswordChanged', payload: { userId } });
+    });
   }
 
   /**

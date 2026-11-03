@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  changePasswordRequestSchema,
   forgotPasswordRequestSchema,
   resendVerificationRequestSchema,
+  reauthenticateRequestSchema,
   resetPasswordRequestSchema,
   sessionResponseSchema,
   signInRequestSchema,
@@ -117,5 +119,22 @@ describe('forgot and reset requests (PP1.1-S07)', () => {
     expect(issues({ token: 'short', newPassword: 'x'.repeat(10) })).toEqual([
       'token:RESET_LINK_INVALID',
     ]);
+  });
+});
+
+describe('re-authentication and password change requests (PP1.1-S08)', () => {
+  it('re-authentication needs a password but applies no length rule, like sign-in', () => {
+    const ok = (body: object) => reauthenticateRequestSchema.safeParse(body).success;
+    expect(ok({ password: 'x' })).toBe(true);
+    expect(ok({ password: '' })).toBe(false);
+    expect(ok({ password: 'x'.repeat(513) })).toBe(false);
+  });
+
+  it('a new password follows the 10–128 character rule', () => {
+    const ok = (newPassword: string) =>
+      changePasswordRequestSchema.safeParse({ newPassword }).success;
+    expect(ok('x'.repeat(10))).toBe(true);
+    expect(ok('x'.repeat(9))).toBe(false);
+    expect(ok('x'.repeat(129))).toBe(false);
   });
 });

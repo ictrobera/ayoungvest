@@ -66,6 +66,7 @@ export function register(container: Container, router: Router): void {
       signInLimit: container.rateLimit('signIn'),
       forgotLimit: container.rateLimit('passwordForgot'),
       resetLimit: container.rateLimit('passwordReset'),
+      clock: container.clock,
     }),
   );
   router.use(legalRoutes(legal));

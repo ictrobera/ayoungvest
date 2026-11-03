@@ -122,3 +122,24 @@ export const resetPasswordRequestSchema = z.object({
     ),
 });
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+
+// Re-authentication and password change (PP1.1-S08, SEC-03). Like sign-in, re-authentication
+// applies no length rule to the password it checks; the new password follows the sign-up rule.
+
+export const reauthenticateRequestSchema = z.object({
+  password: z
+    .string()
+    .min(1, 'PASSWORD_REQUIRED')
+    .max(limits.auth.passwordMax * 4, 'PASSWORD_REQUIRED'),
+});
+export type ReauthenticateRequest = z.infer<typeof reauthenticateRequestSchema>;
+
+export const changePasswordRequestSchema = z.object({
+  newPassword: z
+    .string()
+    .refine(
+      (v) => codePoints(v) >= limits.auth.passwordMin && codePoints(v) <= limits.auth.passwordMax,
+      'PASSWORD_LENGTH',
+    ),
+});
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;

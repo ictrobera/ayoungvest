@@ -107,6 +107,11 @@ export class SessionService {
     return this.deps.sessions.deleteAllForUser(userId, options.except, options.tx);
   }
 
+  /** Records that the password was re-entered in this session now (S08, requireRecentAuth). */
+  markReauthenticated(sessionId: string): Promise<void> {
+    return this.deps.sessions.setReauth(sessionId, this.deps.clock.now());
+  }
+
   /** The signed-in user for GET /auth/session, or null when the account is gone. */
   async sessionUser(userId: string): Promise<SessionUser | null> {
     const user = await this.deps.users.findById(userId);
