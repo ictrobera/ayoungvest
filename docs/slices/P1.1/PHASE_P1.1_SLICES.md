@@ -1067,6 +1067,11 @@
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
 
+
+**Approved copy and scope (D-243, 2026-11-03)**
+- Email `passwordChanged` after a password change and after a reset: subject "Your AyoungVest password was changed"; "The password for your AyoungVest account was just changed."; "If you did this, you don't need to do anything."; "If you didn't, reset your password from the sign-in page now. That also signs you out on all your devices."; button "Reset your password" → `/forgot-password`.
+- Re-authentication failures count on the sign-in lockout key (A-4); locked → 429 `SIGN_IN_LOCKED`. No other new messages.
+
 ---
 
 ### PP1.1-S09 — Daily activity tracking

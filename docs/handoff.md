@@ -2,9 +2,9 @@
 
 ## Current slice
 
-**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S07 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07`; none merged yet. Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-242**.
+**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S07 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07`; none merged yet. Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-243**.
 
-- **Next step:** PP1.1-S08 (re-authentication and password change). **First send the founder the numbered list of its new messages** for approval, then build it on `slice/pp1.1-s08` from `slice/pp1.1-s07` (S07 done: `c7ec10f`, D-241). G-4 (a "password changed" email) is to be decided with S08.
+- **Next step:** add the "password changed" email after a reset on `slice/pp1.1-s07`, then build PP1.1-S08 (re-authentication and password change) on `slice/pp1.1-s08` from it. Copy and decisions approved (D-243).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.
