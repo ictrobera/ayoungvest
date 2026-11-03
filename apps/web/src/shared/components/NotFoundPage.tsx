@@ -5,7 +5,9 @@ import { PageMeta } from './PageMeta';
 
 import { buttonVariants } from '@/shared/ui/button';
 
-// Unknown paths, legal pages before legal review, and admin pages for non-admins (PM0.3-S06, A-7).
+/**
+ * Unknown paths, legal pages before legal review, and admin pages for non-admins (PM0.3-S06, A-7).
+ */
 export function NotFoundPage() {
   const { t } = useTranslation();
   return (

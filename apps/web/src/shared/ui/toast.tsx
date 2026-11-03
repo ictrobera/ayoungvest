@@ -33,6 +33,7 @@ export async function showToast(show: (toast: SonnerToast) => void): Promise<voi
   show(toast);
 }
 
+/** Mounts sonner's Toaster once the first toast is requested; place it once in the providers. */
 export function ToastHost() {
   const isRequested = useSyncExternalStore(
     (listener) => {

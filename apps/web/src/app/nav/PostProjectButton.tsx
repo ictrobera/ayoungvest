@@ -7,8 +7,10 @@ import { ROUTES } from '../routes';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 
-// "Post a project" (PM0.3-S05, UI-01): the primary button at the top of the desktop side nav, or a
-// floating action button above the mobile tab bar.
+/**
+ * "Post a project" (PM0.3-S05, UI-01): the primary button at the top of the desktop side nav, or a
+ * floating action button above the mobile tab bar.
+ */
 export function PostProjectButton({ variant }: { variant: 'side' | 'fab' }) {
   const { t } = useTranslation();
   const label = t('common:nav.postProject');

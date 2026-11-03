@@ -11,8 +11,10 @@ import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitche
 import { cn } from '@/shared/lib/cn';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/shared/ui/sheet';
 
-// The More tab and its bottom sheet (PM0.3-S05, UI-02): Profile, Settings and later releases'
-// items, plus language and theme. Escape closes it and returns focus to the More tab (Radix).
+/**
+ * The More tab and its bottom sheet (PM0.3-S05, UI-02): Profile, Settings and later releases'
+ * items, plus language and theme. Escape closes it and returns focus to the More tab (Radix).
+ */
 export function MoreSheet() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);

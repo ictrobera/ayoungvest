@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
-// Page title and description (PM0.3-S06): "Page name — AyoungVest", and the approved default
-// description (D-199) unless a page passes its own. Both update the tags index.html already has
-// (S10, D-207: the static description serves link previews and crawlers without JavaScript), so
-// there is never a second description tag.
+/**
+ * Page title and description (PM0.3-S06): "Page name — AyoungVest", and the approved default
+ * description (D-199) unless a page passes its own. Both update the tags index.html already has
+ * (S10, D-207: the static description serves link previews and crawlers without JavaScript), so
+ * there is never a second description tag.
+ */
 export function PageMeta({ title, description }: { title?: string; description?: string }) {
   const { t } = useTranslation();
   const app = t('common:appName');

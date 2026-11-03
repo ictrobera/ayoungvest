@@ -18,6 +18,7 @@ import {
 const THEMES: readonly Theme[] = ['light', 'dark', 'system'];
 const isTheme = (value: string): value is Theme => (THEMES as readonly string[]).includes(value);
 
+/** The Radix theme menu, loaded lazily by ThemeToggle (PM0.3-S12). */
 export default function ThemeMenu({
   icon,
   openOnMount,
