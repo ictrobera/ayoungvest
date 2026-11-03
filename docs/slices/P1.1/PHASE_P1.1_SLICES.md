@@ -996,6 +996,7 @@
 - **Password rule:** `validatePassword` takes the field name, so a short password is reported on `newPassword`; it runs before the link is touched, so the link still works afterwards.
 - **Tests:** `identity.password-reset.test.ts` (14): ACC-05 cases, newest link wins, account states, the 4th request per email → 429, Origin, malformed input, 9-character password, lockout cleared, A-1, banned, deleted since, logs. Shared schema tests (2). A deliberate break (sessions not ended) made the ACC-05 test fail, so the tests check the real behaviour.
 - **Results (local):** format, lint (0 errors; 4 existing warnings in `apps/web/src/shared/ui/form.tsx`), typecheck, architecture and raw-SQL checks, unit (API 287 + 2 skipped, web 155, shared 37), integration 115, tools 87, build.
+- **Follow-up `035a6f0` (D-243):** the reset transaction also writes a `PasswordChanged` outbox event, so a "password changed" email (links to `/forgot-password`, no token) goes out only when the reset committed; a rejected reset sends nothing. +46 non-test lines; integration 116.
 
 **Approved copy and scope (D-241, 2026-11-03)**
 - Email `resetPassword`: subject "Reset your AyoungVest password"; intro "Someone asked to reset the password for your AyoungVest account. If it was you, choose a new password below."; button "Choose a new password"; expiry "This link works for 1 hour and can be used once. If it expires, you can ask for a new one from the sign-in page."; "Choosing a new password signs you out on all your devices."; "Your password stays the same unless you use this link."
@@ -1065,8 +1066,16 @@
 - **Parallel:** with S07, S09.
 - **Unresolved:** A-4.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 123 non-test lines added (comments included) across 6 files (estimate ~110); 436 with tests.
 
+
+**Implementation notes (2026-11-03)**
+- **Commit:** `f944af7` on `slice/pp1.1-s08` (from `slice/pp1.1-s07`), pushed; no PR yet (D-241).
+- **Guard:** `requireRecentAuth(clock, windowSec = 600)` in `shared/http/middleware/`; at exactly 10 minutes it still passes. It takes any `{ now(): Date }`, so `http/` does not import `shared/domain/clock` (D-153). Visitors get 401 from it first.
+- **Re-authentication:** looks up the account's email and checks the same `signin:<email>` lockout key as sign-in; an account without a password hashes the dummy and answers 401 like a wrong password. Success clears the failures and calls `SessionService.markReauthenticated` (`setReauth`, already in the repository since S03; `reauth_at` already in the schema).
+- **Change:** the hash, `revokeAll(userId, { except: current, tx })` and the `PasswordChanged` event commit together. The re-authentication time is kept, so a second change within the window needs no new re-entry.
+- **Tests:** `identity.reauth.test.ts` (11) and `require-recent-auth.test.ts` (4, fake clock); shared schema tests (2). Deliberate breaks were caught: without the guard 3 tests failed, without counting failures the A-4 test failed.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 291 + 2 skipped, web 155, shared 39), integration 127, tools 87, build.
 
 **Approved copy and scope (D-243, 2026-11-03)**
 - Email `passwordChanged` after a password change and after a reset: subject "Your AyoungVest password was changed"; "The password for your AyoungVest account was just changed."; "If you did this, you don't need to do anything."; "If you didn't, reset your password from the sign-in page now. That also signs you out on all your devices."; button "Reset your password" → `/forgot-password`.
