@@ -20,6 +20,12 @@ export async function setupAppTest(): Promise<void> {
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
+  // Radix Checkbox measures itself (PP1.1-S11); jsdom has no ResizeObserver.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   vi.stubGlobal(
     'matchMedia',
     vi.fn().mockImplementation((query: string) => ({

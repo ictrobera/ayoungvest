@@ -70,7 +70,31 @@ export const routes: RouteObject[] = [
               import('@/features/auth/pages/SignInPage').then((m) => ({ Component: m.SignInPage })),
           },
           comingSoon(ROUTES.forgotPassword, 'auth:signIn.forgotPassword'), // the page is S12
-          comingSoon(ROUTES.signUp, 'common:nav.signUp'),
+          // Sign-up (PP1.1-S11): the data-hosting wording is a dev/test placeholder, so production
+          // builds keep "Coming soon" until counsel's wording replaces it (D-229, D-245).
+          import.meta.env.MODE === 'production'
+            ? comingSoon(ROUTES.signUp, 'common:nav.signUp')
+            : {
+                path: ROUTES.signUp,
+                lazy: () =>
+                  import('@/features/auth/pages/SignUpPage').then((m) => ({
+                    Component: m.SignUpPage,
+                  })),
+              },
+          {
+            path: ROUTES.checkEmail,
+            lazy: () =>
+              import('@/features/auth/pages/CheckEmailPage').then((m) => ({
+                Component: m.CheckEmailPage,
+              })),
+          },
+          {
+            path: ROUTES.verifyEmail,
+            lazy: () =>
+              import('@/features/auth/pages/VerifyEmailPage').then((m) => ({
+                Component: m.VerifyEmailPage,
+              })),
+          },
         ],
       },
       {
@@ -101,6 +125,7 @@ export const routes: RouteObject[] = [
               comingSoon(ROUTES.profile, 'common:nav.profile'),
               comingSoon(ROUTES.settings, 'common:nav.settings'),
               comingSoon(ROUTES.newProject, 'common:nav.postProject'),
+              comingSoon(ROUTES.onboarding, 'auth:onboarding.title'), // the page is P1.3
             ],
           },
           {

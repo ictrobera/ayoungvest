@@ -1,8 +1,8 @@
-import type { SignInRequest } from '@ayoungvest/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { SignInRequest, SignUpRequest } from '@ayoungvest/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
-import { resendVerification, signIn, signOut } from './api';
+import { getLegalCurrent, resendVerification, signIn, signOut, signUp, verifyEmail } from './api';
 import { fetchSession, VISITOR } from './useSession';
 
 import { keys } from '@/shared/api/keys';
@@ -36,6 +36,33 @@ export function useSignOut() {
       queryClient.setQueryData(keys.session(), VISITOR);
       void navigate('/');
     },
+  });
+}
+
+export function useSignUp() {
+  return useMutation({ mutationFn: (body: SignUpRequest) => signUp(body) });
+}
+
+/** The link signs the user in; the session is fetched fresh for its CSRF token (as in sign-in). */
+export function useVerifyEmail() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) => verifyEmail(token),
+    onSuccess: async () => {
+      await queryClient.fetchQuery({
+        queryKey: keys.session(),
+        queryFn: fetchSession,
+        staleTime: 0,
+      });
+    },
+  });
+}
+
+/** The documents to accept at sign-up (English for now, as the API falls back). */
+export function useLegalCurrent(locale = 'en') {
+  return useQuery({
+    queryKey: keys.legalCurrent(locale),
+    queryFn: () => getLegalCurrent(locale),
   });
 }
 

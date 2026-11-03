@@ -1,4 +1,11 @@
-import type { SignInRequest, SignInResponse, SignUpResponse } from '@ayoungvest/shared';
+import type {
+  LegalDocumentSummary,
+  SignInRequest,
+  SignInResponse,
+  SignUpRequest,
+  SignUpResponse,
+  VerifyEmailResponse,
+} from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -11,6 +18,21 @@ export function signIn(body: SignInRequest): Promise<SignInResponse> {
 
 export function signOut(): Promise<void> {
   return apiFetch<void>('/auth/sign-out', { method: 'POST' });
+}
+
+/** Always 202 "check your email", whatever the email's account state (S11, D-245). */
+export function signUp(body: SignUpRequest): Promise<SignUpResponse> {
+  return apiFetch<SignUpResponse>('/auth/sign-up', { method: 'POST', body });
+}
+
+/** Verifies the email behind a link and signs the user in (S11, ACC-02). */
+export function verifyEmail(token: string): Promise<VerifyEmailResponse> {
+  return apiFetch<VerifyEmailResponse>('/auth/verify-email', { method: 'POST', body: { token } });
+}
+
+/** The current version of each legal document (S01, LEG-04). */
+export function getLegalCurrent(locale: string): Promise<LegalDocumentSummary[]> {
+  return apiFetch<LegalDocumentSummary[]>(`/legal/current?locale=${encodeURIComponent(locale)}`);
 }
 
 /** Always 202 "check your email", whether or not the email has an unverified account. */
