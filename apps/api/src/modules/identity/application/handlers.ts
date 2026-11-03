@@ -14,6 +14,7 @@ import type { AccountEmailQueue, AuthTokenRepository, UserRepository } from './p
 export const VERIFY_EMAIL_TEMPLATE = 'verify-email';
 export const SIGNUP_EXISTING_TEMPLATE = 'signup-existing-account';
 export const RESET_PASSWORD_TEMPLATE = 'reset-password';
+export const PASSWORD_CHANGED_TEMPLATE = 'password-changed';
 const NOTICE_WINDOW_SEC = 60 * 60; // at most one "someone tried to sign up" email an hour (A-5)
 
 type Deps = {
@@ -75,7 +76,22 @@ export function identityHandlers(deps: Deps) {
     });
   }
 
+  /** "Your password was changed" (D-243): a takeover gets noticed; the button leads to a reset. */
+  async function sendPasswordChanged(eventId: string, userId: string): Promise<void> {
+    const user = await deps.users.findById(userId);
+    if (!user || user.status === 'deleted' || user.status === 'pending_deletion') return;
+    await deps.emails.enqueue({
+      templateId: PASSWORD_CHANGED_TEMPLATE,
+      userId,
+      locale: user.locale,
+      vars: { forgotUrl: `${deps.appOrigin}/forgot-password` },
+      idempotencyKey: `password-changed-${eventId}`,
+    });
+  }
+
   return {
+    PasswordChanged: (event: DomainEvent<'PasswordChanged'>) =>
+      sendPasswordChanged(event.id, event.payload.userId),
     PasswordResetRequested: (event: DomainEvent<'PasswordResetRequested'>) =>
       sendPasswordReset(event.payload.userId),
     UserSignedUp: (event: DomainEvent<'UserSignedUp'>) => sendVerification(event.payload.userId),

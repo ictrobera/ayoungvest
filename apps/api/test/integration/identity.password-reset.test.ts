@@ -60,12 +60,13 @@ const signIn = (password: string, email = EMAIL) =>
 const answer = (res: request.Response) =>
   JSON.stringify({ status: res.status, body: { ...res.body, requestId: undefined } });
 
-/** Asks for a reset and returns the raw token from the newest email. */
+/** Asks for a reset and returns the raw token from the newest reset email. */
 async function requestResetToken(email = EMAIL): Promise<string> {
   const before = mailer.sent.length;
   await forgot(email).expect(202);
   const sent = await emails(before + 1);
-  return tokenFrom(sent.at(-1)!.text);
+  const resetEmails = sent.filter((m) => m.subject === 'Reset your AyoungVest password');
+  return tokenFrom(resetEmails.at(-1)!.text);
 }
 
 async function clearCounters() {
@@ -191,6 +192,31 @@ describe('POST /auth/password/reset (PP1.1-S07)', () => {
 
     await signIn(OLD_PASSWORD).expect(401);
     await signIn(NEW_PASSWORD).expect(200);
+  });
+
+  it('[D-243] a reset sends one "password changed" email, with a link to ask for a new reset', async () => {
+    await user();
+    const token = await requestResetToken();
+    await reset(token).expect(204);
+    const sent = await emails(2);
+    expect(sent).toHaveLength(2);
+    const changed = sent[1]!;
+    expect(changed.to).toBe(EMAIL);
+    expect(changed.subject).toBe('Your AyoungVest password was changed');
+    for (const line of [
+      'The password for your AyoungVest account was just changed.',
+      "If you did this, you don't need to do anything.",
+      "If you didn't, reset your password from the sign-in page now. That also signs you out on all your devices.",
+      `Reset your password: ${container.config.APP_ORIGIN}/forgot-password`,
+    ]) {
+      expect(changed.text).toContain(line);
+    }
+    expect(changed.text).not.toContain('token=');
+
+    // A rejected reset changes nothing, so it sends nothing.
+    await reset(token).expect(400);
+    await emails(2);
+    expect(mailer.sent).toHaveLength(2);
   });
 
   it('[ACC-05] 1 hour + 1 second later → 410 TOKEN_EXPIRED; a second use → 400 RESET_LINK_INVALID', async () => {

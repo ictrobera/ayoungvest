@@ -10,6 +10,8 @@ declare module '../../../shared/application/events.js' {
     SignUpAttemptedOnExistingAccount: { userId: string };
     /** Forgot password (PP1.1-S07): replace any unused reset link with a new one and email it. */
     PasswordResetRequested: { userId: string };
+    /** The password was reset or changed (S07, S08): tell the account owner (D-243). */
+    PasswordChanged: { userId: string };
   }
 }
 

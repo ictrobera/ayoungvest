@@ -91,4 +91,5 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
   registry.on('VerificationRequested', handlers.VerificationRequested);
   registry.on('SignUpAttemptedOnExistingAccount', handlers.SignUpAttemptedOnExistingAccount);
   registry.on('PasswordResetRequested', handlers.PasswordResetRequested);
+  registry.on('PasswordChanged', handlers.PasswordChanged);
 }

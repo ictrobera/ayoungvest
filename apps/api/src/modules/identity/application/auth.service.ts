@@ -222,8 +222,9 @@ export class AuthService {
 
   /**
    * Sets a new password from a reset link (ACC-05), in one transaction: the link is used up (only
-   * once, even with two clicks), the hash replaced, every session ended, and an unverified email
-   * marked verified, since the link proves the address (A-1). Then the sign-in lockout is cleared.
+   * once, even with two clicks), the hash replaced, every session ended, an unverified email marked
+   * verified, since the link proves the address (A-1), and a "password changed" email queued
+   * (D-243). Then the sign-in lockout is cleared.
    * Expired → 410 TOKEN_EXPIRED; unknown, used, or for an account being deleted → 400
    * RESET_LINK_INVALID (D-241). A banned account may reset; sign-in still refuses it (D-235).
    */
@@ -248,6 +249,10 @@ export class AuthService {
       await this.deps.users.updatePasswordHash(account.id, passwordHash, tx);
       await this.deps.sessions.revokeAll(account.id, { tx });
       await this.deps.users.markVerified(account.id, now, tx);
+      await this.deps.events.publish(tx, {
+        type: 'PasswordChanged',
+        payload: { userId: account.id },
+      });
     });
     await this.deps.attempts.clear(`signin:${normalizeEmail(account.email)}`);
   }

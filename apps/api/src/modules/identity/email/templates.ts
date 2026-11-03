@@ -1,11 +1,12 @@
 import { defineEmailTemplate } from '../../../shared/infrastructure/email/templates.js';
 import {
+  PASSWORD_CHANGED_TEMPLATE,
   RESET_PASSWORD_TEMPLATE,
   SIGNUP_EXISTING_TEMPLATE,
   VERIFY_EMAIL_TEMPLATE,
 } from '../application/handlers.js';
 
-// Account emails (PP1.1-S04 and S07, T11; copy approved in D-231 and D-241). All are about account
+// Account emails (PP1.1-S04, S07, S08, T11; copy approved in D-231, D-241 and D-243). All are about account
 // security, so they go to the account's current address, verified or not, and have no unsubscribe
 // link (essential email, COM-03).
 
@@ -44,8 +45,19 @@ export const resetPasswordTemplate = defineEmailTemplate({
   allowedAccountStates: ['suspended'],
 });
 
+/** After a reset or a change (D-243). Like the reset email, it reaches suspended and banned accounts. */
+export const passwordChangedTemplate = defineEmailTemplate({
+  id: PASSWORD_CHANGED_TEMPLATE,
+  subjectKey: 'passwordChanged.subject',
+  paragraphKeys: ['passwordChanged.intro', 'passwordChanged.ifYou', 'passwordChanged.ifNot'],
+  action: { labelKey: 'passwordChanged.action', urlVar: 'forgotUrl' },
+  recipient: 'current',
+  allowedAccountStates: ['suspended'],
+});
+
 export const identityEmailTemplates = [
   verifyEmailTemplate,
   signUpExistingAccountTemplate,
   resetPasswordTemplate,
+  passwordChangedTemplate,
 ];

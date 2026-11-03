@@ -23,5 +23,12 @@
     "expiry": "This link works for 1 hour and can be used once. If it expires, you can ask for a new one from the sign-in page.",
     "signOutNote": "Choosing a new password signs you out on all your devices.",
     "unchanged": "Your password stays the same unless you use this link."
+  },
+  "passwordChanged": {
+    "subject": "Your AyoungVest password was changed",
+    "intro": "The password for your AyoungVest account was just changed.",
+    "ifYou": "If you did this, you don't need to do anything.",
+    "ifNot": "If you didn't, reset your password from the sign-in page now. That also signs you out on all your devices.",
+    "action": "Reset your password"
   }
 }
