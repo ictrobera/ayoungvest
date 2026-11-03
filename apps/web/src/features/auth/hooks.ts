@@ -2,7 +2,16 @@ import type { SignInRequest, SignUpRequest } from '@ayoungvest/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
-import { getLegalCurrent, resendVerification, signIn, signOut, signUp, verifyEmail } from './api';
+import {
+  forgotPassword,
+  getLegalCurrent,
+  resendVerification,
+  resetPassword,
+  signIn,
+  signOut,
+  signUp,
+  verifyEmail,
+} from './api';
 import { fetchSession, VISITOR } from './useSession';
 
 import { keys } from '@/shared/api/keys';
@@ -63,6 +72,23 @@ export function useLegalCurrent(locale = 'en') {
   return useQuery({
     queryKey: keys.legalCurrent(locale),
     queryFn: () => getLegalCurrent(locale),
+  });
+}
+
+export function useForgotPassword() {
+  return useMutation({ mutationFn: (email: string) => forgotPassword(email) });
+}
+
+/** After a reset every session has ended server-side, so the client forgets its own too. */
+export function useResetPassword() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { token: string; newPassword: string }) =>
+      resetPassword(v.token, v.newPassword),
+    onSuccess: () => {
+      queryClient.clear();
+      queryClient.setQueryData(keys.session(), VISITOR);
+    },
   });
 }
 

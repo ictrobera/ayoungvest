@@ -17,6 +17,8 @@ export const E2E_ACCOUNTS = {
   admin: { email: 'e2e-admin@example.com', verified: true, roles: ['member', 'admin'] },
   unverified: { email: 'e2e-unverified@example.com', verified: false, roles: ['member'] },
   lockout: { email: 'e2e-lockout@example.com', verified: true, roles: ['member'] },
+  // Its sessions all end when it resets its password (S12), so no other spec may use it.
+  reset: { email: 'e2e-reset@example.com', verified: true, roles: ['member'] },
 } as const;
 
 const password = process.env.E2E_PASSWORD;

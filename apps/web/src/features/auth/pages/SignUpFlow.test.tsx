@@ -76,7 +76,10 @@ describe('VerifyEmailPage (PP1.1-S11)', () => {
         json(200, { data: { verified: true, user: sessionFor('member').user } }),
     });
     renderAt('/verify-email');
-    expect(await screen.findByRole('heading', { name: ONBOARDING })).toBeTruthy();
+    // Lazy pages under full-suite load can take over a second (as in router.test.tsx).
+    expect(
+      await screen.findByRole('heading', { name: ONBOARDING }, { timeout: 5000 }),
+    ).toBeTruthy();
     const calls = api.mock.calls.filter(([url]) => String(url).endsWith('/auth/verify-email'));
     expect(calls).toHaveLength(1);
     expect(window.location.search).toBe('');

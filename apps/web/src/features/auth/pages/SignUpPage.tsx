@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { z } from 'zod';
 
+import { PasswordHint } from '../components/PasswordHint';
 import { useLegalCurrent, useSignUp } from '../hooks';
 
 import { ROUTES } from '@/app/routes';
@@ -177,12 +178,7 @@ export function SignUpPage() {
                 <FormControl>
                   <Input type="password" autoComplete="new-password" {...field} />
                 </FormControl>
-                <p className="text-sm text-muted-foreground">
-                  {t('auth:signUp.passwordHint')}{' '}
-                  <span aria-live="polite">
-                    {t('auth:signUp.passwordCount', { count: [...(password ?? '')].length })}
-                  </span>
-                </p>
+                <PasswordHint value={password ?? ''} />
                 <FieldError />
               </FormItem>
             )}

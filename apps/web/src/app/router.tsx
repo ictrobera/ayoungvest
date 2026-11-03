@@ -69,7 +69,20 @@ export const routes: RouteObject[] = [
             lazy: () =>
               import('@/features/auth/pages/SignInPage').then((m) => ({ Component: m.SignInPage })),
           },
-          comingSoon(ROUTES.forgotPassword, 'auth:signIn.forgotPassword'), // the page is S12
+          {
+            path: ROUTES.forgotPassword,
+            lazy: () =>
+              import('@/features/auth/pages/ForgotPasswordPage').then((m) => ({
+                Component: m.ForgotPasswordPage,
+              })),
+          },
+          {
+            path: ROUTES.resetPassword,
+            lazy: () =>
+              import('@/features/auth/pages/ResetPasswordPage').then((m) => ({
+                Component: m.ResetPasswordPage,
+              })),
+          },
           // Sign-up (PP1.1-S11): the data-hosting wording is a dev/test placeholder, so production
           // builds keep "Coming soon" until counsel's wording replaces it (D-229, D-245).
           import.meta.env.MODE === 'production'

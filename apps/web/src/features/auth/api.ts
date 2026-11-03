@@ -35,6 +35,16 @@ export function getLegalCurrent(locale: string): Promise<LegalDocumentSummary[]>
   return apiFetch<LegalDocumentSummary[]>(`/legal/current?locale=${encodeURIComponent(locale)}`);
 }
 
+/** Always 202 "check your email", whether or not the email has an account (S12, ACC-05). */
+export function forgotPassword(email: string): Promise<SignUpResponse> {
+  return apiFetch<SignUpResponse>('/auth/password/forgot', { method: 'POST', body: { email } });
+}
+
+/** Sets the new password; every session ends (S12, ACC-05). */
+export function resetPassword(token: string, newPassword: string): Promise<void> {
+  return apiFetch<void>('/auth/password/reset', { method: 'POST', body: { token, newPassword } });
+}
+
 /** Always 202 "check your email", whether or not the email has an unverified account. */
 export function resendVerification(email: string): Promise<SignUpResponse> {
   return apiFetch<SignUpResponse>('/auth/verification/resend', {

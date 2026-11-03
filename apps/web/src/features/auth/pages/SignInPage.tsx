@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { ResendVerificationButton } from '../components/ResendVerificationButton';
 import { useSignIn } from '../hooks';
@@ -54,6 +54,8 @@ export function SignInPage() {
   const { t } = useTranslation(['auth', 'errors', 'common']); // loads the auth namespace
   const { formatDate, formatNumber } = useFormat();
   const [params] = useSearchParams();
+  const { state } = useLocation() as { state: { passwordChanged?: unknown } | null };
+  const passwordChanged = state?.passwordChanged === true; // set by the reset page (S12, D-246)
   const navigate = useNavigate();
   const session = useSession();
   const signIn = useSignIn();
@@ -107,6 +109,11 @@ export function SignInPage() {
     <section className="mx-auto w-full max-w-sm py-10">
       <PageMeta title={t('auth:signIn.title')} />
       <h1 className="text-2xl font-semibold tracking-tight">{t('auth:signIn.title')}</h1>
+      {passwordChanged && (
+        <p role="status" className="mt-4">
+          {t('auth:signIn.passwordChanged')}
+        </p>
+      )}
       <Form {...form}>
         <form noValidate onSubmit={onSubmit} className="mt-6 flex flex-col gap-4">
           <FormField
