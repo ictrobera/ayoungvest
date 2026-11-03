@@ -1636,8 +1636,8 @@
 - **Tests:** `e2e/gallery.spec.ts` (sections and the Ethiopic sample; axe scan in light and dark, both projects); the bundle-scan tool tests cover the new marker.
 - **Results (local):** lint (0 errors), typecheck, format, depcruise, unit tests (web 145), test:tools 87, build, prod-bundle scan clean; Playwright 61 passed + 7 skipped by design. First load **175.9 kB** (unchanged).
 - **Actual LOC:** **~475** code lines added (blank lines and comments excluded), of which **~455 are the dev-only gallery** (`PrimitivesSection.tsx` alone ~230, half of it imports and JSX). The plan's estimate was ~260; the gallery shows more states than estimated. Shipped production code changes: ~20 lines (router, `button`/`tabs` classes, removed constant). Under the 500 cap.
-- **Screenshots:** desktop light and dark, mobile light (full page), sent to the founder.
-- **Status:** committed on `slice/pm0.3-s11` (stacked on `slice/pm0.3-s10`), **not pushed**; goes into the batch PR (D-208).
+- **Screenshots:** desktop light and dark, mobile light (whole page), from a test-mode build, committed in `docs/screenshots/pm0.3-s11/` so the PR can show them (2026-11-03).
+- **Status:** opened from `slice/pm0.3-s11-rebased`, made from `main` after S10 merged (#56), without rewriting `slice/pm0.3-s11` (no force-push). The handoff keeps `main`'s text; `ComingSoonPage`'s doc comment keeps the D-216 full stop.
 
 ---
 
