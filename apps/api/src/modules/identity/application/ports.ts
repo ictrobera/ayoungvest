@@ -154,3 +154,13 @@ export type AccountEmail = {
 export interface AccountEmailQueue {
   enqueue(email: AccountEmail): Promise<void>;
 }
+
+/** Once-a-day flags (S09): true the first time a key is set, false after; null when unavailable. */
+export interface DailyFlags {
+  setOnce(key: string, ttlSec: number): Promise<boolean | null>;
+}
+
+/** Days with activity (S09, ADM-02): recording a day twice keeps one row. */
+export interface UserActivityRepository {
+  recordDay(userId: string, day: string): Promise<void>;
+}

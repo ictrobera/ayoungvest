@@ -7,10 +7,12 @@ import { csrf } from '../../shared/http/middleware/csrf.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 
+import { ActivityService } from './application/activity.service.js';
 import { AuthService } from './application/auth.service.js';
 import { identityHandlers } from './application/handlers.js';
 import { SessionService } from './application/session.service.js';
 import { identityEmailTemplates } from './email/templates.js';
+import { activityMiddleware } from './http/activity.middleware.js';
 import { authRoutes } from './http/auth.routes.js';
 import { legalRoutes } from './http/legal.routes.js';
 import { sessionMiddleware } from './http/session.middleware.js';
@@ -19,8 +21,10 @@ import { PrismaAuthTokenRepository } from './infrastructure/prisma-auth-token.re
 import { PrismaConsentRepository } from './infrastructure/prisma-consent.repository.js';
 import { PrismaLegalDocumentRepository } from './infrastructure/prisma-legal-document.repository.js';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
+import { PrismaUserActivityRepository } from './infrastructure/prisma-user-activity.repository.js';
 import { PrismaUserRepository } from './infrastructure/prisma-user.repository.js';
 import { RedisAttemptCounter } from './infrastructure/redis-attempt-counter.js';
+import { RedisDailyFlags } from './infrastructure/redis-daily-flags.js';
 
 // Identity module (PP1.1): accounts, sessions, sign-up and sign-in, legal documents. Registered
 // first, so the session middleware and the CSRF check (S03) run before every other module's routes.
@@ -55,6 +59,12 @@ export function register(container: Container, router: Router): void {
     newId,
   });
   router.use(sessionMiddleware(sessions, cookieName));
+  const activity = new ActivityService({
+    flags: new RedisDailyFlags(container.redis),
+    activity: new PrismaUserActivityRepository(prisma),
+    clock: container.clock,
+  });
+  router.use(activityMiddleware(activity, container.logger)); // after the session: needs req.actor
   router.use(csrf({ allowedOrigins: [config.APP_ORIGIN, config.API_ORIGIN] }));
   router.use(
     authRoutes({
