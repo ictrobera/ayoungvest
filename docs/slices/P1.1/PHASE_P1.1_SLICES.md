@@ -1488,9 +1488,16 @@
 - **Parallel:** with S11, S12.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 435 non-test lines added, 30 removed (comments and locale strings included).
 
 ---
+
+**Implementation notes (2026-11-04)**
+- **Commit:** `156bd76` on `slice/pp1.1-s13` (from `slice/pp1.1-s12`), pushed; no PR yet. **P1.1 is complete in code.**
+- **Built:** `/settings` hub from `features/settings/sections.ts` (Account only), `/settings/account` (email read-only; new and confirm password; `PASSWORDS_DIFFERENT` inline), `useReauth` + `ReauthDialog` (on `REAUTH_REQUIRED`: current password, reauthenticate, retry once; cancel rejects with `ReauthCancelledError`). The lockout countdown moved to `features/auth/useCountdown.ts` (sign-in and the dialog). A seventh seed account `e2e-settings@example.com`.
+- **Deviation:** the success message is an inline status line, not a toast. **Bug the browser test found (fixed):** the API client treated every 401 as a lost session, so a wrong password in the dialog reset the session and closed the dialog; now only `UNAUTHENTICATED` does (unit test added).
+- **Size budget (D-247):** `apps/web/.size-limit.js` replaces `.size-limit.json` and counts what `dist/index.html` loads. With S13 the old glob read 256.91 kB (over 250) for a real first load of 181.6 kB. CI downloads the build artifact (`apps/web/dist`) before the size step, so it works there too.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 173, shared 39), integration 132, tools 87, build, prod-bundle scan, size 181.6 kB; Playwright 91 passed, 14 skipped, 2 local-only PWA failures (S10 notes).
 
 **Approved copy and decisions (D-247, 2026-11-04)**
 - Settings hub, account page and re-authentication dialog texts as listed in D-247; existing messages reused.
