@@ -130,3 +130,11 @@ export interface RateLimiter {
     max: number,
   ): Promise<{ allowed: boolean; retryAfterSec: number; remaining: number }>;
 }
+
+/**
+ * Current display names by user id (PP1.2-S01, D-251 A-4): looked up when shown, never stored in
+ * audit entries. Users without a profile (deleted, P1.12) are missing from the result.
+ */
+export interface DisplayNames {
+  lookup(userIds: readonly string[]): Promise<Map<string, string>>;
+}

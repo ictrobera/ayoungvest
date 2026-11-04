@@ -203,8 +203,11 @@ jobs:
         ports: ['1025:1025', '8025:8025']
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
-      DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      # Two roles (PP1.2-S01, D-251): the app and tests as the restricted app_user, migrations as the owner.
+      DATABASE_URL: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
       REDIS_URL: redis://localhost:6379
       S3_ENDPOINT: http://localhost:9000
       S3_REGION: us-east-1
@@ -258,6 +261,8 @@ jobs:
               $s3 put-bucket-policy --bucket av-public --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::av-public/*\"]}]}"
               aws --endpoint-url http://localhost:9000 s3 ls'
       # PM0.2-S05 (T13): apply migrations to the service database, then run the integration tests.
+      - name: Create the restricted app role (D-251)
+        run: npm run db:roles -w @ayoungvest/api
       - name: Apply database migrations
         run: npm run db:deploy -w @ayoungvest/api
       - name: No schema drift (migrations-only database vs schema)
@@ -294,8 +299,11 @@ jobs:
     env:
       NODE_ENV: test
       APP_ENV: test
-      DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
-      DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      # Two roles (PP1.2-S01, D-251): the app and tests as the restricted app_user, migrations as the owner.
+      DATABASE_URL: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
       REDIS_URL: redis://localhost:6379
       MAIL_PROVIDER: smtp
       MAIL_SMTP_HOST: localhost
@@ -328,6 +336,7 @@ jobs:
       # Playwright's own webServer builds the web app in test mode (dev/test overrides compile only
       # into test builds, PM0.3-S06); the shared package must be built first.
       - run: npm run build -w @ayoungvest/shared
+      - run: npm run db:roles -w @ayoungvest/api
       - run: npm run db:deploy -w @ayoungvest/api
       - run: npm run build -w @ayoungvest/api
       - name: Playwright version

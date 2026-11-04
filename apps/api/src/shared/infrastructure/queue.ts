@@ -19,7 +19,8 @@ export type JobHandler<N extends JobName> = (
   payload: JobPayloads[N],
   job: JobContext,
 ) => Promise<void>;
-export type ScheduleSpec = { every: number } | { pattern: string };
+/** `pattern` is a cron expression; give `tz` so it doesn't depend on the server's time zone. */
+export type ScheduleSpec = { every: number } | { pattern: string; tz?: string };
 
 const DEFAULT_ATTEMPTS = 5;
 const DEFAULT_BACKOFF_MS = 1_000;

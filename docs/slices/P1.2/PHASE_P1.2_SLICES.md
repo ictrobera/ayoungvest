@@ -201,7 +201,16 @@
 - **Parallel:** with S03's layout work (S03 needs the API to finish its audit page).
 - **Unresolved:** R-1 (Render role creation must be verified).
 
-**10. Definition of done:** global DoD (plan §2.7) plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD (plan §2.7) plus the acceptance criteria. Actual LOC: about 590 production lines without comments and blank lines (617 counted, of which about 27 are generated migration SQL), above the ~395 estimate and the 300–500 range; see the notes.
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s01` from `slice/pp1.1-s13` (P1.2 needs P1.1); not committed until approved.
+- **Built as specified:** `audit_events` + `audit_chain_head` (migration `0002_p1_2_audit` with the head seed and a guarded grants block, plus `migration.mysql.md`); `audit-chain.ts` (canonical JSON, hash incl. `actorRole`, `verifyRows`, the personal-data key check, highest staff role); `AuditService.record/verifyChain/list`; `requireRole`; `GET /admin/audit-events` (keyset on seq, live names) and `/verify`; nightly `audit.verify-chain`; `expectAudited`; `docs/runbooks/audit-log.md`.
+- **Deviations:** (1) the role setup is a Node script `scripts/db-roles.mjs` (`npm run db:roles`, `db:roles:test`) instead of a Docker init SQL file: init files run only on a new volume, the script also fixes existing volumes and runs in CI the same way, and it re-applies the audit revoke so the order of roles and migrations doesn't matter. (2) `MIGRATION_DATABASE_URL` is read only by the Prisma CLI config, `with-test-db.mjs` and the script, not by `env.ts`: the app never needs owner access. (3) `render.yaml` is unchanged until the founder checks Render (R-1, D-251); the runbook has the steps. (4) The head lock is a Prisma `update` of the head row (a row lock on PostgreSQL and InnoDB), so no raw SQL. (5) Display names come through a new `DisplayNames` port on the container (implemented in identity), like `emailRecipients`. (6) `ScheduleSpec` accepts `tz`, so 02:00 is UTC on any server. (7) A malformed cursor returns 422 `VALIDATION_FAILED` like every other validation error (the spec didn't say).
+- **Test changes outside the slice:** `truncateAll` runs as the owner (the app role can't truncate) and resets the chain head; the existing truncate test reads `_prisma_migrations` as the owner, because the app role has no access to it now.
+- **Local setup:** `.env.example` now has `app_user` URLs and the two `MIGRATION_` lines; the founder's `apps/api/.env` needs the same four lines (an old one keeps working with one role, but the append-only test then fails). CI uses the same layout and creates `app_user` before migrating.
+- **Results (local):** format, lint, typecheck, architecture and raw-SQL checks, unit and tool tests, build pass; integration 151 passed (17 files; new: record 8, routes 10, truncate 1); Playwright 91 passed, 14 skipped, 2 local-only PWA failures (as in S13). The 100-concurrent-writer test passes.
+- **Why it is larger than planned:** the role script (~80 lines vs ~10 for an init file) and the service (~130 vs ~80: the list mapping with live names and the verification count) grew; splitting would separate the guard from the first route that needs it.
 
 ---
 
@@ -597,6 +606,8 @@ No circular dependencies. **Order:** S01 → S02 → S03 → S04. **Parallel:** 
 - **G-3:** audit-log export or external anchoring of the chain head (not in the plan; see R-3).
 
 **Unresolved questions:** none block S01–S04. A-1 to A-10 are open for your confirmation.
+
+**Answers (D-251, 2026-11-05):** A-1, A-2, A-10 confirmed. A-3 confirmed (those four keys, at any depth). R-1: build both roles for local and CI now; the founder checks Render before launch (revisit trigger). D-180: the requeue command goes into S02, the dead-letter count into S03. A-4 to A-9 are still open (asked at S02–S04).
 
 ---
 

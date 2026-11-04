@@ -1,7 +1,9 @@
 import type { Container } from '../container.js';
+import * as audit from '../modules/audit/index.js';
 import * as identity from '../modules/identity/index.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
+import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
 import { emailSendProcessor } from './email.send.js';
 import type { JobRegistry } from './registry.js';
 
@@ -20,6 +22,17 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
       clock: container.clock,
     }),
   );
+  // Nightly audit-chain check (PP1.2-S01, D-251 A-10).
+  registry.process(
+    'audit.verify-chain',
+    auditVerifyChainProcessor({
+      audit: audit.auditService(container),
+      logger: container.logger,
+      errorReporter: container.errorReporter,
+      clock: container.clock,
+    }),
+  );
+  registry.schedule('audit.verify-chain', AUDIT_VERIFY_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04.

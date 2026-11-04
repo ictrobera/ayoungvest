@@ -3,8 +3,10 @@ import type { Redis } from 'ioredis';
 
 import { ConfigError, type Config } from './config/env.js';
 import { JobRegistry } from './jobs/registry.js';
+import { PrismaDisplayNames } from './modules/identity/infrastructure/prisma-display-names.js';
 import { PrismaEmailRecipients } from './modules/identity/infrastructure/prisma-email-recipients.js';
 import type {
+  DisplayNames,
   ErrorReporter,
   EmailRecipients,
   EventPublisher,
@@ -64,6 +66,8 @@ export type Container = {
   readonly rateLimiter: RateLimiter;
   /** Current address of an account at send time, from the users table (PP1.1-S01, D-184). */
   readonly emailRecipients: EmailRecipients;
+  /** Current display names from profiles, for the audit log (PP1.2-S01, D-251 A-4). */
+  readonly displayNames: DisplayNames;
 };
 
 export type ContainerOverrides = {
@@ -125,5 +129,6 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     }),
     rateLimiter: new RedisRateLimiter({ redis, logger, errorReporter }),
     emailRecipients: overrides.emailRecipients ?? new PrismaEmailRecipients(prisma),
+    displayNames: new PrismaDisplayNames(prisma),
   };
 }
