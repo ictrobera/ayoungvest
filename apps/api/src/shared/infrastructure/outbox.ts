@@ -76,6 +76,36 @@ export async function outboxCounts(
   return { pending, dead };
 }
 
+/**
+ * Resets dead-lettered events for delivery (PP1.2-S02, D-180, D-252): the given ids, or the oldest
+ * dead events when `ids` is omitted, at most `limit`. Returns the ids actually reset. Runs in the
+ * caller's transaction, next to the audit entry for the requeue.
+ */
+export async function requeueDeadEvents(
+  tx: Tx,
+  select: { ids?: readonly string[]; limit: number },
+): Promise<string[]> {
+  const db = asPrismaTx(tx);
+  const dead = await db.outboxEvent.findMany({
+    where: {
+      dispatchedAt: null,
+      attempts: { gte: MAX_ATTEMPTS },
+      ...(select.ids ? { id: { in: [...select.ids] } } : {}),
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: select.limit,
+    select: { id: true },
+  });
+  const ids = dead.map((row) => row.id);
+  if (ids.length > 0) {
+    await db.outboxEvent.updateMany({
+      where: { id: { in: ids } },
+      data: { attempts: 0, lockedUntil: null, lastError: null },
+    });
+  }
+  return ids;
+}
+
 type DispatcherDeps = {
   prisma: PrismaClient;
   registry: OutboxHandlerRegistry;

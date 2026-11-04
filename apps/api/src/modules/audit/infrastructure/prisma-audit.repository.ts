@@ -33,6 +33,14 @@ export class PrismaAuditRepository implements AuditRepository {
     return { seq: head.lastSeq, hash: head.lastHash };
   }
 
+  async countsForUser(userId: string): Promise<{ onUser: number; byUser: number }> {
+    const [onUser, byUser] = await Promise.all([
+      this.prisma.auditEvent.count({ where: { targetType: 'user', targetId: userId } }),
+      this.prisma.auditEvent.count({ where: { actorId: userId } }),
+    ]);
+    return { onUser, byUser };
+  }
+
   readAfter(afterSeq: bigint, limit: number): Promise<StoredAuditRow[]> {
     return this.prisma.auditEvent.findMany({
       where: { seq: { gt: afterSeq } },

@@ -307,7 +307,14 @@
 - **Parallel:** with S03.
 - **Unresolved:** A-5, A-6, A-7.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 549 production lines without comments and blank lines, above the ~340 estimate and the 300–500 range: the outbox requeue command (D-180, D-252, about 120 lines with the shared CLI setup) was added to this slice.
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s02` from `slice/pp1.2-s01`; not committed until approved.
+- **Built as specified:** module `admin` (`AdminUsersService`, `PrismaAdminUserQuery`, `PrismaUserRoleRepository`, three routes); `AuditService.lockForWrite` and `countsForUser`; `LAST_ADMIN` and `USER_NOT_ELIGIBLE` (English messages approved by the founder on 2026-11-05, D-192).
+- **D-252 applied:** moderators get `email: null` and "@" queries match names for them; `npm run outbox:requeue` (one id or `--all-dead`, reason 5–500 characters, at most 500 events, one audit entry `outbox.events.requeue` with the ids).
+- **Deviations:** (1) the CLIs live in `src/scripts/` (`create-admin.ts`, `outbox-requeue.ts`, shared `cli.ts`) next to `outbox-status.ts`, not in `prisma/seed/`: they are operator commands, not seed data. (2) The last-admin rule counts **active** admins other than the target, so a suspended second admin doesn't count. (3) Only newly added staff roles need an eligible account (A-6): removing a role from a suspended user is allowed. (4) Unknown users return the standard 404 `NOT_FOUND`. (5) `auditService()` and `adminUsersService()` take only the database, transactions, names and clock, so the CLIs build them without Redis.
+- **Results (local):** format, lint, typecheck, architecture and raw-SQL checks, unit and tool tests, build pass; integration 181 passed (19 files; new: admin users 25, CLI 5). Both commands were run once against the test database (usage and missing-account errors, exit 1). No web change, so the browser tests were not rerun.
 
 ---
 
@@ -608,6 +615,8 @@ No circular dependencies. **Order:** S01 → S02 → S03 → S04. **Parallel:** 
 **Unresolved questions:** none block S01–S04. A-1 to A-10 are open for your confirmation.
 
 **Answers (D-251, 2026-11-05):** A-1, A-2, A-10 confirmed. A-3 confirmed (those four keys, at any depth). R-1: build both roles for local and CI now; the founder checks Render before launch (revisit trigger). D-180: the requeue command goes into S02, the dead-letter count into S03. A-4 to A-9 are still open (asked at S02–S04).
+
+**Answers (D-252, 2026-11-05, S02):** A-5, A-6, A-7 confirmed. Moderators see no email addresses (null; "@" queries match names only for them). The outbox requeue is a CLI only (`npm run outbox:requeue`), one audit entry per run, at most 500 events. A-8 and A-9 are asked at S03/S04.
 
 ---
 

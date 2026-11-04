@@ -11,7 +11,10 @@ import { PrismaAuditRepository } from './infrastructure/prisma-audit.repository.
 // `auditService(container).record(tx, …)` inside its own transaction.
 export { AuditService, type AuditEntry } from './application/audit.service.js';
 
-export function auditService(container: Container): AuditService {
+/** Needs only the database, names and clock, so CLI scripts can build one too (PP1.2-S02). */
+export function auditService(
+  container: Pick<Container, 'prisma' | 'displayNames' | 'clock'>,
+): AuditService {
   return new AuditService({
     audit: new PrismaAuditRepository(container.prisma),
     names: container.displayNames,

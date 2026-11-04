@@ -40,3 +40,65 @@ export const auditVerifyResponseSchema = z.object({
   checkedCount: z.number().int().nonnegative(),
 });
 export type AuditVerifyResponse = z.infer<typeof auditVerifyResponseSchema>;
+
+// Admin users and roles (S02).
+
+export const platformRoleSchema = z.enum(['member', 'curator', 'moderator', 'admin']);
+export type PlatformRole = z.infer<typeof platformRoleSchema>;
+
+export const userStatusSchema = z.enum([
+  'active',
+  'suspended',
+  'banned',
+  'pending_deletion',
+  'deleted',
+]);
+
+export const adminUsersQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100).optional(),
+  role: platformRoleSchema.optional(),
+  status: userStatusSchema.optional(),
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(limits.pagination.maxLimit)
+    .default(limits.pagination.defaultLimit),
+});
+export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
+
+/** `email` is null for moderators (D-252) and for accounts without an address. */
+export const adminUserSchema = z.object({
+  id: z.string(),
+  email: z.string().nullable(),
+  displayName: z.string().nullable(),
+  roles: z.array(platformRoleSchema),
+  status: userStatusSchema,
+  emailVerified: z.boolean(),
+  createdAt: z.string(),
+});
+export type AdminUser = z.infer<typeof adminUserSchema>;
+
+export const adminUserDetailSchema = adminUserSchema.extend({
+  lastActiveAt: z.string().nullable(),
+  counts: z.object({
+    auditActionsOnUser: z.number().int().nonnegative(),
+    auditActionsByUser: z.number().int().nonnegative(),
+  }),
+});
+export type AdminUserDetail = z.infer<typeof adminUserDetailSchema>;
+
+export const adminUserParamsSchema = z.object({ id });
+
+export const setRolesRequestSchema = z.object({
+  roles: z.array(platformRoleSchema).max(4),
+  reason: z.string().trim().min(5).max(500),
+});
+export type SetRolesRequest = z.infer<typeof setRolesRequestSchema>;
+
+export const setRolesResponseSchema = z.object({
+  id: z.string(),
+  roles: z.array(platformRoleSchema),
+});
+export type SetRolesResponse = z.infer<typeof setRolesResponseSchema>;

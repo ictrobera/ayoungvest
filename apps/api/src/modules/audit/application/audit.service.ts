@@ -54,6 +54,14 @@ export class AuditService {
     },
   ) {}
 
+  /**
+   * Takes the chain-head lock now, for the rest of `tx` (PP1.2-S02). Staff mutations whose checks
+   * must not race (e.g. the last-admin guard) call it before reading; record() then reuses it.
+   */
+  async lockForWrite(tx: Tx): Promise<void> {
+    await this.deps.audit.lockHead(tx, this.deps.clock.now());
+  }
+
   async record(tx: Tx, entry: AuditEntry): Promise<{ seq: bigint }> {
     const { actorId, actorRole } = this.actorOf(entry.actor);
     if (!ACTION.test(entry.action)) throw new Error(`Invalid audit action "${entry.action}"`);
@@ -110,6 +118,11 @@ export class AuditService {
       return { valid: false, firstBrokenSeq: broken.toString(), checkedCount };
     }
     return { valid: true, checkedCount };
+  }
+
+  /** How many entries are about the user and how many the user made (PP1.2-S02). */
+  countsForUser(userId: string): Promise<{ onUser: number; byUser: number }> {
+    return this.deps.audit.countsForUser(userId);
   }
 
   async list(

@@ -80,15 +80,8 @@ docker compose up -d --wait        # or: npm run infra:reset
 ### Outbox (PM0.2-S08, D-180)
 
 - **Status (read-only):** `npm run outbox:status -w @ayoungvest/api` prints `{"pending":…,"dead":…}`. Pending events wait for delivery or a retry; dead events failed 10 times and are no longer retried. The dispatcher also logs `outbox event dead-lettered` (with the current count) at `warn`, and `outbox has dead-lettered events` at most hourly while any exist.
-- **Requeue a dead-lettered event (development only, until the audited requeue command in P1.2):** check `last_error` first and fix the cause, then run in `psql` against the **local** database:
-
-  ```sql
-  UPDATE outbox_events
-     SET attempts = 0, locked_until = NULL, last_error = NULL
-   WHERE id = '<event id>' AND dispatched_at IS NULL AND attempts >= 10;
-  ```
-
-  Never run this against a hosted database: there, requeues must go through the P1.2 command so they are audited.
+- **Requeue dead-lettered events (PP1.2-S02, D-180, D-252):** check `last_error` first and fix the cause, then run `npm run outbox:requeue -w @ayoungvest/api -- --id <event id> --reason "<why>"` (or `--all-dead` instead of `--id`, at most 500 events per run). It resets the events for delivery and writes one audit entry (`outbox.events.requeue`, actor `system`, the event ids). Use it everywhere, including hosted databases; don't change `outbox_events` by hand.
+- **First admin (PP1.2-S02, T7):** sign up and confirm the email, then `npm run admin:create -w @ayoungvest/api -- --email <email>`. Audited as `system` ("bootstrap first admin"); further roles are changed in the admin console.
 
 ## 7. Previews and branch protection
 

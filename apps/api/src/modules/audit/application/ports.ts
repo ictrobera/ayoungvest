@@ -24,6 +24,8 @@ export interface AuditRepository {
   head(): Promise<ChainPosition>;
   /** Up to `limit` rows with seq > afterSeq, oldest first. */
   readAfter(afterSeq: bigint, limit: number): Promise<StoredAuditRow[]>;
+  /** Entries about a user (target) and by a user (actor), for the admin user detail (PP1.2-S02). */
+  countsForUser(userId: string): Promise<{ onUser: number; byUser: number }>;
   /** Newest first; rows with seq < beforeSeq when given. */
   list(
     filters: AuditFilters,
