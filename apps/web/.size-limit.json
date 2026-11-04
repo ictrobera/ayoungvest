@@ -1,8 +1,0 @@
-[
-  {
-    "name": "Initial JavaScript (PERF-04)",
-    "path": ["dist/assets/*.js"],
-    "limit": "250 KB",
-    "gzip": true
-  }
-]

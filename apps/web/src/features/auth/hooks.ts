@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
 import {
+  changePassword,
   forgotPassword,
   getLegalCurrent,
+  reauthenticate,
   resendVerification,
   resetPassword,
   signIn,
@@ -90,6 +92,14 @@ export function useResetPassword() {
       queryClient.setQueryData(keys.session(), VISITOR);
     },
   });
+}
+
+export function useReauthenticate() {
+  return useMutation({ mutationFn: (password: string) => reauthenticate(password) });
+}
+
+export function useChangePassword() {
+  return useMutation({ mutationFn: (newPassword: string) => changePassword(newPassword) });
 }
 
 export function useResendVerification() {

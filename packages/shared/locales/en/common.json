@@ -138,5 +138,9 @@
       "idea": "A rough idea",
       "skill": "A skill you want to put to work"
     }
+  },
+  "settings": {
+    "accountSection": "Account",
+    "accountDescription": "Your email and password"
   }
 }

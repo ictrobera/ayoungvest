@@ -136,7 +136,21 @@ export const routes: RouteObject[] = [
               comingSoon(ROUTES.network, 'common:nav.network'),
               comingSoon(ROUTES.notifications, 'common:nav.notifications'),
               comingSoon(ROUTES.profile, 'common:nav.profile'),
-              comingSoon(ROUTES.settings, 'common:nav.settings'),
+              // Settings (PP1.1-S13, D-247): the hub and the account section.
+              {
+                path: ROUTES.settings,
+                lazy: () =>
+                  import('@/features/settings/pages/SettingsHubPage').then((m) => ({
+                    Component: m.SettingsHubPage,
+                  })),
+              },
+              {
+                path: ROUTES.accountSettings,
+                lazy: () =>
+                  import('@/features/settings/pages/AccountSettingsPage').then((m) => ({
+                    Component: m.AccountSettingsPage,
+                  })),
+              },
               comingSoon(ROUTES.newProject, 'common:nav.postProject'),
               comingSoon(ROUTES.onboarding, 'auth:onboarding.title'), // the page is P1.3
             ],

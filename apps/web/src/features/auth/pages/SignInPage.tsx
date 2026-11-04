@@ -1,6 +1,6 @@
 import { signInRequestSchema, type SignInRequest } from '@ayoungvest/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -8,6 +8,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { ResendVerificationButton } from '../components/ResendVerificationButton';
 import { useSignIn } from '../hooks';
 import { safeNextPath } from '../next-path';
+import { useCountdown } from '../useCountdown';
 import { useSession } from '../useSession';
 
 import { ROUTES } from '@/app/routes';
@@ -40,19 +41,9 @@ function FieldError() {
 }
 
 /** Seconds left on a lock: set from Retry-After when it arrives, then one less each second. */
-function useCountdown(): [number, (seconds: number) => void] {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    if (seconds <= 0) return;
-    const timer = setTimeout(() => setSeconds((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [seconds]);
-  return [seconds, setSeconds];
-}
-
 export function SignInPage() {
   const { t } = useTranslation(['auth', 'errors', 'common']); // loads the auth namespace
-  const { formatDate, formatNumber } = useFormat();
+  const { formatDate } = useFormat();
   const [params] = useSearchParams();
   const { state } = useLocation() as { state: { passwordChanged?: unknown } | null };
   const passwordChanged = state?.passwordChanged === true; // set by the reset page (S12, D-246)
@@ -67,8 +58,8 @@ export function SignInPage() {
     defaultValues: { email: '', password: '' },
   });
 
-  const [secondsLeft, startCountdown] = useCountdown();
-  const locked = problem?.kind === 'locked' && secondsLeft > 0;
+  const countdown = useCountdown();
+  const locked = problem?.kind === 'locked' && countdown.seconds > 0;
 
   if (session.data?.user && !signIn.isPending) return <Navigate to={next} replace />;
 
@@ -84,7 +75,7 @@ export function SignInPage() {
         return;
       }
       if (error.code === 'SIGN_IN_LOCKED' && error.retryAfterSec) {
-        startCountdown(error.retryAfterSec);
+        countdown.start(error.retryAfterSec);
         setProblem({ kind: 'locked' });
         return;
       }
@@ -102,8 +93,6 @@ export function SignInPage() {
       setProblem({ kind: 'message', text: t(key, vars ?? {}) });
     }
   });
-
-  const countdown = `${formatNumber(Math.floor(secondsLeft / 60))}:${formatNumber(secondsLeft % 60, { minimumIntegerDigits: 2 })}`;
 
   return (
     <section className="mx-auto w-full max-w-sm py-10">
@@ -145,7 +134,7 @@ export function SignInPage() {
           <div role="alert" className="text-sm text-destructive empty:hidden">
             {problem?.kind === 'message' && problem.text}
             {problem?.kind === 'locked' &&
-              (locked ? t('auth:signIn.lockedCountdown', { time: countdown }) : null)}
+              (locked ? t('auth:signIn.lockedCountdown', { time: countdown.clock }) : null)}
             {problem?.kind === 'unverified' && t('errors:EMAIL_NOT_VERIFIED')}
           </div>
           {problem?.kind === 'unverified' && <ResendVerificationButton email={problem.email} />}

@@ -14,6 +14,7 @@ export const E2E_EMAIL = {
   unverified: 'e2e-unverified@example.com',
   lockout: 'e2e-lockout@example.com',
   reset: 'e2e-reset@example.com',
+  settings: 'e2e-settings@example.com',
 } as const;
 
 const authDir = resolve(dirname(fileURLToPath(import.meta.url)), '../.auth');

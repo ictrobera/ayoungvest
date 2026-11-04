@@ -45,6 +45,16 @@ export function resetPassword(token: string, newPassword: string): Promise<void>
   return apiFetch<void>('/auth/password/reset', { method: 'POST', body: { token, newPassword } });
 }
 
+/** Re-enters the password: opens a 10-minute window for sensitive actions (S13, SEC-03). */
+export function reauthenticate(password: string): Promise<void> {
+  return apiFetch<void>('/auth/reauthenticate', { method: 'POST', body: { password } });
+}
+
+/** Needs a recent re-authentication; other sessions end, this one stays (S13, SEC-03). */
+export function changePassword(newPassword: string): Promise<void> {
+  return apiFetch<void>('/auth/password/change', { method: 'POST', body: { newPassword } });
+}
+
 /** Always 202 "check your email", whether or not the email has an unverified account. */
 export function resendVerification(email: string): Promise<SignUpResponse> {
   return apiFetch<SignUpResponse>('/auth/verification/resend', {

@@ -11,6 +11,7 @@ export const ROUTES = {
   notifications: '/notifications',
   profile: '/profile',
   settings: '/settings',
+  accountSettings: '/settings/account',
   signIn: '/sign-in',
   signUp: '/sign-up',
   forgotPassword: '/forgot-password',

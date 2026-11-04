@@ -362,5 +362,5 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build
-      # Initial JavaScript of the production build ≤ 250 KB gzip (PERF-04, .size-limit.json).
+      # Initial JavaScript of the production build ≤ 250 KB gzip (PERF-04, .size-limit.js: what index.html loads, D-247).
       - run: npm run size -w @ayoungvest/web
