@@ -2,7 +2,7 @@
 
 ## Current slice
 
-**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S13 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09` → `slice/pp1.1-s10` → `slice/pp1.1-s11` → `slice/pp1.1-s12` → `slice/pp1.1-s13`; none merged yet. **Rebase caveat:** the stack predates #54 (see S10 notes, CI). Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-248**.
+**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S13 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09` → `slice/pp1.1-s10` → `slice/pp1.1-s11` → `slice/pp1.1-s12` → `slice/pp1.1-s13`; none merged yet. **Rebase caveat:** the stack predates #54 (see S10 notes, CI). Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-249**.
 
 - **Next step:** PRs in the D-248 order: the docs PR first, then the M0.4 design slices S44, S45, S46, S51, S52, then P1.1 S01–S13, one at a time, asking before each merge. P1.1 is complete in code (S13 `156bd76`). Public sign-up stays off in production until counsel's wording (D-245).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
