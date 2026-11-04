@@ -117,13 +117,14 @@
 | PM0.4-S43 | Personal data in logs and log retention (added 2026-10-21 from PM0.2-S02) | S03 | Counsel ~0.5–1 pd | Confirm: email fields redacted, IPs shortened (IPv4 /24, IPv6 /48), user IDs logged, email-like strings scrubbed (D-168); 30-day log retention where logs are stored (D-170). Needed before P1.14 release (real users). |
 | PM0.4-S44 | Final palette (M0.4 T3) (added 2026-10-26, D-203) | S00 | Tokens only (code slice) | New token values (forest green/emerald, charcoal, warm white, restrained gold/orange accent), contrast tests passing in both themes, swatches in the PR (design-references §3–4). |
 | PM0.4-S45 | Typography and spacing (added 2026-10-26, D-203) | S44 | Small code slice | Type scale, spacing scale, `DESIGN.md` (tokens, type, spacing, components, do and don't). |
-| PM0.4-S46 | Component polish (added 2026-10-26, D-203) | S45 | Code slice | Existing shadcn primitives restyled to the system; before/after screenshots. |
+| PM0.4-S46 | Component polish (added 2026-10-26, D-203) | S45 | Code slice | Existing shadcn primitives restyled to the system; before/after screenshots. **Also (D-218):** the toast loading spinner stops with reduced motion (`motion-reduce:animate-none` in `sonner.tsx`), with a test. |
 | PM0.4-S47 | Voice and tone guide (added 2026-10-26, D-203) | S00 | Docs only | Writing guide: encouraging, plain, never belittling employment; English first, ready for Amharic and Afaan Oromoo (entrepreneurial-ux §10). |
 | PM0.4-S48 | Action-label glossary (added 2026-10-26, D-203) | S47 | Docs, then strings | Approved button labels, each with the action it must perform (public text, D-192). |
 | PM0.4-S49 | Empty-state copy (added 2026-10-26, D-203) | S47 | Docs, then strings | Approved empty-state messages and their actions (entrepreneurial-ux §7). |
 | PM0.4-S50 | Icon mapping (added 2026-10-26, D-203) | S00 | Docs only | Meaning-to-icon table; lucide only, one stroke style (entrepreneurial-ux §6). |
 | PM0.4-S51 | Illustration style (added 2026-10-26, D-203) | S44 | Assets (code slice) | Original light SVG/CSS motifs (seeds to trees, sketches to prototypes, connected ideas); bundle budget applies. |
 | PM0.4-S52 | Landing page (added 2026-10-26, D-203) | S44–S51, PM0.3-S10 | Code slice | Replaces the PM0.3-S10 interim page: hero, "You Can Build This", "From Problem to Impact", "Start Where You Are"; approved text and live destinations only. Includes the former S09 landing copy sign-off (D-203). |
+| PM0.4-S53 | Architecture diagram redraw (added 2026-10-26, D-213) | S00 | Docs only (image) | Redraw the SRS v0.2 §2.1 system-context diagram without Supabase: web app (PWA), Express API `/api/v1`, PostgreSQL via Prisma, Redis/BullMQ worker, S3-compatible storage, email provider, R3 AI model via the API only; replace the image in the clean SRS (tracked change) and remove the v0.2 note under it. |
 | | **Total** | | **~75–113 person-days (estimate, excl. S16, S20, S37, S38, S40, S42)** | |
 
 ---
@@ -743,6 +744,13 @@
   - flag internal-only claims, e.g. "AI-powered" in entrepreneurial-ux §1: internal vision, never public text until true (D-199/D-203);
   - design-tool vetting report for Impeccable or any design skill (design-references §2): repository and maintainer, latest release (7-day rule), licence, files added, code or network calls, and whether it is needed at all. **Nothing installed** without founder approval.
 - **Gate:** S44–S52 start only after the founder approves this slice.
+- **Founder decisions (2026-10-26, D-210):**
+  - Output: `docs/product/srs-change-proposals.md` (reason; neutral options; then a labelled recommendation; target release; approve/reject column). After the founder decides: SRS v0.2 `.docx` with tracked changes by "Claude"; v0.1 unchanged.
+  - Impeccable vetting: name, source, version and size reported first; tarball only, downloaded to a scratch folder outside the repo, read without executing anything, then deleted. Compared only with "no tool, just `DESIGN.md`".
+  - Delivery: commit locally; a separate docs-only PR after the 2026-10-30 maintenance PR.
+- **SRS proposals approved (D-212):** all of SCP-01–09 and SCP-F as recommended. **SRS v0.2** produced as a new `.docx` with tracked changes by "Claude" (60 revision marks: 45 insertions, 15 deletions), sent to the founder for review in Word; **not in the repo and not used by anything until approved**. v0.1 unchanged (same SHA-256 as before). Checks: XML well-formed; rejecting all changes gives v0.1's text exactly; every change authored "Claude". Not rendered visually (no renderer on this machine). The skill's validator needs `defusedxml`, which isn't installed, so the equivalent checks were done with the standard library. The §2.1 diagram (an image) still shows Supabase; v0.2 adds a tracked note under it.
+- **SRS v0.2 approved (founder, 2026-10-26, D-213):** reviewed in Word, layout fine. The S00 docs PR adds the tracked-changes v0.2 (the record) and a clean copy with all changes accepted (the working version, **now the source of truth**). The clean copy was made with a stdlib script (LibreOffice's accept helper can't run here) and checked: no revision marks; text equals the tracked file's accepted view. New task **PM0.4-S53**: redraw the §2.1 diagram without Supabase.
+- **Design-tool decision (founder, 2026-10-26, D-211):** don't install Impeccable (hooks that run during tool calls, an engine binary from an unnamed host, an API call per design, telemetry on by default). Use "no tool, just `DESIGN.md`" (S45, our own words). Decided from the README; nothing downloaded. Report: `docs/product/design-tool-vetting.md`.
 
 ### PM0.4-S44 to S52 — Design system, copy and landing (added 2026-10-26, D-203)
 
@@ -754,6 +762,62 @@
 - **Rules (both documents):** SRS stays the source of truth; public text needs approval (D-192); no false claims; investment stays informational until legal review; no dead buttons; low-bandwidth first; WCAG AA and the 250 kB budget apply.
 - **Detailed specs:** written at the start of each slice, after S00 is approved.
 - **S44 requirement (founder, 2026-10-26):** the dark-mode primary must be readable as text on the dark background. Findings: the PM0.3-S10 landing heading and the PM0.3-S11 link button were navy (`#1e3a6e`) on `#0b1220` (1.68:1), so both currently fall back to the text colour in dark mode (`dark:text-foreground`). When S44 sets the palette, check the dark primary as text (≥ 4.5:1 for body text, 3:1 for large text) and remove those fallbacks if they're no longer needed.
+
+### PM0.4-S53 — Architecture diagram redraw: notes (2026-10-26)
+
+- **Done (docs only):** `docs/architecture/system-context.svg` (source) and `.png` (1336 × 790 px, the same size as the v0.1 image), rendered with Playwright's Chromium. Same layout, title, actors and external services as the v0.1 diagram; the backend box now reads "AyoungVest API and worker": REST API (/api/v1) with policy checks, background worker (BullMQ on Redis), PostgreSQL via Prisma, S3-compatible file storage, infrastructure behind interfaces. Native apps marked R3 (FD-5b). The SVG has a title and description for screen readers.
+- **Done in SRS v0.3 (D-214, D-215):** the image inside the SRS replaced and the v0.2 note removed, as tracked changes; the founder approved v0.3. The clean v0.3 no longer contains the old image.
+
+### PM0.4-S47 — Voice and tone guide: notes (2026-10-26)
+
+- **Founder decisions (D-214):** sentence case for all labels; US English for all interface text; respectful, gender-neutral address in Amharic and Afaan Oromoo, decided by native-speaker reviewers; no Amharic or Afaan Oromoo text written by Claude.
+- **Done (docs only):** `docs/product/voice-and-tone.md`: voice (encouraging, plain, practical, honest, respectful, calm; employment valued), tone by situation, mechanics, words we use and avoid, errors/warnings/empty states, honesty rules (no false claims, investment informational, no fake urgency, no invented progress), inclusive language, writing for translation, a pre-submit checklist, and open points for S48/S49. Examples are either already-approved strings or marked "illustration, not approved"; the guide approves no new text.
+- **Status:** Proposed, for founder approval; committed locally on `slice/pm0.4-s47`, no PR yet (D-206/D-208).
+
+### PM0.4-S48 — Action-label glossary: notes (2026-10-26)
+
+- **Done (docs only), strings proposed for approval:** `docs/product/action-labels.md`: R1 member-facing labels by area (general, account, onboarding and profile, network, projects and teams, feed, search, opportunities, notifications, safety, account data), each with its key, the action it performs and its SRS requirement; confirmation buttons name the item; a "labels we don't use" list.
+- **Full-stop fix proposed (D-215):** `common:comingSoon.text` gains a full stop; `common:routeError.title` loses one (it's a heading); `common:pwa.updateAvailable` gains one (toast sentence). Shipped in a small code PR with test updates after approval.
+- **Not in this batch:** admin/curator/moderator labels (separate batch), the sign-up legal acceptance wording (from legal review, S01), R2+ actions.
+
+### PM0.4-S49 — Empty-state copy: notes (2026-10-26)
+
+- **Done (docs only), strings proposed for approval:** `docs/product/empty-states.md`: 16 R1 empty states (profile, network, feed, comments, project updates and join requests, saved opportunities, hub, search, notifications, blocked members), each with title, description, at most one working action, key and requirement; own vs someone else's views differ. Two new action labels for S48: "Find people", "Explore opportunities".
+- **Not in this batch:** admin/curator/moderator queues; R2+ areas.
+
+- **S52 input (D-217):** the main call to action is "Start building" → `/sign-up`, shown only once sign-up is live (disabled in the nav config until then). S52 proposes the short line under it for approval (no pricing claim unless approved).
+
+### PM0.4-S50 — Icon mapping: notes (2026-10-26)
+
+- **Done (docs only), proposed:** `docs/product/icon-mapping.md`: rules (lucide only, default 2 px stroke, icons support words, one meaning per icon, honesty), the icons already shipped, proposed meanings for R1 content (project types, opportunity status, actions, visibility), icons to avoid (money/growth on projects, unverified badges, AI sparkles before R3, streaks), and three decisions for the founder (D1 stroke width, D2 like icon, D3 research icon). All 57 icon names checked against lucide-react 1.59.0.
+- **Approved (D-218):** as drafted; 2 px stroke, thumbs-up for like, microscope for research (flask stays for Lab).
+- **Finding for S46:** the toast loading spinner (`sonner.tsx`) keeps spinning with reduced motion; ErrorState's already stops (`motion-reduce:animate-none`).
+
+### PM0.4-S44 and S45 — notes (2026-10-27)
+
+- **S44 (D-219):** final palette applied on `slice/pm0.4-s44` (code; details and checks in `docs/design/palette-proposal.md` §5 on that branch). PR after S10 and S11.
+- **S45 (D-221):** on `slice/pm0.4-s45` (stacked on S44): system font stack kept; 48 px display size (`text-5xl`); Ethiopic line height 1.7 for `lang="am"`/`"ti"` (base layer, also under text-size classes; browser test, verified to fail without the rule); 8 px radius and 4 px spacing kept; `docs/design/DESIGN.md` written. Checks: lint, typecheck, unit 145, Playwright 61 + 7 skipped, build, bundle scan; first load 175.88 kB.
+- **Logo concept:** recorded in DESIGN.md §9 as "logo concept, final files in S08". The two SVG files weren't found on this machine yet (asked the founder).
+
+### PM0.4-S08 — inputs recorded (2026-10-27, D-223, D-224)
+
+- **Logo A final set** in `docs/design/logo/` (8 SVGs; see `docs/design/DESIGN.md` §9 on the design branch stack). Done by the founder: clean Jost 500 wordmark, white mark, square app icon.
+- **S08 still does:**
+  - the trademark search;
+  - wiring Logo A everywhere: the header (mark + "AyoungVest" live text, D-224), favicon and install icons from `ayoungvest-app-icon-square.svg`, the dark icon, the social avatar;
+  - converting the wordmark's stroked "A" to an outline (D-224).
+
+### PM0.4-S46 to S52 — notes (2026-10-27)
+
+- **S46 (D-222):** 44 px defaults, one focus outline, flat buttons and inputs, toast spinner reduced-motion fix; `slice/pm0.4-s46`.
+- **S51 (D-225):** three line illustrations (seed to tree, sketch to prototype, connected nodes) in Logo A colours, about 1.7 kB compressed in total; gallery section; `slice/pm0.4-s51`.
+- **S52 (D-226, D-227):** the landing page replaces the S10 interim page on `slice/pm0.4-s52`:
+  - **Hero:** headline, tagline, approved description, status line "AyoungVest is getting ready to open.".
+  - **"Start building":** a disabled nav item (`landing` placement, hidden until P1.1); a unit test covers both states.
+  - **Sections:** 3 informational cards, 4 stages, 4 starting points.
+  - **Headline wrap:** balanced, 3 lines on a 360 px phone and on desktop.
+  - **Checks:** unit 149, Playwright 61 + 7 skipped; first load 176.48 kB.
+- **Design track complete locally.** Branch stack: `slice/pm0.3-s10` → `s11` → `pm0.4-s44` → `s45` → `s46` → `s51` → `s52`. PRs from 2026-11-01, in that order, each asking before merging.
 
 ## 5. Slice dependency graph
 

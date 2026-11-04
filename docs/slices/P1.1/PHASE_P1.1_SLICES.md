@@ -1,10 +1,41 @@
 # Phase P1.1 — Identity: sign-up, verification, sessions, password reset, legal acceptance: implementation slices
 
 **Source plan:** `docs/IMPLEMENTATION_PLAN.md` §5 "P1.1 — Identity" (tasks T1–T11), with §1.4, §1.5, §1.6, §2.1, §2.2, §2.4, §2.6, §2.7, §12 and §13.
-**Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
+**Authoritative SRS:** written against `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1); **since D-215 the clean SRS v0.3** (`docs/AyoungVest — Software Requirements Specification v0.3.docx`). The ACC, PRF, TRS, LEG and SEC IDs used here are unchanged; SEC-01 and SEC-03 now name API policy checks, Argon2id and server-side sessions, as this plan already assumed.
 **Prerequisite decompositions:** `docs/slices/M0.1/`, `docs/slices/M0.2/`, `docs/slices/M0.3/`. These phases are planned but **not built**; their slice specs are treated as the delivered baseline.
 **Slice ID format:** `PP1.1-Sxx`.
-**Status:** planning only. No code has been written.
+**Status:** planning complete; implementation started 2026-10-27 (D-228). M0.1–M0.3 are built (M0.3-S10/S11 and M0.4's design slices are committed locally, PRs from 2026-11-01).
+
+### Updates since this plan was written (2026-10-27, D-228)
+
+- **Assumptions A-1 to A-15 (§10): approved as written.**
+- **Dependencies:**
+  - `react-markdown` approved, **raw HTML disabled** (no `rehype-raw`; links and headings only, as plan §2.4 requires);
+  - password hashing: `argon2` or `@node-rs/argon2`, whichever installs cleanly on Windows, CI and Render and passes the 7-day rule (chosen in S02, recorded in the decision log);
+  - every transitive package listed in the PR. `react-hook-form` 7.90.0 and `@hookform/resolvers` 5.9.2 are already installed.
+- **Public text (D-192):** before building each web slice (S10–S13), a **numbered copy list** goes to the founder for approval; S04's emails (verification, "someone tried to sign up", reset) get their own list. The **data-hosting consent sentence stays a placeholder** until counsel answers (M0.4-S03).
+- **Approved labels (M0.4-S48, `docs/product/action-labels.md`):**
+  - S10: Sign in, Sign out;
+  - S05/S11: Resend verification email;
+  - S11: **Create account** (not "Sign up" on the button);
+  - S12: Send reset link, Set new password;
+  - S13: Save changes.
+  - Error texts reuse `errors.json`. Sentence case, US English, voice guide (`docs/product/voice-and-tone.md`).
+- **Turning things on (D-217):**
+  - S10 enables the **Sign in** nav item;
+  - S11 enables **Sign up** and the landing page's **"Start building"** (nav item `startBuilding`, which replaces the status line).
+  - Each stays disabled in production until P1.1 is live there (see the prerequisites below).
+  - Verification already opens `/onboarding`; P1.3 adds the final "Post a project / Skip for now" step.
+- **CI (D-228):** the full-stack browser test job (API, worker, PostgreSQL, Redis, Mailpit) runs **only on PRs that change `apps/api/**`, `packages/shared/**` or the web auth pages, and on `main`**.
+- **Production prerequisites (they don't block building):**
+  - real legal documents v1 (M0.4-S01; v0 drafts carry a "draft" banner, A-8);
+  - consent wording (M0.4-S03 counsel);
+  - the email domain with SPF, DKIM and DMARC, plus Resend (M0.4-S04, S06);
+  - web hosting (M0.4-S04);
+  - **the TRUST_PROXY fix before any real users (D-196)**, since sign-in rate limits and `ip_hash` depend on the client IP;
+  - the paid database plan (D-220).
+- **Legal pages (D-229):** v0 drafts render only in dev and test builds; **in production a legal page shows "Page not found" until a real version (v1+) exists** (keeps D-199). **Public sign-up depends on the v1 legal texts (M0.4-S01)**: S11's consent links and S04's recorded document versions need them, so Sign up and "Start building" stay disabled in production until v1 is published. S01's v0 seed rows exist in every environment (sign-up in dev and test records v0); the web hides v0 in production.
+- **Branch base:** S01 onward builds on top of `slice/pm0.4-s52` (the local stack), one branch per slice; PRs follow the earlier ones, from 2026-11-01.
 
 ---
 
@@ -232,6 +263,35 @@
 
 ---
 
+**Implementation notes (2026-10-28)**
+- **Branch:** `slice/pp1.1-s01` (on top of S02); commits `4e55040` (database and API), `4404b01` (web), `b372db3` (lockfile). Not opened as a PR (from 2026-11-01).
+- **Database:** migration `0001_p1_1_identity` with the eight identity tables as specified, plus `created_at`/`updated_at` on every non-join table (plan §2.2). Applied cleanly; `db:drift` shows no difference.
+- **One shared list of published legal documents** (`packages/shared/src/constants/legal-documents.ts`), read by both the API seed and the web pages, so they can't disagree. *Deviation from the spec:* the web page doesn't call `GET /legal/current` (browser tests run without the API until S10). The endpoint exists for sign-up (S04) to record accepted versions.
+- **Seed:** `npm run db:seed` (idempotent; Prisma's seed hook; runbook §10). v0 publication date 2026-10-28.
+- **API:** identity module registered first; public `GET /api/v1/legal/current?locale=` (latest per type, English fallback; validation errors are 422).
+- **`EmailRecipients` from the users table (D-184):** banned counts as suspended, and pending deletion as deleted.
+- **Web:**
+  - `/legal/:doc` and `/legal/:doc/:version` (lazy, adaptive layout), with the approved titles, "Version …" and "Published …" (D-230);
+  - Markdown via `react-markdown` 10.1.0 without raw HTML;
+  - the publication date is a calendar date shown as the same day in every timezone (a UTC-midnight bug caught in screenshots, now tested);
+  - the `legal` namespace loads on demand.
+- **D-229:**
+  - v0 drafts show only in dev and test builds;
+  - **production bundles only versions ≥ 1**, and the prod-bundle scan checks for the draft text;
+  - production `/legal/*` shows "Page not found" until v1.
+- **Footer labels** renamed "Privacy Notice", "IP Notice" (still hidden).
+- **Tests:**
+  - API: 2 route tests and 8 integration tests (unique email, cascades, activity PK, seed idempotency, current versions, newer version, locale fallback, recipients);
+  - web: 6 unit tests (every document has its file, titles, banner, specific/unknown versions, production hides v0, date in any timezone, raw HTML not rendered);
+  - browser: 4 legal pages plus "Page not found", with axe on phone and desktop.
+  - Older tests that expected `/legal/terms` to be "Page not found" were updated for D-229.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 263, web 155, shared 27), integration 48, Playwright 71 + 7 skipped, tools 87, prod-bundle scan clean; first load 177.66 kB.
+- **Dependencies:**
+  - `react-markdown` 10.1.0 (2025-03-07). It adds **78 transitive packages**, all published before 2026-10-21 (7-day rule), with no existing package changed: @types/debug@4.1.13, @types/estree-jsx@1.0.5, @types/hast@3.0.5, @types/mdast@4.0.4, @types/ms@2.1.0, @types/unist@3.0.3, @ungap/structured-clone@1.4.0, bail@2.0.2, ccount@2.0.1, character-entities@2.0.2, character-entities-html4@2.1.0, character-entities-legacy@3.0.0, character-reference-invalid@2.0.1, comma-separated-tokens@2.0.3, decode-named-character-reference@1.3.0, devlop@1.1.0, estree-util-is-identifier-name@3.0.0, extend@3.0.2, hast-util-to-jsx-runtime@2.3.6, hast-util-whitespace@3.0.0, html-url-attributes@3.0.1, inline-style-parser@0.2.7, is-alphabetical@2.0.1, is-alphanumerical@2.0.1, is-decimal@2.0.1, is-hexadecimal@2.0.1, longest-streak@3.1.0, mdast-util-from-markdown@2.1.0, mdast-util-mdx-expression@2.0.1, mdast-util-mdx-jsx@3.2.0, mdast-util-mdxjs-esm@2.0.1, mdast-util-phrasing@4.1.0, mdast-util-to-hast@13.2.1, mdast-util-to-markdown@2.2.0, mdast-util-to-string@4.0.0, micromark@4.0.3, micromark-core-commonmark@2.0.4, micromark-factory-destination@2.0.1, micromark-factory-label@2.0.1, micromark-factory-space@2.1.0, micromark-factory-title@2.0.1, micromark-factory-whitespace@2.0.1, micromark-util-character@2.1.1, micromark-util-chunked@2.0.1, micromark-util-classify-character@2.0.1, micromark-util-combine-extensions@2.0.1, micromark-util-decode-numeric-character-reference@2.0.2, micromark-util-decode-string@2.0.1, micromark-util-edit-map@1.0.0, micromark-util-encode@2.0.1, micromark-util-html-tag-name@2.0.1, micromark-util-normalize-identifier@2.0.1, micromark-util-resolve-all@2.0.1, micromark-util-sanitize-uri@2.0.1, micromark-util-subtokenize@2.1.0, micromark-util-symbol@2.0.1, micromark-util-types@2.0.3, parse-entities@4.0.2, @types/unist@2.0.11, property-information@7.2.0, react-markdown@10.1.0, remark-parse@11.0.0, remark-rehype@11.1.2, space-separated-tokens@2.0.2, stringify-entities@4.0.4, style-to-js@1.1.21, style-to-object@1.0.14, trim-lines@3.0.1, trough@2.2.0, unified@11.0.5, unist-util-is@6.0.1, unist-util-position@5.0.0, unist-util-stringify-position@4.0.0, unist-util-visit@5.1.0, unist-util-visit-parents@6.0.2, vfile@6.0.3, vfile-message@4.0.3, zwitch@2.0.4.
+  - The only production audit advisory is the known `body-parser` one (maintenance PR, D-208).
+
+---
+
 ### PP1.1-S02 — Credential and account-state rules
 
 **1. Identity**
@@ -315,6 +375,23 @@
 - **Unresolved:** A-2, A-3 (§10).
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+---
+
+**Implementation notes (2026-10-27)**
+- **Built on `slice/pp1.1-s02`** (on top of `slice/pm0.4-s52`), commit `1e6371d`; not pushed as a PR (PRs from 2026-11-01).
+- **Files:**
+  - `domain/password-policy.ts`: 10–128 code points; field error code `PASSWORD_LENGTH`, which the web form translates;
+  - `domain/token.ts`: generate (32 bytes, base64url), SHA-256 hash, TTLs, expiry, token state;
+  - `domain/lockout.ts`;
+  - `domain/user.ts`: `normalizeEmail`, `signInEligibility` (A-2, A-3);
+  - `application/ports.ts`: `PasswordHasher`;
+  - `infrastructure/argon2.hasher.ts`;
+  - shared `limits.auth`.
+- **Hashing library (D-228): `@node-rs/argon2` 2.2.2.** It exports `Algorithm` as a TypeScript const enum, which `isolatedModules` can't import as a value, so the code uses its value `2` (Argon2id) with a type-only import. `verifyDummy` hashes a fixed dummy once per process with the same parameters.
+- **Dependencies added (for the PR's transitive list):** `@node-rs/argon2` 2.2.2, plus 13 optional per-platform binaries at 2.2.2 (npm installs only the matching one): `android-arm-eabi`, `android-arm64`, `darwin-arm64`, `darwin-x64`, `freebsd-x64`, `linux-arm-gnueabihf`, `linux-arm64-gnu`, `linux-arm64-musl`, `linux-x64-gnu`, `linux-x64-musl`, `win32-arm64-msvc`, `win32-ia32-msvc`, `win32-x64-msvc`. No other package changed.
+- **Tests:** 20 unit tests (password lengths 9/10/128/129 and emoji; token format, TTLs, the exact-expiry boundary, used state; lockout at 4/5/6; normalization; every eligibility branch; Argon2id parameters, salt, verify, malformed hash, `needsRehash`, dummy timing within 3×). All workspaces green; lint, format, architecture rules, typecheck.
+- **Actual LOC:** about 140 production lines (estimate ~155).
 
 ---
 
@@ -445,7 +522,27 @@
 - **Parallel:** with S04 (S04 does not need sessions).
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: ~550 production lines with comments (estimate 410).
+
+**Implementation notes (2026-10-28)**
+- **Branch:** `slice/pp1.1-s03` (on top of S01); commit `d2de4a5`. Not opened as a PR (from 2026-11-01).
+- **Session service** as specified: the cookie value is 32 random bytes (43 characters) and only its SHA-256 hash is stored; CSRF token; `ip_hash` = HMAC-SHA256 with `IP_HASH_SALT`; user agent cut to 512 characters. `resolve()` deletes expired sessions and sessions of missing, banned, deleted or pending-deletion accounts, and slides the expiry when the last write is over a day old. Suspended accounts keep their sessions (P1.11).
+- **Lifetime rules** (30 days, slide after 1 day, which statuses end sessions) live in `domain/session.ts`.
+- **Cookie:** `av_sid; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000` (asserted in an integration test). Cleared when the cookie matches no usable session.
+- **Deviations from the spec (approved, D-231):**
+  - *CSRF without a session:* the token check applies only when there is a session. Without one there is no signed-in authority to misuse, and the guards answer 401 where a route needs a member. This makes sign-out as a visitor return 204, as the spec's own test expects. The Origin check still applies to every mutating request.
+  - *`IP_HASH_SALT` on Render* uses `generateValue: true` (like `SESSION_SECRET` and `RATE_LIMIT_PEPPER`, D-182) instead of `sync: false`, so nobody has to type a secret into the dashboard. PR previews get a fresh random value.
+  - *Layer rule (D-153):* `http/` reads `SESSION_TTL_MS` and `anonymousActor` through the application layer (`session.service.ts` and the new `shared/application/actor.ts` re-export).
+- **Container:** a `logger` override, used only by the log-capture test helper.
+- **Error messages (approved, D-231):**
+  - `CSRF_INVALID`: "This page is out of date. Refresh it and try again."
+  - `REAUTH_REQUIRED`: "For your security, please enter your password again to continue."
+- **Tests:**
+  - unit: lifetime rules (3), session service (7), CSRF (6), guards (3), shared schemas (2);
+  - integration `identity.session.test.ts` (14): visitor and member session, unknown cookie cleared, IP hash and user agent stored, cookie flags, slide once a day, SEC-03 (29 d 23 h valid; 30 d + 1 s rejected and deleted), banned vs suspended, sign-out without/with token, repeated, as a visitor, another user's token, foreign Origin, `req.actor` seen by another module (health log line has the user ID), no cookie value or CSRF token in any log line.
+  - One web router test (from S01) timed out once under full-suite load while loading the legal chunk; its heading wait is now 5 s.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 283 + 2 skipped, web 155, shared 29), integration 62, tools 87, build.
+- **Dependencies:** none added.
 
 ---
 
@@ -461,7 +558,7 @@
 **2. Traceability**
 - **SRS:** ACC-01, TRS-08, LEG-04 (acceptance recorded), LEG-01 (data-hosting consent), SEC-05 (sign-up), COM-03 (essential emails, no unsubscribe link).
 - **Plan tasks:** P1.1 T4 (session creation moved to S05 by your decision), T11 (verify template). API row `POST /auth/sign-up` (modified: 202, no 409). Files `auth.service.ts`, `prisma-*.repository.ts`, `identity/email/verify-email.ts`, `packages/shared/src/schemas/auth.ts`, `packages/shared/locales/en/{auth,email}.json`.
-- **Inherited acceptance:** plan tests "[ACC-01] sign-up creates an unverified user and sends exactly one email; a 9-char password → 422; missing legal acceptance → 422; an old document version → 422; consents recorded with versions (TRS-08)" and "Rate limit: the 6th sign-up per hour from one IP → 429".
+- **Inherited acceptance:** plan tests "[ACC-01] sign-up creates an unverified user and sends exactly one email; a 9-char password → 422; missing legal acceptance → 422; an old document version → 422; consents recorded with versions (TRS-08)" and "Rate limit: the 6th sign-up per hour from one IP → 429" — **amended by D-188/D-232: the 21st** (20 sign-ups per hour per IP address).
 
 **3. Scope**
 - **Included:**
@@ -492,7 +589,7 @@
   - Validation errors (9-character password, missing consent, old version) return 422 before any lookup, so they reveal nothing about the email.
   - Concurrent sign-ups for the same new email → the unique index on `email_normalized` makes one fail; the service catches the conflict and treats it as the "existing unverified" branch (still 202).
   - The email is stored as entered (`email`) and normalized (`email_normalized`).
-  - The 6th sign-up per hour from one IP → 429 `RATE_LIMITED` (applies to all branches).
+  - The 21st sign-up per hour from one IP → 429 `RATE_LIMITED` (applies to all branches). The limit is 20 per hour per address (D-188, D-232): many Ethiopian users share one IP (campuses, offices, mobile networks).
   - Logs never contain the password, token or email body (log-capture test extended).
 
 **4. File-level plan**
@@ -551,7 +648,7 @@
   - Existing unverified email → 202; the old token is marked used/invalid; one new verification email; the stored password hash and name are unchanged.
   - Same response body and status for the three branches; response time within the same order of magnitude (a coarse check: no branch skips the Argon2 hash; asserted with a hasher spy, not wall-clock).
   - Concurrent identical new sign-ups → both 202; one user row.
-  - [SEC-05] 6th sign-up from one IP within an hour → 429.
+  - [SEC-05] 21st sign-up from one IP within an hour → 429 (20 per hour, D-188, D-232).
 - **`[SEC-01] authorization`:** public endpoint; a signed-in caller gets the same behavior (no session effects).
 - **Log capture:** no password, raw token or verification link in logs.
 - **Regression risk:** a future change returning different statuses per branch; the "same response" test guards enumeration.
@@ -570,6 +667,32 @@
 - **Unresolved:** A-5, A-12.
 
 **10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+
+**Approved copy (D-231)**
+- `LEGAL_ACCEPTANCE_REQUIRED`: "To create an account, please accept the Terms of Service, Privacy Notice and Code of Conduct, and agree to how your data is hosted." The consent wording on the form stays a placeholder until counsel answers (D-228).
+- Verify email: subject "Confirm your email for AyoungVest"; "Welcome to AyoungVest. Please confirm your email address to finish creating your account."; button "Confirm email address"; "This link works for 24 hours. If it expires, you can ask for a new one from the sign-in page." (item 7 adjusted: unverified accounts can't sign in).
+- Existing-account notice: subject "Someone tried to sign up with your email"; "Someone tried to create a new AyoungVest account with this email address. You already have an account, so no new account was created."; "If this was you, sign in with your existing password. Forgot it? You can reset it from the sign-in page."; one button "Sign in" (instead of sign-in and reset links).
+
+
+**Implementation notes (2026-10-28)**
+- **Branch:** `slice/pp1.1-s04` (on top of S03); commit `286c088`. Not opened as a PR (from 2026-11-01).
+- **Flow as specified:** always 202 `check_email`; the password is hashed in every branch; each branch writes one outbox event in one transaction; a concurrent sign-up that loses the unique-email race continues as an existing account.
+- **Legal check:** the three documents must match the versions currently published in English. Otherwise the answer is 422 `LEGAL_ACCEPTANCE_REQUIRED`, with `details.current` listing the three versions. If a required document isn't published at all, that is a deployment fault (500), not a user error. `ValidationError` gained an optional `extra` argument for these details.
+- **Token delivery (design note):** the outbox handler creates the token in the worker; outbox rows hold only the user ID (tested: the raw token is in no row). The email's idempotency key is the token's ID, not the event's. If a handler reruns after a crash, the newest email carries a working link: the worst case is a duplicate email, never a dead link.
+- **Existing-account notice:** at most one an hour per account (`RateLimiter`, A-5), with one "Sign in" button (D-231).
+- **Wiring:** the identity module exports `registerEmailTemplates` and `registerOutboxHandlers`, called from `jobs/index.ts`, where the `email.send` worker and dispatcher run (separate or in-process, D-178). The email queue is a small port (`AccountEmailQueue`), so `application/` doesn't import the jobs code.
+- **Rate limit:** 20 sign-ups per hour per IP address (D-188, confirmed in D-232); the test checks that the 21st is refused. The spec above now says the same.
+- **Field error codes** (for the S11 page): `NAME_LENGTH`, `EMAIL_INVALID`, `PASSWORD_LENGTH`, `LEGAL_ACCEPTANCE_REQUIRED`.
+- **Tests:**
+  - shared schema: 3;
+  - integration `identity.sign-up.test.ts` (12), end to end through the outbox dispatcher and the `email.send` worker with a fake mailer:
+    - new account, consents, 422 cases and the old version;
+    - verified and unverified existing accounts;
+    - the same answer and an Argon2 hash in every branch;
+    - concurrent sign-ups, the rate limit, a signed-in caller, a foreign Origin;
+    - logs contain no password, token, link or email address.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 283 + 2 skipped, web 155, shared 32), integration 74, tools 87, build.
+- **Dependencies:** none added.
 
 ---
 
@@ -590,7 +713,7 @@
   - `AuthService.verifyEmail(token, ctx)`: hash → find `email_verify` token → `tokenState`: expired → `TOKEN_EXPIRED` (410); used or missing → `TOKEN_INVALID` (400); valid → transaction: set `emailVerifiedAt` (if not already), mark token used, `SessionService.create`; return the session user. A user who is banned or deleted cannot be signed in this way (`signInEligibility` checked; ineligible → `TOKEN_INVALID`, no session).
   - `AuthService.resendVerification(email)`: normalize; if a user exists and is unverified, publish `VerificationRequested` (handler from S04 invalidates older tokens and emails a new link); otherwise do nothing; always 202.
   - Routes with `validate`; `rateLimit('resendVerification')`; both CSRF allow-listed.
-  - Rate-limit policy change (M0.2 policy table): `resendVerification` becomes `3/h per email` and `10/h per IP` (it was per user; there is no session now).
+  - Rate-limit policy change (M0.2 policy table): `resendVerification` becomes `3/h per email` and `20/h per IP` (it was per user; there is no session now). **20 per IP, not 10 (D-233):** many users share one IP.
   - Error codes `TOKEN_EXPIRED` (410 — a new status; M0.2's error handler maps a `GoneError` added here to 410) and `TOKEN_INVALID` (400 via a `BadRequestError`); messages.
 - **Excluded:** the verify and check-email pages (S11).
 - **Behavior after:** a valid link verifies, returns the user, and sets the session cookie; the browser is signed in.
@@ -655,7 +778,21 @@
 - **Parallel:** with S06, S07.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: ~200 production lines with comments (estimate 120).
+
+**Approved copy (D-233)**
+- `TOKEN_EXPIRED`: "This link has expired. You can ask for a new one from the sign-in page."
+- `TOKEN_INVALID`: "This link isn't valid or has already been used. If you've already confirmed your email, you can sign in."
+
+**Implementation notes (2026-10-31)**
+- **Branch:** `slice/pp1.1-s05` (on top of S04); commit `95cf313`. Not opened as a PR.
+- **Verify:** as specified, in one transaction. `markUsed` is a conditional update, so two clicks at once give one 200, one 400 and one session. An account that is banned, deleted or pending deletion gets `TOKEN_INVALID` and is not verified. A malformed token is 422 (`TOKEN_INVALID` field code).
+- **Addition to the spec:** if the browser already had a session, it is ended when the link signs in another account, because its cookie is replaced.
+- **Bug caught by the tests:** the per-email rate limit reads the *validated* body, so `validate()` must run before the limit. With the limit first, the email rule silently fell back to the IP key: 3 resends per hour per IP, which would have broken D-233 on shared networks. Fixed by the route order, with a comment; the test sends 20 requests from one IP with different emails.
+- **Rate-limit tests:** the policy table test is updated; the old "counts per user" test now uses the `post` policy.
+- **Tests:** shared schemas (2), error mapping (2), integration `identity.verify.test.ts` (12): valid link signs in with the cookie flags, exactly 24 h valid, 24 h + 1 s 410, reuse, unknown and malformed links, two clicks at once, banned account, already verified account, a signed-in browser switching account, resend (new link replaces the old one; unknown or verified email gives the same 202 and no email), 4th per email and 21st per IP refused, foreign Origin, no token or cookie in logs.
+- **Results (local):** lint (0 errors), format, typecheck, architecture and raw-SQL checks, unit (API 285 + 2 skipped, web 155, shared 34), integration 86, tools 87, build.
+- **Dependencies:** none added.
 
 ---
 
@@ -679,7 +816,7 @@
     3. Wrong password or missing user → `recordFailure`; if it reaches 5 → `lock`; respond 401 `INVALID_CREDENTIALS`.
     4. Correct password → `clear`; then `signInEligibility`: `unverified` → 403 `EMAIL_NOT_VERIFIED` (with `details.canResend: true`); `suspended(until)` → 403 `ACCOUNT_SUSPENDED` (`details.suspendedUntil`); `banned` → 403 `ACCOUNT_BANNED`; `unavailable` → 401 `INVALID_CREDENTIALS` (A-3); suspended with `until` in the past → status set to `active` (A-2).
     5. `needsRehash` → rehash and store; revoke the caller's existing session if a cookie was sent (session fixation, A-6); `SessionService.create`; set `last_active_at`; set the cookie; return `SessionUser`.
-  - Route with `validate` and `rateLimit('signIn')` (10/15 min/IP, M0.2), CSRF allow-listed.
+  - Route with `validate` **before** `rateLimit('signIn')` (10 per 15 min per email and 50 per IP, D-188, D-235; the email rule keys on the validated body), CSRF allow-listed.
   - Error codes `INVALID_CREDENTIALS`, `SIGN_IN_LOCKED`, `ACCOUNT_SUSPENDED`, `ACCOUNT_BANNED`; messages.
 - **Excluded:** sign-in page (S10); reason and appeal link (P1.11); Google sign-in (P2.5).
 - **Behavior after:** verified users sign in and get a session; the lockout and status rules apply as above.
@@ -747,7 +884,22 @@
 - **Parallel:** with S05, S07.
 - **Unresolved:** A-2, A-3, A-6.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 279 non-test lines added, comments included, across 10 files (estimate ~175); 623 with tests.
+
+**Implementation notes (2026-11-02)**
+- **Commit order (D-236):** `4bf7fd4` was committed before integration tests because Docker was being reinstalled after the Windows rebuild, and its message says so. `test:int` then passed on that commit with no fixes, so no follow-up commit was needed.
+- **Deviations:** accounts pending deletion or deleted with the correct password count as a failure toward lockout, the same as an unknown email. Redis keys are HMACs under `RATE_LIMIT_PEPPER`, not `login_fail:<email>` (D-169), so no email address sits in Redis. The spec's "11th per IP" test became 11th per email and 51st per IP (D-188, D-235). The response is `{ data: { user } }`.
+- **Redis down:** the attempt counter fails open and reports once a minute, so an outage skips lockout.
+- **Test timeout:** the "handles at most 100 events" case in `outbox.test.ts` hit the 5-second default intermittently and now has 30 seconds; the exact cause is unknown.
+- **Results (local, 2026-11-02):** lint, format, typecheck, architecture and raw-SQL checks, unit (API 287 + 2 skipped, web 155, shared 35), integration 101, tools 87, build.
+
+**Approved copy and rules (D-235)**
+- `INVALID_CREDENTIALS`: "That email or password isn't right. Check them and try again."
+- `SIGN_IN_LOCKED`: "Too many sign-in attempts. Please wait up to 15 minutes and try again."
+- `ACCOUNT_SUSPENDED_UNTIL`: "Your account is suspended until {{date}}."
+- `ACCOUNT_SUSPENDED`: "Your account is suspended."
+- `ACCOUNT_BANNED`: "This account has been banned and can no longer sign in."
+- Lockout behaves the same for emails that don't exist. Suspended and banned messages come only after the correct password; a wrong password always gives `INVALID_CREDENTIALS`.
 
 ---
 
@@ -831,7 +983,25 @@
 - **Parallel:** with S05, S06.
 - **Unresolved:** A-1.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 195 non-test lines added (comments and the 7 approved strings included) across 14 files (estimate ~160); 498 with tests.
+
+
+**Implementation notes (2026-11-03)**
+- **Commit:** `c7ec10f` on `slice/pp1.1-s07` (from `slice/pp1.1-s06`), pushed; no PR yet (D-241).
+- **Deviations:** expired links answer `TOKEN_EXPIRED` and every other bad link `RESET_LINK_INVALID` (D-241), not `TOKEN_INVALID`.
+  A link for an account deleted since it was sent is `RESET_LINK_INVALID`. Forgot skips accounts pending deletion or deleted; banned and suspended accounts get the email (`allowedAccountStates: ['suspended']`, banned counts as suspended for email) and may reset.
+  The rate limit is the one already configured, 3/h per email and 20/h per IP (D-233); `passwordReset` keys on the token (5/h) and the IP (30/h).
+- **Email order:** the layout puts paragraphs before the button, so the email reads intro, expiry, sign-out note, "stays the same" line, then the button (as in the verification email).
+- **Sessions:** `revokeAll` and `deleteAllForUser` take an optional transaction, so the hash change, the token, the sessions and the verification commit together. If the browser that resets has a session, its cookie is cleared too.
+- **Password rule:** `validatePassword` takes the field name, so a short password is reported on `newPassword`; it runs before the link is touched, so the link still works afterwards.
+- **Tests:** `identity.password-reset.test.ts` (14): ACC-05 cases, newest link wins, account states, the 4th request per email → 429, Origin, malformed input, 9-character password, lockout cleared, A-1, banned, deleted since, logs. Shared schema tests (2). A deliberate break (sessions not ended) made the ACC-05 test fail, so the tests check the real behaviour.
+- **Results (local):** format, lint (0 errors; 4 existing warnings in `apps/web/src/shared/ui/form.tsx`), typecheck, architecture and raw-SQL checks, unit (API 287 + 2 skipped, web 155, shared 37), integration 115, tools 87, build.
+- **Follow-up `035a6f0` (D-243):** the reset transaction also writes a `PasswordChanged` outbox event, so a "password changed" email (links to `/forgot-password`, no token) goes out only when the reset committed; a rejected reset sends nothing. +46 non-test lines; integration 116.
+
+**Approved copy and scope (D-241, 2026-11-03)**
+- Email `resetPassword`: subject "Reset your AyoungVest password"; intro "Someone asked to reset the password for your AyoungVest account. If it was you, choose a new password below."; button "Choose a new password"; expiry "This link works for 1 hour and can be used once. If it expires, you can ask for a new one from the sign-in page."; "Choosing a new password signs you out on all your devices."; "Your password stays the same unless you use this link."
+- `RESET_LINK_INVALID`: "This link isn't valid or has already been used. You can ask for a new one from the sign-in page." Expired links: `TOKEN_EXPIRED` as approved.
+- No "password changed" email (G-4, decide with S08). Rate limit as built: 3/h per email, 20/h per IP (D-233).
 
 ---
 
@@ -896,7 +1066,20 @@
 - **Parallel:** with S07, S09.
 - **Unresolved:** A-4.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 123 non-test lines added (comments included) across 6 files (estimate ~110); 436 with tests.
+
+
+**Implementation notes (2026-11-03)**
+- **Commit:** `f944af7` on `slice/pp1.1-s08` (from `slice/pp1.1-s07`), pushed; no PR yet (D-241).
+- **Guard:** `requireRecentAuth(clock, windowSec = 600)` in `shared/http/middleware/`; at exactly 10 minutes it still passes. It takes any `{ now(): Date }`, so `http/` does not import `shared/domain/clock` (D-153). Visitors get 401 from it first.
+- **Re-authentication:** looks up the account's email and checks the same `signin:<email>` lockout key as sign-in; an account without a password hashes the dummy and answers 401 like a wrong password. Success clears the failures and calls `SessionService.markReauthenticated` (`setReauth`, already in the repository since S03; `reauth_at` already in the schema).
+- **Change:** the hash, `revokeAll(userId, { except: current, tx })` and the `PasswordChanged` event commit together. The re-authentication time is kept, so a second change within the window needs no new re-entry.
+- **Tests:** `identity.reauth.test.ts` (11) and `require-recent-auth.test.ts` (4, fake clock); shared schema tests (2). Deliberate breaks were caught: without the guard 3 tests failed, without counting failures the A-4 test failed.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 291 + 2 skipped, web 155, shared 39), integration 127, tools 87, build.
+
+**Approved copy and scope (D-243, 2026-11-03)**
+- Email `passwordChanged` after a password change and after a reset: subject "Your AyoungVest password was changed"; "The password for your AyoungVest account was just changed."; "If you did this, you don't need to do anything."; "If you didn't, reset your password from the sign-in page now. That also signs you out on all your devices."; button "Reset your password" → `/forgot-password`.
+- Re-authentication failures count on the sign-in lockout key (A-4); locked → 429 `SIGN_IN_LOCKED`. No other new messages.
 
 ---
 
@@ -952,7 +1135,16 @@
 - **Parallel:** with S04–S08.
 - **Unresolved:** A-7.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 111 non-test lines added (comments included) across 6 files (estimate ~55); 243 with tests.
+
+**Implementation notes (2026-11-03)**
+- **Commit:** `738f112` on `slice/pp1.1-s09` (from `slice/pp1.1-s08`), pushed; no PR yet (D-241). No public text and no decisions needed (A-7 approved with A-1 to A-15).
+- **Deviation (layering):** the Redis flag and the write sit in `application/activity.service.ts` behind two ports (`DailyFlags`, `UserActivityRepository`), with `infrastructure/redis-daily-flags.ts` and `prisma-user-activity.repository.ts`; the middleware only calls the service on `finish`. The spec put the Redis logic in the middleware, which `http/` may not import (D-153). That is why the LOC is about twice the estimate.
+- **Behaviour:** UTC day from the clock; `SET activity:<userId>:<day> 1 NX EX 172800` with the 500 ms Redis timeout; any Redis error → write anyway (no extra report: the rate limiter and attempt counter already report outages). Skips visitors and `/health*`. Duplicates (P2002) and an account deleted before the write (P2003) are ignored.
+- **Found by the full run:** the first version logged `{ err: { name } }`, which the logger's `err` serializer can't handle (it expects an Error), so a failed write after a test cleared the database became an unhandled error. Now it logs `{ errorName }`, the log call is guarded, and P2003 is treated as nothing to record.
+- **Tests:** `identity.activity.test.ts` (5): one row for three requests, a second row the next UTC day, visitors and health checks skipped, a lost Redis flag still one row, parallel writes one row, a deleted account. `activity.service.test.ts` (4) covers Redis unavailable. Removing the health skip made its test fail.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 155, shared 39), integration 132, tools 87, build.
+- **For P1.12/P1.14:** the privacy notice must mention daily activity records (ADM-02); the v0 legal drafts are dev/test only (D-229).
 
 ---
 
@@ -1043,7 +1235,23 @@
 - **Parallel:** no; S11–S13 build on it.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: about 568 non-test lines added and 78 removed across the three commits (including the CI job, locale files and comments; estimate ~425).
+
+
+**Implementation notes (2026-11-03)**
+- **Commits:** `b15eb96` (harness, real session), `71e8dda` (page, menu), `c96b98a` (sign-in spec, CI, screenshots) on `slice/pp1.1-s10`, pushed; no PR yet (D-241).
+- **Harness:** Playwright starts `e2e/support/start-api.mjs` (builds the API unless `E2E_SKIP_BUILD`, then runs `dist/main.js` and `dist/worker.js` with `DATABASE_URL = DATABASE_URL_TEST` and `APP_ORIGIN = http://localhost:4173`; never reuses a server on port 3000, which would be the development API) and the web preview. A `setup` project runs `apps/api/test/e2e-seed.ts` (refuses any database but the test one; four accounts, legal documents, clears sign-in counters and rate limits) and saves member and admin sessions; specs load them as cookies (`openAs`, `signInAs`).
+- **Deviations:** the saved sessions come from the sign-in API in the setup project, not from typing into the page (the page is tested by the sign-in spec). The sign-in route is not under `VisitorOnly`: the page redirects signed-in visitors itself, so `next` is kept. `/forgot-password` is "Coming soon" until S12 (no dead link). The account menu is a lazy chunk like the theme menu (first load 193.23 kB of 250). `PW_CHANNEL=chrome` lets local runs use an installed Chrome; under it the two PWA installability tests fail locally ("in-incognito", branded Chrome only); CI uses Playwright's Chromium.
+- **Bugs the browser tests found (fixed):** the `auth` namespace was never loaded (pages must list it in `useTranslation`; `ComingSoonPage` now loads its title's namespace); sign-in reused the cached visitor session (app `staleTime` 30 s) so members bounced back to sign-in, now `fetchQuery(..., staleTime: 0)`; the lockout countdown counted from page load, now from `Retry-After`.
+- **CI caveat (rebase):** the P1.1 stack predates #54, so this branch's e2e job has no Playwright container. When P1.1 is rebased onto `main`, the full-stack services must be added to the container job, where services are reached by name (`postgres`, `redis`, `mailpit`, and `MAILPIT_URL=http://mailpit:8025`), not `localhost`. Measure the extra CI minutes on that first run (D-244).
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 163, shared 39), integration 132, tools 87, build, prod-bundle scan, size 193.23 kB; Playwright 78 passed, 11 skipped by design, 2 local-only PWA failures as above. The S3 integration tests failed once with `RequestTimeTooSkewed` from the local RustFS container; restarting it fixed it (environment, no code change).
+- **Screenshots:** `docs/screenshots/pp1.1-s10/` (sign-in desktop and mobile in light and dark, wrong password, unverified after resend, locked, account menu).
+
+**Approved copy and decisions (D-244, 2026-11-03)**
+- Sign-in page: heading "Sign in"; "Email"; "Password"; button "Sign in"; "Forgot your password?"; "New to AyoungVest? Create account"; `EMAIL_INVALID` "Enter a valid email address."; `PASSWORD_REQUIRED` "Enter your password."
+- Lockout countdown "Too many sign-in attempts. You can try again in {{time}}."; unverified: approved `EMAIL_NOT_VERIFIED` message + "Resend verification email" (60 s), then "If an unverified account exists for this email, we sent a new link."
+- Account menu: accessible name "Account menu"; "Settings"; "Sign out".
+- CI e2e runs the full stack (measure the cost on the first PR run). The dev session override is removed; browser tests use seeded accounts.
 
 ---
 
@@ -1116,7 +1324,23 @@
 - **Parallel:** with S12, S13.
 - **Unresolved:** A-12 (consent wording).
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 458 non-test lines added across 9 files (comments and locale strings included).
+
+
+**Implementation notes (2026-11-04)**
+- **Commit:** `faa0602` on `slice/pp1.1-s11` (from `slice/pp1.1-s10`), pushed; no PR yet (D-241).
+- **Production guard (D-245):** `/sign-up` is the form only when `import.meta.env.MODE !== 'production'`; production keeps "Coming soon". Checked on a production build: the sign-up page code is absent; only the lazy `auth` locale chunk still contains the placeholder sentence (never shown). Replace `auth:signUp.hostingConsentPlaceholder` and remove the guard when counsel's wording is approved (D-229).
+- **Deviations:** `useLegalCurrent` did not exist (the spec assumed S01 built it); added in `features/auth/hooks.ts` with `keys.legalCurrent`. The form keeps four booleans and builds `acceptedDocuments` from the current versions; on `LEGAL_ACCEPTANCE_REQUIRED` it reloads them and clears the three document boxes (the hosting box stays). The verify page has the default tab title. Check-email takes the email from navigation state only, never the URL.
+- **Verify page:** one call even under StrictMode (ref guard), the token is removed with `history.replaceState` before the call, success fetches the session fresh (as in S10) and opens `/onboarding`; expired → `TOKEN_EXPIRED`, anything else → `TOKEN_INVALID` (D-233 texts), each with an Email field and the resend button.
+- **Tests:** `e2e/auth/sign-up.spec.ts` (plan E2E: sign up → Mailpit → verify → onboarding; invalid link; required boxes); `SignUpFlow.test.tsx` (verify once under StrictMode, token removed, expired link, check-email texts, documents changed). The test setup gained a `ResizeObserver` stub for the Radix checkbox.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 167, shared 39), integration 132, tools 87, build, prod-bundle scan, size 196.22 kB of 250; Playwright 84 passed, 11 skipped, 2 local-only PWA failures (S10 notes).
+- **Open, small:** with a too-short password, "Use 10 to 128 characters." shows as both the hint and the error (both approved texts).
+- **Screenshots:** `docs/screenshots/pp1.1-s11/` (sign-up desktop and mobile in light and dark, errors, invalid link).
+
+**Approved copy and decisions (D-245, 2026-11-04)**
+- Sign-up, check-email, verify and onboarding texts as listed in D-245; expired and invalid links reuse D-233.
+- **Data-hosting checkbox wording is a dev/test placeholder** (not counsel-approved): production builds keep `/sign-up` as "Coming soon" until counsel's wording replaces it (D-229).
+- Check-email never reveals whether an email has an account.
 
 ---
 
@@ -1177,7 +1401,20 @@
 - **Parallel:** with S11, S13.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 313 non-test lines added across 10 files (comments and locale strings included).
+
+
+**Implementation notes (2026-11-04)**
+- **Commit:** `bf6119d` on `slice/pp1.1-s12` (from `slice/pp1.1-s11`), pushed; no PR yet (D-241).
+- **Deviations:** the reset page removes the token from the URL on arrival (the spec said after submit), so it never stays in history or a referrer; the token is kept in component state. The reset form reuses `changePasswordRequestSchema` (same 10–128 rule, field `newPassword`). The "password changed" email after a reset was already added in S07 (D-243), so the spec's G-4 exclusion no longer applies.
+- **Shared:** `PasswordHint` (hides the rule while the length error shows, D-246) on sign-up and reset. A fifth seed account `e2e-reset@example.com`: a reset ends all its sessions, so no other spec may use it.
+- **Tests:** `e2e/auth/password-reset.spec.ts` (forgot → Mailpit → short password inline error with the hint hidden → new password → sign-in confirmation → sign in; the "password changed" email; unknown email same answer; invalid link). The S11 verify unit test got a 5 s wait (it timed out once under full-suite load).
+- **Size budget (found here):** `size-limit` read 234.08 kB, but `index.html` loads only 178.95 kB gzipped. Chunks shared between lazy pages (form, dropdown menu, input, ...) are not dynamic entries, so `vite.config.ts` writes them to `assets/`, not `assets/lazy/`, and the budget counts them. Proposed to the founder: measure what `index.html` loads.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 167 twice, shared 39), integration 132, tools 87, build, prod-bundle scan; Playwright 88 passed, 13 skipped, 2 local-only PWA failures (S10 notes).
+- **Screenshots:** `docs/screenshots/pp1.1-s12/` (forgot and sent on desktop and mobile, short password, invalid link).
+
+**Approved copy and decisions (D-246, 2026-11-04)**
+- Forgot and reset page texts as listed in D-246; link errors reuse D-241; the hint hides while the length error shows.
 
 ---
 
@@ -1251,9 +1488,20 @@
 - **Parallel:** with S11, S12.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD, plus the acceptance criteria. Actual LOC: 435 non-test lines added, 30 removed (comments and locale strings included).
 
 ---
+
+**Implementation notes (2026-11-04)**
+- **Commit:** `156bd76` on `slice/pp1.1-s13` (from `slice/pp1.1-s12`), pushed; no PR yet. **P1.1 is complete in code.**
+- **Built:** `/settings` hub from `features/settings/sections.ts` (Account only), `/settings/account` (email read-only; new and confirm password; `PASSWORDS_DIFFERENT` inline), `useReauth` + `ReauthDialog` (on `REAUTH_REQUIRED`: current password, reauthenticate, retry once; cancel rejects with `ReauthCancelledError`). The lockout countdown moved to `features/auth/useCountdown.ts` (sign-in and the dialog). A seventh seed account `e2e-settings@example.com`.
+- **Deviation:** the success message is an inline status line, not a toast. **Bug the browser test found (fixed):** the API client treated every 401 as a lost session, so a wrong password in the dialog reset the session and closed the dialog; now only `UNAUTHENTICATED` does (unit test added).
+- **Size budget (D-247):** `apps/web/.size-limit.js` replaces `.size-limit.json` and counts what `dist/index.html` loads. With S13 the old glob read 256.91 kB (over 250) for a real first load of 181.6 kB. CI downloads the build artifact (`apps/web/dist`) before the size step, so it works there too.
+- **Results (local):** format, lint (0 errors; the 4 existing `form.tsx` warnings), typecheck, architecture and raw-SQL checks, unit (API 295 + 2 skipped, web 173, shared 39), integration 132, tools 87, build, prod-bundle scan, size 181.6 kB; Playwright 91 passed, 14 skipped, 2 local-only PWA failures (S10 notes).
+
+**Approved copy and decisions (D-247, 2026-11-04)**
+- Settings hub, account page and re-authentication dialog texts as listed in D-247; existing messages reused.
+- The size budget counts only what `index.html` loads.
 
 ## 5. Slice dependency graph
 
