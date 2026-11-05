@@ -174,7 +174,14 @@
 - **Parallel:** no; first slice.
 - **Unresolved:** A-1 (exact common list order and 639-3 additions to confirm with PM0.4-S12).
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC (S01 part after the D-256 split): 251 production lines including 73 lines of labels, below the 300–500 range because the migration, policy and module moved to the new S02.
+
+**Implementation notes (2026-11-05, S01 = shared part)**
+- **Branch:** `slice/pp1.3-s01` from `slice/pp1.2-s05`.
+- **Built:** `packages/shared/src/vocab/`: `lists.ts` (roles, sectors, lookingFor, canHelpWith, proficiency from `docs/decisions/vocabularies-r1.md`, D-220), `languages.ts` (183 ISO 639-1 codes + `sid`, `wal`; common list per D-256), `countries.ts` (249 ISO 3166-1 codes; Ethiopia first in pickers), `display-names.ts` (`Intl.DisplayNames` → English → override map), `index.ts` (`VOCABS`, `VOCAB_KINDS`, `isValidCode`); English labels in `vocab.json`; `limits.profile`; a `./vocab` entry point so web pickers can import the lists without the rest of the package (D-200).
+- **Checked:** every language and country code was checked against Node's `Intl.DisplayNames` (all known, no duplicates). `om` is shown as "Afaan Oromoo" in English (override), matching the interface-language switcher; Intl says "Oromo".
+- **Labels:** copied from the approved vocabulary document (D-220), no new public text.
+- **Results (local):** format, lint, typecheck, architecture checks, unit (shared 53, API 327 + 2 skipped, web 210) and tool tests, build, size 182.7 kB unchanged. One unit run in the full check loop failed once without a captured cause; three later runs passed.
 
 ---
 
@@ -875,6 +882,8 @@ No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 �
 - **G-4:** sitemap and public-search exclusion of members-only profiles (P1.14, P1.9).
 
 **Unresolved questions:** none block S01–S08. A-1 to A-11 are open for your confirmation.
+
+**Answers (D-256, 2026-11-05):** vocabularies from `docs/decisions/vocabularies-r1.md` (D-220). A-1: common languages `am, om, ti, so, aa, sid, wal, en, ar, fr, sw`; full list ISO 639-1 + `sid`, `wal`; Gurage, Hadiyya and Gamo codes later, once confirmed. A-4 and A-10 confirmed. **Split:** S01 = shared vocabularies, labels, names and limits; S02 = migration, policy and module; the slices below keep their headings but are built one number later (S02 → S03 … S08 → S09). A-2, A-3, A-5 to A-9 and A-11 are asked when their slices start.
 
 ---
 

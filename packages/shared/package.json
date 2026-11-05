@@ -15,7 +15,12 @@
       "development": "./src/dates/index.ts",
       "default": "./dist/dates/index.js"
     },
-    "./locales/*": "./locales/*"
+    "./locales/*": "./locales/*",
+    "./vocab": {
+      "types": "./src/vocab/index.ts",
+      "development": "./src/vocab/index.ts",
+      "default": "./dist/vocab/index.js"
+    }
   },
   "scripts": {
     "build": "tsc -b",
