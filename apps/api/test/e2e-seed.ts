@@ -27,6 +27,10 @@ export const E2E_ACCOUNTS = {
   reset: { email: 'e2e-reset@example.com', verified: true, roles: ['member'] },
   // Changes its password in the settings spec (S13), which ends its other sessions.
   settings: { email: 'e2e-settings@example.com', verified: true, roles: ['member'] },
+  // Gets roles granted in the role-editor spec (PP1.2-S05); no other spec may use it.
+  roles: { email: 'e2e-roles@example.com', verified: true, roles: ['member'] },
+  // A moderator: Users read-only, no role editor (PP1.2-S05, D-255 A-9).
+  moderator: { email: 'e2e-moderator@example.com', verified: true, roles: ['member', 'moderator'] },
 } as const;
 
 const password = process.env.E2E_PASSWORD;

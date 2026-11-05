@@ -86,6 +86,24 @@ describe('AdminUsersPage', () => {
     expect(userCalls(api).at(-1)).toContain('q=tig');
   });
 
+  it('opening a result right after typing stays on the detail (pending search cancelled)', async () => {
+    fakeApi('admin');
+    renderApp(
+      <Routes>
+        <Route path={ROUTES.adminUsers} element={<AdminUsersPage />} />
+        <Route path={ROUTES.adminUser} element={<AdminUserDetailPage />} />
+      </Routes>,
+      { path: '/admin/users' },
+    );
+    const link = await screen.findByRole('link', { name: /Tigist Bekele/ });
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'tig' } });
+    fireEvent.click(link);
+    expect(await screen.findByRole('link', { name: 'Back to users' })).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 500)); // past the 300 ms search delay
+    expect(screen.getByRole('link', { name: 'Back to users' })).toBeTruthy();
+    expect(screen.queryByLabelText('Search')).toBeNull();
+  });
+
   it('says when no users match', async () => {
     fakeApi('admin', []);
     renderApp(<AdminUsersPage />, { path: '/admin/users' });

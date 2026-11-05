@@ -496,6 +496,15 @@
 - **Feature:** on `/admin/users/:id`, admins edit roles with `RoleEditor`: checkboxes for curator, moderator and admin (member always on and disabled), a required reason (5–500, counter), submitted through `withReauth` (PP1.1-S13); `LAST_ADMIN` and `USER_NOT_ELIGIBLE` messages; a warning when admins edit their own roles; success message; detail and list refetched. Moderators never see it.
 - **Tests:** unit (reason length, member disabled, errors, values kept on error); E2E "admin finds a user and grants curator" with the reason in the audit log, moderator sees no editor, last-admin message; axe.
 - **Dependencies:** S02 (API), S04 (detail page), PP1.1-S13 (`withReauth`).
+- **Actual LOC:** 183 production lines including 11 lines of strings: below the 300–500 range, because only the editor stayed here after the D-255 split.
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s05` from `slice/pp1.2-s04`.
+- **Built:** `RoleEditor` on the user detail for admins only (member checked and disabled; curator, moderator, admin; reason 5–500 with a counter; `withReauth`; `LAST_ADMIN` and `USER_NOT_ELIGIBLE` shown with the approved messages; typed values kept on error; "Roles saved."; a warning when admins untick their own Admin). `setUserRoles` and `useSetUserRoles` (refetch the admin lists, the user and the session).
+- **Bug found by the browser test (fixed):** opening a search result within 300 ms of typing let the waiting search fire while the detail page loaded and pulled the page back to the list; opening a result now cancels it (unit test added).
+- **Test accounts:** `e2e-roles@example.com` (gets roles in the role spec only) and `e2e-moderator@example.com` (member and moderator). The role spec runs on desktop only, because it changes shared accounts; it reads the newest log entry, since the log keeps entries from earlier runs.
+- **Copy:** the editor strings were approved by the founder on 2026-11-05 (D-192).
+- **Results (local):** format, lint, typecheck, architecture checks, unit (web 210) and tool tests, build, prod-bundle scan, size 182.7 kB; integration 183 passed; Playwright 112 passed, 19 skipped, 2 local-only PWA failures; axe passes on the editor.
 
 ---
 

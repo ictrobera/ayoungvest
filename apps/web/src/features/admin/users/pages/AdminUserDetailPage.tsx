@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import { useAdminUser } from '../../hooks';
+import { RoleEditor } from '../components/RoleEditor';
 
 import { UserSummary } from './AdminUsersPage';
 
@@ -14,7 +15,7 @@ import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { useFormat } from '@/shared/lib/useFormat';
 
 // /admin/users/:id (PP1.2-S04, ADM-01): one account's basics and audit-derived counts, with a link
-// to its audit entries. Read-only for everyone in S04; admins get the role editor in S05 (D-255).
+// to its audit entries. Admins also edit roles (PP1.2-S05); moderators see it read-only (D-255 A-9).
 
 export function AdminUserDetailPage() {
   const { t } = useTranslation(['admin']);
@@ -36,6 +37,8 @@ export function AdminUserDetailPage() {
 
 function UserDetail({ user }: { user: AdminUserDetail }) {
   const { t } = useTranslation(['admin']);
+  const viewer = useSession().data?.user;
+  const isAdmin = viewer?.roles.includes('admin') ?? false;
   const { formatDate } = useFormat();
   const name = user.displayName ?? t('admin:users.noName');
   const auditLink = `/admin/audit?targetType=user&targetId=${encodeURIComponent(user.id)}`;
@@ -60,7 +63,9 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
           <code className="text-xs break-all">{user.id}</code>
         </Row>
       </dl>
-      <AuditLinkForAdmins to={auditLink} />
+      {/* Only admins can open the audit log (S03), so moderators get no link (no dead links). */}
+      {isAdmin && <AuditLink to={auditLink} />}
+      {isAdmin && <RoleEditor user={user} isSelf={viewer?.id === user.id} />}
     </>
   );
 }
@@ -74,11 +79,8 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-/** Only admins can open the audit log (S03), so moderators get no link to it (no dead links). */
-function AuditLinkForAdmins({ to }: { to: string }) {
+function AuditLink({ to }: { to: string }) {
   const { t } = useTranslation(['admin']);
-  const isAdmin = useSession().data?.user?.roles.includes('admin') ?? false;
-  if (!isAdmin) return null;
   return (
     <p className="mt-6">
       <Link to={to} className="inline-flex min-h-11 items-center text-primary underline">

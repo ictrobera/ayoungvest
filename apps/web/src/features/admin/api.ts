@@ -3,6 +3,8 @@ import type {
   AdminUserDetail,
   AuditEvent,
   AuditVerifyResponse,
+  SetRolesRequest,
+  SetRolesResponse,
   SystemStatus,
 } from '@ayoungvest/shared';
 
@@ -46,4 +48,12 @@ export function searchUsers(filters: UserFilters, cursor?: string): Promise<User
 
 export function getUser(id: string): Promise<AdminUserDetail> {
   return apiFetch<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`);
+}
+
+/** Admins only, after a recent password re-entry (PP1.2-S05); audited with the reason. */
+export function setUserRoles(id: string, body: SetRolesRequest): Promise<SetRolesResponse> {
+  return apiFetch<SetRolesResponse>(`/admin/users/${encodeURIComponent(id)}/roles`, {
+    method: 'PUT',
+    body,
+  });
 }

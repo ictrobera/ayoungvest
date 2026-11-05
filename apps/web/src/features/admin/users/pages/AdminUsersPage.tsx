@@ -1,6 +1,6 @@
 import type { AdminUser } from '@ayoungvest/shared';
 import { ChevronRightIcon, UsersIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -27,6 +27,8 @@ export function AdminUsersPage() {
   const { t } = useTranslation(['admin']);
   const isAdmin = useSession().data?.user?.roles.includes('admin') ?? false;
   const [params, setParams] = useSearchParams();
+  // Opening a result cancels a search still waiting, so it can't pull the page back to the list.
+  const leaving = useRef(false);
   const filters = {
     q: params.get('q') ?? '',
     role: params.get('role') ?? '',
@@ -48,7 +50,9 @@ export function AdminUsersPage() {
 
   useEffect(() => {
     if (text.trim() === filters.q) return;
-    const timer = setTimeout(() => update('q', text.trim()), DEBOUNCE_MS);
+    const timer = setTimeout(() => {
+      if (!leaving.current) update('q', text.trim());
+    }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
   });
 
@@ -107,7 +111,7 @@ export function AdminUsersPage() {
                 {data.pages
                   .flatMap((page) => page.data)
                   .map((user) => (
-                    <UserRow key={user.id} user={user} />
+                    <UserRow key={user.id} user={user} onOpen={() => (leaving.current = true)} />
                   ))}
               </ul>
               {query.hasNextPage && (
@@ -185,11 +189,12 @@ export function UserSummary({ user, hideName = false }: { user: AdminUser; hideN
   );
 }
 
-function UserRow({ user }: { user: AdminUser }) {
+function UserRow({ user, onOpen }: { user: AdminUser; onOpen: () => void }) {
   return (
     <li>
       <Link
         to={`/admin/users/${user.id}`}
+        onClick={onOpen}
         className="flex min-h-11 items-center justify-between gap-3 px-4 py-3 hover:bg-accent"
       >
         <UserSummary user={user} />

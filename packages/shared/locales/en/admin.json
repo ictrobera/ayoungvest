@@ -110,6 +110,17 @@
       "auditByUser": "Entries by this user",
       "viewAudit": "View entries about this user",
       "id": "Account ID"
+    },
+    "roleEditor": {
+      "title": "Roles",
+      "intro": "Member is always included. The reason is saved in the audit log.",
+      "reason": "Reason",
+      "reasonCount": "{{count}}/500",
+      "reasonShort": "Give a reason of at least 5 characters.",
+      "reasonLong": "Keep the reason to 500 characters or fewer.",
+      "selfWarning": "You're changing your own roles. If you remove Admin, you'll lose access to the admin console.",
+      "submit": "Save roles",
+      "saved": "Roles saved."
     }
   }
 }

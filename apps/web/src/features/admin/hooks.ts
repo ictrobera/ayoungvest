@@ -1,10 +1,12 @@
-import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import type { SetRolesRequest } from '@ayoungvest/shared';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   getSystemStatus,
   getUser,
   listAuditEvents,
   searchUsers,
+  setUserRoles,
   verifyAuditChain,
   type AuditFilters,
   type UserFilters,
@@ -49,4 +51,16 @@ export function useAdminUsers(filters: UserFilters) {
 
 export function useAdminUser(id: string) {
   return useQuery({ queryKey: keys.admin.user(id), queryFn: () => getUser(id) });
+}
+
+/** Saves the roles; then the admin lists, the user and (for a self-change) the session reload. */
+export function useSetUserRoles(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SetRolesRequest) => setUserRoles(id, body),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.admin.all() });
+      await queryClient.invalidateQueries({ queryKey: keys.session() });
+    },
+  });
 }
