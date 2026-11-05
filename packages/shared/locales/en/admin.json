@@ -1,0 +1,69 @@
+{
+  "nav": {
+    "label": "Admin sections",
+    "users": "Users",
+    "audit": "Audit log",
+    "moderation": "Moderation",
+    "opportunities": "Opportunities",
+    "metrics": "Metrics",
+    "settings": "Settings"
+  },
+  "home": {
+    "emptyTitle": "No admin sections yet",
+    "emptyText": "Sections for your role will appear here when they're ready."
+  },
+  "roles": {
+    "member": "Member",
+    "curator": "Curator",
+    "moderator": "Moderator",
+    "admin": "Admin",
+    "system": "System"
+  },
+  "audit": {
+    "title": "Audit log",
+    "intro": "Every staff and system action, newest first. Only admins can see this page.",
+    "filters": {
+      "legend": "Filter entries",
+      "actorId": "Actor ID",
+      "targetType": "Target type",
+      "targetId": "Target ID",
+      "action": "Action",
+      "apply": "Apply filters",
+      "clear": "Clear filters"
+    },
+    "columns": {
+      "time": "Time",
+      "actor": "Who",
+      "action": "What",
+      "target": "Target",
+      "reason": "Why",
+      "details": "Details"
+    },
+    "system": "System",
+    "deletedUser": "Deleted user",
+    "noReason": "No reason given",
+    "showDetails": "Show details",
+    "noDetails": "None",
+    "empty": {
+      "title": "No entries",
+      "text": "No audit entries match these filters."
+    },
+    "loadMore": "Load more",
+    "targetTypes": {
+      "user": "User",
+      "outbox_event": "Outbox event"
+    },
+    "actions": {
+      "user": {
+        "roles": {
+          "set": "Roles changed"
+        }
+      },
+      "outbox": {
+        "events": {
+          "requeue": "Outbox events requeued"
+        }
+      }
+    }
+  }
+}

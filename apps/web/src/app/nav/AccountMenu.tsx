@@ -4,7 +4,9 @@ import { Link } from 'react-router';
 
 import { ROUTES } from '../routes';
 
+import { isStaff } from '@/features/admin/sections';
 import { useSignOut } from '@/features/auth/hooks';
+import { useSession } from '@/features/auth/useSession';
 import { useOpenAfterMount } from '@/shared/lib/use-open-after-mount';
 import { Button } from '@/shared/ui/button';
 import {
@@ -14,7 +16,8 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 
-// The account menu (PP1.1-S10, D-244): Settings and Sign out. A lazy chunk like the theme menu
+// The account menu (PP1.1-S10, D-244): Settings and Sign out, plus the admin console for staff
+// (PP1.2-S03). A lazy chunk like the theme menu
 // (PM0.3-S12); AccountMenuButton shows a light stand-in until it is needed.
 
 export default function AccountMenu({
@@ -26,6 +29,7 @@ export default function AccountMenu({
 }) {
   const { t } = useTranslation();
   const signOut = useSignOut();
+  const staff = isStaff(useSession().data?.user?.roles ?? []);
   const { triggerRef, open, setOpen } = useOpenAfterMount<HTMLButtonElement>(openOnMount);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -47,6 +51,11 @@ export default function AccountMenu({
           triggerRef.current?.focus();
         }}
       >
+        {staff && (
+          <DropdownMenuItem asChild>
+            <Link to={ROUTES.admin}>{t('common:nav.adminConsole')}</Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link to={ROUTES.settings}>{t('common:nav.settings')}</Link>
         </DropdownMenuItem>

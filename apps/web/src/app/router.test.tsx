@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { setupAppTest } from '../test/render-app';
-import { stubSession } from '../test/session';
+import { stubSession, type TestRole } from '../test/session';
 
 import { routes } from './router';
 
@@ -21,7 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(path: string, as: 'visitor' | 'member' | 'admin') {
+function open(path: string, as: TestRole) {
   stubSession(as);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
@@ -116,10 +116,39 @@ describe('routes for a member', () => {
 });
 
 describe('routes for an admin', () => {
-  it('/admin loads the admin frame (lazy chunk)', async () => {
-    open('/admin', 'admin');
-    expect((await heading()).textContent).toBe('Admin');
-    expect(await screen.findByRole('link', { name: 'Back to app' })).toBeTruthy();
+  it('/admin opens the first section, the audit log, in the admin frame (PP1.2-S03)', async () => {
+    const router = open('/admin', 'admin');
+    expect((await heading()).textContent).toBe('Audit log');
+    expect(router.state.location.pathname).toBe('/admin/audit');
+    expect(screen.getByRole('link', { name: 'Back to app' })).toBeTruthy();
+    const nav = screen.getByRole('navigation', { name: 'Admin sections' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Audit log']);
+  });
+});
+
+describe('routes for other staff (PP1.2-S03, D-253)', () => {
+  it.each(['curator', 'moderator'] as const)(
+    '%s: /admin shows that no sections exist yet',
+    async (as) => {
+      open('/admin', as);
+      expect(await screen.findByText('No admin sections yet', {}, { timeout: 5000 })).toBeTruthy();
+      expect(screen.queryByRole('navigation', { name: 'Admin sections' })).toBeNull();
+    },
+  );
+
+  it('moderator: /admin/audit is "Page not found" inside the admin frame', async () => {
+    open('/admin/audit', 'moderator');
+    expect((await heading()).textContent).toBe('Page not found');
+    expect(screen.getByRole('link', { name: 'Back to app' })).toBeTruthy();
+  });
+
+  it('admin: an unknown admin path is "Page not found"', async () => {
+    open('/admin/nothing-here', 'admin');
+    expect((await heading()).textContent).toBe('Page not found');
   });
 
   it('sets the tab title "Page name — AyoungVest" and the default description', async () => {

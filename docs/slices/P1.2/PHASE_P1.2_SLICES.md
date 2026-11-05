@@ -393,8 +393,18 @@
 - **Parallel:** with S02.
 - **Unresolved:** A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: 500 production lines without comments and blank lines, including 71 lines of strings (first build 544; split by D-254: "Verify chain" and the dead-letter warning moved to S04).
 
+**Implementation notes (2026-11-05, after the D-254 review)**
+- **Branch:** `slice/pp1.2-s03` from `slice/pp1.2-s02`.
+- **Built:** `features/admin/sections.ts` (only the audit log is available; Users, Moderation, Opportunities, Metrics and Settings stay hidden until built, D-253, D-254), `RequireRole` with a role list (and `bare` inside the admin frame), `AdminNav`, `AdminHomePage` (first section or an empty state), `AuditLogPage` (filters in the URL, "Load more", "Deleted user"/"System", labels with the raw code as fallback, collapsed details, date and time), namespace `admin`; an "Admin console" link in the account menu for staff; `formatTime`.
+- **Section nav (D-254):** one row of links that scrolls sideways; a fade on the side with more to scroll to (hidden from screen readers), a focused link scrolls into view, a labelled `nav` landmark with a list. Unit tests cover the landmark, both fades, no fade when it fits, and focus scrolling.
+- **Moved to S04 (D-254):** "Verify chain" (button and result line), the dead-letter warning and `GET /admin/system/status`, with their strings and tests (kept for S04).
+- **Flaky test (D-254):** the 100-writer audit test uses a test-only transaction runner with a 30-second wait for a connection and for the transaction; production keeps `PrismaTransactionRunner`'s defaults. It passed three times in a row while the unit suite ran alongside.
+- **PWA in CI (D-254):** the last `main` CI run (`18812cc`) ran the PWA spec with 61 passed, 7 skipped and 0 failed; the 2 installability tests fail only locally ("in-incognito"). To confirm again on the first P1.x PR run.
+- **Copy:** approved (D-254) with plural forms (`_one`/`_other` keys).
+- **Other deviations:** unknown `/admin/*` paths show "Page not found"; the browser-test seed makes the e2e admin through `bootstrapAdmin` so the log has a real entry.
+- **Results (local):** format, lint, typecheck, architecture checks, unit (web 193) and tool tests, build, prod-bundle scan, size about 182 kB; integration 181 passed; Playwright 97 passed, 16 skipped, 2 local-only PWA failures; axe passes on the admin pages.
 ---
 
 ### PP1.2-S04 — Web user search and role editor
@@ -416,6 +426,7 @@
   - API/hooks: `searchUsers`, `getUser`, `setUserRoles`.
   - Strings in `admin.json`.
   - Users section `available: true` in the registry.
+  - **Moved from S03 (D-254):** "Verify chain" on the audit log page (button, result line "Chain valid: 1 entry / N entries checked" or "Chain broken at entry #N…"), and the dead-letter warning (shown only when above 0, plural forms) with `GET /admin/system/status` (admin only), their strings and tests.
 - **Excluded:** moderation actions on the user (P1.11).
 - **Behavior after:** an admin finds a user and grants a role with a reason; the audit log shows it.
 - **Edge cases:** an admin editing their own roles sees a warning that removing `admin` ends their access; after a successful self-demotion, the session refetch hides the console; the reason field keeps its value on server errors.
@@ -617,6 +628,8 @@ No circular dependencies. **Order:** S01 → S02 → S03 → S04. **Parallel:** 
 **Answers (D-251, 2026-11-05):** A-1, A-2, A-10 confirmed. A-3 confirmed (those four keys, at any depth). R-1: build both roles for local and CI now; the founder checks Render before launch (revisit trigger). D-180: the requeue command goes into S02, the dead-letter count into S03. A-4 to A-9 are still open (asked at S02–S04).
 
 **Answers (D-252, 2026-11-05, S02):** A-5, A-6, A-7 confirmed. Moderators see no email addresses (null; "@" queries match names only for them). The outbox requeue is a CLI only (`npm run outbox:requeue`), one audit entry per run, at most 500 events. A-8 and A-9 are asked at S03/S04.
+
+**Answers (D-253, 2026-11-05, S03):** A-8 confirmed (unbuilt sections hidden). The dead-letter count comes from `GET /admin/system/status` and shows as a warning on the audit log page only when above 0.
 
 ---
 

@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { auditService } from '../../src/modules/audit/index.js';
 import type { Actor } from '../../src/shared/application/actor.js';
+import type { TransactionRunner } from '../../src/shared/application/ports.js';
 import { buildTestApp } from '../helpers/app.js';
 import { expectAudited } from '../helpers/audit.js';
 import { ownerDb, truncateAll } from '../helpers/db.js';
@@ -18,8 +19,15 @@ const admin: Actor = {
   status: 'active',
 };
 
-const record = (targetId: string, reason = 'test') =>
-  tx.run((t) =>
+// Test setup only (D-254): 100 interactive transactions share the pool's 10 connections, and
+// Prisma's default 2-second wait for a free connection can run out on a busy machine (seen once).
+// This test waits longer; production keeps the defaults (PrismaTransactionRunner is unchanged).
+const patientTx: TransactionRunner = {
+  run: (fn) => prisma.$transaction((t) => fn(t as never), { maxWait: 30_000, timeout: 30_000 }),
+};
+
+const record = (targetId: string, reason = 'test', runner: TransactionRunner = tx) =>
+  runner.run((t) =>
     audit.record(t, {
       actor: admin,
       action: 'user.roles.set',
@@ -41,7 +49,7 @@ afterAll(() => prisma.$disconnect());
 
 describe('AuditService.record', () => {
   it('[TRS-06] 100 concurrent records give seq 1..100 and a valid chain (T2)', async () => {
-    await Promise.all(Array.from({ length: 100 }, (_, i) => record(`u-${i}`)));
+    await Promise.all(Array.from({ length: 100 }, (_, i) => record(`u-${i}`, 'test', patientTx)));
     const seqs = (await prisma.auditEvent.findMany({ orderBy: { seq: 'asc' } })).map((r) => r.seq);
     expect(seqs).toEqual(Array.from({ length: 100 }, (_, i) => BigInt(i + 1)));
     expect(await audit.verifyChain()).toEqual({ valid: true, checkedCount: 100 });

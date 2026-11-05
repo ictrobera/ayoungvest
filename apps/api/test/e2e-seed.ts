@@ -1,9 +1,15 @@
 import { loadConfig } from '../src/config/env.js';
+import { adminUsersService } from '../src/modules/admin/index.js';
 import { Argon2PasswordHasher } from '../src/modules/identity/infrastructure/argon2.hasher.js';
 import { seedLegalDocuments } from '../src/modules/identity/infrastructure/legal-documents.seed.js';
+import { PrismaDisplayNames } from '../src/modules/identity/infrastructure/prisma-display-names.js';
+import { systemClock } from '../src/shared/domain/clock.js';
 import { createIdGenerator } from '../src/shared/domain/ids.js';
 import { createLogger } from '../src/shared/infrastructure/logger.js';
-import { createPrismaClient } from '../src/shared/infrastructure/prisma.js';
+import {
+  createPrismaClient,
+  PrismaTransactionRunner,
+} from '../src/shared/infrastructure/prisma.js';
 import { closeRedis, createRedis } from '../src/shared/infrastructure/redis.js';
 
 // Full-stack browser-test data (PP1.1-S10, D-244). Test code: run only through
@@ -47,11 +53,19 @@ try {
         emailNormalized: account.email,
         passwordHash,
         emailVerifiedAt: account.verified ? new Date() : null,
-        roles: { create: account.roles.map((role) => ({ role })) },
+        // The admin role comes from the admin:create path below, so the audit log has its entry.
+        roles: { create: account.roles.filter((r) => r !== 'admin').map((role) => ({ role })) },
         profile: { create: { displayName: `E2E ${name}` } },
       },
     });
   }
+  // Promotes the admin like `npm run admin:create` (PP1.2-S02): audited as system (PP1.2-S03 E2E).
+  await adminUsersService({
+    prisma,
+    tx: new PrismaTransactionRunner(prisma),
+    displayNames: new PrismaDisplayNames(prisma),
+    clock: systemClock,
+  }).bootstrapAdmin(E2E_ACCOUNTS.admin.email);
   await redis.connect();
   for (const pattern of ['login_fail:*', 'login_lock:*', 'rl:*', 'rlc:*']) {
     const keys = await redis.keys(pattern);

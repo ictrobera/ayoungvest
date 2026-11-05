@@ -77,7 +77,8 @@
     "admin": "Admin",
     "backToApp": "Back to app",
     "accountMenu": "Account menu",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "adminConsole": "Admin console"
   },
   "theme": {
     "label": "Theme",

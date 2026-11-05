@@ -1,0 +1,103 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { renderApp, setupAppTest } from '../../../../test/render-app';
+import { sessionFor } from '../../../../test/session';
+
+import { AuditLogPage } from './AuditLogPage';
+
+// The audit log viewer (PP1.2-S03, TRS-06; D-251 A-4). Verify chain and the dead-letter warning: S04.
+
+beforeAll(setupAppTest);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const event = (seq: number, overrides: Record<string, unknown> = {}) => ({
+  seq: String(seq),
+  createdAt: '2026-11-05T08:00:00.000Z',
+  actor: { id: 'u-admin', displayName: 'Almaz Admin' },
+  actorRole: 'admin',
+  action: 'user.roles.set',
+  target: { type: 'user', id: `u-${seq}`, label: 'Tigist Bekele' },
+  reason: 'runs the opportunity desk',
+  metadata: { before: ['member'], after: ['member', 'curator'] },
+  ...overrides,
+});
+
+function fakeApi({ events = [event(2), event(1)] } = {}) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.endsWith('/auth/session')) return json(200, { data: sessionFor('admin') });
+    if (url.includes('/admin/audit-events')) return json(200, { data: events, nextCursor: null });
+    return json(404, { error: { code: 'ROUTE_NOT_FOUND', message: 'x', requestId: 'r' } });
+  });
+}
+
+const rows = async () => (await screen.findAllByRole('row')).slice(1); // without the header
+
+describe('AuditLogPage', () => {
+  it('shows who, what, target, why and details for each entry', async () => {
+    fakeApi();
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    const [first] = await rows();
+    const cells = within(first!).getAllByRole('cell');
+    expect(cells[0]!.textContent).toContain('#2');
+    expect(cells[1]!.textContent).toBe('Almaz AdminAdmin');
+    expect(cells[2]!.textContent).toBe('Roles changeduser.roles.set');
+    expect(cells[3]!.textContent).toBe('UserTigist Bekele');
+    expect(cells[4]!.textContent).toBe('runs the opportunity desk');
+    expect(within(cells[5]!).getByText('Show details')).toBeTruthy();
+  });
+
+  it('shows "System", "Deleted user", unknown action codes and a missing reason', async () => {
+    fakeApi({
+      events: [
+        event(3, { actor: null, actorRole: 'system', reason: null, metadata: {} }),
+        event(2, { actor: { id: 'u-gone', displayName: null } }),
+        event(1, {
+          action: 'opportunity.item.publish',
+          target: { type: 'user', id: 'u-9', label: null },
+        }),
+      ],
+    });
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    const [system, deleted, unknown] = await rows();
+    expect(within(system!).getAllByRole('cell')[1]!.textContent).toBe('System');
+    expect(within(system!).getByText('No reason given')).toBeTruthy();
+    expect(within(system!).getByText('None')).toBeTruthy();
+    expect(within(deleted!).getAllByRole('cell')[1]!.textContent).toBe('Deleted userAdmin');
+    expect(within(unknown!).getAllByRole('cell')[2]!.textContent).toBe(
+      'opportunity.item.publishopportunity.item.publish',
+    );
+    expect(within(unknown!).getAllByRole('cell')[3]!.textContent).toBe('UserDeleted user · u-9');
+  });
+
+  it('sends the filters from the URL and applies new ones', async () => {
+    const api = fakeApi();
+    renderApp(<AuditLogPage />, { path: '/admin/audit?targetId=u-7' });
+    await rows();
+    const listCalls = () =>
+      api.mock.calls
+        .map(([input]) => String(input))
+        .filter((u) => u.includes('/admin/audit-events') && !u.includes('/verify'));
+    expect(listCalls().at(-1)).toContain('targetId=u-7');
+    expect((screen.getByLabelText('Target ID') as HTMLInputElement).value).toBe('u-7');
+    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'user.roles.set' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    await waitFor(() => expect(listCalls().at(-1)).toContain('action=user.roles.set'));
+    expect(listCalls().at(-1)).toContain('targetId=u-7');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(listCalls().at(-1)).toMatch(/\/admin\/audit-events$/));
+  });
+
+  it('says when nothing matches', async () => {
+    fakeApi({ events: [] });
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    expect(await screen.findByText('No audit entries match these filters.')).toBeTruthy();
+  });
+});
