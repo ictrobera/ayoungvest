@@ -102,3 +102,11 @@ export const setRolesResponseSchema = z.object({
   roles: z.array(platformRoleSchema),
 });
 export type SetRolesResponse = z.infer<typeof setRolesResponseSchema>;
+
+// System status for admins (S04, D-253, D-254).
+
+export const systemStatusSchema = z.object({
+  /** Outbox events that failed 10 times and are no longer retried (D-180). */
+  deadLetteredEvents: z.number().int().nonnegative(),
+});
+export type SystemStatus = z.infer<typeof systemStatusSchema>;

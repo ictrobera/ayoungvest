@@ -6,7 +6,8 @@ import { sessionFor } from '../../../../test/session';
 
 import { AuditLogPage } from './AuditLogPage';
 
-// The audit log viewer (PP1.2-S03, TRS-06; D-251 A-4). Verify chain and the dead-letter warning: S04.
+// The audit log viewer (PP1.2-S03, TRS-06; D-251 A-4); Verify chain and the dead-letter warning
+// (PP1.2-S04, D-253, D-254).
 
 beforeAll(setupAppTest);
 afterEach(() => {
@@ -29,11 +30,18 @@ const event = (seq: number, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function fakeApi({ events = [event(2), event(1)] } = {}) {
+function fakeApi({
+  events = [event(2), event(1)],
+  dead = 0,
+  verify = { valid: true, checkedCount: 2 } as Record<string, unknown>,
+} = {}) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     if (url.endsWith('/auth/session')) return json(200, { data: sessionFor('admin') });
+    if (url.includes('/admin/audit-events/verify')) return json(200, { data: verify });
     if (url.includes('/admin/audit-events')) return json(200, { data: events, nextCursor: null });
+    if (url.endsWith('/admin/system/status'))
+      return json(200, { data: { deadLetteredEvents: dead } });
     return json(404, { error: { code: 'ROUTE_NOT_FOUND', message: 'x', requestId: 'r' } });
   });
 }
@@ -99,5 +107,37 @@ describe('AuditLogPage', () => {
     fakeApi({ events: [] });
     renderApp(<AuditLogPage />, { path: '/admin/audit' });
     expect(await screen.findByText('No audit entries match these filters.')).toBeTruthy();
+  });
+
+  it('verifies the chain on demand: valid', async () => {
+    fakeApi();
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Verify chain' }));
+    expect(await screen.findByText('Chain valid: 2 entries checked.')).toBeTruthy();
+  });
+
+  it('verifies the chain on demand: broken', async () => {
+    fakeApi({ verify: { valid: false, firstBrokenSeq: '5', checkedCount: 4 } });
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Verify chain' }));
+    expect(
+      await screen.findByText(
+        'Chain broken at entry #5. Stop staff changes and follow the audit-log runbook.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('warns about dead-lettered events only when there are some (D-253)', async () => {
+    fakeApi({ dead: 3 });
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      "3 emails or events couldn't be delivered",
+    );
+    cleanup();
+    vi.restoreAllMocks();
+    fakeApi({ dead: 0 });
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    await rows();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

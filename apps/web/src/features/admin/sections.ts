@@ -4,6 +4,8 @@
 
 export type StaffRole = 'admin' | 'moderator' | 'curator';
 export const STAFF_ROLES: readonly StaffRole[] = ['admin', 'moderator', 'curator'];
+/** Who may open the Users section (route guard; read-only for moderators, D-255). */
+export const USERS_ROLES: readonly StaffRole[] = ['admin', 'moderator'];
 /** Sections only admins may open (route guards). */
 export const ADMIN_ONLY: readonly StaffRole[] = ['admin'];
 
@@ -22,7 +24,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     labelKey: 'admin:nav.users',
     path: '/admin/users',
     roles: ['admin', 'moderator'],
-    available: false,
+    available: true,
   },
   {
     id: 'audit',

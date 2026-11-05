@@ -7,9 +7,9 @@ const ids = (roles: string[], sections?: readonly AdminSection[]) =>
   visibleSections(roles, sections).map((s) => s.id);
 
 describe('visibleSections', () => {
-  it('admins see the audit log; moderators and curators see nothing built yet', () => {
-    expect(ids(['member', 'admin'])).toEqual(['audit']);
-    expect(ids(['member', 'moderator'])).toEqual([]);
+  it('admins see Users and the audit log; moderators Users; curators nothing built yet', () => {
+    expect(ids(['member', 'admin'])).toEqual(['users', 'audit']);
+    expect(ids(['member', 'moderator'])).toEqual(['users']);
     expect(ids(['member', 'curator'])).toEqual([]);
     expect(ids(['member'])).toEqual([]);
   });

@@ -409,6 +409,8 @@
 
 ### PP1.2-S04 — Web user search and role editor
 
+> **Split (D-255, 2026-11-05):** this slice now builds the Users list and the user detail (read-only for everyone; moderators see no emails, D-252), plus "Verify chain" and the dead-letter warning moved from S03 (D-254). The `RoleEditor`, its unit tests and the E2E "grants curator" move to **PP1.2-S05** (below). A-9 confirmed: moderators see the Users section read-only.
+
 **1. Identity**
 - **Feature:** staff search users at `/admin/users` (query, role and status filters, paginated) and open a user at `/admin/users/:id` (basics, roles, verification, status, last active, audit counts with a link to the filtered audit log). Admins edit roles with `RoleEditor` (checkboxes for curator, moderator and admin; member always on and disabled; a required reason), wrapped in the re-authentication dialog; moderators see the page read-only.
 - **Value:** ADM-01 user search and role management in the console; completes the plan's E2E "admin signs in, finds a user and grants curator".
@@ -477,7 +479,23 @@
 - **Parallel:** no (last slice).
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: 463 production lines without comments and blank lines, including 46 lines of strings (split by D-255; the role editor is S05).
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s04` from `slice/pp1.2-s03`.
+- **Built:** `/admin/users` (search 300 ms after typing, role and status filters, all in the URL; rows with name, email for admins, role, status and email badges; "Load more"; empty state) and `/admin/users/:id` (basics, joined, last active, audit counts, account ID; "View entries about this user" to the filtered audit log, for admins only, since moderators can't open the log). Users section `available: true` for admins and moderators; `/admin` now opens Users first.
+- **Moved in from S03 (D-254):** "Verify chain" and the dead-letter warning with `GET /admin/system/status`, unchanged from the reviewed S03 code, with their tests.
+- **Deviations:** native `<select>` elements (styled like the app's select) for the two filters; the moderator search hint omits email ("Search by name or account ID.", D-252); the plan's moderator E2E moves to S05 with the moderator test account.
+- **Copy:** the new users strings were approved by the founder on 2026-11-05 (D-192).
+- **Results (local):** format, lint, typecheck, architecture checks, unit (web 202) and tool tests, build, prod-bundle scan, size 182.47 kB; integration 183 passed; Playwright 109 passed, 16 skipped, 2 local-only PWA failures; axe passes on the users pages on both viewports.
+
+---
+
+### PP1.2-S05 — Web role editor (split from S04, D-255)
+
+- **Feature:** on `/admin/users/:id`, admins edit roles with `RoleEditor`: checkboxes for curator, moderator and admin (member always on and disabled), a required reason (5–500, counter), submitted through `withReauth` (PP1.1-S13); `LAST_ADMIN` and `USER_NOT_ELIGIBLE` messages; a warning when admins edit their own roles; success message; detail and list refetched. Moderators never see it.
+- **Tests:** unit (reason length, member disabled, errors, values kept on error); E2E "admin finds a user and grants curator" with the reason in the audit log, moderator sees no editor, last-admin message; axe.
+- **Dependencies:** S02 (API), S04 (detail page), PP1.1-S13 (`withReauth`).
 
 ---
 

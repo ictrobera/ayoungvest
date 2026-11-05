@@ -116,29 +116,32 @@ describe('routes for a member', () => {
 });
 
 describe('routes for an admin', () => {
-  it('/admin opens the first section, the audit log, in the admin frame (PP1.2-S03)', async () => {
+  it('/admin opens the first section, Users, in the admin frame (PP1.2-S03, S04)', async () => {
     const router = open('/admin', 'admin');
-    expect((await heading()).textContent).toBe('Audit log');
-    expect(router.state.location.pathname).toBe('/admin/audit');
+    expect((await heading()).textContent).toBe('Users');
+    expect(router.state.location.pathname).toBe('/admin/users');
     expect(screen.getByRole('link', { name: 'Back to app' })).toBeTruthy();
     const nav = screen.getByRole('navigation', { name: 'Admin sections' });
     expect(
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Audit log']);
+    ).toEqual(['Users', 'Audit log']);
   });
 });
 
-describe('routes for other staff (PP1.2-S03, D-253)', () => {
-  it.each(['curator', 'moderator'] as const)(
-    '%s: /admin shows that no sections exist yet',
-    async (as) => {
-      open('/admin', as);
-      expect(await screen.findByText('No admin sections yet', {}, { timeout: 5000 })).toBeTruthy();
-      expect(screen.queryByRole('navigation', { name: 'Admin sections' })).toBeNull();
-    },
-  );
+describe('routes for other staff (PP1.2-S03, S04; D-253, D-255)', () => {
+  it('moderator: /admin opens Users, the only section (A-9)', async () => {
+    const router = open('/admin', 'moderator');
+    expect((await heading()).textContent).toBe('Users');
+    expect(router.state.location.pathname).toBe('/admin/users');
+  });
+
+  it('curator: /admin shows that no sections exist yet', async () => {
+    open('/admin', 'curator');
+    expect(await screen.findByText('No admin sections yet', {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Admin sections' })).toBeNull();
+  });
 
   it('moderator: /admin/audit is "Page not found" inside the admin frame', async () => {
     open('/admin/audit', 'moderator');

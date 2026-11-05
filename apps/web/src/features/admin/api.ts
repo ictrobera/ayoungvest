@@ -1,4 +1,10 @@
-import type { AuditEvent } from '@ayoungvest/shared';
+import type {
+  AdminUser,
+  AdminUserDetail,
+  AuditEvent,
+  AuditVerifyResponse,
+  SystemStatus,
+} from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -9,10 +15,35 @@ export type AuditFilters = Partial<
 >;
 export type AuditPage = { data: AuditEvent[]; nextCursor: string | null };
 
-export function listAuditEvents(filters: AuditFilters, cursor?: string): Promise<AuditPage> {
+/** Query string from the non-empty values. */
+function query(values: Record<string, string | undefined>): string {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
-  if (cursor) params.set('cursor', cursor);
-  const query = params.toString();
-  return apiFetch<AuditPage>(`/admin/audit-events${query ? `?${query}` : ''}`);
+  for (const [key, value] of Object.entries(values)) if (value) params.set(key, value);
+  const text = params.toString();
+  return text ? `?${text}` : '';
+}
+
+export function listAuditEvents(filters: AuditFilters, cursor?: string): Promise<AuditPage> {
+  return apiFetch<AuditPage>(`/admin/audit-events${query({ ...filters, cursor })}`);
+}
+
+export function verifyAuditChain(): Promise<AuditVerifyResponse> {
+  return apiFetch<AuditVerifyResponse>('/admin/audit-events/verify');
+}
+
+export function getSystemStatus(): Promise<SystemStatus> {
+  return apiFetch<SystemStatus>('/admin/system/status');
+}
+
+// Users (PP1.2-S04): search and detail for admins and moderators.
+
+export type UserFilters = Partial<Record<'q' | 'role' | 'status', string>>;
+export type UsersPage = { data: AdminUser[]; nextCursor: string | null };
+
+export function searchUsers(filters: UserFilters, cursor?: string): Promise<UsersPage> {
+  return apiFetch<UsersPage>(`/admin/users${query({ ...filters, cursor })}`);
+}
+
+export function getUser(id: string): Promise<AdminUserDetail> {
+  return apiFetch<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`);
 }

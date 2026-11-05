@@ -49,6 +49,16 @@
       "text": "No audit entries match these filters."
     },
     "loadMore": "Load more",
+    "verify": {
+      "button": "Verify chain",
+      "checking": "Checking…",
+      "valid_one": "Chain valid: {{count}} entry checked.",
+      "valid_other": "Chain valid: {{count}} entries checked.",
+      "broken": "Chain broken at entry #{{seq}}. Stop staff changes and follow the audit-log runbook.",
+      "failed": "The check couldn't run. Please try again."
+    },
+    "deadLetters_one": "{{count}} email or event couldn't be delivered after 10 attempts. Fix the cause, then requeue it with the outbox:requeue command (deploy runbook, section 11).",
+    "deadLetters_other": "{{count}} emails or events couldn't be delivered after 10 attempts. Fix the cause, then requeue them with the outbox:requeue command (deploy runbook, section 11).",
     "targetTypes": {
       "user": "User",
       "outbox_event": "Outbox event"
@@ -64,6 +74,42 @@
           "requeue": "Outbox events requeued"
         }
       }
+    }
+  },
+  "users": {
+    "title": "Users",
+    "introAdmin": "Search by name, email address or account ID.",
+    "introModerator": "Search by name or account ID.",
+    "search": "Search",
+    "role": "Role",
+    "status": "Status",
+    "anyRole": "Any role",
+    "anyStatus": "Any status",
+    "statuses": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "banned": "Banned",
+      "pending_deletion": "Deletion pending",
+      "deleted": "Deleted"
+    },
+    "emailConfirmed": "Email confirmed",
+    "emailNotConfirmed": "Email not confirmed",
+    "noName": "No name",
+    "empty": {
+      "title": "No users match",
+      "text": "Try a different search or filter."
+    },
+    "loadMore": "Load more",
+    "detail": {
+      "back": "Back to users",
+      "email": "Email",
+      "joined": "Joined",
+      "lastActive": "Last active",
+      "never": "Never",
+      "auditOnUser": "Entries about this user",
+      "auditByUser": "Entries by this user",
+      "viewAudit": "View entries about this user",
+      "id": "Account ID"
     }
   }
 }

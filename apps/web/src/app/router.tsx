@@ -9,7 +9,7 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
 
-import { ADMIN_ONLY, STAFF_ROLES } from '@/features/admin/sections';
+import { ADMIN_ONLY, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
 import { signInPath } from '@/features/auth/next-path';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
@@ -172,6 +172,25 @@ export const routes: RouteObject[] = [
                       import('@/features/admin/pages/AdminHomePage').then((m) => ({
                         Component: m.AdminHomePage,
                       })),
+                  },
+                  {
+                    element: <RequireRole roles={USERS_ROLES} bare />,
+                    children: [
+                      {
+                        path: ROUTES.adminUsers,
+                        lazy: () =>
+                          import('@/features/admin/users/pages/AdminUsersPage').then((m) => ({
+                            Component: m.AdminUsersPage,
+                          })),
+                      },
+                      {
+                        path: ROUTES.adminUser,
+                        lazy: () =>
+                          import('@/features/admin/users/pages/AdminUserDetailPage').then((m) => ({
+                            Component: m.AdminUserDetailPage,
+                          })),
+                      },
+                    ],
                   },
                   {
                     element: <RequireRole roles={ADMIN_ONLY} bare />,

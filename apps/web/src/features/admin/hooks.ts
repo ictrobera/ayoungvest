@@ -1,20 +1,52 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 
-import { listAuditEvents, type AuditFilters } from './api';
+import {
+  getSystemStatus,
+  getUser,
+  listAuditEvents,
+  searchUsers,
+  verifyAuditChain,
+  type AuditFilters,
+  type UserFilters,
+} from './api';
 
 import { keys } from '@/shared/api/keys';
 
 // Admin console queries (PP1.2-S03).
 
+/** Only the non-empty filters, so equal searches share one cache entry. */
+const present = (filters: Record<string, string | undefined>) =>
+  Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) as Record<string, string>;
+
 export function useAuditEvents(filters: AuditFilters) {
-  const normalized = Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) as Record<
-    string,
-    string
-  >;
+  const normalized = present(filters);
   return useInfiniteQuery({
     queryKey: keys.admin.audit(normalized),
     queryFn: ({ pageParam }) => listAuditEvents(normalized, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+}
+
+/** Runs on demand: re-checks the whole chain on the server. */
+export function useVerifyAuditChain() {
+  return useMutation({ mutationFn: verifyAuditChain });
+}
+
+export function useSystemStatus() {
+  return useQuery({ queryKey: keys.admin.systemStatus(), queryFn: getSystemStatus });
+}
+
+export function useAdminUsers(filters: UserFilters) {
+  const normalized = present(filters);
+  return useInfiniteQuery({
+    queryKey: keys.admin.users(normalized),
+    queryFn: ({ pageParam }) => searchUsers(normalized, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useAdminUser(id: string) {
+  return useQuery({ queryKey: keys.admin.user(id), queryFn: () => getUser(id) });
 }

@@ -47,8 +47,8 @@ test('member: /admin is "Page not found" (A-7)', async ({ page }) => {
 test('admin: /admin loads the admin frame', async ({ page }) => {
   await asRole(page, 'admin');
   await page.goto('/admin');
-  // The first section an admin may open (PP1.2-S03): the audit log.
-  await expect(heading(page)).toHaveText('Audit log');
+  // The first section an admin may open (PP1.2-S04): Users.
+  await expect(heading(page)).toHaveText('Users');
   await expect(page.getByRole('link', { name: 'Back to app' })).toBeVisible();
 });
 

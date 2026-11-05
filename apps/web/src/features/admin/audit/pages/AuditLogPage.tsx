@@ -1,11 +1,11 @@
 import type { AuditEvent } from '@ayoungvest/shared';
-import { ScrollTextIcon } from 'lucide-react';
+import { AlertTriangleIcon, ScrollTextIcon, ShieldCheckIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { AuditFilters } from '../../api';
-import { useAuditEvents } from '../../hooks';
+import { useAuditEvents, useSystemStatus, useVerifyAuditChain } from '../../hooks';
 
 import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
@@ -14,9 +14,10 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 
-// /admin/audit (PP1.2-S03, TRS-06): admins browse and filter the audit log. Filters live in the URL,
-// so a filtered view can be shared. Names are current; erased accounts show "Deleted user" (D-251
-// A-4). "Verify chain" and the dead-letter warning come in S04 (D-254).
+// /admin/audit (PP1.2-S03, TRS-06): admins browse, filter and (PP1.2-S04, D-254) verify the audit
+// log. Filters live in the URL, so a filtered view can be shared. Names are current; erased
+// accounts show "Deleted user" (D-251 A-4). A dead-letter warning appears only when there is one
+// (D-253).
 
 const FILTERS = ['actorId', 'targetType', 'targetId', 'action'] as const;
 
@@ -31,8 +32,14 @@ export function AuditLogPage() {
   return (
     <section className="mx-auto w-full max-w-6xl">
       <PageMeta title={t('admin:audit.title')} />
-      <h1 className="text-2xl font-semibold tracking-tight">{t('admin:audit.title')}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{t('admin:audit.intro')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{t('admin:audit.title')}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t('admin:audit.intro')}</p>
+        </div>
+        <VerifyChain />
+      </div>
+      <DeadLetterNotice />
       <FilterForm
         // A new form when the URL changes (e.g. Clear), so the fields show the applied filters.
         key={params.toString()}
@@ -201,5 +208,43 @@ function Metadata({ value }: { value: unknown }) {
         {JSON.stringify(value, null, 2)}
       </pre>
     </details>
+  );
+}
+
+function VerifyChain() {
+  const { t } = useTranslation(['admin']);
+  const verify = useVerifyAuditChain();
+  const result = verify.data;
+  return (
+    <div className="flex flex-col items-start gap-2 sm:items-end">
+      <Button variant="outline" disabled={verify.isPending} onClick={() => verify.mutate()}>
+        <ShieldCheckIcon aria-hidden />
+        {verify.isPending ? t('admin:audit.verify.checking') : t('admin:audit.verify.button')}
+      </Button>
+      <p role="status" className="max-w-sm text-sm sm:text-right">
+        {verify.isError && t('admin:audit.verify.failed')}
+        {result?.valid === true && t('admin:audit.verify.valid', { count: result.checkedCount })}
+        {result?.valid === false && (
+          <span className="font-medium text-destructive">
+            {t('admin:audit.verify.broken', { seq: result.firstBrokenSeq })}
+          </span>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function DeadLetterNotice() {
+  const { t } = useTranslation(['admin']);
+  const { data } = useSystemStatus();
+  if (!data || data.deadLetteredEvents === 0) return null;
+  return (
+    <div
+      role="alert"
+      className="mt-4 flex gap-3 rounded-md border border-destructive/50 p-4 text-sm"
+    >
+      <AlertTriangleIcon className="size-5 shrink-0 text-destructive" aria-hidden />
+      <p>{t('admin:audit.deadLetters', { count: data.deadLetteredEvents })}</p>
+    </div>
   );
 }

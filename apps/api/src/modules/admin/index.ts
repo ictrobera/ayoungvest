@@ -1,9 +1,11 @@
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
+import { outboxCounts } from '../../shared/infrastructure/outbox.js';
 import { auditService } from '../audit/index.js';
 
 import { AdminUsersService } from './application/admin-users.service.js';
+import { adminSystemRoutes } from './http/admin-system.routes.js';
 import { adminUsersRoutes } from './http/admin-users.routes.js';
 import { PrismaAdminUserQuery } from './infrastructure/prisma-admin-user.query.js';
 import { PrismaUserRoleRepository } from './infrastructure/prisma-user-role.repository.js';
@@ -26,4 +28,9 @@ export function adminUsersService(
 
 export function register(container: Container, router: Router): void {
   router.use(adminUsersRoutes({ users: adminUsersService(container), clock: container.clock }));
+  router.use(
+    adminSystemRoutes(async () => ({
+      deadLetteredEvents: (await outboxCounts(container.prisma)).dead,
+    })),
+  );
 }
