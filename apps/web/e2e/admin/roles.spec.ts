@@ -14,9 +14,18 @@ async function signInThroughPage(page: Page, email: string) {
   await expect(page).toHaveURL(/\/home$/);
 }
 
-/** Save, then confirm the password in "Confirm it's you" (signing in isn't a re-authentication). */
+/**
+ * Save, confirming the password in "Confirm it's you" when asked. The tests share one admin
+ * session, so after one of them re-authenticates, the others aren't asked for 10 minutes
+ * (PP1.3-S08 fix: the tests' order decided whether the dialog appeared).
+ */
 async function saveWithPassword(page: Page) {
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PUT' && /\/admin\/users\/[^/]+\/roles$/.test(r.url()),
+  );
   await page.getByRole('button', { name: 'Save roles' }).click();
+  const first = await saved;
+  if (first.status() !== 403) return; // no re-authentication needed (a recent one is shared)
   const dialog = page.getByRole('dialog', { name: "Confirm it's you" });
   await dialog.getByLabel('Current password').fill(E2E_PASSWORD);
   await dialog.getByRole('button', { name: 'Continue' }).click();

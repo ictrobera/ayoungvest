@@ -476,6 +476,8 @@
 
 ### PP1.3-S05 — Shared profile pickers
 
+> **Built as S08 (D-258 numbering); D-260:** toggle chips for the tag lists, a native country select (Ethiopia first), common-language chips plus a full-list search with optional proficiency, and a skills type-ahead with chips.
+
 **1. Identity**
 - **Feature:** four reusable, accessible form inputs: `TagPicker` (multi-select from a vocabulary with labels, search and a cap message), `SkillAutocomplete` (free text with suggestions from `GET /skills`, chips, cap), `CountrySelect` (ISO list, Ethiopia first, names via `Intl.DisplayNames`) and `LanguagePicker` (curated common section above a searchable full list, optional proficiency per language, cap), plus a `useDisplayNames` hook.
 - **Value:** consistent inputs for the wizard (S06), profile editing (S08), and later projects (P1.6), search (P1.9) and opportunities (P1.10).
@@ -534,7 +536,15 @@
 - **Parallel:** with S04.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria.
+
+**Implementation notes, built as S08 (2026-11-06, D-260)**
+- **Branch:** `slice/pp1.3-s08` from `slice/pp1.3-s07`. Actual LOC: 448 production lines incl. 25 lines of strings and 54 lines of language-name overrides (dev gallery section not counted).
+- **Built:** `TagPicker` with `ToggleChip` (labelled group, `aria-pressed`, the other chips disabled at the cap, limit announced in a status line), `CountrySelect` (native select, Ethiopia first, then by name in the interface language, "Not set"), `LanguagePicker` (common-language chips, "add another language" by name through the browser's suggestion list, an optional level per language, remove buttons, cap), `SkillAutocomplete` (type-ahead from `GET /skills` 250 ms after typing via a datalist; Enter adds, duplicates in any case ignored, Backspace in an empty field removes the last; chips with remove buttons; typing still works offline), `useDisplayNames`, `searchSkills`, namespace `profile`; a Profile pickers section in the dev gallery. No new packages.
+- **Bug found and fixed:** Chrome ships trimmed language data and couldn't name 53 language codes (Afar showed as "aa"); checked every language and country code in Chrome 156 (all countries fine) and added the English names for those 53 codes from Node's full ICU to `LANGUAGE_NAME_OVERRIDES` (no names typed by hand); a unit test imitates a browser without names.
+- **Test fixed (P1.2-S05 role spec):** the role-editor tests share one admin session, so whether the password dialog appeared depended on the tests' order; the helper now asks for the password only when the save answers 403. Three runs in a row passed.
+- **Copy:** the `profile` strings were approved by the founder on 2026-11-06 (D-192).
+- **Results (local):** format, lint, typecheck, architecture checks, unit (pickers 9; vocab 15) and build, size 182.78 kB; Playwright 116 passed, 19 skipped, 2 local-only PWA failures; the gallery's axe scan, keyboard and en-XA overflow checks pass on both viewports.
 
 ---
 

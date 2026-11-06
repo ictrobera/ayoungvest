@@ -136,3 +136,22 @@ describe('profile limits (D-i)', () => {
     expect(Object.isFrozen(p.links)).toBe(true);
   });
 });
+
+describe('names in a browser with trimmed language data (Chrome, PP1.3-S08)', () => {
+  it('falls back to the override map when Intl returns the code', () => {
+    const real = Intl.DisplayNames;
+    // A DisplayNames that knows nothing, like Chrome for these codes.
+    (Intl as { DisplayNames: unknown }).DisplayNames = class {
+      of(code: string) {
+        return code;
+      }
+    };
+    try {
+      expect(languageName('aa')).toBe('Afar');
+      expect(languageName('sid')).toBe('Sidamo');
+      expect(languageName('bo')).toBe('Tibetan');
+    } finally {
+      (Intl as { DisplayNames: unknown }).DisplayNames = real;
+    }
+  });
+});

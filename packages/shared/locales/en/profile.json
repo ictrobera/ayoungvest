@@ -1,0 +1,25 @@
+{
+  "picker": {
+    "capReached_one": "You can choose up to {{count}}.",
+    "capReached_other": "You can choose up to {{count}}.",
+    "remove": "Remove {{name}}",
+    "add": "Add",
+    "country": {
+      "none": "Not set"
+    },
+    "skills": {
+      "hint": "Type a skill and press Enter.",
+      "capReached_one": "You can add up to {{count}} skill.",
+      "capReached_other": "You can add up to {{count}} skills."
+    },
+    "languages": {
+      "common": "Common languages",
+      "other": "Add another language",
+      "otherHint": "Start typing a language name.",
+      "proficiency": "Level for {{name}}",
+      "proficiencyNone": "Level not set",
+      "capReached_one": "You can add up to {{count}} language.",
+      "capReached_other": "You can add up to {{count}} languages."
+    }
+  }
+}
