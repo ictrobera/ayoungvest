@@ -5,7 +5,8 @@
 **Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/`, `P1.2/`. These phases are planned but **not built**; their slice specs are the assumed baseline.
 **Slice ID format:** `PP1.3-Sxx`.
 **Sizing rule (your decision):** merge small features so slices land at about 300–500 production LOC.
-**Status:** planning only. No code has been written.
+**Status:** S01–S08 built; S09 in progress (see the implementation notes in each slice).
+**Numbering (D-262, 2026-11-07):** four of the eight planned slices were split while building (D-256, D-257, D-258, D-261), so P1.3 now has **12 slices**. This document uses the new numbers throughout; a section that was split carries both numbers in its heading. Decision-log entries written before the renumbering keep the numbers they used at the time.
 
 ---
 
@@ -60,7 +61,7 @@
 **Principles:**
 
 1. **One cohesive feature per slice, 300–500 LOC** (your sizing rule). Slightly unrelated small parts are merged only when they share a screen or contract (e.g. avatar processing and share previews both produce what others see of a profile; profile page and preferences share the "my profile" area).
-2. **Shared foundations separately** when several slices and later phases reuse them: vocabularies and schema (S01), profile pickers (S05).
+2. **Shared foundations separately** when several slices and later phases reuse them: vocabularies and schema (S01–S02), profile pickers (S08).
 3. **TDD** with unit tests for policy, normalization and image processing; integration tests per endpoint with the `[SEC-01] authorization` block (owner, second member, visitor, suspended owner); E2E on the full-stack harness.
 
 **LOC methodology** (unchanged): counted — TS/TSX under `apps/api/src`, `apps/web/src`, `apps/web/middleware.ts`, `packages/shared/src`; `schema.prisma`; vocabulary code lists and translation JSON; YAML and `package.json` changes. Excluded — tests, fixtures (sample images), generated migration SQL, docs, comments. **Code lists:** the full language and country code lists are data; they are counted at one line per ~10 codes (compact arrays). All numbers are **estimates**; measure actual LOC with `npx cloc --vcs=git --not-match-f="\.test\." --exclude-dir=test,e2e,fixtures <changed paths>`.
@@ -71,21 +72,25 @@
 
 | Slice ID | Feature | Dependencies | Estimated production LOC | Main deliverable |
 |---|---|---|---|---|
-| PP1.3-S01 | Profile data model, vocabularies, limits and visibility policy | P1.1 | ~460 | Migration `p1_3_profiles`, vocab code lists (incl. BCP 47 languages and ISO countries), `vocab.json` labels, `limits.ts` caps, `canViewProfile` policy. |
-| PP1.3-S02 | Profile and preferences API | S01 | ~480 | `GET /profiles/:id`, `GET/PATCH /me/profile` (tags, languages, skills, links, visibility consent), onboarding complete, `GET /skills`, `PATCH /me/settings`, `theme` in `SessionUser`, profile events. |
-| PP1.3-S03 | Profile entries API | S01 | ~260 | CRUD + reorder for experiences, educations, publications with caps. |
-| PP1.3-S04 | Profile photo pipeline and share previews | S01, S02 | ~330 | Upload middleware, sharp pipeline, avatar endpoints, `Cache` port, `GET /profiles/:id/meta`, edge OG/robots injection for `/u/:id`. |
-| PP1.3-S05 | Shared profile pickers | S01, S02 | ~260 | `TagPicker`, `SkillAutocomplete`, `CountrySelect`, `LanguagePicker` (curated + searchable, proficiency), display-name utility. |
-| PP1.3-S06 | Onboarding wizard | S02, S05 | ~470 | 8-step wizard (incl. visibility) with Skip/Back/Next, per-step save, redirect-until-done guard. |
-| PP1.3-S07 | Profile page, share link and preferences | S02, S04 | ~430 | `/u/:id`, `/profile` redirect, visitor sign-in prompt, copy link, placeholders; Preferences page with theme sync. |
-| PP1.3-S08 | Profile editing with entries and photo | S02, S03, S04, S05 | ~470 | `/profile/edit`: basics, tags, skills, links, visibility; entry editors with keyboard reorder; avatar uploader with crop dialog. |
-| | **Total** | | **~3,160** | Six slices in range; S03 and S05 below (justified in §9). |
+| PP1.3-S01 | Profile vocabularies, languages, countries and limits | P1.1 | ~460 (with S02) | Vocab code lists (BCP 47 languages, ISO countries), `vocab.json` labels, display names, `limits.ts` caps. Actual 251. |
+| PP1.3-S02 | Profile tables, visibility policy and profiles module | S01 | (with S01) | Migration `p1_3_profiles`, `canViewProfile`, profiles module skeleton. Actual 179. |
+| PP1.3-S03 | Profile read API | S02 | ~480 (with S04) | `GET /profiles/:id`, `GET /me/profile`, `noindex`, `POST /me/onboarding/complete`, `GET /skills`. Actual 287. |
+| PP1.3-S04 | Profile write API and settings | S03 | (with S03) | `PATCH /me/profile` (tags, languages, skills, links, visibility consent, caps), `PATCH /me/settings`, `theme` and `onboardingCompleted` in `SessionUser`. Actual 290. |
+| PP1.3-S05 | Profile entries API | S02 | ~260 | CRUD + reorder for experiences, educations, publications with caps. Actual ~264. |
+| PP1.3-S06 | Profile photo upload and processing | S04 | ~330 (with S07) | Upload middleware, sharp pipeline, `POST`/`DELETE /me/avatar`. Actual 225. |
+| PP1.3-S07 | Profile share previews | S04, S06 | (with S06) | `Cache` port, profile events, `GET /profiles/:id/meta`, edge OG/robots injection for `/u/:id`. Actual 221. |
+| PP1.3-S08 | Shared profile pickers | S01, S03 | ~260 | `TagPicker`, `SkillAutocomplete`, `CountrySelect`, `LanguagePicker`, display-name utility. Actual 448. |
+| PP1.3-S09 | Onboarding wizard, part 1 | S04, S08 | ~470 (with S10) | Wizard shell (progress, Back/Skip/Next, step in the URL, save per step), redirect-until-done guard, steps 1–4. |
+| PP1.3-S10 | Onboarding wizard, part 2 | S09 | (with S09) | Steps 5–8 (incl. visibility with consent), completion, settings link, full browser test. |
+| PP1.3-S11 | Profile page, share link and preferences | S04, S07 | ~430 | `/u/:id`, `/profile` redirect, visitor sign-in prompt, copy link, placeholders; Preferences page with theme sync. |
+| PP1.3-S12 | Profile editing with entries and photo | S04, S05, S06, S08, S11 | ~470 | `/profile/edit`: basics, tags, skills, links, visibility; entry editors with keyboard reorder; avatar uploader with crop dialog. |
+| | **Total** | | **~3,160** (planned) | Twelve slices after the splits; actual LOC per slice in its notes. |
 
 ---
 
 ## 4. Detailed slice specifications
 
-### PP1.3-S01 — Profile data model, vocabularies, limits and visibility policy
+### PP1.3-S01 and S02 — Profile data model, vocabularies, limits and visibility policy
 
 **1. Identity**
 - **Feature:** the profile data model and the rules every profile feature uses: the `p1_3_profiles` migration; controlled vocabularies (roles, sectors — also used for interests — lookingFor, canHelpWith) with English labels; the language list (BCP 47 codes, curated common section, full list) and country list (ISO 3166-1 alpha-2) with display names from `Intl.DisplayNames` plus an override map; all field and count limits in `limits.ts`; and the visibility policy `canViewProfile`.
@@ -114,7 +119,7 @@
     - All child tables FK to `profiles` with cascade delete.
   - **Domain** (`modules/profiles/domain/`): `profile.ts` (types; `normalizeSkillName` — NFKC, lowercase, trim, collapse whitespace; safe for Ethiopic); `profile.policy.ts` — `canViewProfile(actor, profile, owner, blockedEither)`: owner → full; others → `false` if the owner's status is `suspended`, `banned`, `pending_deletion` or `deleted`, or `profile.deletedAt`, or `blockedEither`; member → public and members; visitor → public only. `BlockQuery` port with a stub returning `false` until P1.5.
   - Default `members` for every new profile regardless of creation path (DB default) — covers CLI, seed and import (your decision).
-- **Excluded:** services and routes (S02, S03); web pickers (S05).
+- **Excluded:** services and routes (S03–S04, S05); web pickers (S08).
 - **Behavior after:** schema applied; vocabularies, limits and the policy are importable and tested.
 - **Edge cases:** `Intl.DisplayNames` unavailable or returns the code → override map → English name; BCP 47 codes are stored lowercase for the language subtag (`am`, `sid`) and validated against `ALL_LANGUAGES`; `YYYY-MM` validated (month 01–12); skill names differing only in case, width or spacing normalize to the same value; Ethiopic `ዲዛይን` stays intact after normalization.
 
@@ -170,7 +175,7 @@
 **9. Dependencies and integration**
 - **Prerequisites:** P1.1 (identity tables, `profiles`); M0.2 baseline.
 - **Contracts provided:** vocab lists, `isValidCode`, display-name helpers, `limits.profile`, profile tables, `canViewProfile`, `BlockQuery` port (P1.5 implements), `normalizeSkillName`.
-- **Downstream:** S02–S08; P1.5, P1.6 (sectors, countries), P1.9, P1.10 (sectors, countries).
+- **Downstream:** S02–S12; P1.5, P1.6 (sectors, countries), P1.9, P1.10 (sectors, countries).
 - **Parallel:** no; first slice.
 - **Unresolved:** A-1 (exact common list order and 639-3 additions to confirm with PM0.4-S12).
 
@@ -192,12 +197,12 @@
 - **Results (local):** format, lint, typecheck, architecture checks, unit and tool tests, build; integration 187 passed (new: schema 4); no drift on the test database (the development database is still at P1.1 until the founder migrates it).
 ---
 
-### PP1.3-S02 — Profile and preferences API
+### PP1.3-S03 and S04 — Profile and preferences API
 
 > **Split (D-257, 2026-11-06):** built as **S03 (read)** — contracts, `GET /profiles/:id`, `GET /me/profile`, visibility and `noindex`, `POST /me/onboarding/complete`, `GET /skills` — and **S04 (write)** — `PATCH /me/profile` with consent, caps and events, `PATCH /me/settings`, `theme` and `onboardingCompleted` in `SessionUser`. A-2, A-3 and A-9 confirmed. Later headings are built two numbers on (this doc's S03 entries → S05 … S08 editing → S10).
 
 **1. Identity**
-- **Feature:** members read profiles and edit their own. `GET /profiles/:userId` returns a visibility-aware projection; `GET /me/profile` and `PATCH /me/profile` cover scalar fields, tags (replace per kind), languages with proficiency, skills (normalized upsert) and links, plus visibility changes recorded as consent; `POST /me/onboarding/complete` marks onboarding done; `GET /skills?q=` autocompletes; `PATCH /me/settings` saves language, calendar and theme, and `theme` joins `SessionUser`. Profile changes publish outbox events for cache invalidation (S04) and search indexing (P1.9).
+- **Feature:** members read profiles and edit their own. `GET /profiles/:userId` returns a visibility-aware projection; `GET /me/profile` and `PATCH /me/profile` cover scalar fields, tags (replace per kind), languages with proficiency, skills (normalized upsert) and links, plus visibility changes recorded as consent; `POST /me/onboarding/complete` marks onboarding done; `GET /skills?q=` autocompletes; `PATCH /me/settings` saves language, calendar and theme, and `theme` joins `SessionUser`. Profile changes publish outbox events for cache invalidation (S06–S07) and search indexing (P1.9).
 - **Value:** PRF-01, PRF-06, ACC-07 (data saved per step; completion), L10N-01 preferences, LEG-01 (visibility consent).
 
 **2. Traceability**
@@ -219,7 +224,7 @@
   - **Routes:** `profiles.routes.ts` (`GET /profiles/:userId` — `:userId` must be a UUID here; the web resolves handles later, A-3), `me.routes.ts` (`/me/profile`, `/me/onboarding/complete`, `/me/settings`), `skills.routes.ts`.
   - **Mapper** (`profile.mapper.ts`): owner projection vs others (no `visibility`/`onboardingCompleted` for others).
   - Error code `PROFILE_NOT_FOUND`; events in `DomainEventMap`.
-- **Excluded:** entry writes (S03); avatar and meta (S04); counts (connections in P1.5).
+- **Excluded:** entry writes (S05); avatar and meta (S06–S07); counts (connections in P1.5).
 - **Behavior after:** profiles readable and editable through the API with all limits enforced.
 - **Edge cases:** PATCH with an empty array for a tag kind clears it; omitted kinds stay unchanged; duplicate codes deduped; a suspended owner viewing their own profile → allowed (owner); a visitor requesting a public profile of a banned user → 404; theme `system` stored as `system`.
 
@@ -229,11 +234,11 @@
 |---|---|---|---|
 | `packages/shared/src/schemas/profiles.ts` | New | Contracts | Plan API |
 | `apps/api/src/modules/profiles/application/profile.service.ts` | New | Read, update, onboarding, settings | T4 |
-| `apps/api/src/modules/profiles/application/events.ts` | New | `ProfileUpdated`, `ProfileVisibilityChanged` | Integration with S04, P1.9 |
+| `apps/api/src/modules/profiles/application/events.ts` | New | `ProfileUpdated`, `ProfileVisibilityChanged` | Integration with S06–S07, P1.9 |
 | `apps/api/src/modules/profiles/infrastructure/prisma-profile.repository.ts` | New | Profile aggregate reads/writes, skills upsert | T4 |
 | `apps/api/src/modules/profiles/http/{profiles.routes.ts, me.routes.ts, skills.routes.ts, profile.mapper.ts}` | New | Routes and projections | T7 |
 | `apps/api/src/modules/identity/application/session.service.ts` (+ shared `sessionUserSchema`) | Existing (PP1.1-S03) | `theme` in `SessionUser` | Your decision |
-| `apps/api/src/modules/profiles/index.ts` | Existing (S01) | Register | Wiring |
+| `apps/api/src/modules/profiles/index.ts` | Existing (S01–S02) | Register | Wiring |
 | `packages/shared/src/errors/codes.ts`, `locales/en/errors.json` | Existing | `PROFILE_NOT_FOUND`, limit message keys | Error contract |
 
 **5. LOC budget (estimate)**
@@ -255,7 +260,7 @@
 2. Add contracts and error codes.
 3. Implement repository, service, mapper, routes; register.
 4. Add `theme` to `SessionUser` (update PP1.1 tests).
-5. Implement the events (consumed by S04 and P1.9).
+5. Implement the events (consumed by S06–S07 and P1.9).
 
 **7. Testing plan**
 - **Integration (read):** [PRF-06] visitor GET members-only → 404 with no profile fields; member → 200 and `X-Robots-Tag: noindex`; visitor GET public → 200 without `noindex`; owner sees `visibility`; suspended owner's profile → 404 for others.
@@ -272,10 +277,10 @@
 - Preferences (language, calendar, theme) persist, and `theme` is in the session response.
 
 **9. Dependencies and integration**
-- **Prerequisites:** S01; PP1.1-S03 (session), PP1.1-S04 (`ConsentRepository`); M0.2 outbox.
+- **Prerequisites:** S01–S02; PP1.1-S03 (session), PP1.1-S04 (`ConsentRepository`); M0.2 outbox.
 - **Contracts provided:** profile API and DTO; `ProfileUpdated`/`ProfileVisibilityChanged` events; `PATCH /me/settings`; `SessionUser.theme`; consent kind `profile_visibility`.
-- **Downstream:** S04 (cache invalidation), S05–S08; P1.5 (block check), P1.7 (projects in DTO), P1.9 (indexing), P1.12 (export/deletion).
-- **Parallel:** with S03.
+- **Downstream:** S06–S07 (cache invalidation), S08–S12; P1.5 (block check), P1.7 (projects in DTO), P1.9 (indexing), P1.12 (export/deletion).
+- **Parallel:** with S05.
 - **Unresolved:** A-2, A-3.
 
 **10. Definition of done:** global DoD plus the acceptance criteria.
@@ -298,7 +303,7 @@
 
 ---
 
-### PP1.3-S03 — Profile entries API
+### PP1.3-S05 — Profile entries API
 
 **1. Identity**
 - **Feature:** owners add, edit, delete and reorder experience, education/training and research/publication entries through one generic service over three repositories, with caps (50, 50, 100) and ownership checks.
@@ -311,15 +316,15 @@
 
 **3. Scope**
 - **Included:** contracts per type (create/patch schemas: experience `title`, `organization`, `countryCode?`, `startDate` `YYYY-MM`, `endDate?`, `isCurrent`, `description?`; `endDate` ≥ `startDate`; `isCurrent` ⇒ no `endDate`; education `kind`, `institution`, `qualification`, `field?`, dates optional; publication `kind`, `title`, `venue?`, `year?` (1900–current+1), `url?` http/https, `description?`); `ProfileEntriesService<T>` with `create` (appends at the end; cap check → 422 limit key), `update`, `delete` (re-compacts positions), `reorder(ids)` (must equal the owner's set exactly → else 422); routes generated by a small factory for the three types; owner-scoped queries (another user's id → 404); `ProfileUpdated` event after each change.
-- **Excluded:** web editors (S08).
-- **Behavior after:** entries manageable via API; `GET /profiles/:id` (S02) returns them ordered by position.
+- **Excluded:** web editors (S12).
+- **Behavior after:** entries manageable via API; `GET /profiles/:id` (S03–S04) returns them ordered by position.
 - **Edge cases:** concurrent create at the cap → one succeeds (cap checked in the transaction with a count); reorder with a duplicated id → 422; deleting the last entry leaves an empty list.
 
 **4. File-level plan**
 
 | Path | New/existing | Responsibility | Why it belongs |
 |---|---|---|---|
-| `packages/shared/src/schemas/profiles.ts` | Existing (S02) | Entry contracts | Plan API |
+| `packages/shared/src/schemas/profiles.ts` | Existing (S03–S04) | Entry contracts | Plan API |
 | `apps/api/src/modules/profiles/application/profile-entries.service.ts` | New | Generic CRUD + reorder | T5 |
 | `apps/api/src/modules/profiles/infrastructure/prisma-profile-entries.repository.ts` | New | Three repositories via one generic adapter | T5 |
 | `apps/api/src/modules/profiles/http/entries.routes.ts` | New | Route factory × 3 | Plan API |
@@ -346,10 +351,10 @@
 - Owners can add, edit, reorder and delete all three entry types within their caps; nobody else can (PRF-02).
 
 **9. Dependencies and integration**
-- **Prerequisites:** S01 (tables, limits). S02 for the `ProfileUpdated` event type (or define it here if S03 lands first).
+- **Prerequisites:** S01–S02 (tables, limits). S03–S04 for the `ProfileUpdated` event type (or define it here if S05 lands first).
 - **Contracts provided:** entry endpoints and contracts.
-- **Downstream:** S08.
-- **Parallel:** with S02.
+- **Downstream:** S12.
+- **Parallel:** with S03–S04.
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria.
@@ -364,7 +369,7 @@
 
 ---
 
-### PP1.3-S04 — Profile photo pipeline and share previews
+### PP1.3-S06 and S07 — Profile photo pipeline and share previews
 
 > **Split (D-258, 2026-11-06):** built as **S06 photo** (upload middleware with busboy, sharp pipeline, `POST`/`DELETE /me/avatar`, error codes) and **S07 share previews** (Cache port, meta endpoint, profile events and invalidation, edge Open Graph and `noindex`). sharp 0.35.5 and busboy 1.6.0 approved; no multer or file-type (sharp detects the format). A-5 and A-7 confirmed.
 
@@ -389,7 +394,7 @@
   - `apps/web/middleware.ts` (PM0.3-S07) extended: matcher adds `/u/:path*`; for a document request, fetch `${API_ORIGIN}/api/v1/profiles/<id>/meta` with a 1 s `AbortSignal.timeout`; fetch the deployment's `index.html`; replace a `<!--av:meta-->` marker in `<head>` with HTML-escaped `og:title`, `og:description`, `og:image`, `og:type=profile`, `og:url`, `twitter:card` (and `<title>`) when `indexable`; otherwise insert generic site tags and set `X-Robots-Tag: noindex`; on timeout or error, serve the unmodified `index.html` with generic tags (and `noindex`, fail closed for indexing).
   - `apps/web/index.html`: the `<!--av:meta-->` marker and generic default tags.
   - Error codes `FILE_TOO_LARGE`, `UNSUPPORTED_TYPE`, `IMAGE_TOO_COMPLEX` with messages.
-- **Excluded:** the uploader and crop UI (S08); OG for project pages (P2.6 reuses the middleware pattern).
+- **Excluded:** the uploader and crop UI (S12); OG for project pages (P2.6 reuses the middleware pattern).
 - **Behavior after:** avatars are processed and served from the public bucket; sharing a public profile link shows a preview; members-only and unknown profile pages are `noindex`.
 - **Edge cases:** a PNG named `.jpg` passes; a text file named `.png` → 415; animated WebP → first frame; a 1×1 or very wide image → still 512×512; HEIC → 415; names with `<script>` or quotes are escaped in meta; switching to members-only → next page load (after invalidation) shows generic tags and `noindex`; the avatar URL in OG is WebP (A-7).
 
@@ -398,7 +403,7 @@
 | Path | New/existing | Responsibility | Why it belongs |
 |---|---|---|---|
 | `apps/api/src/shared/http/upload.ts` | New | Upload middleware | T6; deferred from M0.2 (D-f) |
-| `apps/api/src/modules/profiles/application/ports.ts` | Existing (S01) | `ImageProcessor` | Plan file table |
+| `apps/api/src/modules/profiles/application/ports.ts` | Existing (S01–S02) | `ImageProcessor` | Plan file table |
 | `apps/api/src/modules/profiles/infrastructure/sharp-image.processor.ts` | New | Avatar processing | T6 |
 | `apps/api/src/modules/profiles/application/avatar.service.ts` | New | Set/remove avatar | T6 |
 | `apps/api/src/modules/profiles/http/avatar.routes.ts`, `meta.routes.ts` | New | Avatar endpoints; meta endpoint | Plan API; your decision |
@@ -446,10 +451,10 @@
 - Visibility changes reach the share preview within one outbox cycle (cache invalidated).
 
 **9. Dependencies and integration**
-- **Prerequisites:** S01, S02 (events, profile repository). M0.2 (Storage, Redis, outbox, `upload` policy); PM0.3-S07 (middleware).
+- **Prerequisites:** S01–S02, S03–S04 (events, profile repository). M0.2 (Storage, Redis, outbox, `upload` policy); PM0.3-S07 (middleware).
 - **Contracts provided:** `upload()` middleware; `ImageProcessor`; `Cache` port; meta endpoint; the edge meta-injection pattern (P2.6 reuses it for projects).
-- **Downstream:** S07 (avatar display, copy link), S08 (uploader); P1.6 (`upload()` for project media); P1.11 (status changes must publish an event that invalidates meta — noted in §8).
-- **Parallel:** with S05.
+- **Downstream:** S11 (avatar display, copy link), S12 (uploader); P1.6 (`upload()` for project media); P1.11 (status changes must publish an event that invalidates meta — noted in §8).
+- **Parallel:** with S08.
 - **Unresolved:** A-5, A-6, A-7.
 
 **10. Definition of done:** global DoD plus the acceptance criteria.
@@ -474,13 +479,13 @@
 - **Manual check (later):** a link-preview debugger and WhatsApp need a deployed web app; to do when hosting is decided (D-156).
 ---
 
-### PP1.3-S05 — Shared profile pickers
+### PP1.3-S08 — Shared profile pickers
 
 > **Built as S08 (D-258 numbering); D-260:** toggle chips for the tag lists, a native country select (Ethiopia first), common-language chips plus a full-list search with optional proficiency, and a skills type-ahead with chips.
 
 **1. Identity**
 - **Feature:** four reusable, accessible form inputs: `TagPicker` (multi-select from a vocabulary with labels, search and a cap message), `SkillAutocomplete` (free text with suggestions from `GET /skills`, chips, cap), `CountrySelect` (ISO list, Ethiopia first, names via `Intl.DisplayNames`) and `LanguagePicker` (curated common section above a searchable full list, optional proficiency per language, cap), plus a `useDisplayNames` hook.
-- **Value:** consistent inputs for the wizard (S06), profile editing (S08), and later projects (P1.6), search (P1.9) and opportunities (P1.10).
+- **Value:** consistent inputs for the wizard (S09–S10), profile editing (S12), and later projects (P1.6), search (P1.9) and opportunities (P1.10).
 
 **2. Traceability**
 - **SRS:** PRF-01, ACC-07, UI-05, UI-06 (long labels, Ethiopic), ACC-A-01 (keyboard, labels).
@@ -488,8 +493,8 @@
 - **Inherited acceptance:** none explicit; defined below.
 
 **3. Scope**
-- **Included:** the four components built on shadcn `Command`/`Popover`/`Badge`; React Hook Form compatible (`value`/`onChange`); caps from `limits.profile` with translated messages ("You can add up to 30 skills"); `LanguagePicker` rows show the native/display name and an optional proficiency select; display names via `languageName`/`countryName` (S01) in the current UI language; TSDoc and dev-gallery entries (PM0.3-S11 standard).
-- **Excluded:** forms that use them (S06, S08).
+- **Included:** the four components built on shadcn `Command`/`Popover`/`Badge`; React Hook Form compatible (`value`/`onChange`); caps from `limits.profile` with translated messages ("You can add up to 30 skills"); `LanguagePicker` rows show the native/display name and an optional proficiency select; display names via `languageName`/`countryName` (S01–S02) in the current UI language; TSDoc and dev-gallery entries (PM0.3-S11 standard).
+- **Excluded:** forms that use them (S09–S10, S12).
 - **Behavior after:** components available in the gallery and usable in forms.
 - **Edge cases:** at the cap the input disables adding and shows the message; keyboard: arrow keys, Enter to add, Backspace to remove the last chip; `en-XA` and Ethiopic names fit without overflow; offline autocomplete failure → still allows typing a new skill.
 
@@ -530,10 +535,10 @@
 - The four pickers work by mouse, touch and keyboard, show translated cap messages, and render human-readable names for every code.
 
 **9. Dependencies and integration**
-- **Prerequisites:** S01 (vocab, limits, display names), S02 (`GET /skills`).
+- **Prerequisites:** S01–S02 (vocab, limits, display names), S03–S04 (`GET /skills`).
 - **Contracts provided:** `TagPicker`, `SkillAutocomplete`, `CountrySelect`, `LanguagePicker`, `useDisplayNames`.
-- **Downstream:** S06, S08; P1.6, P1.9, P1.10.
-- **Parallel:** with S04.
+- **Downstream:** S09–S10, S12; P1.6, P1.9, P1.10.
+- **Parallel:** with S06–S07.
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria.
@@ -548,7 +553,9 @@
 
 ---
 
-### PP1.3-S06 — Onboarding wizard
+### PP1.3-S09 and S10 — Onboarding wizard
+
+> **Split (D-261, 2026-11-07):** built as **S09** (shell, guard, steps 1–4) and **S10** (steps 5–8 with visibility consent, completion, settings link, full E2E). Finishing goes to Home until the profile page exists; the last step shows only "Finish" ("Post a project" from D-217 comes with P1.6). A-8 confirmed.
 
 **1. Identity**
 - **Feature:** an 8-step onboarding wizard at `/onboarding` — roles, location, languages, skills, interests, sectors, looking for / can help with, and profile visibility — with Skip, Back and Next on every step, a progress indicator, data saved per step (`PATCH /me/profile`), and completion (`POST /me/onboarding/complete`) at the end even if everything was skipped. Users without completed onboarding are redirected to it after each sign-in until done (your decision).
@@ -565,7 +572,7 @@
   - Steps (`components/steps/`): `RolesStep` (TagPicker roles), `LocationStep` (CountrySelect + city), `LanguagesStep` (LanguagePicker), `SkillsStep` (SkillAutocomplete), `InterestsStep` (TagPicker sectors as interests), `SectorsStep` (TagPicker sectors), `GoalsStep` (lookingFor + canHelpWith), `VisibilityStep` (two radio options with one plain-language line each, "Members only" preselected; Continue records the choice — Skip keeps members-only without a consent row, A-2).
   - `RequireOnboarding` guard in the authed layout: if `session.user` exists and `onboardingCompleted` is false, redirect to `/onboarding` (once per session load, so users can still navigate after landing, A-8); `onboardingCompleted` comes from `SessionUser` (added here: one boolean, A-9).
   - Strings: `packages/shared/locales/en/onboarding.json`.
-- **Excluded:** profile editing (S08).
+- **Excluded:** profile editing (S12).
 - **Behavior after:** a newly verified user goes through or skips the wizard and lands on their profile; incomplete users return to it after sign-in.
 - **Edge cases:** leaving mid-wizard and signing in again → resumes at step 1 with saved values prefilled; a user who completed onboarding visiting `/onboarding` → can re-run it (all values prefilled) from Settings link, without resetting completion.
 
@@ -608,17 +615,26 @@
 - Incomplete users are redirected to onboarding after sign-in until they finish.
 
 **9. Dependencies and integration**
-- **Prerequisites:** S02 (API), S05 (pickers); PP1.1-S11 (`/onboarding` route), PP1.1-S13 (settings registry).
+- **Prerequisites:** S03–S04 (API), S08 (pickers); PP1.1-S11 (`/onboarding` route), PP1.1-S13 (settings registry).
 - **Contracts provided:** `onboardingCompleted` in `SessionUser`; `RequireOnboarding`.
 - **Downstream:** USE-01 testing (P1.14).
-- **Parallel:** with S07.
+- **Parallel:** with S11.
 - **Unresolved:** A-2, A-8, A-9.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**Implementation notes (2026-11-07, S09 = wizard part 1, D-261)**
+
+- **Branch:** `slice/pp1.3-s09` from `slice/pp1.3-s08`. Actual LOC: about 320 production lines (279 in new files including 29 lines of strings, about 40 in changed files).
+- **Built:** `OnboardingWizard` at `/onboarding` (lazy route; the step in `?step=`, clamped to 1–4; "Step x of 4" in a polite live region; Back from step 2, Skip, Next; Next saves only that step's fields with `PATCH /me/profile` and keeps the values on an error; the last step shows "Finish", which calls `POST /me/onboarding/complete`, reloads the session and goes to Home); steps 1–4 in `features/onboarding/components/steps/steps.tsx` (roles, location, languages, skills, using the S08 pickers); `RequireOnboarding` inside `RequireAuth` (one redirect to `/onboarding` per app load until `onboardingCompleted`, A-8); profile hooks (`useMyProfile`, `useUpdateMyProfile`, `useCompleteOnboarding`); `@ayoungvest/shared/limits` subpath for the caps in the browser; `onboarding.json` strings.
+- **Also changed:** `SpokenLanguage.proficiency` is now the proficiency code type (was any string); the step narrows stored values to known codes. The browser-test seed marks the existing e2e accounts as onboarded (they land where their specs expect) and adds `e2e-onboarding@example.com`, which hasn't onboarded.
+- **Tests:** 7 unit tests (redirect to step 1, per-step save and Back, failed save keeps the values, skip through and Finish → Home, out-of-range step, one redirect per load, onboarded members never redirected); browser test: sign in → wizard, save roles, refresh keeps the place, skip the rest, Finish → Home, a reload stays on Home. Full run: all pass except the two local-only PWA "in-incognito" checks (D-254).
+- **Docs:** this document renumbered to the 12 slices (D-262).
+- **Copy:** `onboarding.json` approved by the founder on 2026-11-07 (D-192), as proposed.
+
 ---
 
-### PP1.3-S07 — Profile page, share link and preferences
+### PP1.3-S11 — Profile page, share link and preferences
 
 **1. Identity**
 - **Feature:** (a) **Profile page** at `/u/:param` (layout by session), with `/profile` redirecting to your own: header (photo, name, headline, status, location), About (bio, languages with proficiency, skills, interests, sectors, looking for, can help with, links), entries (experience, education/training, research/publications), a "Projects" placeholder (P1.7) and an "Activity" tab placeholder (P1.8); "Edit profile" and "Copy profile link" on your own profile; visitors opening a members-only or unknown profile see a sign-in prompt with no profile data; page `<title>`, client-side `noindex` for non-public profiles. The `:param` resolver treats UUIDs as IDs and is ready for handles later. (b) **Preferences** at `/settings/preferences`: language, calendar and theme saved on the server, with theme sync rules (your decision).
@@ -632,15 +648,15 @@
 **3. Scope**
 - **Included:**
   - Router: `/u/:param` in `AdaptiveLayout`; `resolveProfileParam(param)` → UUID → `GET /profiles/:id`; non-UUID → NotFound for now (handle lookup added later; old ID links keep working, A-3); `/profile` → `/u/<me>` (signed in) or sign-in.
-  - `ProfilePage`, `ProfileHeader`, `AboutSection`, `TagList`, `EntryList` (read mode, shared with S08's edit mode); dates via `useFormat` (`YYYY-MM` shown as month and year in the chosen calendar; A-10); language names via `useDisplayNames`.
+  - `ProfilePage`, `ProfileHeader`, `AboutSection`, `TagList`, `EntryList` (read mode, shared with S12's edit mode); dates via `useFormat` (`YYYY-MM` shown as month and year in the chosen calendar; A-10); language names via `useDisplayNames`.
   - Visitor + API 404 → `ProfileSignInPrompt` ("Sign in to see this profile") for every 404 (members-only and unknown look the same); member + 404 → NotFound page.
-  - `PageMeta` with the person's name for visible profiles; `<meta name="robots" content="noindex">` when the profile is not public (the edge header from S04 covers scrapers).
+  - `PageMeta` with the person's name for visible profiles; `<meta name="robots" content="noindex">` when the profile is not public (the edge header from S06–S07 covers scrapers).
   - "Copy profile link" (Clipboard API with a fallback input, success toast) on your own profile; "Edit profile" button.
   - Placeholders: "Projects" section and "Activity" tab with an `EmptyState` "Coming soon".
   - `PreferencesPage` (`/settings/preferences`; settings section entry): language (`LanguageSwitcher`), calendar (Gregorian/Ethiopian), theme (light/dark/system); saves via `PATCH /me/settings` and updates the session cache; `useFormat` and i18n pick up changes immediately.
   - Theme sync (M0.3 `ThemeProvider` + `useSession`): on session load, if `session.user.theme` differs from local, apply it and write it to localStorage (server wins); `ThemeToggle` while signed in saves to the server optimistically and reverts with a toast on failure; on sign-out nothing is cleared (last theme kept locally).
   - Language sync: the session's `locale` already feeds the i18n detector (PP1.1-S10); Preferences changes update it.
-- **Excluded:** editing (S08); projects and activity content (P1.7, P1.8); handles.
+- **Excluded:** editing (S12); projects and activity content (P1.7, P1.8); handles.
 - **Behavior after:** profiles are viewable per visibility; users set preferences that follow them across devices.
 - **Edge cases:** viewing your own members-only profile while signed out (another browser) → sign-in prompt; a deleted/suspended user's profile → same as unknown; theme save failure reverts; Preferences with `en` only enabled shows the disabled languages per M0.3 D-j.
 
@@ -651,7 +667,7 @@
 | `apps/web/src/features/profile/pages/ProfilePage.tsx` | New | Profile view | Plan file table |
 | `apps/web/src/features/profile/components/{ProfileHeader, AboutSection, TagList, EntryList, ProfileSignInPrompt, CopyProfileLink}.tsx` | New | View parts | Plan file table + your decisions |
 | `apps/web/src/features/profile/resolve-param.ts` | New | ID now, handle later | Your decision |
-| `apps/web/src/features/profile/api.ts`, `hooks.ts` | Existing (S05)/new | Profile queries | Wiring |
+| `apps/web/src/features/profile/api.ts`, `hooks.ts` | Existing (S08)/new | Profile queries | Wiring |
 | `apps/web/src/features/settings/pages/PreferencesPage.tsx`, `sections.ts` | New/existing | Preferences | Plan file table |
 | `apps/web/src/shared/theme/ThemeProvider.tsx`, `app/nav/ThemeToggle.tsx` | Existing (PM0.3) | Server sync rules | Your decision |
 | `apps/web/src/app/router.tsx` | Existing | `/u/:param`, `/profile`, `/settings/preferences` | Wiring |
@@ -684,17 +700,17 @@
 - Language, calendar and theme preferences persist on the server and apply on every device, with the server value winning at sign-in.
 
 **9. Dependencies and integration**
-- **Prerequisites:** S02 (profile API, settings, `theme` in session), S04 (avatar URLs); S05 (`useDisplayNames`).
-- **Contracts provided:** `/u/:param` route and resolver (handles later); `EntryList` read mode (S08 adds edit mode); theme sync behavior.
-- **Downstream:** S08; P1.7 (projects section), P1.8 (activity tab), P2.6 (share).
-- **Parallel:** with S06.
+- **Prerequisites:** S03–S04 (profile API, settings, `theme` in session), S06–S07 (avatar URLs); S08 (`useDisplayNames`).
+- **Contracts provided:** `/u/:param` route and resolver (handles later); `EntryList` read mode (S12 adds edit mode); theme sync behavior.
+- **Downstream:** S12; P1.7 (projects section), P1.8 (activity tab), P2.6 (share).
+- **Parallel:** with S09–S10.
 - **Unresolved:** A-3, A-10.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
 ---
 
-### PP1.3-S08 — Profile editing with entries and photo
+### PP1.3-S12 — Profile editing with entries and photo
 
 **1. Identity**
 - **Feature:** `/profile/edit` lets owners maintain everything: basics (name, headline, bio with counter, status line, country, city), tags, languages, skills, links, and visibility (with the same plain-language explanations as onboarding); experience, education/training and publication editors with add, edit, delete and reorder (drag and drop with up/down buttons as the keyboard alternative); and an avatar uploader with a square crop/zoom dialog that works by keyboard and touch, a "Use as is" option, preview and upload progress, and photo removal.
@@ -722,7 +738,7 @@
 |---|---|---|---|
 | `apps/web/src/features/profile/pages/EditProfilePage.tsx` | New | Edit page | Plan file table |
 | `apps/web/src/features/profile/components/{EntryForm, VisibilitySelect, AvatarUploader, CropDialog}.tsx` | New | Editors | Plan file table + your decisions |
-| `apps/web/src/features/profile/components/EntryList.tsx` | Existing (S07) | Edit mode + reorder | PRF-02, ACC-A-01 |
+| `apps/web/src/features/profile/components/EntryList.tsx` | Existing (S11) | Edit mode + reorder | PRF-02, ACC-A-01 |
 | `apps/web/src/features/profile/api.ts`, `hooks.ts` | Existing | Mutations | Wiring |
 | `apps/web/src/app/router.tsx` | Existing | `/profile/edit` | Wiring |
 | `packages/shared/locales/en/profile.json` | Existing | Strings | C-7 |
@@ -750,10 +766,10 @@
 
 **8. Acceptance criteria**
 - Owners can edit every PRF-01 field, manage PRF-02 entries (incl. keyboard reordering), change visibility, and upload or remove a cropped photo (PRF-07) — all within the server-enforced limits.
-- A user can go from verification to a complete profile (plan DoD) via S06 + S08.
+- A user can go from verification to a complete profile (plan DoD) via S09–S10 + S12.
 
 **9. Dependencies and integration**
-- **Prerequisites:** S02, S03, S04, S05; S07 (`EntryList` read mode).
+- **Prerequisites:** S03–S04, S05, S06–S07, S08; S11 (`EntryList` read mode).
 - **Contracts provided:** `EntryForm`/`EntryList` patterns, `AvatarUploader`/`CropDialog` (reusable for organization logos in P2.8).
 - **Downstream:** P2.8 (logo upload), P1.14 (USE-01 test).
 - **Parallel:** no; last slice.
@@ -767,25 +783,25 @@
 
 ```
 P1.1 + M0.x baseline
-   └──▶ PP1.3-S01 (schema, vocab, limits, policy)
-           ├──▶ PP1.3-S02 (profile + preferences API) ──┬──▶ PP1.3-S04 (photo pipeline + share previews)
-           │                                            ├──▶ PP1.3-S05 (shared pickers)
-           └──▶ PP1.3-S03 (entries API)                 │
-   S02 + S05 ──▶ PP1.3-S06 (onboarding wizard)
-   S02 + S04 + S05 ──▶ PP1.3-S07 (profile page + preferences)
-   S02 + S03 + S04 + S05 + S07 ──▶ PP1.3-S08 (profile editing)
+   └──▶ S01 (vocab, limits) ──▶ S02 (tables, policy, module)
+           ├──▶ S03 (read API) ──▶ S04 (write API + settings) ──┬──▶ S06 (photo) ──▶ S07 (share previews)
+           │                                                   └──▶ S08 (pickers)
+           └──▶ S05 (entries API)
+   S04 + S08 ──▶ S09 (wizard part 1) ──▶ S10 (wizard part 2)
+   S04 + S07 ──▶ S11 (profile page + preferences)
+   S04 + S05 + S06 + S08 + S11 ──▶ S12 (profile editing)
 ```
 
-- S01: P1.1, M0.2
-- S02: S01 (PP1.1-S03, S04)
-- S03: S01 (S02 for the event type)
-- S04: S01, S02 (M0.2 S09, PM0.3-S07)
-- S05: S01, S02
-- S06: S02, S05 (PP1.1-S11, S13)
-- S07: S02, S04, S05
-- S08: S02, S03, S04, S05, S07
+- S01–S02: P1.1, M0.2
+- S03–S04: S01–S02 (PP1.1-S03, S04)
+- S05: S01–S02 (S03–S04 for the event type)
+- S06–S07: S01–S02, S03–S04 (M0.2 S09, PM0.3-S07)
+- S08: S01–S02, S03–S04
+- S09–S10: S03–S04, S08 (PP1.1-S11, S13)
+- S11: S03–S04, S06–S07, S08
+- S12: S03–S04, S05, S06–S07, S08, S11
 
-No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 → S07 → S08.
+No cycles. **Recommended order:** S01–S02 → S03–S04 → S05 → S06–S07 → S08 → S09–S10 → S11 → S12.
 
 ---
 
@@ -793,12 +809,12 @@ No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 �
 
 | Window | Slices in parallel | Condition |
 |---|---|---|
-| After S01 | S02, S03 | — |
-| After S02 | S04, S05 | — |
-| After S04 + S05 | S06, S07 | S06 needs only S05 + S02 |
-| After S03 + S07 | S08 | — |
+| After S01–S02 | S03–S04, S05 | — |
+| After S03–S04 | S06–S07, S08 | — |
+| After S06–S07 + S08 | S09–S10, S11 | S09–S10 needs only S08 + S03–S04 |
+| After S05 + S11 | S12 | — |
 
-**Critical path:** S01 → S02 → S04 → S07 → S08.
+**Critical path:** S01–S02 → S03–S04 → S06–S07 → S11 → S12.
 
 ---
 
@@ -808,55 +824,55 @@ No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 �
 
 | Requirement | Part | Slice(s) |
 |---|---|---|
-| ACC-07 | Wizard asks for roles, location, languages, skills, interests, sectors, looking for / can help with | S06 (UI), S02 (save), S01 (vocab) |
-| ACC-07 | Every field skippable | S06 |
-| ACC-07 | Edited later | S08 |
-| PRF-01 | Photo | S04 (pipeline), S08 (uploader), S07 (display) |
-| PRF-01 | Name, headline, bio ≤ 2,000, status line, location, links | S01 (schema, limits), S02 (API), S07, S08 |
-| PRF-01 | Languages, skills, interests, can help with, looking for | S01, S02, S05, S06, S08 |
-| PRF-02 | Add, edit, reorder, delete three entry types | S03 (API), S08 (UI), S07 (display) |
-| PRF-03 | Projects on profile | S07 placeholder; P1.7 |
-| PRF-05 | Activity tab | S07 placeholder; P1.8 |
-| PRF-06 | Members-only hidden from visitors | S01 (policy), S02 (404, no fields), S07 (sign-in prompt) |
-| PRF-06 | Hidden from search engines | S02 (`X-Robots-Tag` on API), S04 (edge `X-Robots-Tag` on HTML, OG only for public), S07 (meta robots); sitemap P1.14; public search P1.9 |
-| PRF-07 | JPEG/PNG/WebP ≤ 5 MB | S04 (server validation), S08 (client hint) |
-| PRF-07 | Compressed copy ≤ 300 KB | S04 |
-| L10N-01 | Language switch, Ethiopian calendar where chosen | S07 (Preferences), S02 (settings API) |
-| LEG-01 | Visibility choice recorded as consent | S02, S06 |
-| PRIV-01 | No EXIF/GPS kept | S04 |
-| SEC-04 / SEC-05 | Upload checks; upload rate limit | S04 |
-| UI-05 / ACC-A-01 | Forms, keyboard reorder, keyboard/touch crop | S05, S06, S08 |
-| USE-01 | Fast first profile | S06 (short skippable wizard); test in P1.14 |
+| ACC-07 | Wizard asks for roles, location, languages, skills, interests, sectors, looking for / can help with | S09–S10 (UI), S03–S04 (save), S01–S02 (vocab) |
+| ACC-07 | Every field skippable | S09–S10 |
+| ACC-07 | Edited later | S12 |
+| PRF-01 | Photo | S06–S07 (pipeline), S12 (uploader), S11 (display) |
+| PRF-01 | Name, headline, bio ≤ 2,000, status line, location, links | S01–S02 (schema, limits), S03–S04 (API), S11, S12 |
+| PRF-01 | Languages, skills, interests, can help with, looking for | S01–S02, S03–S04, S08, S09–S10, S12 |
+| PRF-02 | Add, edit, reorder, delete three entry types | S05 (API), S12 (UI), S11 (display) |
+| PRF-03 | Projects on profile | S11 placeholder; P1.7 |
+| PRF-05 | Activity tab | S11 placeholder; P1.8 |
+| PRF-06 | Members-only hidden from visitors | S01–S02 (policy), S03–S04 (404, no fields), S11 (sign-in prompt) |
+| PRF-06 | Hidden from search engines | S03–S04 (`X-Robots-Tag` on API), S06–S07 (edge `X-Robots-Tag` on HTML, OG only for public), S11 (meta robots); sitemap P1.14; public search P1.9 |
+| PRF-07 | JPEG/PNG/WebP ≤ 5 MB | S06–S07 (server validation), S12 (client hint) |
+| PRF-07 | Compressed copy ≤ 300 KB | S06–S07 |
+| L10N-01 | Language switch, Ethiopian calendar where chosen | S11 (Preferences), S03–S04 (settings API) |
+| LEG-01 | Visibility choice recorded as consent | S03–S04, S09–S10 |
+| PRIV-01 | No EXIF/GPS kept | S06–S07 |
+| SEC-04 / SEC-05 | Upload checks; upload rate limit | S06–S07 |
+| UI-05 / ACC-A-01 | Forms, keyboard reorder, keyboard/touch crop | S08, S09–S10, S12 |
+| USE-01 | Fast first profile | S09–S10 (short skippable wizard); test in P1.14 |
 
 **Plan tasks:**
 
 | Plan task | Slice(s) |
 |---|---|
-| T1: vocab + labels + test | S01 (languages/countries via `Intl.DisplayNames`, your decision) |
-| T2: migration | S01 (`profile_languages` added; `language` tag kind removed) |
-| T3: limits, policy | S01 |
-| T4: `ProfileService` | S02 |
-| T5: entries service | S03 |
-| T6: avatar pipeline | S04 |
-| T7: routes, mapper, `X-Robots-Tag` | S02 (profiles, me), S03 (entries), S04 (avatar, meta) |
-| T8: web wizard, profile view/edit, entries, avatar, visibility, preferences | S05, S06, S07, S08 |
-| T9: onboarding redirect | S06 (redirect until done, your decision) |
+| T1: vocab + labels + test | S01–S02 (languages/countries via `Intl.DisplayNames`, your decision) |
+| T2: migration | S01–S02 (`profile_languages` added; `language` tag kind removed) |
+| T3: limits, policy | S01–S02 |
+| T4: `ProfileService` | S03–S04 |
+| T5: entries service | S05 |
+| T6: avatar pipeline | S06–S07 |
+| T7: routes, mapper, `X-Robots-Tag` | S03–S04 (profiles, me), S05 (entries), S06–S07 (avatar, meta) |
+| T8: web wizard, profile view/edit, entries, avatar, visibility, preferences | S08, S09–S10, S11, S12 |
+| T9: onboarding redirect | S09–S10 (redirect until done, your decision) |
 
 **Plan tests and DoD:**
 
 | Plan item | Verified in |
 |---|---|
-| Unit: policy matrix, skill normalization incl. Ethiopic, limits | S01 |
-| [PRF-01] bio 2,001 → 422; invalid code → 422; tags replaced per kind | S02 |
-| [PRF-02] CRUD, foreign id reorder → 422, second user → 404 | S03 (API), S08 (UI) |
-| [PRF-06] visitor 404 no fields; member 200; `X-Robots-Tag` | S02, S04 |
-| [PRF-07] 413, 415, magic bytes, ≤ 300 KB WebP, EXIF stripped | S04 |
-| [ACC-07] complete with all skipped; editable later | S02, S06, S08 |
-| Unverified cannot complete onboarding → 403 | S02 |
-| E2E skip all / fill all / members-only logged out | S06, S07 |
-| DoD: verification → complete profile | S06 + S08 |
-| DoD: avatar constraints proven | S04 |
-| DoD: visibility enforced for visitors | S02, S04, S07 |
+| Unit: policy matrix, skill normalization incl. Ethiopic, limits | S01–S02 |
+| [PRF-01] bio 2,001 → 422; invalid code → 422; tags replaced per kind | S03–S04 |
+| [PRF-02] CRUD, foreign id reorder → 422, second user → 404 | S05 (API), S12 (UI) |
+| [PRF-06] visitor 404 no fields; member 200; `X-Robots-Tag` | S03–S04, S06–S07 |
+| [PRF-07] 413, 415, magic bytes, ≤ 300 KB WebP, EXIF stripped | S06–S07 |
+| [ACC-07] complete with all skipped; editable later | S03–S04, S09–S10, S12 |
+| Unverified cannot complete onboarding → 403 | S03–S04 |
+| E2E skip all / fill all / members-only logged out | S09–S10, S11 |
+| DoD: verification → complete profile | S09–S10 + S12 |
+| DoD: avatar constraints proven | S06–S07 |
+| DoD: visibility enforced for visitors | S03–S04, S06–S07, S11 |
 
 ---
 
@@ -864,26 +880,26 @@ No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 �
 
 | Contract | Defined in | Consumed by |
 |---|---|---|
-| Vocabularies, `isValidCode`, `languageName`/`countryName`, `COMMON_LANGUAGES` | S01 | Web pickers; P1.6, P1.9, P1.10, P2.9, P3.11 |
-| `limits.profile` caps (shared by API and web) | S01 | S02–S08 |
-| Profile tables, `profile_languages`, `canViewProfile`, `BlockQuery` port (stub) | S01 | P1.5 implements `BlockQuery`; P1.9, P1.12 |
-| Profile API, `ProfileDTO`, owner vs public projection | S02 | Web; P1.7 adds `projects`; P1.5 adds counts |
-| `ProfileUpdated`, `ProfileVisibilityChanged` events | S02 | S04 (cache invalidation), P1.9 (search indexing) |
-| Consent kind `profile_visibility` (history via `withdrawnAt`) | S02 | P1.12 (export, consent records) |
-| `SessionUser.theme`, `SessionUser.onboardingCompleted` | S02, S06 | Web session; P1.14 |
-| `PATCH /me/settings` | S02 | S07 |
-| Entry endpoints | S03 | S08 |
-| `upload()` middleware, `ImageProcessor` | S04 | P1.6 project media, P2.4 attachments, P2.8 logos |
-| `Cache` port + Redis adapter | S04 | Later phases (M0.2 D-k fulfilled) |
-| `GET /profiles/:id/meta` + edge meta injection pattern | S04 | P2.6 (projects); P1.11 must publish a status-change event that invalidates `profile-meta:<id>` |
-| Pickers (`TagPicker`, `SkillAutocomplete`, `CountrySelect`, `LanguagePicker`) | S05 | S06, S08; P1.6, P1.9, P1.10 |
-| `RequireOnboarding` guard | S06 | Authed layout |
-| `/u/:param` resolver (IDs now, handles later) | S07 | P2.6 sharing; future handles phase |
-| Theme sync rules | S07 | — |
-| `EntryForm`/`EntryList`, `AvatarUploader`/`CropDialog` | S07, S08 | P2.8 logos |
+| Vocabularies, `isValidCode`, `languageName`/`countryName`, `COMMON_LANGUAGES` | S01–S02 | Web pickers; P1.6, P1.9, P1.10, P2.9, P3.11 |
+| `limits.profile` caps (shared by API and web) | S01–S02 | S02–S12 |
+| Profile tables, `profile_languages`, `canViewProfile`, `BlockQuery` port (stub) | S01–S02 | P1.5 implements `BlockQuery`; P1.9, P1.12 |
+| Profile API, `ProfileDTO`, owner vs public projection | S03–S04 | Web; P1.7 adds `projects`; P1.5 adds counts |
+| `ProfileUpdated`, `ProfileVisibilityChanged` events | S03–S04 | S06–S07 (cache invalidation), P1.9 (search indexing) |
+| Consent kind `profile_visibility` (history via `withdrawnAt`) | S03–S04 | P1.12 (export, consent records) |
+| `SessionUser.theme`, `SessionUser.onboardingCompleted` | S03–S04, S09–S10 | Web session; P1.14 |
+| `PATCH /me/settings` | S03–S04 | S11 |
+| Entry endpoints | S05 | S12 |
+| `upload()` middleware, `ImageProcessor` | S06–S07 | P1.6 project media, P2.4 attachments, P2.8 logos |
+| `Cache` port + Redis adapter | S06–S07 | Later phases (M0.2 D-k fulfilled) |
+| `GET /profiles/:id/meta` + edge meta injection pattern | S06–S07 | P2.6 (projects); P1.11 must publish a status-change event that invalidates `profile-meta:<id>` |
+| Pickers (`TagPicker`, `SkillAutocomplete`, `CountrySelect`, `LanguagePicker`) | S08 | S09–S10, S12; P1.6, P1.9, P1.10 |
+| `RequireOnboarding` guard | S09–S10 | Authed layout |
+| `/u/:param` resolver (IDs now, handles later) | S11 | P2.6 sharing; future handles phase |
+| Theme sync rules | S11 | — |
+| `EntryForm`/`EntryList`, `AvatarUploader`/`CropDialog` | S11, S12 | P2.8 logos |
 
 **Boundary with P1.5:** implements `BlockQuery.isBlockedEither(a, b)` and injects it in the composition root; `canViewProfile` then returns 404 for blocked pairs.
-**Boundary with P1.11:** suspending/banning changes `users.status`, which hides profiles via the policy; P1.11 must publish an event (e.g. `UserStatusChanged`) so S04's handler invalidates the meta cache.
+**Boundary with P1.11:** suspending/banning changes `users.status`, which hides profiles via the policy; P1.11 must publish an event (e.g. `UserStatusChanged`) so S06–S07's handler invalidates the meta cache.
 **Boundary with P1.12:** account deletion sets `profiles.deleted_at` (hidden at once, PRF-08), deletes the avatar object, and removes profile rows within 30 days; the consent history is retained per legal rules.
 
 ---
@@ -892,15 +908,15 @@ No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 �
 
 | Slice | Estimate | In 300–500 range? | Note |
 |---|---|---|---|
-| S01 | ~460 | Yes | |
-| S02 | ~480 | Yes | Profile API and preferences merged per the sizing rule |
-| S03 | ~260 | Below | Entries API is one generic feature; merging with S02 exceeds 500 (~740), with S04 mixes unrelated features |
-| S04 | ~330 | Yes | Photo pipeline and share previews merged (both about how a profile appears outside the app) |
-| S05 | ~260 | Below | Shared foundation reused by S06, S08 and three later phases; merging with S06 or S08 exceeds 500 |
-| S06 | ~470 | Yes | |
-| S07 | ~430 | Yes | Profile page and preferences merged per the sizing rule |
-| S08 | ~470 | Yes | |
-| **Total** | **~3,160** | Six in range, two below | No slice exceeds 500 |
+| S01–S02 | ~460 | Split (D-256) | Actual 251 + 179 |
+| S03–S04 | ~480 | Split (D-257) | Actual 287 + 290 |
+| S05 | ~260 | Below | Entries API is one generic feature; merging with S03–S04 exceeds 500 (~740), with S06–S07 mixes unrelated features. Actual ~264 |
+| S06–S07 | ~330 | Split (D-258) | Actual 225 + 221 |
+| S08 | ~260 | Yes (actual 448) | Shared foundation reused by S09–S10, S12 and three later phases |
+| S09–S10 | ~470 | Split (D-261) | Actual: to record |
+| S11 | ~430 | Yes | Profile page and preferences merged per the sizing rule |
+| S12 | ~470 | Yes | |
+| **Total** | **~3,160** | Twelve slices | No slice exceeds 500 |
 
 ---
 
@@ -944,7 +960,7 @@ No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 �
 - **G-3:** connection/follow counts and the block check (P1.5).
 - **G-4:** sitemap and public-search exclusion of members-only profiles (P1.14, P1.9).
 
-**Unresolved questions:** none block S01–S08. A-1 to A-11 are open for your confirmation.
+**Unresolved questions:** none block S01–S12. A-1 to A-11 are open for your confirmation.
 
 **Answers (D-256, 2026-11-05):** vocabularies from `docs/decisions/vocabularies-r1.md` (D-220). A-1: common languages `am, om, ti, so, aa, sid, wal, en, ar, fr, sw`; full list ISO 639-1 + `sid`, `wal`; Gurage, Hadiyya and Gamo codes later, once confirmed. A-4 and A-10 confirmed. **Split:** S01 = shared vocabularies, labels, names and limits; S02 = migration, policy and module; the slices below keep their headings but are built one number later (S02 → S03 … S08 → S09). A-2, A-3, A-5 to A-9 and A-11 are asked when their slices start.
 
@@ -957,7 +973,7 @@ No cycles. **Recommended order:** S01 → S02 → S03 → S04 → S05 → S06 �
 | Every Phase P1.3 requirement mapped | Yes: ACC-07, PRF-01, PRF-02, PRF-06, PRF-07, L10N-01 (R1), FD-5c, plus LEG-01 consent and placeholders for PRF-03/PRF-05 (§7) |
 | Every plan task T1–T9 mapped | Yes (§7), with your changes (languages table, visibility step, redirect until done) |
 | Every plan test and DoD item verified | Yes (§7) |
-| Your decisions D-b to D-j reflected | Yes: S01 (languages, caps), S02 (consent, theme), S04 (avatar rules, meta + edge), S06 (visibility step, redirect), S07 (URLs, copy link, sign-in prompt, theme sync), S08 (crop dialog) |
+| Your decisions D-b to D-j reflected | Yes: S01–S02 (languages, caps), S03–S04 (consent, theme), S06–S07 (avatar rules, meta + edge), S09–S10 (visibility step, redirect), S11 (URLs, copy link, sign-in prompt, theme sync), S12 (crop dialog) |
 | Each slice implements one cohesive feature | Yes (merges noted in §9) |
 | Slices sized 300–500 LOC or justified | Yes (§9) |
 | Clear scope boundaries | Yes |

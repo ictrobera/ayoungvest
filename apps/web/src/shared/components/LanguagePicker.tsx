@@ -1,4 +1,5 @@
 import { ALL_LANGUAGES, COMMON_LANGUAGES, LANGUAGE_PROFICIENCY } from '@ayoungvest/shared/vocab';
+import type { LanguageProficiency } from '@ayoungvest/shared/vocab';
 import { XIcon } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import { SELECT_TRIGGER_CLASS } from '@/shared/ui/select-trigger-class';
 // search over the full list (the browser's own suggestion list), and an optional level for each
 // chosen language. Separate from the interface language.
 
-export type SpokenLanguage = { code: string; proficiency: string | null };
+export type SpokenLanguage = { code: string; proficiency: LanguageProficiency | null };
 
 export function LanguagePicker({
   legend,
@@ -111,7 +112,13 @@ export function LanguagePicker({
                   onChange={(event) =>
                     onChange(
                       value.map((l) =>
-                        l.code === code ? { code, proficiency: event.target.value || null } : l,
+                        l.code === code
+                          ? {
+                              code,
+                              proficiency: (event.target.value ||
+                                null) as LanguageProficiency | null,
+                            }
+                          : l,
                       ),
                     )
                   }

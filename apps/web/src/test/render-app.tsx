@@ -11,6 +11,7 @@ import auth from '../../../../packages/shared/locales/en/auth.json';
 import common from '../../../../packages/shared/locales/en/common.json';
 import errors from '../../../../packages/shared/locales/en/errors.json';
 import legal from '../../../../packages/shared/locales/en/legal.json';
+import onboarding from '../../../../packages/shared/locales/en/onboarding.json';
 import profile from '../../../../packages/shared/locales/en/profile.json';
 import vocab from '../../../../packages/shared/locales/en/vocab.json';
 import { ThemeProvider } from '../shared/theme/ThemeProvider';
@@ -40,7 +41,7 @@ export async function setupAppTest(): Promise<void> {
   if (!i18next.isInitialized) {
     await i18next.use(initReactI18next).init({
       lng: 'en',
-      resources: { en: { common, vocab, legal, errors, auth, admin, profile } },
+      resources: { en: { common, vocab, legal, errors, auth, admin, profile, onboarding } },
       defaultNS: 'common',
       interpolation: { escapeValue: false },
       react: { useSuspense: false },

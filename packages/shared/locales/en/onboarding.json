@@ -1,0 +1,29 @@
+{
+  "intro": "Every step is optional. You can change all of this later.",
+  "progress": "Step {{current}} of {{total}}",
+  "actions": {
+    "back": "Back",
+    "skip": "Skip",
+    "next": "Next",
+    "finish": "Finish"
+  },
+  "steps": {
+    "roles": {
+      "title": "What do you do?",
+      "legend": "Your roles"
+    },
+    "location": {
+      "title": "Where are you based?",
+      "country": "Country",
+      "city": "City or town"
+    },
+    "languages": {
+      "title": "Which languages do you speak?",
+      "legend": "Languages you speak"
+    },
+    "skills": {
+      "title": "What are your skills?",
+      "label": "Skills"
+    }
+  }
+}

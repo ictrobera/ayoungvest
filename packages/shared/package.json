@@ -20,6 +20,11 @@
       "types": "./src/vocab/index.ts",
       "development": "./src/vocab/index.ts",
       "default": "./dist/vocab/index.js"
+    },
+    "./limits": {
+      "types": "./src/constants/limits.ts",
+      "development": "./src/constants/limits.ts",
+      "default": "./dist/constants/limits.js"
     }
   },
   "scripts": {

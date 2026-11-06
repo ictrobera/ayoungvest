@@ -31,6 +31,8 @@ export const E2E_ACCOUNTS = {
   roles: { email: 'e2e-roles@example.com', verified: true, roles: ['member'] },
   // A moderator: Users read-only, no role editor (PP1.2-S05, D-255 A-9).
   moderator: { email: 'e2e-moderator@example.com', verified: true, roles: ['member', 'moderator'] },
+  // Hasn't finished onboarding (PP1.3-S09); the others have, so they land where their specs expect.
+  onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },
 } as const;
 
 const password = process.env.E2E_PASSWORD;
@@ -59,7 +61,12 @@ try {
         emailVerifiedAt: account.verified ? new Date() : null,
         // The admin role comes from the admin:create path below, so the audit log has its entry.
         roles: { create: account.roles.filter((r) => r !== 'admin').map((role) => ({ role })) },
-        profile: { create: { displayName: `E2E ${name}` } },
+        profile: {
+          create: {
+            displayName: `E2E ${name}`,
+            onboardingCompletedAt: name === 'onboarding' ? null : new Date(),
+          },
+        },
       },
     });
   }

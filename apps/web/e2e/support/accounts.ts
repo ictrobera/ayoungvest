@@ -17,6 +17,7 @@ export const E2E_EMAIL = {
   settings: 'e2e-settings@example.com',
   roles: 'e2e-roles@example.com',
   moderator: 'e2e-moderator@example.com',
+  onboarding: 'e2e-onboarding@example.com',
 } as const;
 
 const authDir = resolve(dirname(fileURLToPath(import.meta.url)), '../.auth');
