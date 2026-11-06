@@ -17,3 +17,12 @@ e3b67a2271623aa696fe6dab2127f139d0d9d4c8:apps/api/src/config/preview.test.ts:gen
 7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:847
 7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:848
 7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983
+
+# Squash merge of PR #59 (D-259): commit 890a05b holds the same lines as the PR commits above,
+# so the same accepted false positive appears under the new commit; no secret.
+890a05b59461fbf27643ba7371ba341a7ef67f44:.gitleaksignore:generic-api-key:10
+890a05b59461fbf27643ba7371ba341a7ef67f44:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:847
+890a05b59461fbf27643ba7371ba341a7ef67f44:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:848
+890a05b59461fbf27643ba7371ba341a7ef67f44:docs/product/srs-change-proposals.md:generic-api-key:209
+890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3946
+890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983
