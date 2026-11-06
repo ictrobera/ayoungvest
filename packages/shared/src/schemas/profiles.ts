@@ -166,3 +166,80 @@ export const settingsPatchSchema = z
   .partial()
   .strict();
 export type SettingsPatch = z.infer<typeof settingsPatchSchema>;
+
+// Entries (PP1.3-S05, PRF-02): experience, education and training, research and publications.
+// Create takes the whole entry; PATCH takes any fields, and the merged entry must still be valid.
+
+const yearMonth = z.string().regex(/^(19\d{2}|20\d{2}|2100)-(0[1-9]|1[0-2])$/, 'DATE_INVALID');
+const required = (max: number) => z.string().trim().min(1, 'REQUIRED').max(max, 'TOO_LONG');
+
+export const experienceSchema = z
+  .object({
+    title: required(p.entryTitleMax),
+    organization: required(p.entryTitleMax),
+    countryCode: vocabCode('countries').nullable().default(null),
+    startDate: yearMonth,
+    endDate: yearMonth.nullable().default(null),
+    isCurrent: z.boolean().default(false),
+    description: text(p.entryDescriptionMax).default(null),
+  })
+  .strict()
+  .superRefine((e, ctx) => {
+    if (e.isCurrent && e.endDate)
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'CURRENT_WITH_END' });
+    if (e.endDate && e.endDate < e.startDate) {
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'END_BEFORE_START' });
+    }
+  });
+
+export const educationSchema = z
+  .object({
+    kind: z.enum(['education', 'training']),
+    institution: required(p.entryTitleMax),
+    qualification: required(p.entryTitleMax),
+    field: text(p.entryTitleMax).default(null),
+    startDate: yearMonth.nullable().default(null),
+    endDate: yearMonth.nullable().default(null),
+    description: text(p.entryDescriptionMax).default(null),
+  })
+  .strict()
+  .superRefine((e, ctx) => {
+    if (e.startDate && e.endDate && e.endDate < e.startDate) {
+      ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'END_BEFORE_START' });
+    }
+  });
+
+export const publicationSchema = z
+  .object({
+    kind: z.enum(['research', 'publication']),
+    title: required(p.entryTitleMax),
+    venue: text(p.entryTitleMax).default(null),
+    // Up to next year: work accepted for publication.
+    year: z
+      .number()
+      .int()
+      .min(1900, 'YEAR_INVALID')
+      .refine((y) => y <= new Date().getUTCFullYear() + 1, 'YEAR_INVALID')
+      .nullable()
+      .default(null),
+    url: httpUrl.nullable().default(null),
+    description: text(p.entryDescriptionMax).default(null),
+  })
+  .strict();
+
+export type ExperienceInput = z.infer<typeof experienceSchema>;
+export type EducationInput = z.infer<typeof educationSchema>;
+export type PublicationInput = z.infer<typeof publicationSchema>;
+
+/** The three entry lists, by their URL segment, with their caps. */
+export const ENTRY_TYPES = {
+  experiences: { schema: experienceSchema, max: p.experiencesMax },
+  educations: { schema: educationSchema, max: p.educationsMax },
+  publications: { schema: publicationSchema, max: p.publicationsMax },
+} as const;
+export type EntryType = keyof typeof ENTRY_TYPES;
+
+/** PATCH: any of the fields, checked again after merging with the stored entry. */
+export const entryPatchSchema = z.record(z.string(), z.unknown());
+export const entryOrderSchema = z.object({ ids: z.array(z.string().min(1)).max(100) });
+export const entryParamsSchema = z.object({ id: z.string().min(1).max(64) });

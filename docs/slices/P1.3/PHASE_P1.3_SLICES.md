@@ -352,7 +352,15 @@
 - **Parallel:** with S02.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria.
+
+**Implementation notes, built as S05 (2026-11-06, D-257 numbering)**
+- **Branch:** `slice/pp1.3-s05` from `slice/pp1.3-s04`. Actual LOC: about 264 production lines (estimate ~260; below the 300–500 range, as the plan expected for this slice).
+- **Built:** `experienceSchema`, `educationSchema`, `publicationSchema` and `ENTRY_TYPES` in the shared package (dates `YYYY-MM` 1900–2100, `END_BEFORE_START`, `CURRENT_WITH_END`, publication year up to next year, http(s) links); `ProfileEntriesService` (create at the end within the cap, update merged with the stored entry and checked as a whole, delete with positions re-compacted, reorder only with exactly the own ids); one Prisma adapter for the three tables; a route factory for `POST /me/<type>`, `PATCH`/`DELETE /me/<type>/:id`, `PUT /me/<type>/order`; error `ENTRY_NOT_FOUND`.
+- **Concurrency:** every change locks the owner's profile row first (an update of the row, a row lock in PostgreSQL and InnoDB, no raw SQL), so three simultaneous creates at 49 entries give exactly one 201.
+- **Deviation:** no `ProfileUpdated` event yet (as in S04: added with its first consumer).
+- **Copy:** `ENTRY_NOT_FOUND` "We couldn't find this entry." was approved by the founder on 2026-11-06 (D-192).
+- **Results (local):** format, lint, typecheck, architecture checks, unit and tool tests, build; integration 231 passed (new: entries 16).
 
 ---
 

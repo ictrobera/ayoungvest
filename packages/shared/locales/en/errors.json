@@ -27,6 +27,7 @@
   "LAST_ADMIN": "There must always be at least one admin. Make someone else an admin first.",
   "USER_NOT_ELIGIBLE": "Staff roles can only be given to active accounts with a confirmed email.",
   "PROFILE_NOT_FOUND": "We couldn't find this profile.",
+  "ENTRY_NOT_FOUND": "We couldn't find this entry.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."
