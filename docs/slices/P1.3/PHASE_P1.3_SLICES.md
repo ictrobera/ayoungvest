@@ -183,6 +183,13 @@
 - **Labels:** copied from the approved vocabulary document (D-220), no new public text.
 - **Results (local):** format, lint, typecheck, architecture checks, unit (shared 53, API 327 + 2 skipped, web 210) and tool tests, build, size 182.7 kB unchanged. One unit run in the full check loop failed once without a captured cause; three later runs passed.
 
+
+**Implementation notes (2026-11-05, S02 = database part, split from S01 by D-256)**
+- **Branch:** `slice/pp1.3-s02` from `slice/pp1.3-s01`. Actual LOC: 179 production lines (generated migration SQL, about 100 lines, excluded): below the 300–500 range because of the split.
+- **Built:** migration `0003_p1_3_profiles` (generated, no hand-written SQL, so no MySQL note): the new `profiles` columns with `visibility` defaulting to `members`, `profile_tags`, `profile_languages` (BCP 47 code ≤ 35, optional proficiency), `skills` (unique normalized name) and `profile_skills`, `profile_links`, `experiences`, `educations`, `publications`, all cascading from `profiles`. Domain: `normalizeSkillName`, `isYearMonth` (1900-01 to 2100-12), `isOrderedRange`, `canViewProfile`. `BlockQuery` port with `noBlocks` until P1.5. Module `profiles` registered (no routes yet).
+- **Policy detail:** a members-only profile needs an **active** signed-in viewer; the owner always sees their own, whatever its state.
+- **Database roles (D-251):** the new tables get the app role's grants through the default privileges; the integration tests run as `app_user`.
+- **Results (local):** format, lint, typecheck, architecture checks, unit and tool tests, build; integration 187 passed (new: schema 4); no drift on the test database (the development database is still at P1.1 until the founder migrates it).
 ---
 
 ### PP1.3-S02 — Profile and preferences API
