@@ -5,3 +5,15 @@
 # PM0.2-S12 (D-195): invented Resend key in the fake "live env" of preview.test.ts, used only to
 # prove preview mode drops it; not a real credential. Replaced by an obviously fake value in a later commit.
 e3b67a2271623aa696fe6dab2127f139d0d9d4c8:apps/api/src/config/preview.test.ts:generic-api-key:24
+
+# Docs PR #59 (D-249): false positives of the generic-api-key rule, which reads the plain phrase
+# "in-house auth, S3-compatible storage" (SRS v0.2 architecture summary) as a keyword plus a key.
+35e8bdebcff14c65d022019a712ab0a1ebdfd543:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3942
+12210212370d95ac742fb41286cfc8cf3df34b30:docs/product/srs-change-proposals.md:generic-api-key:209
+
+# Docs PR #59 (D-250): the same false positive, where the D-249 commit quoted that phrase again in
+# the comment above, the PM0.1-S06 exceptions table and the decision log; no secret.
+7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:.gitleaksignore:generic-api-key:10
+7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:847
+7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:848
+7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983

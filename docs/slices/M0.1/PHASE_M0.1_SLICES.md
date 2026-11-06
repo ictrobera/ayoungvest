@@ -844,6 +844,12 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
   | Fingerprint (commit:file:rule:line) | Reason |
   |---|---|
   | `e3b67a2271623aa696fe6dab2127f139d0d9d4c8:apps/api/src/config/preview.test.ts:generic-api-key:24` | Invented Resend key in the fake "live env" used only to prove preview mode drops it (PM0.2-S12); later replaced by `fake-live-resend-key-for-test`. |
+  | `35e8bdebcff14c65d022019a712ab0a1ebdfd543:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3942` | False positive (D-249, PR #59): the plain phrase "in-house auth, S3-compatible storage" read as a keyword plus a key; no secret. |
+  | `12210212370d95ac742fb41286cfc8cf3df34b30:docs/product/srs-change-proposals.md:generic-api-key:209` | False positive (D-249, PR #59): the plain phrase "in-house auth, S3-compatible storage" read as a keyword plus a key; no secret. |
+  | `7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:.gitleaksignore:generic-api-key:10` | False positive (D-250, PR #59): the D-249 phrase quoted again in the ignore-file comment; no secret. |
+  | `7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:847` | False positive (D-250, PR #59): the D-249 phrase quoted again in this table; no secret. |
+  | `7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:848` | False positive (D-250, PR #59): the D-249 phrase quoted again in this table; no secret. |
+  | `7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983` | False positive (D-250, PR #59): the D-249 phrase quoted again in the D-249 decision-log row; no secret. |
 
 - **Follow-up (founder, 2026-10-20 — later small PR or slice, not now):** add Dependabot updates for the Docker images in `docker-compose.yml` (postgres, redis, rustfs, aws-cli, mailpit) with the same 7-day cooldown and no auto-merge.
 - **After merge (2026-10-20):** CI on `main` (`4902fd4`) passed 10/10 (run 39517447065). Manual `workflow_dispatch` of `security.yml` on `main` (run 39517649098) passed: audit "no unexcepted high or critical advisories", full-history gitleaks "10 commits scanned, no leaks found", artifact `audit-report` uploaded (90-day retention).
