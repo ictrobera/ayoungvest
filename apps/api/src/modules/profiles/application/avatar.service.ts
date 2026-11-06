@@ -1,4 +1,11 @@
-import type { Storage, TransactionRunner } from '../../../shared/application/ports.js';
+import type {
+  EventPublisher,
+  Storage,
+  Tx,
+  TransactionRunner,
+} from '../../../shared/application/ports.js';
+
+import './events.js';
 
 import type { AvatarStore, ImageProcessor } from './ports.js';
 
@@ -16,6 +23,7 @@ export class AvatarService {
       avatars: AvatarStore;
       storage: Storage;
       tx: TransactionRunner;
+      events: EventPublisher;
       newId: () => string;
       publicUrl: (key: string) => string;
       onCleanupError: (error: unknown, key: string) => void;
@@ -33,7 +41,7 @@ export class AvatarService {
     });
     let previous: string | null;
     try {
-      previous = await this.deps.tx.run((tx) => this.deps.avatars.setAvatarKey(tx, userId, key));
+      previous = await this.deps.tx.run((tx) => this.setKey(tx, userId, key));
     } catch (error) {
       await this.cleanUp(key);
       throw error;
@@ -43,10 +51,15 @@ export class AvatarService {
   }
 
   async remove(userId: string): Promise<void> {
-    const previous = await this.deps.tx.run((tx) =>
-      this.deps.avatars.setAvatarKey(tx, userId, null),
-    );
+    const previous = await this.deps.tx.run((tx) => this.setKey(tx, userId, null));
     if (previous) await this.cleanUp(previous);
+  }
+
+  /** Saves the key and announces the change in the same transaction (share previews, S07). */
+  private async setKey(tx: Tx, userId: string, key: string | null): Promise<string | null> {
+    const previous = await this.deps.avatars.setAvatarKey(tx, userId, key);
+    await this.deps.events.publish(tx, { type: 'ProfileUpdated', payload: { userId } });
+    return previous;
   }
 
   private async cleanUp(key: string): Promise<void> {

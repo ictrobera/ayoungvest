@@ -243,3 +243,15 @@ export type EntryType = keyof typeof ENTRY_TYPES;
 export const entryPatchSchema = z.record(z.string(), z.unknown());
 export const entryOrderSchema = z.object({ ids: z.array(z.string().min(1)).max(100) });
 export const entryParamsSchema = z.object({ id: z.string().min(1).max(64) });
+
+// Share previews (PP1.3-S07): the same `{ indexable: false }` for every non-public case.
+export const profileMetaSchema = z.discriminatedUnion('indexable', [
+  z.object({
+    indexable: z.literal(true),
+    name: z.string(),
+    headline: z.string().nullable(),
+    avatarUrl: z.string().nullable(),
+  }),
+  z.object({ indexable: z.literal(false) }),
+]);
+export type ProfileMeta = z.infer<typeof profileMetaSchema>;

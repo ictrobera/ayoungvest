@@ -5,7 +5,9 @@ import { rewrite } from '@vercel/functions/middleware';
 // to that PR's Render preview API, everything else to production. The origins are server-side
 // project env vars (never `VITE_*`). Not deployed until the hosting decision (D-156, D-200).
 
-export const config = { matcher: ['/api/:path*'] };
+// Profile pages (PP1.3-S07, PRF-06): `/u/:id` documents get link-preview tags for public profiles
+// and `X-Robots-Tag: noindex` for everything else.
+export const config = { matcher: ['/api/:path*', '/u/:path*'] };
 
 export type MiddlewareEnv = {
   VERCEL_ENV?: string;
@@ -53,6 +55,88 @@ export function proxyToApi(request: Request, env: MiddlewareEnv): Response {
   return rewrite(new URL(`${pathname}${search}`, origin));
 }
 
-export default function middleware(request: Request): Response {
-  return proxyToApi(request, process.env as MiddlewareEnv);
+type ProfileMeta =
+  | { indexable: true; name: string; headline: string | null; avatarUrl: string | null }
+  | { indexable: false };
+
+const META_TIMEOUT_MS = 1_000;
+const BLOCK = /<!--av:meta:start-->[\s\S]*?<!--av:meta:end-->/;
+
+/** HTML-escapes text for an attribute or element (every injected value goes through this). */
+export function escapeHtml(text: string): string {
+  return text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+/** The profile's preview data, or null when the API is slow, down or not configured. */
+async function profileMeta(id: string, env: MiddlewareEnv, fetchImpl: typeof fetch) {
+  const origin = upstreamOrigin(env);
+  if (!origin || !/^[0-9a-fA-F-]{36}$/.test(id)) return null;
+  try {
+    const res = await fetchImpl(`${origin}/api/v1/profiles/${id}/meta`, {
+      signal: AbortSignal.timeout(META_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    return ((await res.json()) as { data: ProfileMeta }).data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The tags for a public profile. Without a headline, the page's default description is used as it
+ * stands in index.html (already escaped there).
+ */
+function profileTags(meta: ProfileMeta & { indexable: true }, pageUrl: string, fallback: string) {
+  const title = escapeHtml(`${meta.name} — AyoungVest`);
+  const description = meta.headline === null ? fallback : escapeHtml(meta.headline);
+  return [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}" />`,
+    `<meta property="og:type" content="profile" />`,
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:url" content="${escapeHtml(pageUrl)}" />`,
+    ...(meta.avatarUrl
+      ? [`<meta property="og:image" content="${escapeHtml(meta.avatarUrl)}" />`]
+      : []),
+    `<meta name="twitter:card" content="summary" />`,
+  ].join('\n    ');
+}
+
+/**
+ * `/u/:id` (PP1.3-S07, D-j): the app's index.html with the profile's tags when it is public.
+ * Members-only, hidden, unknown, a slow API (1 s) or any error: the generic tags and `noindex`
+ * (the page still opens; indexing fails closed).
+ */
+export async function profilePage(
+  request: Request,
+  env: MiddlewareEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const id = url.pathname.split('/')[2] ?? '';
+  const [page, meta] = await Promise.all([
+    fetchImpl(new URL('/index.html', url)),
+    profileMeta(id, env, fetchImpl),
+  ]);
+  let html = await page.text();
+  const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
+  if (meta?.indexable) {
+    const fallback = /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1] ?? '';
+    html = html.replace(BLOCK, profileTags(meta, `${url.origin}${url.pathname}`, fallback));
+  } else {
+    headers.set('X-Robots-Tag', 'noindex');
+  }
+  return new Response(html, { status: page.ok ? 200 : page.status, headers });
+}
+
+export default function middleware(request: Request): Response | Promise<Response> {
+  const env = process.env as MiddlewareEnv;
+  if (new URL(request.url).pathname.startsWith('/u/')) return profilePage(request, env);
+  return proxyToApi(request, env);
 }

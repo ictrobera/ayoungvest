@@ -2,11 +2,12 @@ import type { ProfilePatch } from '@ayoungvest/shared';
 
 import type { Actor } from '../../../shared/application/actor.js';
 import { NotFoundError } from '../../../shared/application/errors.js';
-import type { TransactionRunner } from '../../../shared/application/ports.js';
+import type { EventPublisher, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Clock } from '../../../shared/domain/clock.js';
 import { normalizeSkillName } from '../domain/profile.js';
 import { canViewProfile } from '../domain/profile.policy.js';
 
+import './events.js';
 import type { BlockQuery, ProfileRecord, ProfileRepository } from './ports.js';
 
 // Profile reads (PP1.3-S03, PRF-01, PRF-06, ACC-07). A profile the viewer may not see is "not
@@ -23,6 +24,7 @@ export class ProfileService {
       blocks: BlockQuery;
       clock: Clock;
       tx: TransactionRunner;
+      events: EventPublisher;
     },
   ) {}
 
@@ -62,6 +64,10 @@ export class ProfileService {
         ...rest,
         ...(normalizedSkills ? { skills: normalizedSkills } : {}),
       });
+      await this.deps.events.publish(tx, {
+        type: 'ProfileUpdated',
+        payload: { userId: actor.userId },
+      });
       if (patch.visibility && patch.visibility !== current) {
         await this.deps.profiles.recordVisibilityConsent(
           tx,
@@ -69,6 +75,10 @@ export class ProfileService {
           patch.visibility,
           this.deps.clock.now(),
         );
+        await this.deps.events.publish(tx, {
+          type: 'ProfileVisibilityChanged',
+          payload: { userId: actor.userId, visibility: patch.visibility },
+        });
       }
     });
     return this.getMe(actor);

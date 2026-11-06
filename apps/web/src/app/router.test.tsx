@@ -36,8 +36,10 @@ function open(path: string, as: TestRole) {
   return router;
 }
 
-// Lazy chunks (the legal page brings react-markdown) can take over a second under full-suite load.
-const heading = () => screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
+// Lazy chunks (the legal page brings react-markdown) can take several seconds under full-suite load
+// on a busy machine (seen at 6 s in PP1.3-S07): wait up to 15 s, and let each test run 20 s.
+const heading = () => screen.findByRole('heading', { level: 1 }, { timeout: 15_000 });
+vi.setConfig({ testTimeout: 20_000 });
 // The member frame has the Notifications bell in its top bar; the visitor frame doesn't.
 const inMemberFrame = () =>
   within(screen.getByRole('banner')).queryByRole('link', { name: 'Notifications' }) !== null;

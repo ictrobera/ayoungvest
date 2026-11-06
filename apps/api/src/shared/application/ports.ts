@@ -138,3 +138,13 @@ export interface RateLimiter {
 export interface DisplayNames {
   lookup(userIds: readonly string[]): Promise<Map<string, string>>;
 }
+
+/**
+ * A small key-value cache (PP1.3-S07; M0.2 D-k: added when first needed). Values are JSON. It
+ * fails open: when the store is down, `get` misses and `set`/`del` do nothing (callers recompute).
+ */
+export interface Cache {
+  get<T>(key: string): Promise<T | null>;
+  set(key: string, value: unknown, ttlSec: number): Promise<void>;
+  del(key: string): Promise<void>;
+}

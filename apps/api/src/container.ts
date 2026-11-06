@@ -6,6 +6,7 @@ import { JobRegistry } from './jobs/registry.js';
 import { PrismaDisplayNames } from './modules/identity/infrastructure/prisma-display-names.js';
 import { PrismaEmailRecipients } from './modules/identity/infrastructure/prisma-email-recipients.js';
 import type {
+  Cache,
   DisplayNames,
   ErrorReporter,
   EmailRecipients,
@@ -18,6 +19,7 @@ import type {
 import { systemClock, type Clock } from './shared/domain/clock.js';
 import { createRateLimit } from './shared/http/middleware/rate-limit.js';
 import { resolveRateLimitPolicies, type PolicyName } from './shared/http/rate-limit-policies.js';
+import { RedisCache } from './shared/infrastructure/cache.redis.js';
 import { EmailTemplateRegistry } from './shared/infrastructure/email/templates.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
 import { Lifecycle } from './shared/infrastructure/lifecycle.js';
@@ -68,6 +70,8 @@ export type Container = {
   readonly emailRecipients: EmailRecipients;
   /** Current display names from profiles, for the audit log (PP1.2-S01, D-251 A-4). */
   readonly displayNames: DisplayNames;
+  /** JSON key-value cache on Redis, failing open (PP1.3-S07). */
+  readonly cache: Cache;
 };
 
 export type ContainerOverrides = {
@@ -130,5 +134,6 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     rateLimiter: new RedisRateLimiter({ redis, logger, errorReporter }),
     emailRecipients: overrides.emailRecipients ?? new PrismaEmailRecipients(prisma),
     displayNames: new PrismaDisplayNames(prisma),
+    cache: new RedisCache(redis),
   };
 }

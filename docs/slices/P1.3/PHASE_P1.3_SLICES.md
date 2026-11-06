@@ -463,6 +463,15 @@
 - **Copy:** `FILE_TOO_LARGE` and `IMAGE_TOO_COMPLEX` were approved by the founder on 2026-11-06 (D-192).
 - **Results (local):** format, lint, typecheck, architecture checks, unit (API 357 + 2 skipped, web 210, shared 53) and tool tests, build; integration 237 passed (new: avatar 6; processor unit tests 5).
 
+
+**Implementation notes, S07 = share previews (2026-11-06, D-258)**
+- **Branch:** `slice/pp1.3-s07` from `slice/pp1.3-s06`. Actual LOC: 221 production lines (below the range after the split).
+- **Built:** `Cache` port and `RedisCache` (keys `cache:`, JSON, fails open) on the container (M0.2 D-k); profile events `ProfileUpdated` (profile edit, photo set or removed) and `ProfileVisibilityChanged`, published in the changing transaction; `ProfileMetaService` (indexable only for a profile a visitor could open; the same `{ indexable: false }` for members-only, hidden, unknown and malformed ids; cached 300 s as `profile-meta:<id>`); outbox handlers that clear the cache entry; `GET /profiles/:id/meta` (public, always 200, itself `noindex`). No per-IP rate limit exists, so no exemption was needed (A-6).
+- **Edge middleware:** the matcher adds `/u/:path*`; `profilePage` loads `index.html` and the meta (1 s timeout) together; for a public profile it replaces the block between `<!--av:meta:start-->` and `<!--av:meta:end-->` with escaped `<title>`, description, `og:type profile`, `og:title`, `og:description`, `og:url`, `og:image` (when there is a photo) and `twitter:card summary`; otherwise (and on timeout, error, a malformed id or no API origin) the page keeps the generic tags and gets `X-Robots-Tag: noindex`. The title follows the approved page-title pattern "Name — AyoungVest" (D-207); no new text. The markers survive the Vite build.
+- **Tests:** integration (meta: public data; byte-identical generic answers; 300 s TTL; cleared through the outbox after a visibility change and after a photo removal), middleware unit tests (escaped tags incl. a `<script>` name, fallback description, generic + noindex for non-indexable, errors, network failure and the 1 s timeout; no API call for a malformed id).
+- **Flaky test (test-only):** the router test's lazy legal page took 6 s once under load; it now waits up to 15 s (20 s per test).
+- **Results (local):** format, lint, typecheck, architecture checks, unit (two clean full runs) and tool tests, build, size 182.74 kB; integration 241 passed (new: meta 4).
+- **Manual check (later):** a link-preview debugger and WhatsApp need a deployed web app; to do when hosting is decided (D-156).
 ---
 
 ### PP1.3-S05 — Shared profile pickers

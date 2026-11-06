@@ -2,13 +2,16 @@ import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
+import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 
 import { AvatarService } from './application/avatar.service.js';
+import { ProfileMetaService } from './application/meta.service.js';
 import { noBlocks } from './application/ports.js';
 import { ProfileEntriesService } from './application/profile-entries.service.js';
 import { ProfileService } from './application/profile.service.js';
 import { avatarRoutes } from './http/avatar.routes.js';
 import { entryRoutes } from './http/entries.routes.js';
+import { metaRoutes } from './http/meta.routes.js';
 import { profileRoutes } from './http/profiles.routes.js';
 import { PrismaProfileEntriesRepository } from './infrastructure/prisma-profile-entries.repository.js';
 import {
@@ -18,8 +21,8 @@ import {
 import { SharpImageProcessor } from './infrastructure/sharp-image.processor.js';
 
 // Profiles module (PP1.3): data model and visibility policy (S02), profile reads and onboarding
-// completion (S03), profile writes (S04), entries (S05), photos (S06); share
-// previews, pickers and pages follow in S07–S11.
+// completion (S03), profile writes (S04), entries (S05), photos (S06), share
+// previews (S07); pickers and pages follow in S08–S11.
 export { canViewProfile, type ViewableProfile } from './domain/profile.policy.js';
 export { isYearMonth, normalizeSkillName } from './domain/profile.js';
 export { noBlocks, type BlockQuery } from './application/ports.js';
@@ -30,7 +33,9 @@ export function register(container: Container, router: Router): void {
     blocks: noBlocks, // until P1.5
     clock: container.clock,
     tx: container.tx,
+    events: container.events,
   });
+  router.use(metaRoutes(metaService(container)));
   router.use(profileRoutes({ profiles, publicUrl: (key) => container.storage.publicUrl(key) }));
   const entries = new ProfileEntriesService({
     entries: new PrismaProfileEntriesRepository(),
@@ -43,6 +48,7 @@ export function register(container: Container, router: Router): void {
     avatars: new PrismaAvatarStore(),
     storage: container.storage,
     tx: container.tx,
+    events: container.events,
     newId,
     publicUrl: (key) => container.storage.publicUrl(key),
     onCleanupError: (error, key) => {
@@ -53,4 +59,19 @@ export function register(container: Container, router: Router): void {
     },
   });
   router.use(avatarRoutes({ avatars, uploadLimit: container.rateLimit('upload') }));
+}
+
+function metaService(container: Container): ProfileMetaService {
+  return new ProfileMetaService({
+    profiles: new PrismaProfileRepository(container.prisma, newId),
+    cache: container.cache,
+    publicUrl: (key) => container.storage.publicUrl(key),
+  });
+}
+
+/** Share-preview cache invalidation (PP1.3-S07); registered where the outbox dispatcher runs. */
+export function registerOutboxHandlers(registry: OutboxHandlerRegistry, container: Container) {
+  const meta = metaService(container);
+  registry.on('ProfileUpdated', (event) => meta.invalidate(event.payload.userId));
+  registry.on('ProfileVisibilityChanged', (event) => meta.invalidate(event.payload.userId));
 }
