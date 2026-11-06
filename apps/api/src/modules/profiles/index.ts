@@ -2,12 +2,22 @@ import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
 
-// Profiles module (PP1.3): data model and visibility policy (S02); the profile API, entries,
-// photos and pages follow in S03–S09.
+import { noBlocks } from './application/ports.js';
+import { ProfileService } from './application/profile.service.js';
+import { profileRoutes } from './http/profiles.routes.js';
+import { PrismaProfileRepository } from './infrastructure/prisma-profile.repository.js';
+
+// Profiles module (PP1.3): data model and visibility policy (S02), profile reads and onboarding
+// completion (S03); writes, entries, photos and pages follow in S04–S10.
 export { canViewProfile, type ViewableProfile } from './domain/profile.policy.js';
 export { isYearMonth, normalizeSkillName } from './domain/profile.js';
 export { noBlocks, type BlockQuery } from './application/ports.js';
 
-export function register(_container: Container, _router: Router): void {
-  // No routes yet (S03 adds them).
+export function register(container: Container, router: Router): void {
+  const profiles = new ProfileService({
+    profiles: new PrismaProfileRepository(container.prisma),
+    blocks: noBlocks, // until P1.5
+    clock: container.clock,
+  });
+  router.use(profileRoutes({ profiles, publicUrl: (key) => container.storage.publicUrl(key) }));
 }

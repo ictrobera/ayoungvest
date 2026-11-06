@@ -25,6 +25,8 @@ export const ErrorCode = {
   // Admin role management (PP1.2-S02).
   LAST_ADMIN: 'LAST_ADMIN',
   USER_NOT_ELIGIBLE: 'USER_NOT_ELIGIBLE',
+  // Profiles (PP1.3-S03).
+  PROFILE_NOT_FOUND: 'PROFILE_NOT_FOUND',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
 } as const;
 

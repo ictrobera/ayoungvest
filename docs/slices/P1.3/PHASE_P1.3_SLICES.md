@@ -194,6 +194,8 @@
 
 ### PP1.3-S02 — Profile and preferences API
 
+> **Split (D-257, 2026-11-06):** built as **S03 (read)** — contracts, `GET /profiles/:id`, `GET /me/profile`, visibility and `noindex`, `POST /me/onboarding/complete`, `GET /skills` — and **S04 (write)** — `PATCH /me/profile` with consent, caps and events, `PATCH /me/settings`, `theme` and `onboardingCompleted` in `SessionUser`. A-2, A-3 and A-9 confirmed. Later headings are built two numbers on (this doc's S03 entries → S05 … S08 editing → S10).
+
 **1. Identity**
 - **Feature:** members read profiles and edit their own. `GET /profiles/:userId` returns a visibility-aware projection; `GET /me/profile` and `PATCH /me/profile` cover scalar fields, tags (replace per kind), languages with proficiency, skills (normalized upsert) and links, plus visibility changes recorded as consent; `POST /me/onboarding/complete` marks onboarding done; `GET /skills?q=` autocompletes; `PATCH /me/settings` saves language, calendar and theme, and `theme` joins `SessionUser`. Profile changes publish outbox events for cache invalidation (S04) and search indexing (P1.9).
 - **Value:** PRF-01, PRF-06, ACC-07 (data saved per step; completion), L10N-01 preferences, LEG-01 (visibility consent).
@@ -276,7 +278,17 @@
 - **Parallel:** with S03.
 - **Unresolved:** A-2, A-3.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria.
+
+**Implementation notes, S03 = read part (2026-11-06, D-257)**
+- **Branch:** `slice/pp1.3-s03` from `slice/pp1.3-s02`. Actual LOC: 287 production lines (just under the 300–500 range).
+- **Built:** `packages/shared/src/schemas/profiles.ts` (`profileSchema`, `profileParamsSchema`, `skillsQuerySchema`); `ProfileRepository` (`load` with owner status and children in saved order, `markOnboardingComplete` once, `searchSkills`); `ProfileService` (`getProfile` through `canViewProfile` and the block stub, `getMe`, `completeOnboarding`, `searchSkills` with the normalized prefix, 10 results); `toProfileDto` (owner-only `visibility` and `onboardingCompleted`; avatar keys to public URLs); routes `GET /profiles/:userId`, `GET /me/profile`, `POST /me/onboarding/complete` (verified, CSRF), `GET /skills`; error `PROFILE_NOT_FOUND`.
+- **Indexing:** `X-Robots-Tag: noindex` on every profile response except a public profile seen by someone else; always on `/me/profile`.
+- **Deviation:** a non-UUID `:userId` answers 404 `PROFILE_NOT_FOUND` (like a hidden profile) instead of a 422 validation error, so handles can arrive later without changing the answer (D-257 A-3).
+- **Copy:** `PROFILE_NOT_FOUND` "We couldn't find this profile." was approved by the founder on 2026-11-06 (D-192).
+- **Results (local):** format, lint, typecheck, architecture and raw-SQL checks, unit and tool tests, build; integration 199 passed (new: read 12). An intermittent unit-test failure inside the full check loop (also seen in S01) didn't reproduce in seven runs; check runs now keep their output to catch it.
+
+**S04 = write part:** `PATCH /me/profile`, consent, caps, events, `PATCH /me/settings`, `theme` and `onboardingCompleted` in `SessionUser` (next slice). Actual LOC: _to record_.
 
 ---
 

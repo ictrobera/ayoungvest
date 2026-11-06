@@ -1,4 +1,6 @@
-// Ports of the profiles module (PP1.3-S02). Repositories arrive with the profile API (S03).
+import type { OwnerStatus, ProfileVisibility } from '../domain/profile.js';
+
+// Ports of the profiles module (PP1.3-S02 blocks; S03 read side; S04 adds the writes).
 
 /** Whether either user blocks the other (NET-04). P1.5 implements it; until then nobody blocks. */
 export interface BlockQuery {
@@ -6,3 +8,62 @@ export interface BlockQuery {
 }
 
 export const noBlocks: BlockQuery = { blockedEither: () => Promise.resolve(false) };
+
+export type TagKind = 'role' | 'interest' | 'sector' | 'looking_for' | 'can_help_with';
+
+/** A profile with everything shown on it, children in their saved order. */
+export type ProfileRecord = {
+  userId: string;
+  displayName: string;
+  headline: string | null;
+  bio: string | null;
+  statusLine: string | null;
+  countryCode: string | null;
+  city: string | null;
+  avatarKey: string | null;
+  visibility: ProfileVisibility;
+  onboardingCompletedAt: Date | null;
+  deletedAt: Date | null;
+  ownerStatus: OwnerStatus;
+  tags: { kind: TagKind; code: string }[];
+  languages: { code: string; proficiency: string | null }[];
+  skills: string[];
+  links: { label: string; url: string }[];
+  experiences: {
+    id: string;
+    title: string;
+    organization: string;
+    countryCode: string | null;
+    startDate: string;
+    endDate: string | null;
+    isCurrent: boolean;
+    description: string | null;
+  }[];
+  educations: {
+    id: string;
+    kind: 'education' | 'training';
+    institution: string;
+    qualification: string;
+    field: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    description: string | null;
+  }[];
+  publications: {
+    id: string;
+    kind: 'research' | 'publication';
+    title: string;
+    venue: string | null;
+    year: number | null;
+    url: string | null;
+    description: string | null;
+  }[];
+};
+
+export interface ProfileRepository {
+  load(userId: string): Promise<ProfileRecord | null>;
+  /** Sets the onboarding time once; a second call keeps the first time. */
+  markOnboardingComplete(userId: string, at: Date): Promise<void>;
+  /** Skill names whose normalized form starts with `prefix`, alphabetical. */
+  searchSkills(prefix: string, limit: number): Promise<string[]>;
+}
