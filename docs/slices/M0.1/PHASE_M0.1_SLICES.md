@@ -850,6 +850,12 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
   | `7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:847` | False positive (D-250, PR #59): the D-249 phrase quoted again in this table; no secret. |
   | `7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:848` | False positive (D-250, PR #59): the D-249 phrase quoted again in this table; no secret. |
   | `7bda2ff8a9f7465e97c496fcf5794b297a0c24bd:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983` | False positive (D-250, PR #59): the D-249 phrase quoted again in the D-249 decision-log row; no secret. |
+  | `890a05b59461fbf27643ba7371ba341a7ef67f44:.gitleaksignore:generic-api-key:10` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
+  | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:847` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
+  | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/slices/M0.1/PHASE_M0.1_SLICES.md:generic-api-key:848` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
+  | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/product/srs-change-proposals.md:generic-api-key:209` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
+  | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3946` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
+  | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
 
 - **Follow-up (founder, 2026-10-20 — later small PR or slice, not now):** add Dependabot updates for the Docker images in `docker-compose.yml` (postgres, redis, rustfs, aws-cli, mailpit) with the same 7-day cooldown and no auto-merge.
 - **After merge (2026-10-20):** CI on `main` (`4902fd4`) passed 10/10 (run 39517447065). Manual `workflow_dispatch` of `security.yml` on `main` (run 39517649098) passed: audit "no unexcepted high or critical advisories", full-history gitleaks "10 commits scanned, no leaks found", artifact `audit-report` uploaded (90-day retention).
