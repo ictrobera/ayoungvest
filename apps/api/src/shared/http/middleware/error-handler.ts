@@ -10,8 +10,10 @@ import {
   GoneError,
   LimitExceededError,
   NotFoundError,
+  PayloadTooLargeError,
   RateLimitedError,
   UnauthenticatedError,
+  UnsupportedMediaTypeError,
   ValidationError,
 } from '../../application/errors.js';
 import type { ErrorReporter } from '../../application/ports.js';
@@ -34,6 +36,8 @@ const STATUS: [new (...args: never[]) => DomainError, number][] = [
   [NotFoundError, 404],
   [ConflictError, 409],
   [GoneError, 410],
+  [PayloadTooLargeError, 413],
+  [UnsupportedMediaTypeError, 415],
   [LimitExceededError, 429],
   [RateLimitedError, 429],
 ];

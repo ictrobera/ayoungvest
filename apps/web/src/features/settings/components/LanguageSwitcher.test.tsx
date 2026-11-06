@@ -23,7 +23,8 @@ beforeAll(async () => {
     defaultNS: 'common',
     interpolation: { escapeValue: false },
   });
-});
+  // The chunk import can take over 10 s when the whole suite runs on a busy machine (PP1.3-S06).
+}, 30_000);
 afterEach(() => {
   cleanup();
   window.localStorage.clear();

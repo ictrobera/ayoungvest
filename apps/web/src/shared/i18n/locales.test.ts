@@ -32,7 +32,9 @@ describe('translation keys', () => {
     for (const [file, source] of Object.entries(SOURCES)) {
       for (const [, key] of source.matchAll(/\bt\(\s*'([a-z]+:[A-Za-z0-9_.]+)'/g)) {
         const [ns, path] = key!.split(':') as [string, string];
-        if (!has(ns, path)) missing.push(`${file}: ${key}`);
+        // A plural key (t(key, { count })) exists as key_one and key_other (PP1.3-S06 fix).
+        const plural = has(ns, `${path}_one`) && has(ns, `${path}_other`);
+        if (!has(ns, path) && !plural) missing.push(`${file}: ${key}`);
       }
     }
     expect(missing).toEqual([]);

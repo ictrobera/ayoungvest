@@ -366,6 +366,8 @@
 
 ### PP1.3-S04 — Profile photo pipeline and share previews
 
+> **Split (D-258, 2026-11-06):** built as **S06 photo** (upload middleware with busboy, sharp pipeline, `POST`/`DELETE /me/avatar`, error codes) and **S07 share previews** (Cache port, meta endpoint, profile events and invalidation, edge Open Graph and `noindex`). sharp 0.35.5 and busboy 1.6.0 approved; no multer or file-type (sharp detects the format). A-5 and A-7 confirmed.
+
 **1. Identity**
 - **Feature:** what others see of a profile outside the app. (a) **Photo:** `POST /me/avatar` accepts JPEG, PNG or WebP ≤ 5 MB (checked by magic bytes on the server), applies EXIF orientation, center-crops to a square, strips all metadata, resizes to 512×512 and encodes WebP, lowering quality from 80 to 40 until ≤ 300 KB, stores only the processed file in the public bucket under a random key and deletes the old one after commit; `DELETE /me/avatar` removes it. (b) **Share previews:** `GET /profiles/:id/meta` returns name, headline and avatar URL for public profiles only (a single generic response otherwise), cached in Redis for 5 minutes and invalidated on profile, avatar or visibility change; the Vercel Edge Middleware injects HTML-escaped Open Graph/Twitter tags into `/u/:id` pages and adds `X-Robots-Tag: noindex` for non-public or unknown profiles, with a 1-second timeout and generic fallback.
 - **Value:** PRF-07; PRF-06 ("hide from … search engines" at the HTML level); share previews for public profiles (your decision).
@@ -450,7 +452,16 @@
 - **Parallel:** with S05.
 - **Unresolved:** A-5, A-6, A-7.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria.
+
+**Implementation notes, S06 = photo (2026-11-06, D-258)**
+- **Branch:** `slice/pp1.3-s06` from `slice/pp1.3-s05`. Actual LOC: 225 production lines (below the 300–500 range after the split).
+- **Dependencies:** `sharp` 0.35.5 (already in the lockfile through the web app's PWA icon generator; now also a direct API dependency, libvips 8.18.7) and `busboy` 1.6.0 with `@types/busboy` 1.5.5; the lockfile gained exactly `busboy`, `streamsearch` 1.1.0 and `@types/busboy`.
+- **Built:** `shared/http/upload.ts` (busboy, one file, 5 MB → 413 `FILE_TOO_LARGE`, type from the magic bytes → 415 `UNSUPPORTED_TYPE`, non-multipart → 415, no file → 422); `PayloadTooLargeError` (413) and `UnsupportedMediaTypeError` (415); `SharpImageProcessor` (EXIF rotation, centre crop, 512×512 WebP, quality 80 → 40, ≤ 300 KB else 422 `IMAGE_TOO_COMPLEX`, 40-megapixel guard, no metadata kept); `AvatarService` (new random key in the public bucket; old object deleted after commit; new object deleted if the database change fails; clean-up failures logged); `POST /me/avatar` (auth, CSRF, upload rate limit 60/h) and `DELETE /me/avatar`.
+- **Tests:** images are generated with sharp in the tests (no binary fixtures): a rotated JPEG with a GPS tag, wide and 1×1 images, GIF, text, a 5 MB+ file. The 61st-upload 429 is covered by the rate-limit policy tests, not repeated here.
+- **Flaky unit tests found (fixed, test-only):** two web tests waited on a lazily loaded chunk with short timeouts (the Toaster spinner test, 1 s; the LanguageSwitcher setup, 10 s) and failed now and then on a busy machine: the intermittent failures seen since P1.3-S01. They now allow 5 s and 30 s; three full runs in a row passed. **Also fixed:** the translation-key test now accepts plural keys (`key_one` and `key_other`); it had not been checking the two plural keys added in PP1.2-S04.
+- **Copy:** `FILE_TOO_LARGE` and `IMAGE_TOO_COMPLEX` were approved by the founder on 2026-11-06 (D-192).
+- **Results (local):** format, lint, typecheck, architecture checks, unit (API 357 + 2 skipped, web 210, shared 53) and tool tests, build; integration 237 passed (new: avatar 6; processor unit tests 5).
 
 ---
 

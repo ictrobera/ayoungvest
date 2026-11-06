@@ -88,3 +88,18 @@ export interface ProfileRepository {
     at: Date,
   ): Promise<void>;
 }
+
+/** Turns an uploaded image into the stored avatar (PP1.3-S06, PRF-07, PRIV-01). */
+export interface ImageProcessor {
+  /**
+   * EXIF orientation applied, centre-cropped square, 512×512 WebP of at most `maxBytes`, all
+   * metadata (incl. GPS) removed. Throws ValidationError IMAGE_TOO_COMPLEX when it can't fit, and
+   * UnsupportedMediaTypeError when the bytes aren't a readable image.
+   */
+  processAvatar(input: Buffer, maxBytes: number): Promise<Buffer>;
+}
+
+export interface AvatarStore {
+  /** Sets the profile's avatar key in `tx`; returns the previous key. */
+  setAvatarKey(tx: Tx, userId: string, key: string | null): Promise<string | null>;
+}

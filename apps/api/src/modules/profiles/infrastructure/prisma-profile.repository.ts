@@ -1,6 +1,11 @@
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
-import type { ProfileRecord, ProfileRepository, TagKind } from '../application/ports.js';
+import type {
+  AvatarStore,
+  ProfileRecord,
+  ProfileRepository,
+  TagKind,
+} from '../application/ports.js';
 import type { ProfileVisibility } from '../domain/profile.js';
 
 // Profiles (PP1.3-S03 reads, S04 writes): the profile, its owner's status and every child list in
@@ -136,3 +141,17 @@ const TAG_KINDS: Record<'role' | 'interest' | 'sector' | 'lookingFor' | 'canHelp
   lookingFor: 'looking_for',
   canHelpWith: 'can_help_with',
 };
+
+// Avatar keys (PP1.3-S06): read and replaced in one transaction, so the caller knows which old
+// object to delete.
+export class PrismaAvatarStore implements AvatarStore {
+  async setAvatarKey(tx: Tx, userId: string, key: string | null): Promise<string | null> {
+    const db = asPrismaTx(tx);
+    const current = await db.profile.findUniqueOrThrow({
+      where: { userId },
+      select: { avatarKey: true },
+    });
+    await db.profile.update({ where: { userId }, data: { avatarKey: key } });
+    return current.avatarKey;
+  }
+}

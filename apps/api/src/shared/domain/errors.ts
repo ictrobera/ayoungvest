@@ -90,3 +90,17 @@ export class RateLimitedError extends DomainError {
     super(code, details);
   }
 }
+
+/** A request body or file over its size limit (413, PP1.3-S06). */
+export class PayloadTooLargeError extends DomainError {
+  constructor(code: Code = 'PAYLOAD_TOO_LARGE', details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
+
+/** Content of a kind the endpoint doesn't accept (415, PP1.3-S06), judged by its bytes. */
+export class UnsupportedMediaTypeError extends DomainError {
+  constructor(code: Code = 'UNSUPPORTED_TYPE', details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
