@@ -1,5 +1,8 @@
+import type { ProfilePatch } from '@ayoungvest/shared';
+
 import type { Actor } from '../../../shared/application/actor.js';
 import { NotFoundError } from '../../../shared/application/errors.js';
+import type { TransactionRunner } from '../../../shared/application/ports.js';
 import type { Clock } from '../../../shared/domain/clock.js';
 import { normalizeSkillName } from '../domain/profile.js';
 import { canViewProfile } from '../domain/profile.policy.js';
@@ -15,7 +18,12 @@ const SKILL_SUGGESTIONS = 10;
 
 export class ProfileService {
   constructor(
-    private readonly deps: { profiles: ProfileRepository; blocks: BlockQuery; clock: Clock },
+    private readonly deps: {
+      profiles: ProfileRepository;
+      blocks: BlockQuery;
+      clock: Clock;
+      tx: TransactionRunner;
+    },
   ) {}
 
   async getProfile(viewer: Actor, userId: string): Promise<ProfileView> {
@@ -37,6 +45,35 @@ export class ProfileService {
     return this.getProfile(actor, actor.userId);
   }
 
+  /**
+   * The owner edits their profile (PP1.3-S04, PRF-01): everything in one transaction. Skills are
+   * normalized and de-duplicated (first spelling kept); a new visibility is recorded as consent.
+   */
+  async updateProfile(
+    actor: Actor & { userId: string },
+    patch: ProfilePatch,
+  ): Promise<ProfileView> {
+    const { skills, ...rest } = patch;
+    const normalizedSkills = skills && uniqueSkills(skills);
+    await this.deps.tx.run(async (tx) => {
+      const current = await this.deps.profiles.visibilityOf(tx, actor.userId);
+      if (current === null) throw new NotFoundError('PROFILE_NOT_FOUND');
+      await this.deps.profiles.save(tx, actor.userId, {
+        ...rest,
+        ...(normalizedSkills ? { skills: normalizedSkills } : {}),
+      });
+      if (patch.visibility && patch.visibility !== current) {
+        await this.deps.profiles.recordVisibilityConsent(
+          tx,
+          actor.userId,
+          patch.visibility,
+          this.deps.clock.now(),
+        );
+      }
+    });
+    return this.getMe(actor);
+  }
+
   /** ACC-07: done even when every step was skipped; repeating it changes nothing. */
   async completeOnboarding(userId: string): Promise<void> {
     await this.deps.profiles.markOnboardingComplete(userId, this.deps.clock.now());
@@ -45,4 +82,13 @@ export class ProfileService {
   searchSkills(query: string): Promise<string[]> {
     return this.deps.profiles.searchSkills(normalizeSkillName(query), SKILL_SUGGESTIONS);
   }
+}
+
+function uniqueSkills(names: string[]): { name: string; normalized: string }[] {
+  const seen = new Map<string, string>();
+  for (const name of names) {
+    const normalized = normalizeSkillName(name);
+    if (!seen.has(normalized)) seen.set(normalized, name.trim().replace(/\s+/gu, ' '));
+  }
+  return [...seen].map(([normalized, name]) => ({ name, normalized }));
 }

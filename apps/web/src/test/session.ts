@@ -14,6 +14,8 @@ export const TEST_MEMBER = {
   status: 'active',
   locale: 'en',
   calendar: 'gregorian',
+  theme: 'system',
+  onboardingCompleted: true,
 } satisfies NonNullable<SessionResponse['user']>;
 
 export type TestRole = 'visitor' | 'member' | 'curator' | 'moderator' | 'admin';

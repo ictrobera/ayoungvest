@@ -1,3 +1,6 @@
+import type { ProfilePatch } from '@ayoungvest/shared';
+
+import type { Tx } from '../../../shared/application/ports.js';
 import type { OwnerStatus, ProfileVisibility } from '../domain/profile.js';
 
 // Ports of the profiles module (PP1.3-S02 blocks; S03 read side; S04 adds the writes).
@@ -66,4 +69,22 @@ export interface ProfileRepository {
   markOnboardingComplete(userId: string, at: Date): Promise<void>;
   /** Skill names whose normalized form starts with `prefix`, alphabetical. */
   searchSkills(prefix: string, limit: number): Promise<string[]>;
+  /** The profile's visibility, read inside the write transaction. */
+  visibilityOf(tx: Tx, userId: string): Promise<ProfileVisibility | null>;
+  /**
+   * Writes the given parts (PP1.3-S04): scalars; each tag kind present replaced; languages, skills
+   * (each { name, normalized }, upserted into the shared list) and links replaced, in order.
+   */
+  save(
+    tx: Tx,
+    userId: string,
+    patch: Omit<ProfilePatch, 'skills'> & { skills?: { name: string; normalized: string }[] },
+  ): Promise<void>;
+  /** LEG-01 (D-257 A-2): closes the open visibility consent and records the new choice. */
+  recordVisibilityConsent(
+    tx: Tx,
+    userId: string,
+    visibility: ProfileVisibility,
+    at: Date,
+  ): Promise<void>;
 }

@@ -22,6 +22,8 @@ describe('auth schemas (PP1.1-S03)', () => {
     status: 'active',
     locale: 'en',
     calendar: 'gregorian',
+    theme: 'system',
+    onboardingCompleted: false,
   };
 
   it('a session response has a user and a CSRF token, or neither', () => {

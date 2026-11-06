@@ -56,8 +56,10 @@ export type AuthUser = {
   status: SessionUser['status'];
   locale: string;
   calendar: SessionUser['calendar'];
+  theme: SessionUser['theme'];
   roles: SessionUser['roles'];
   displayName: string | null;
+  onboardingCompleted: boolean;
 };
 
 export type SignInAccount = AuthUser & {
@@ -88,6 +90,11 @@ export interface UserRepository {
   /** Ends a suspension whose date has passed (A-2). */
   reactivate(id: string, tx: Tx): Promise<void>;
   touchLastActive(id: string, at: Date, tx: Tx): Promise<void>;
+  /** Language, calendar and theme (PP1.3-S04, L10N-01); only the fields given change. */
+  updateSettings(
+    id: string,
+    settings: { [K in 'locale' | 'calendar' | 'theme']?: AuthUser[K] | undefined },
+  ): Promise<void>;
 }
 
 /** Failed-attempt counting for lockouts (PP1.1-S06, ACC-04); fails open if the store is down. */

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+import { limits } from '../constants/limits.js';
+import { isValidCode, LANGUAGE_PROFICIENCY, type VocabKind } from '../vocab/index.js';
+
 // Profile contracts (PP1.3-S03 read; S04 adds the write schemas). Codes come from ../vocab.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,3 +77,92 @@ export const profileSchema = z.object({
 export type Profile = z.infer<typeof profileSchema>;
 
 export const skillsResponseSchema = z.array(z.string());
+
+// Writes (PP1.3-S04). Field errors are codes the web app translates; a count over its cap says
+// which cap (`limit:<name>:<max>`, D-i).
+
+const p = limits.profile;
+const limit = (name: string, max: number) => `limit:${name}:${max}`;
+const vocabCode = (kind: VocabKind) =>
+  z.string().refine((code) => isValidCode(kind, code), 'VOCAB_INVALID');
+/** Unique values, first occurrence kept. */
+const unique = <T>(values: T[]) => [...new Set(values)];
+const codes = (kind: VocabKind) =>
+  z.array(vocabCode(kind)).max(p.tagsPerKindMax, limit('tags', p.tagsPerKindMax)).transform(unique);
+/** Optional text: trimmed; empty means "clear it" (null). */
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, 'TOO_LONG')
+    .transform((value) => value || null)
+    .nullable();
+const httpUrl = z
+  .string()
+  .trim()
+  .max(p.links.urlMax, 'TOO_LONG')
+  // http(s), a host, no spaces (no URL class here: the shared package also runs in the browser).
+  .refine(
+    (value) => /^https?:\/\/[^\s/?#.]+(\.[^\s/?#.]+)*(:\d+)?([/?#]\S*)?$/i.test(value),
+    'URL_INVALID',
+  );
+
+export const profilePatchSchema = z
+  .object({
+    displayName: z.string().trim().min(1, 'REQUIRED').max(p.nameMax, 'TOO_LONG'),
+    headline: text(p.headlineMax),
+    bio: text(p.bioMax),
+    statusLine: text(p.statusLineMax),
+    city: text(p.cityMax),
+    countryCode: vocabCode('countries').nullable(),
+    /** A kind that is present replaces that kind; an empty list clears it; absent kinds stay. */
+    tags: z
+      .object({
+        role: codes('roles'),
+        interest: codes('sectors'), // interests use the sector codes (plan Q-6)
+        sector: codes('sectors'),
+        lookingFor: codes('lookingFor'),
+        canHelpWith: codes('canHelpWith'),
+      })
+      .partial()
+      .strict(),
+    languages: z
+      .array(
+        z.object({
+          code: vocabCode('languages'),
+          proficiency: z.enum(LANGUAGE_PROFICIENCY).nullable().default(null),
+        }),
+      )
+      .max(p.languagesMax, limit('languages', p.languagesMax))
+      // The same language twice keeps the first.
+      .transform((list) => list.filter((l, i) => list.findIndex((x) => x.code === l.code) === i)),
+    skills: z
+      .array(z.string().trim().min(1, 'REQUIRED').max(p.skills.nameMax, 'TOO_LONG'))
+      .max(p.skills.max, limit('skills', p.skills.max)),
+    links: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1, 'REQUIRED').max(p.links.labelMax, 'TOO_LONG'),
+          url: httpUrl,
+        }),
+      )
+      .max(p.links.max, limit('links', p.links.max)),
+    visibility: z.enum(['public', 'members']),
+  })
+  .partial()
+  .strict();
+export type ProfilePatch = z.infer<typeof profilePatchSchema>;
+export type ProfilePatchInput = z.input<typeof profilePatchSchema>;
+
+/** Interface languages switched on in this release (keep in step with the web app's LANGUAGES). */
+export const enabledLocales = ['en'] as const;
+
+export const settingsPatchSchema = z
+  .object({
+    locale: z.enum(enabledLocales),
+    calendar: z.enum(['gregorian', 'ethiopian']),
+    theme: z.enum(['light', 'dark', 'system']),
+  })
+  .partial()
+  .strict();
+export type SettingsPatch = z.infer<typeof settingsPatchSchema>;

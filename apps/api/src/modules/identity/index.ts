@@ -16,6 +16,7 @@ import { activityMiddleware } from './http/activity.middleware.js';
 import { authRoutes } from './http/auth.routes.js';
 import { legalRoutes } from './http/legal.routes.js';
 import { sessionMiddleware } from './http/session.middleware.js';
+import { settingsRoutes } from './http/settings.routes.js';
 import { Argon2PasswordHasher } from './infrastructure/argon2.hasher.js';
 import { PrismaAuthTokenRepository } from './infrastructure/prisma-auth-token.repository.js';
 import { PrismaConsentRepository } from './infrastructure/prisma-consent.repository.js';
@@ -80,6 +81,7 @@ export function register(container: Container, router: Router): void {
     }),
   );
   router.use(legalRoutes(legal));
+  router.use(settingsRoutes(users));
 }
 
 /** Account emails (PP1.1-S04, S07); registered where the email.send job runs. */

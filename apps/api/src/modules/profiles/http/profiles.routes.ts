@@ -1,4 +1,9 @@
-import { profileParamsSchema, skillsQuerySchema } from '@ayoungvest/shared';
+import {
+  profileParamsSchema,
+  profilePatchSchema,
+  skillsQuerySchema,
+  type ProfilePatch,
+} from '@ayoungvest/shared';
 import { Router, type Response } from 'express';
 import type { z } from 'zod';
 
@@ -11,7 +16,7 @@ import type { ProfileService, ProfileView } from '../application/profile.service
 
 import { toProfileDto } from './profile.mapper.js';
 
-// Profile read routes (PP1.3-S03, PRF-01, PRF-06, ACC-07). Search engines are told not to index
+// Profile routes (PP1.3-S03 reads, S04 edits; PRF-01, PRF-06, ACC-07). Search engines are told not to index
 // anything but a public profile (`X-Robots-Tag: noindex`), and never the owner's own view.
 
 export function profileRoutes(deps: {
@@ -35,6 +40,21 @@ export function profileRoutes(deps: {
   router.get('/me/profile', requireAuth, async (req, res) => {
     send(res, await deps.profiles.getMe({ ...req.actor, userId: req.actor.userId! }), false);
   });
+
+  // PRF-01 (PP1.3-S04): the owner edits their own profile; there is no route that takes another id.
+  router.patch(
+    '/me/profile',
+    requireAuth,
+    validate({ body: profilePatchSchema }),
+    async (req, res) => {
+      const patch = req.valid.body as ProfilePatch;
+      const view = await deps.profiles.updateProfile(
+        { ...req.actor, userId: req.actor.userId! },
+        patch,
+      );
+      send(res, view, false);
+    },
+  );
 
   router.post('/me/onboarding/complete', requireVerified, async (req, res) => {
     await deps.profiles.completeOnboarding(req.actor.userId!);

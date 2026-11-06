@@ -288,7 +288,13 @@
 - **Copy:** `PROFILE_NOT_FOUND` "We couldn't find this profile." was approved by the founder on 2026-11-06 (D-192).
 - **Results (local):** format, lint, typecheck, architecture and raw-SQL checks, unit and tool tests, build; integration 199 passed (new: read 12). An intermittent unit-test failure inside the full check loop (also seen in S01) didn't reproduce in seven runs; check runs now keep their output to catch it.
 
-**S04 = write part:** `PATCH /me/profile`, consent, caps, events, `PATCH /me/settings`, `theme` and `onboardingCompleted` in `SessionUser` (next slice). Actual LOC: _to record_.
+**Implementation notes, S04 = write part (2026-11-06, D-257)**
+- **Branch:** `slice/pp1.3-s04` from `slice/pp1.3-s03`. Actual LOC: 290 production lines (just under the 300–500 range).
+- **Built:** `profilePatchSchema` (all fields optional and strict; empty text clears; codes checked against the vocabularies; interests take sector codes; duplicates dropped; http(s) links only; over a cap → `limit:<name>:<max>`; other field codes `TOO_LONG`, `REQUIRED`, `VOCAB_INVALID`, `URL_INVALID`); `ProfileService.updateProfile` in one transaction (scalars; each tag kind given replaced; languages, skills and links replaced in order; skills normalized and upserted into the shared list, first spelling kept); a changed visibility closes the open `profile_visibility` consent and adds a new one (D-257 A-2); `PATCH /me/profile` (auth, CSRF; owner view, noindex). `PATCH /me/settings` in identity (`locale` limited to `enabledLocales` = en, calendar, theme; answers with the session user). `SessionUser` gains `theme` and `onboardingCompleted` (A-9).
+- **Deviation:** no `ProfileUpdated` / `ProfileVisibilityChanged` events yet: nothing consumes them before the share-preview cache slice (and P1.9), and the outbox logs a warning for every event without a handler. They are added with their first consumer.
+- **Interface languages:** `enabledLocales` in the shared package mirrors the web app's `LANGUAGES` (keep both in step when Amharic and Afaan Oromoo are switched on).
+- **Tests changed:** the shared session schema test and the session integration test include the two new fields.
+- **Results (local):** format, lint, typecheck, architecture checks, unit and tool tests, build; integration 215 passed (new: update 16). The local Docker services had stopped overnight and were restarted.
 
 ---
 
