@@ -44,7 +44,7 @@ export function MoreSheet() {
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
                     cn(
-                      'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                      'flex min-h-11 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent',
                       isActive && 'bg-accent font-medium',
                     )
                   }

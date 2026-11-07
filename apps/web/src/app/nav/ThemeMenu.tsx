@@ -32,13 +32,7 @@ export default function ThemeMenu({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button
-          ref={triggerRef}
-          variant="ghost"
-          size="icon"
-          className="size-11"
-          aria-label={t('common:theme.label')}
-        >
+        <Button ref={triggerRef} variant="ghost" size="icon" aria-label={t('common:theme.label')}>
           {icon}
         </Button>
       </DropdownMenuTrigger>

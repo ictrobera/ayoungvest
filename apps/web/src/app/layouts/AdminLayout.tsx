@@ -23,7 +23,7 @@ export function AdminLayout() {
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <Link
               to={ROUTES.home}
-              className="flex min-h-11 items-center rounded-md px-3 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex min-h-11 items-center rounded-md px-3 text-sm hover:bg-accent"
             >
               {t('common:nav.backToApp')}
             </Link>

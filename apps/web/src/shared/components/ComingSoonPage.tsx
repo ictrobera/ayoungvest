@@ -17,7 +17,7 @@ export function ComingSoonPage({ titleKey }: { titleKey: string }) {
       <PageMeta title={title} />
       <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="mt-2 text-muted-foreground">{t('common:comingSoon.text')}</p>
-      <Link to="/" className={buttonVariants({ variant: 'outline', className: 'mt-6 h-11' })}>
+      <Link to="/" className={buttonVariants({ variant: 'outline', className: 'mt-6' })}>
         {t('common:actions.goHome')}
       </Link>
     </section>

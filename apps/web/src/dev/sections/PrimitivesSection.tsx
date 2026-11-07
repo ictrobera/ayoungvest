@@ -86,9 +86,7 @@ function ExampleForm() {
             </FormItem>
           )}
         />
-        <Button type="submit" className="h-11">
-          Submit
-        </Button>
+        <Button type="submit">Submit</Button>
       </form>
     </Form>
   );

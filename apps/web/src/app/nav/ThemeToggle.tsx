@@ -24,7 +24,6 @@ export function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
-      className="size-11"
       aria-label={t('common:theme.label')}
       aria-haspopup="menu"
       aria-expanded={false}

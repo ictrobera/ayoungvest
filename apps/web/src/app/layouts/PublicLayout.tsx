@@ -25,10 +25,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
       <SkipLink />
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
-          <Link
-            to={ROUTES.root}
-            className="truncate rounded-md text-lg font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
+          <Link to={ROUTES.root} className="truncate rounded-md text-lg font-semibold text-primary">
             {t('common:appName')}
           </Link>
           <div className="ml-auto flex shrink-0 items-center gap-1">

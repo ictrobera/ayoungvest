@@ -48,7 +48,7 @@ export function StatesSection() {
           icon={FolderOpenIcon}
           title="Example empty title"
           description="Example empty description (feature text, not shipped)."
-          action={<Button className="h-11">Example action</Button>}
+          action={<Button>Example action</Button>}
         />
       </Example>
       <Example title="ErrorState: API error with reference, network error">

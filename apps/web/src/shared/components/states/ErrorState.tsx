@@ -34,7 +34,7 @@ export function ErrorState({
       <TriangleAlertIcon className="size-10 text-muted-foreground" />
       <p>{t(message.key, message.values ?? {})}</p>
       {onRetry && (
-        <Button variant="outline" className="h-11" onClick={onRetry} disabled={retrying}>
+        <Button variant="outline" onClick={onRetry} disabled={retrying}>
           {retrying && <Loader2Icon className="animate-spin motion-reduce:animate-none" />}
           {t('common:actions.retry')}
         </Button>

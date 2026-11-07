@@ -67,6 +67,20 @@ test('Ethiopic text renders as real glyphs in Noto Sans Ethiopic', async ({ page
   }, ETHIOPIC);
   expect(covered).toBe(true);
   expect(fontRequests.length).toBeGreaterThan(0);
+  // Ethiopic line height ~1.7 (PM0.4-S45, D-221), also under a text-size class.
+  const ratios = await page.evaluate(() => {
+    const sample = (className: string) => {
+      const el = document.createElement('p');
+      el.lang = 'am';
+      el.className = className;
+      el.textContent = 'ሰላም';
+      document.body.append(el);
+      const style = getComputedStyle(el);
+      return parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+    };
+    return [sample(''), sample('text-sm')];
+  });
+  for (const value of ratios) expect(value).toBeCloseTo(1.7, 1);
   // Kept in the Playwright report so a person can read the rendered Amharic.
   await testInfo.attach('ethiopic', {
     body: await page.locator('main').screenshot(),

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { EthiopicSection } from './sections/EthiopicSection';
+import { IllustrationsSection } from './sections/IllustrationsSection';
 import { NavigationSection } from './sections/NavigationSection';
 import { PrimitivesSection } from './sections/PrimitivesSection';
 import { StatesSection } from './sections/StatesSection';
@@ -15,6 +16,8 @@ import { Button } from '@/shared/ui/button';
 // registered behind a build-time MODE check, and the marker below fails the production bundle scan
 // (tools/ci/check-web-prod-bundle.mjs) if this code ever ships. Labels are dev tooling (no i18n).
 // Foundations (tokens, type scale) arrive with the M0.4 palette and typography (S44–S46).
+// The header isn't sticky: the Command example scrolls the page on load (cmdk scrolls its selected item
+// into view), and a sticky header would then cover examples (axe target-size, PM0.4-S46).
 const DEV_ONLY_MARKER = '__AV_DEV_ONLY__';
 
 const SECTIONS = [
@@ -22,6 +25,7 @@ const SECTIONS = [
   ['states', 'States'],
   ['navigation', 'Navigation'],
   ['ethiopic', 'Ethiopic'],
+  ['illustrations', 'Illustrations'],
 ] as const;
 
 export function ComponentGalleryPage() {
@@ -29,7 +33,7 @@ export function ComponentGalleryPage() {
   return (
     <div data-dev-only={DEV_ONLY_MARKER} className="min-h-dvh bg-background text-foreground">
       <PageMeta title="Component gallery" />
-      <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2">
+      <header className="flex flex-wrap items-center gap-2 border-b bg-background px-4 py-2">
         <h1 className="mr-auto text-lg font-semibold">Component gallery</h1>
         <nav aria-label="Sections" className="flex flex-wrap gap-1">
           {SECTIONS.map(([id, label]) => (
@@ -46,7 +50,6 @@ export function ComponentGalleryPage() {
           <Button
             key={code}
             variant={i18n.language === code ? 'default' : 'outline'}
-            className="h-11"
             aria-pressed={i18n.language === code}
             onClick={() => void chooseLanguage(code)}
           >
@@ -60,6 +63,7 @@ export function ComponentGalleryPage() {
         <StatesSection />
         <NavigationSection />
         <EthiopicSection />
+        <IllustrationsSection />
       </main>
     </div>
   );
