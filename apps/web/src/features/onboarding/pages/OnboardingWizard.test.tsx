@@ -121,7 +121,7 @@ describe('onboarding wizard', () => {
     const router = open('/onboarding');
     await stepTitle('What do you do?');
     fireEvent.click(button('Founder'));
-    fireEvent.click(button('Next'));
+    fireEvent.click(button('Continue'));
     await stepTitle('Where are you based?');
     expect(calls).toEqual([
       { method: 'PATCH', path: '/me/profile', body: { tags: { role: ['founder'] } } },
@@ -139,7 +139,7 @@ describe('onboarding wizard', () => {
     open('/onboarding');
     await stepTitle('What do you do?');
     fireEvent.click(button('Founder'));
-    fireEvent.click(button('Next'));
+    fireEvent.click(button('Continue'));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Something went wrong on our side. Please try again.',
     );
@@ -151,11 +151,11 @@ describe('onboarding wizard', () => {
     const calls = fakeApi();
     const router = open('/onboarding?step=7');
     await stepTitle('What are you looking for, and how can you help?');
-    fireEvent.click(button('Skip'));
+    fireEvent.click(button('Skip for now'));
     await stepTitle('Who can see your profile?');
     expect(screen.getByText('Step 8 of 8')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
-    fireEvent.click(button('Skip'));
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    fireEvent.click(button('Skip for now'));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/u/${ME}`), SLOW);
     expect(calls).toEqual([{ method: 'POST', path: '/me/onboarding/complete', body: undefined }]);
     expect(
@@ -167,7 +167,7 @@ describe('onboarding wizard', () => {
     fakeApi();
     open('/onboarding?step=99');
     await stepTitle('Who can see your profile?');
-    expect(button('Finish')).toBeTruthy();
+    expect(button('Finish setup')).toBeTruthy();
   });
 
   it('goals save both kinds together', async () => {
@@ -176,7 +176,7 @@ describe('onboarding wizard', () => {
     await stepTitle('What are you looking for, and how can you help?');
     fireEvent.click(button('Co-founder'));
     fireEvent.click(button('Mentoring'));
-    fireEvent.click(button('Next'));
+    fireEvent.click(button('Continue'));
     await stepTitle('Who can see your profile?');
     expect(calls[0]?.body).toEqual({
       tags: { lookingFor: ['co_founder'], canHelpWith: ['mentoring'] },
@@ -193,7 +193,7 @@ describe('onboarding wizard', () => {
       'false',
     );
     expect(screen.getByRole('radiogroup', { name: 'Profile visibility' })).toBeTruthy();
-    fireEvent.click(button('Finish'));
+    fireEvent.click(button('Finish setup'));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/u/${ME}`), SLOW);
     expect(calls).toEqual([
       {
@@ -210,7 +210,7 @@ describe('onboarding wizard', () => {
     open('/onboarding?step=8');
     await stepTitle('Who can see your profile?');
     fireEvent.click(screen.getByRole('radio', { name: 'Public' }));
-    fireEvent.click(button('Finish'));
+    fireEvent.click(button('Finish setup'));
     await waitFor(() => expect(calls).toHaveLength(2), SLOW);
     expect(calls[0]?.body).toEqual({ visibility: 'public', confirmVisibility: true });
   });

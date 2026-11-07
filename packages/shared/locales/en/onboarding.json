@@ -3,9 +3,9 @@
   "progress": "Step {{current}} of {{total}}",
   "actions": {
     "back": "Back",
-    "skip": "Skip",
-    "next": "Next",
-    "finish": "Finish"
+    "skip": "Skip for now",
+    "continue": "Continue",
+    "finish": "Finish setup"
   },
   "steps": {
     "roles": {

@@ -17,8 +17,8 @@ async function signIn(page: Page, email: string) {
 const PROFILE_URL = /\/u\/[0-9a-f-]{36}$/;
 const stepTitle = (page: Page) => page.getByRole('heading', { level: 2 });
 
-/** Presses Next and waits for that step's save. */
-async function next(page: Page, label = 'Next') {
+/** Presses Continue (or the given button) and waits for that step's save. */
+async function next(page: Page, label = 'Continue') {
   const saved = page.waitForResponse(
     (r) => r.request().method() === 'PATCH' && r.url().endsWith('/me/profile'),
   );
@@ -52,7 +52,7 @@ test.describe('onboarding wizard', () => {
       'aria-pressed',
       'true',
     );
-    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: 'Skip for now' }).click();
 
     await page.getByLabel('Country').selectOption('ET');
     await page.getByLabel('City or town').fill('Addis Ababa');
@@ -74,7 +74,7 @@ test.describe('onboarding wizard', () => {
     await expect(page.getByText('Step 8 of 8')).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Members only' })).toBeChecked();
     await page.getByRole('radio', { name: 'Public' }).click();
-    await next(page, 'Finish');
+    await next(page, 'Finish setup');
     await expect(page).toHaveURL(PROFILE_URL);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('E2E onboarding');
     for (const text of ['Addis Ababa, Ethiopia', 'Founder', 'Amharic', 'Product design']) {
@@ -113,8 +113,8 @@ test.describe('onboarding wizard', () => {
   }) => {
     await signIn(page, E2E_EMAIL.onboardingSkip);
     await expect(page).toHaveURL(/\/onboarding$/);
-    await page.getByRole('button', { name: 'Skip' }).click();
-    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await page.getByRole('button', { name: 'Skip for now' }).click();
     await expect(page.getByText('Step 3 of 8')).toBeVisible();
     await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
@@ -125,7 +125,7 @@ test.describe('onboarding wizard', () => {
     await expect(page.getByText('Step 1 of 8')).toBeVisible();
     for (let step = 1; step <= 8; step += 1) {
       await expect(page.getByText(`Step ${step} of 8`)).toBeVisible();
-      await page.getByRole('button', { name: 'Skip' }).click();
+      await page.getByRole('button', { name: 'Skip for now' }).click();
     }
     await expect(page).toHaveURL(PROFILE_URL);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('E2E onboardingSkip');

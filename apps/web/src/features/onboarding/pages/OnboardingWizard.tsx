@@ -14,10 +14,10 @@ import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { Button } from '@/shared/ui/button';
 
 // Onboarding (PP1.3-S09, ACC-07, USE-01, D-261): one step at a time, every step skippable. The
-// step is in the URL (?step=2), so a refresh keeps the place; drafts survive Back and Skip. Next
-// saves only that step's fields (PATCH /me/profile) and keeps the values on an error. The last
-// step finishes (POST /me/onboarding/complete, even with nothing filled in) and opens the
-// member's profile (D-261, D-264).
+// step is in the URL (?step=2), so a refresh keeps the place; drafts survive Back and "Skip for
+// now". Continue saves only that step's fields (PATCH /me/profile) and keeps the values on an
+// error. The last step ("Finish setup", D-266) finishes (POST /me/onboarding/complete, even
+// with nothing filled in) and opens the member's profile (D-261, D-264).
 
 const DETAIL: SkeletonVariant = 'detail';
 
@@ -97,7 +97,7 @@ function Wizard({ profile }: { profile: Profile }) {
             {t('onboarding:actions.skip')}
           </Button>
           <Button type="button" disabled={busy} onClick={() => void next()}>
-            {last ? t('onboarding:actions.finish') : t('onboarding:actions.next')}
+            {last ? t('onboarding:actions.finish') : t('onboarding:actions.continue')}
           </Button>
         </div>
       </div>

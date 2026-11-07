@@ -256,7 +256,7 @@ export const STEPS: readonly Step<unknown>[] = [
     id: 'visibility',
     titleKey: 'onboarding:steps.visibility.title',
     fromProfile: (profile) => profile.visibility ?? 'members',
-    // Next records the choice as consent even when unchanged; Skip records nothing (D-263, A-2).
+    // "Finish setup" records the choice as consent even when unchanged; skipping records nothing (D-263, A-2).
     toPatch: (visibility) => ({ visibility, confirmVisibility: true }),
     render: (value, onChange) => <VisibilityInput value={value} onChange={onChange} />,
   }),
