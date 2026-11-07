@@ -32,14 +32,16 @@ who (`actor_id`, `actor_role`), what (`action`, `target_type`, `target_id`, IDs 
   `audit_events`. The migration `0002_p1_2_audit` applies the same revoke when `app_user` already
   exists, so the order doesn't matter. The integration test "append-only at the database level"
   fails if the tests don't connect as `app_user`.
-- **Hosted (Render), not set up yet (R-1):** before the first production deploy of P1.2, the
-  founder checks that Render's PostgreSQL lets the owner create a login role. If it does: create
+- **Hosted (Render), one role for now (D-267, R-1 open):** P1.2 goes live with the single default
+  credential, so the audit log is protected by the hash chain plus nightly verification only. The
+  live database blocks outside traffic, so the check waits for the replacement database (before
+  2026-11-24): the founder checks that its owner may create a login role
+  (`SELECT rolcreaterole FROM pg_roles WHERE rolname = current_user;`). If it does: create
   `app_user` with a generated password, run `node scripts/db-roles.mjs --allow-remote` once with
   `MIGRATION_DATABASE_URL` (owner) and `DATABASE_URL` (app_user) set in a local shell, point the
   services' `DATABASE_URL` at `app_user`, and give the API service `MIGRATION_DATABASE_URL`
   (secret) for its start-time migrations (`scripts/start-release.mjs`). If it doesn't: production
-  keeps one role and relies on the hash chain plus nightly verification; record that as a new
-  decision.
+  keeps one role and relies on the hash chain plus nightly verification (as now, D-267).
 - MySQL equivalent: `apps/api/prisma/migrations/0002_p1_2_audit/migration.mysql.md`.
 
 ## 3. When verification fails
