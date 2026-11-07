@@ -16,17 +16,19 @@ export const TEST_MEMBER = {
   calendar: 'gregorian',
 } satisfies NonNullable<SessionResponse['user']>;
 
-export function sessionFor(as: 'visitor' | 'member' | 'admin'): SessionResponse {
+export type TestRole = 'visitor' | 'member' | 'curator' | 'moderator' | 'admin';
+
+export function sessionFor(as: TestRole): SessionResponse {
   if (as === 'visitor') return { user: null, csrfToken: null };
   const roles: NonNullable<SessionResponse['user']>['roles'] =
-    as === 'admin' ? ['member', 'admin'] : ['member'];
+    as === 'member' ? ['member'] : ['member', as];
   return { user: { ...TEST_MEMBER, id: `test-${as}`, roles }, csrfToken: 'test-csrf' };
 }
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-export function stubSession(as: 'visitor' | 'member' | 'admin') {
+export function stubSession(as: TestRole) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (url.endsWith('/auth/session')) return json(200, { data: sessionFor(as) });

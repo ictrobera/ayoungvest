@@ -9,6 +9,7 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
 
+import { ADMIN_ONLY, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
 import { signInPath } from '@/features/auth/next-path';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
@@ -156,16 +157,54 @@ export const routes: RouteObject[] = [
             ],
           },
           {
-            element: <RequireRole role="admin" />,
+            // Staff only (PP1.2-S03); each section adds its own role guard. A separate lazy chunk
+            // (PERF-04, plan §2.3). The server decides access; this only hides (C-1).
+            element: <RequireRole roles={STAFF_ROLES} />,
             children: [
               {
-                // A separate lazy chunk (PERF-04, plan §2.3); admin pages add their own routes.
                 path: ROUTES.admin,
                 lazy: () =>
                   import('./layouts/AdminLayout').then((m) => ({ Component: m.AdminLayout })),
                 children: [
-                  { index: true, element: comingSoonPage('common:nav.admin') },
-                  { path: '*', element: comingSoonPage('common:nav.admin') },
+                  {
+                    index: true,
+                    lazy: () =>
+                      import('@/features/admin/pages/AdminHomePage').then((m) => ({
+                        Component: m.AdminHomePage,
+                      })),
+                  },
+                  {
+                    element: <RequireRole roles={USERS_ROLES} bare />,
+                    children: [
+                      {
+                        path: ROUTES.adminUsers,
+                        lazy: () =>
+                          import('@/features/admin/users/pages/AdminUsersPage').then((m) => ({
+                            Component: m.AdminUsersPage,
+                          })),
+                      },
+                      {
+                        path: ROUTES.adminUser,
+                        lazy: () =>
+                          import('@/features/admin/users/pages/AdminUserDetailPage').then((m) => ({
+                            Component: m.AdminUserDetailPage,
+                          })),
+                      },
+                    ],
+                  },
+                  {
+                    element: <RequireRole roles={ADMIN_ONLY} bare />,
+                    children: [
+                      {
+                        path: ROUTES.adminAudit,
+                        lazy: () =>
+                          import('@/features/admin/audit/pages/AuditLogPage').then((m) => ({
+                            Component: m.AuditLogPage,
+                          })),
+                      },
+                    ],
+                  },
+                  { path: '*', element: <NotFoundPage /> },
                 ],
               },
             ],

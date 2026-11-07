@@ -38,6 +38,11 @@ export function formatDate(
   return new Intl.DateTimeFormat(locale, { dateStyle: style }).format(date);
 }
 
+/** A time of day in the locale's style, e.g. "2:05 PM" (PP1.2-S03: audit entries need the time). */
+export function formatTime(date: Date, { locale }: { locale: string }): string {
+  return new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date);
+}
+
 export function formatNumber(
   value: number,
   { locale, ...options }: Intl.NumberFormatOptions & { locale: string },

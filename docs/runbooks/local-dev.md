@@ -19,8 +19,13 @@ cd ayoung_vest
 npm ci
 Copy-Item .env.example apps/api/.env     # Git Bash: cp .env.example apps/api/.env
 docker compose up -d --wait              # or: npm run infra:up
+npm run db:roles -w @ayoungvest/api       # restricted app role app_user (PP1.2-S01, D-251)
+npm run db:roles:test -w @ayoungvest/api  # the same on the test database
+npm run db:migrate -w @ayoungvest/api
 npm run dev
 ```
+
+The app connects as `app_user`, which may read and write ordinary tables but can never change or delete audit-log rows; migrations and `db:roles` connect as the owner (`MIGRATION_DATABASE_URL`). Both `db:roles` commands are safe to repeat. An older `apps/api/.env` without the `MIGRATION_` lines keeps working with one role, but then the audit append-only test fails: copy the four database lines from `.env.example`.
 
 `docker compose up -d --wait` returns when every service is healthy. The first run downloads the images and can take several minutes.
 
@@ -37,7 +42,7 @@ All ports are bound to `127.0.0.1` only, so other devices on your network can't 
 
 | Service | Purpose | Address | Credentials |
 |---|---|---|---|
-| `postgres` (17.11) | Databases `ayoungvest` (dev) and `ayoungvest_test` (integration tests) | `localhost:5432` | user `ayoungvest`, password `ayoungvest` |
+| `postgres` (17.11) | Databases `ayoungvest` (dev) and `ayoungvest_test` (integration tests) | `localhost:5432` | owner `ayoungvest` / `ayoungvest`; app role `app_user` / `ayoungvest` (created by `db:roles`) |
 | `redis` (7.4.11) | Cache, rate limits, job queues | `localhost:6379` | none |
 | `rustfs` (1.0.1) | S3-compatible object storage (replaces MinIO, D-150) | API `localhost:9000`, console <http://localhost:9001/rustfs/console/> | access key `ayoungvest-local`, secret `ayoungvest-local-secret` |
 | `storage-init` | One-shot: creates buckets `av-public` (anonymous read) and `av-private` (private), then exits 0 | — | — |
@@ -75,15 +80,8 @@ docker compose up -d --wait        # or: npm run infra:reset
 ### Outbox (PM0.2-S08, D-180)
 
 - **Status (read-only):** `npm run outbox:status -w @ayoungvest/api` prints `{"pending":…,"dead":…}`. Pending events wait for delivery or a retry; dead events failed 10 times and are no longer retried. The dispatcher also logs `outbox event dead-lettered` (with the current count) at `warn`, and `outbox has dead-lettered events` at most hourly while any exist.
-- **Requeue a dead-lettered event (development only, until the audited requeue command in P1.2):** check `last_error` first and fix the cause, then run in `psql` against the **local** database:
-
-  ```sql
-  UPDATE outbox_events
-     SET attempts = 0, locked_until = NULL, last_error = NULL
-   WHERE id = '<event id>' AND dispatched_at IS NULL AND attempts >= 10;
-  ```
-
-  Never run this against a hosted database: there, requeues must go through the P1.2 command so they are audited.
+- **Requeue dead-lettered events (PP1.2-S02, D-180, D-252):** check `last_error` first and fix the cause, then run `npm run outbox:requeue -w @ayoungvest/api -- --id <event id> --reason "<why>"` (or `--all-dead` instead of `--id`, at most 500 events per run). It resets the events for delivery and writes one audit entry (`outbox.events.requeue`, actor `system`, the event ids). Use it everywhere, including hosted databases; don't change `outbox_events` by hand.
+- **First admin (PP1.2-S02, T7):** sign up and confirm the email, then `npm run admin:create -w @ayoungvest/api -- --email <email>`. Audited as `system` ("bootstrap first admin"); further roles are changed in the admin console.
 
 ## 7. Previews and branch protection
 

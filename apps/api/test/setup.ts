@@ -10,3 +10,8 @@ process.env.NODE_ENV = 'test';
 process.env.APP_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
 process.env.DATABASE_URL = process.env.DATABASE_URL_TEST;
+
+// The owner connection used by truncateAll (PP1.2-S01) is closed after each test file.
+const { afterAll } = await import('vitest');
+const { closeOwnerDb } = await import('./helpers/db.js');
+afterAll(closeOwnerDb);

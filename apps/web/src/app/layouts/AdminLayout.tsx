@@ -7,8 +7,10 @@ import { ROUTES } from '../routes';
 
 import { SkipLink } from './SkipLink';
 
-// Admin frame (PM0.3-S05) with a link back to the app. `/admin/*` will require admin auth (S06
-// guards, P1.x; D-197); admin pages add their own navigation.
+import { AdminNav } from '@/features/admin/layout/AdminNav';
+
+// Admin frame (PM0.3-S05) with a link back to the app and the role-aware section nav (PP1.2-S03).
+// `/admin/*` is for staff only (router guards, D-c).
 export function AdminLayout() {
   const { t } = useTranslation();
   return (
@@ -31,6 +33,7 @@ export function AdminLayout() {
           </div>
         </div>
       </header>
+      <AdminNav />
       <OfflineNotice />
       <main id="main" tabIndex={-1} className="px-4 py-6 focus:outline-none">
         <Outlet />

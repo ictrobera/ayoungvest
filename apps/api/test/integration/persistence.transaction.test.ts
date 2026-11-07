@@ -4,7 +4,7 @@ import { ConflictError } from '../../src/shared/application/errors.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { asPrismaTx } from '../../src/shared/infrastructure/prisma.js';
 import { buildTestApp } from '../helpers/app.js';
-import { truncateAll } from '../helpers/db.js';
+import { ownerDb, truncateAll } from '../helpers/db.js';
 
 const { container, clock } = buildTestApp();
 const { prisma, tx } = container;
@@ -40,10 +40,25 @@ describe('truncateAll', () => {
     await prisma.outboxEvent.create({ data: { id: newId(), type: 't', payload: {} } });
     await truncateAll(prisma);
     expect(await prisma.outboxEvent.count()).toBe(0);
-    const [{ count }] = await prisma.$queryRawUnsafe<[{ count: bigint }]>(
-      'SELECT count(*)::bigint AS count FROM _prisma_migrations',
-    );
+    // The app role can't read the migration history (D-251), so ask as the owner when there is one.
+    const sql = 'SELECT count(*)::bigint AS count FROM _prisma_migrations';
+    const owner = ownerDb();
+    const count = owner
+      ? (await owner.query<{ count: string }>(sql)).rows[0]!.count
+      : (await prisma.$queryRawUnsafe<[{ count: bigint }]>(sql))[0].count;
     expect(Number(count)).toBeGreaterThan(0);
+  });
+
+  it('keeps the audit chain head and resets it to the genesis (PP1.2-S01)', async () => {
+    await prisma.auditChainHead.update({
+      where: { id: 1 },
+      data: { lastSeq: 9n, lastHash: 'f'.repeat(64) },
+    });
+    await truncateAll(prisma);
+    expect(await prisma.auditChainHead.findUniqueOrThrow({ where: { id: 1 } })).toMatchObject({
+      lastSeq: 0n,
+      lastHash: '0'.repeat(64),
+    });
   });
 });
 

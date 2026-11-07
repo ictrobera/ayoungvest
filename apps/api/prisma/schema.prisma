@@ -192,3 +192,38 @@ model UserActivityDay {
   @@id([userId, day])
   @@map("user_activity_days")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Audit (PP1.2-S01, TRS-06): an append-only, hash-chained log of staff actions. IDs only, no
+// foreign keys, so entries survive account deletion (P1.12). The app's database role may only
+// read and insert rows (D-251).
+
+/// One staff or system action. `seq` is assigned by AuditService under the chain-head lock.
+model AuditEvent {
+  id         String   @id
+  seq        BigInt   @unique
+  actorId    String?  @map("actor_id")
+  actorRole  String   @map("actor_role")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  reason     String?
+  metadata   Json
+  createdAt  DateTime @map("created_at")
+  prevHash   String   @map("prev_hash")
+  hash       String
+
+  @@index([targetType, targetId])
+  @@index([actorId, createdAt])
+  @@map("audit_events")
+}
+
+/// The single row (`id` = 1) that serializes writers and records the newest entry.
+model AuditChainHead {
+  id       Int       @id
+  lastSeq  BigInt    @map("last_seq")
+  lastHash String    @map("last_hash")
+  lockedAt DateTime? @map("locked_at")
+
+  @@map("audit_chain_head")
+}

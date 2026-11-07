@@ -24,6 +24,9 @@ export const ROUTES = {
   legalConduct: '/legal/conduct',
   legalIp: '/legal/ip',
   admin: '/admin',
+  adminAudit: '/admin/audit',
+  adminUsers: '/admin/users',
+  adminUser: '/admin/users/:id',
 } as const;
 
 // Paths for nav items of later releases. Not routed in R1; confirmed when the release is planned.

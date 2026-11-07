@@ -2,12 +2,14 @@ import type { Router } from 'express';
 
 import type { Container } from '../container.js';
 
+import * as admin from './admin/index.js';
+import * as audit from './audit/index.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
 
 // Every module exports `register(container, router)` from its index.ts; the router is mounted at
 // /api/v1. Modules register in this order (plan M0.2 "Integration"); identity comes first so its
-// session middleware (PP1.1-S03) runs before every other module.
+// session middleware (PP1.1-S03) runs before every other module; audit (PP1.2-S01) and admin (S02) follow it.
 export type Module = { register(container: Container, router: Router): void };
 
-export const modules: readonly Module[] = [identity, health];
+export const modules: readonly Module[] = [identity, audit, admin, health];

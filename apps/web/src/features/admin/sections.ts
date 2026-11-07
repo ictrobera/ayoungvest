@@ -1,0 +1,76 @@
+// Admin console sections (PP1.2-S03, ADM-01). Later phases flip `available` when their pages ship
+// (P1.10 opportunities, P1.11 moderation, P1.13 metrics and settings); unavailable sections are
+// hidden, never shown as "Coming soon" (D-253 A-8). The server decides access; this only hides.
+
+export type StaffRole = 'admin' | 'moderator' | 'curator';
+export const STAFF_ROLES: readonly StaffRole[] = ['admin', 'moderator', 'curator'];
+/** Who may open the Users section (route guard; read-only for moderators, D-255). */
+export const USERS_ROLES: readonly StaffRole[] = ['admin', 'moderator'];
+/** Sections only admins may open (route guards). */
+export const ADMIN_ONLY: readonly StaffRole[] = ['admin'];
+
+export type AdminSection = {
+  id: string;
+  labelKey: string;
+  path: string;
+  /** Who may open it; at least one role, so a section can't be added without a rule. */
+  roles: readonly [StaffRole, ...StaffRole[]];
+  available: boolean;
+};
+
+export const ADMIN_SECTIONS: readonly AdminSection[] = [
+  {
+    id: 'users',
+    labelKey: 'admin:nav.users',
+    path: '/admin/users',
+    roles: ['admin', 'moderator'],
+    available: true,
+  },
+  {
+    id: 'audit',
+    labelKey: 'admin:nav.audit',
+    path: '/admin/audit',
+    roles: ['admin'],
+    available: true,
+  },
+  {
+    id: 'moderation',
+    labelKey: 'admin:nav.moderation',
+    path: '/admin/moderation',
+    roles: ['moderator', 'admin'],
+    available: false,
+  },
+  {
+    id: 'opportunities',
+    labelKey: 'admin:nav.opportunities',
+    path: '/admin/opportunities',
+    roles: ['curator', 'admin'],
+    available: false,
+  },
+  {
+    id: 'metrics',
+    labelKey: 'admin:nav.metrics',
+    path: '/admin/metrics',
+    roles: ['admin'],
+    available: false,
+  },
+  {
+    id: 'settings',
+    labelKey: 'admin:nav.settings',
+    path: '/admin/settings',
+    roles: ['admin'],
+    available: false,
+  },
+];
+
+/** The built sections the roles may open, in registry order. */
+export function visibleSections(
+  roles: readonly string[],
+  sections: readonly AdminSection[] = ADMIN_SECTIONS,
+): AdminSection[] {
+  return sections.filter(
+    (section) => section.available && section.roles.some((role) => roles.includes(role)),
+  );
+}
+
+export const isStaff = (roles: readonly string[]) => STAFF_ROLES.some((r) => roles.includes(r));

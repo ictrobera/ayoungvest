@@ -158,3 +158,17 @@ The browser always calls `/api/*` on the web app's own origin, so session cookie
 - **Render:** Shell tab of `ayoungvest-api` → `npm run db:seed -w @ayoungvest/api`. Running it from the start command is a later decision.
 - **Legal versions (D-229):** v0 rows exist everywhere, but the web app shows v0 drafts only in dev and test builds. Production shows "Page not found" for a legal page until a v1 row and its Markdown file are published, and public sign-up waits for v1.
 
+
+## 11. Operator commands (PP1.2-S02)
+
+Run in the API service's shell (Render dashboard → Shell), which has the service's environment:
+
+- **First admin:** after the founder's own account has signed up and confirmed its email,
+  `npm run admin:create -w @ayoungvest/api -- --email <email>`. It refuses a missing, unverified or
+  already-admin account, and is audited as `system` ("bootstrap first admin"). Further role
+  changes go through the admin console (re-authentication and a reason required).
+- **Dead-lettered outbox events:** `npm run outbox:status -w @ayoungvest/api` counts them; after
+  fixing the cause, `npm run outbox:requeue -w @ayoungvest/api -- --id <event id> --reason "<why>"`
+  (or `--all-dead`, at most 500 per run) resets them and writes an audit entry. Never update
+  `outbox_events` by hand on a hosted database.
+- Both write to the audit log (`docs/runbooks/audit-log.md`).

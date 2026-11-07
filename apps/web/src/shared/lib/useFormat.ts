@@ -5,6 +5,7 @@ import {
   formatDate,
   formatNumber,
   formatRelative,
+  formatTime,
   type CalendarSystem,
   type Translate,
 } from './format';
@@ -30,6 +31,7 @@ export function useFormat() {
       calendar,
       formatDate: (date: Date, style?: 'short' | 'medium' | 'long') =>
         formatDate(date, { locale, calendar, t: translate, ...(style ? { style } : {}) }),
+      formatTime: (date: Date) => formatTime(date, { locale }),
       formatNumber: (value: number, options: Intl.NumberFormatOptions = {}) =>
         formatNumber(value, { locale, ...options }),
       formatRelative: (date: Date, now?: Date) =>

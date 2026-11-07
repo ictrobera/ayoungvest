@@ -12,4 +12,11 @@
 export const keys = {
   session: () => ['session'] as const,
   legalCurrent: (locale: string) => ['legal', 'current', locale] as const,
+  admin: {
+    all: () => ['admin'] as const,
+    audit: (filters: Record<string, string>) => ['admin', 'audit', filters] as const,
+    systemStatus: () => ['admin', 'system-status'] as const,
+    users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,
+    user: (id: string) => ['admin', 'user', id] as const,
+  },
 };

@@ -15,6 +15,8 @@ export const E2E_EMAIL = {
   lockout: 'e2e-lockout@example.com',
   reset: 'e2e-reset@example.com',
   settings: 'e2e-settings@example.com',
+  roles: 'e2e-roles@example.com',
+  moderator: 'e2e-moderator@example.com',
 } as const;
 
 const authDir = resolve(dirname(fileURLToPath(import.meta.url)), '../.auth');

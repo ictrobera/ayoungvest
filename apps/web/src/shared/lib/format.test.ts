@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import common from '../../../../../packages/shared/locales/en/common.json';
 
-import { formatDate, formatNumber, formatRelative } from './format';
+import { formatDate, formatNumber, formatRelative, formatTime } from './format';
 
 // Locale formatting (PM0.3-S04, D-204).
 
@@ -101,5 +101,12 @@ describe('formatRelative', () => {
     expect(formatRelative(ago(7 * 86_400), { locale: 'en', now, t, calendar: 'ethiopian' })).toBe(
       'Tikimt 9, 2019 E.C.',
     );
+  });
+});
+
+describe('formatTime (PP1.2-S03)', () => {
+  it('gives hours and minutes in the locale style', () => {
+    const at = new Date(2026, 10, 5, 14, 5);
+    expect(formatTime(at, { locale: 'en' })).toMatch(/^2:05\sPM$/);
   });
 });

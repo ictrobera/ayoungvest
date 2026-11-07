@@ -201,7 +201,16 @@
 - **Parallel:** with S03's layout work (S03 needs the API to finish its audit page).
 - **Unresolved:** R-1 (Render role creation must be verified).
 
-**10. Definition of done:** global DoD (plan §2.7) plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD (plan §2.7) plus the acceptance criteria. Actual LOC: about 590 production lines without comments and blank lines (617 counted, of which about 27 are generated migration SQL), above the ~395 estimate and the 300–500 range; see the notes.
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s01` from `slice/pp1.1-s13` (P1.2 needs P1.1); not committed until approved.
+- **Built as specified:** `audit_events` + `audit_chain_head` (migration `0002_p1_2_audit` with the head seed and a guarded grants block, plus `migration.mysql.md`); `audit-chain.ts` (canonical JSON, hash incl. `actorRole`, `verifyRows`, the personal-data key check, highest staff role); `AuditService.record/verifyChain/list`; `requireRole`; `GET /admin/audit-events` (keyset on seq, live names) and `/verify`; nightly `audit.verify-chain`; `expectAudited`; `docs/runbooks/audit-log.md`.
+- **Deviations:** (1) the role setup is a Node script `scripts/db-roles.mjs` (`npm run db:roles`, `db:roles:test`) instead of a Docker init SQL file: init files run only on a new volume, the script also fixes existing volumes and runs in CI the same way, and it re-applies the audit revoke so the order of roles and migrations doesn't matter. (2) `MIGRATION_DATABASE_URL` is read only by the Prisma CLI config, `with-test-db.mjs` and the script, not by `env.ts`: the app never needs owner access. (3) `render.yaml` is unchanged until the founder checks Render (R-1, D-251); the runbook has the steps. (4) The head lock is a Prisma `update` of the head row (a row lock on PostgreSQL and InnoDB), so no raw SQL. (5) Display names come through a new `DisplayNames` port on the container (implemented in identity), like `emailRecipients`. (6) `ScheduleSpec` accepts `tz`, so 02:00 is UTC on any server. (7) A malformed cursor returns 422 `VALIDATION_FAILED` like every other validation error (the spec didn't say).
+- **Test changes outside the slice:** `truncateAll` runs as the owner (the app role can't truncate) and resets the chain head; the existing truncate test reads `_prisma_migrations` as the owner, because the app role has no access to it now.
+- **Local setup:** `.env.example` now has `app_user` URLs and the two `MIGRATION_` lines; the founder's `apps/api/.env` needs the same four lines (an old one keeps working with one role, but the append-only test then fails). CI uses the same layout and creates `app_user` before migrating.
+- **Results (local):** format, lint, typecheck, architecture and raw-SQL checks, unit and tool tests, build pass; integration 151 passed (17 files; new: record 8, routes 10, truncate 1); Playwright 91 passed, 14 skipped, 2 local-only PWA failures (as in S13). The 100-concurrent-writer test passes.
+- **Why it is larger than planned:** the role script (~80 lines vs ~10 for an init file) and the service (~130 vs ~80: the list mapping with live names and the verification count) grew; splitting would separate the guard from the first route that needs it.
 
 ---
 
@@ -298,7 +307,14 @@
 - **Parallel:** with S03.
 - **Unresolved:** A-5, A-6, A-7.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 549 production lines without comments and blank lines, above the ~340 estimate and the 300–500 range: the outbox requeue command (D-180, D-252, about 120 lines with the shared CLI setup) was added to this slice.
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s02` from `slice/pp1.2-s01`; not committed until approved.
+- **Built as specified:** module `admin` (`AdminUsersService`, `PrismaAdminUserQuery`, `PrismaUserRoleRepository`, three routes); `AuditService.lockForWrite` and `countsForUser`; `LAST_ADMIN` and `USER_NOT_ELIGIBLE` (English messages approved by the founder on 2026-11-05, D-192).
+- **D-252 applied:** moderators get `email: null` and "@" queries match names for them; `npm run outbox:requeue` (one id or `--all-dead`, reason 5–500 characters, at most 500 events, one audit entry `outbox.events.requeue` with the ids).
+- **Deviations:** (1) the CLIs live in `src/scripts/` (`create-admin.ts`, `outbox-requeue.ts`, shared `cli.ts`) next to `outbox-status.ts`, not in `prisma/seed/`: they are operator commands, not seed data. (2) The last-admin rule counts **active** admins other than the target, so a suspended second admin doesn't count. (3) Only newly added staff roles need an eligible account (A-6): removing a role from a suspended user is allowed. (4) Unknown users return the standard 404 `NOT_FOUND`. (5) `auditService()` and `adminUsersService()` take only the database, transactions, names and clock, so the CLIs build them without Redis.
+- **Results (local):** format, lint, typecheck, architecture and raw-SQL checks, unit and tool tests, build pass; integration 181 passed (19 files; new: admin users 25, CLI 5). Both commands were run once against the test database (usage and missing-account errors, exit 1). No web change, so the browser tests were not rerun.
 
 ---
 
@@ -377,11 +393,23 @@
 - **Parallel:** with S02.
 - **Unresolved:** A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: 500 production lines without comments and blank lines, including 71 lines of strings (first build 544; split by D-254: "Verify chain" and the dead-letter warning moved to S04).
 
+**Implementation notes (2026-11-05, after the D-254 review)**
+- **Branch:** `slice/pp1.2-s03` from `slice/pp1.2-s02`.
+- **Built:** `features/admin/sections.ts` (only the audit log is available; Users, Moderation, Opportunities, Metrics and Settings stay hidden until built, D-253, D-254), `RequireRole` with a role list (and `bare` inside the admin frame), `AdminNav`, `AdminHomePage` (first section or an empty state), `AuditLogPage` (filters in the URL, "Load more", "Deleted user"/"System", labels with the raw code as fallback, collapsed details, date and time), namespace `admin`; an "Admin console" link in the account menu for staff; `formatTime`.
+- **Section nav (D-254):** one row of links that scrolls sideways; a fade on the side with more to scroll to (hidden from screen readers), a focused link scrolls into view, a labelled `nav` landmark with a list. Unit tests cover the landmark, both fades, no fade when it fits, and focus scrolling.
+- **Moved to S04 (D-254):** "Verify chain" (button and result line), the dead-letter warning and `GET /admin/system/status`, with their strings and tests (kept for S04).
+- **Flaky test (D-254):** the 100-writer audit test uses a test-only transaction runner with a 30-second wait for a connection and for the transaction; production keeps `PrismaTransactionRunner`'s defaults. It passed three times in a row while the unit suite ran alongside.
+- **PWA in CI (D-254):** the last `main` CI run (`18812cc`) ran the PWA spec with 61 passed, 7 skipped and 0 failed; the 2 installability tests fail only locally ("in-incognito"). To confirm again on the first P1.x PR run.
+- **Copy:** approved (D-254) with plural forms (`_one`/`_other` keys).
+- **Other deviations:** unknown `/admin/*` paths show "Page not found"; the browser-test seed makes the e2e admin through `bootstrapAdmin` so the log has a real entry.
+- **Results (local):** format, lint, typecheck, architecture checks, unit (web 193) and tool tests, build, prod-bundle scan, size about 182 kB; integration 181 passed; Playwright 97 passed, 16 skipped, 2 local-only PWA failures; axe passes on the admin pages.
 ---
 
 ### PP1.2-S04 — Web user search and role editor
+
+> **Split (D-255, 2026-11-05):** this slice now builds the Users list and the user detail (read-only for everyone; moderators see no emails, D-252), plus "Verify chain" and the dead-letter warning moved from S03 (D-254). The `RoleEditor`, its unit tests and the E2E "grants curator" move to **PP1.2-S05** (below). A-9 confirmed: moderators see the Users section read-only.
 
 **1. Identity**
 - **Feature:** staff search users at `/admin/users` (query, role and status filters, paginated) and open a user at `/admin/users/:id` (basics, roles, verification, status, last active, audit counts with a link to the filtered audit log). Admins edit roles with `RoleEditor` (checkboxes for curator, moderator and admin; member always on and disabled; a required reason), wrapped in the re-authentication dialog; moderators see the page read-only.
@@ -400,6 +428,7 @@
   - API/hooks: `searchUsers`, `getUser`, `setUserRoles`.
   - Strings in `admin.json`.
   - Users section `available: true` in the registry.
+  - **Moved from S03 (D-254):** "Verify chain" on the audit log page (button, result line "Chain valid: 1 entry / N entries checked" or "Chain broken at entry #N…"), and the dead-letter warning (shown only when above 0, plural forms) with `GET /admin/system/status` (admin only), their strings and tests.
 - **Excluded:** moderation actions on the user (P1.11).
 - **Behavior after:** an admin finds a user and grants a role with a reason; the audit log shows it.
 - **Edge cases:** an admin editing their own roles sees a warning that removing `admin` ends their access; after a successful self-demotion, the session refetch hides the console; the reason field keeps its value on server errors.
@@ -450,7 +479,32 @@
 - **Parallel:** no (last slice).
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: 463 production lines without comments and blank lines, including 46 lines of strings (split by D-255; the role editor is S05).
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s04` from `slice/pp1.2-s03`.
+- **Built:** `/admin/users` (search 300 ms after typing, role and status filters, all in the URL; rows with name, email for admins, role, status and email badges; "Load more"; empty state) and `/admin/users/:id` (basics, joined, last active, audit counts, account ID; "View entries about this user" to the filtered audit log, for admins only, since moderators can't open the log). Users section `available: true` for admins and moderators; `/admin` now opens Users first.
+- **Moved in from S03 (D-254):** "Verify chain" and the dead-letter warning with `GET /admin/system/status`, unchanged from the reviewed S03 code, with their tests.
+- **Deviations:** native `<select>` elements (styled like the app's select) for the two filters; the moderator search hint omits email ("Search by name or account ID.", D-252); the plan's moderator E2E moves to S05 with the moderator test account.
+- **Copy:** the new users strings were approved by the founder on 2026-11-05 (D-192).
+- **Results (local):** format, lint, typecheck, architecture checks, unit (web 202) and tool tests, build, prod-bundle scan, size 182.47 kB; integration 183 passed; Playwright 109 passed, 16 skipped, 2 local-only PWA failures; axe passes on the users pages on both viewports.
+
+---
+
+### PP1.2-S05 — Web role editor (split from S04, D-255)
+
+- **Feature:** on `/admin/users/:id`, admins edit roles with `RoleEditor`: checkboxes for curator, moderator and admin (member always on and disabled), a required reason (5–500, counter), submitted through `withReauth` (PP1.1-S13); `LAST_ADMIN` and `USER_NOT_ELIGIBLE` messages; a warning when admins edit their own roles; success message; detail and list refetched. Moderators never see it.
+- **Tests:** unit (reason length, member disabled, errors, values kept on error); E2E "admin finds a user and grants curator" with the reason in the audit log, moderator sees no editor, last-admin message; axe.
+- **Dependencies:** S02 (API), S04 (detail page), PP1.1-S13 (`withReauth`).
+- **Actual LOC:** 183 production lines including 11 lines of strings: below the 300–500 range, because only the editor stayed here after the D-255 split.
+
+**Implementation notes (2026-11-05)**
+- **Branch:** `slice/pp1.2-s05` from `slice/pp1.2-s04`.
+- **Built:** `RoleEditor` on the user detail for admins only (member checked and disabled; curator, moderator, admin; reason 5–500 with a counter; `withReauth`; `LAST_ADMIN` and `USER_NOT_ELIGIBLE` shown with the approved messages; typed values kept on error; "Roles saved."; a warning when admins untick their own Admin). `setUserRoles` and `useSetUserRoles` (refetch the admin lists, the user and the session).
+- **Bug found by the browser test (fixed):** opening a search result within 300 ms of typing let the waiting search fire while the detail page loaded and pulled the page back to the list; opening a result now cancels it (unit test added).
+- **Test accounts:** `e2e-roles@example.com` (gets roles in the role spec only) and `e2e-moderator@example.com` (member and moderator). The role spec runs on desktop only, because it changes shared accounts; it reads the newest log entry, since the log keeps entries from earlier runs.
+- **Copy:** the editor strings were approved by the founder on 2026-11-05 (D-192).
+- **Results (local):** format, lint, typecheck, architecture checks, unit (web 210) and tool tests, build, prod-bundle scan, size 182.7 kB; integration 183 passed; Playwright 112 passed, 19 skipped, 2 local-only PWA failures; axe passes on the editor.
 
 ---
 
@@ -597,6 +651,12 @@ No circular dependencies. **Order:** S01 → S02 → S03 → S04. **Parallel:** 
 - **G-3:** audit-log export or external anchoring of the chain head (not in the plan; see R-3).
 
 **Unresolved questions:** none block S01–S04. A-1 to A-10 are open for your confirmation.
+
+**Answers (D-251, 2026-11-05):** A-1, A-2, A-10 confirmed. A-3 confirmed (those four keys, at any depth). R-1: build both roles for local and CI now; the founder checks Render before launch (revisit trigger). D-180: the requeue command goes into S02, the dead-letter count into S03. A-4 to A-9 are still open (asked at S02–S04).
+
+**Answers (D-252, 2026-11-05, S02):** A-5, A-6, A-7 confirmed. Moderators see no email addresses (null; "@" queries match names only for them). The outbox requeue is a CLI only (`npm run outbox:requeue`), one audit entry per run, at most 500 events. A-8 and A-9 are asked at S03/S04.
+
+**Answers (D-253, 2026-11-05, S03):** A-8 confirmed (unbuilt sections hidden). The dead-letter count comes from `GET /admin/system/status` and shows as a warning on the audit log page only when above 0.
 
 ---
 
