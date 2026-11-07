@@ -296,6 +296,7 @@
 - **Effort (estimate):** 3–4 pd.
 - **Pass/fail:** **pass** = monitors alerting, backups confirmed at 30 days, restore drill within RPO/RTO with timings recorded, Sentry alert received. Required for **Gate A**.
 - **Evidence:** `docs/launch/availability.md`.
+- **Update (2026-10-27, D-220, PM0.4-S05):** Render's managed backups give point-in-time recovery for 3 days (Hobby) or 7 days (Pro) and logical backups kept 7 days, **not 30 days**. To meet AVL-02, this slice adds a **nightly encrypted database export to private EU storage (Cloudflare R2), kept 30 days**, run by the worker, with the restore drill using one of those exports. Production runs on option B (~$40/month) before any real users (`docs/decisions/hosting-plans.md`).
 
 ### PP1.14-S09 — Accessibility and real-device audit
 

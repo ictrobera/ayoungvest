@@ -1,8 +1,24 @@
-# Handoff — 2026-10-26
+# Handoff — 2026-11-04
 
 ## Current slice
 
-**M0.3-S10 (interim landing)** on `slice/pm0.3-s10`: questions sent to the founder. S09 merged (#49, `dc5267b`, D-205/D-206).
+**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S13 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09` → `slice/pp1.1-s10` → `slice/pp1.1-s11` → `slice/pp1.1-s12` → `slice/pp1.1-s13`; none merged yet. **Rebase caveat:** the stack predates #54 (see S10 notes, CI). Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-250**.
+
+- **Next step:** PRs in the D-248 order: the docs PR first, then the M0.4 design slices S44, S45, S46, S51, S52, then P1.1 S01–S13, one at a time, asking before each merge. P1.1 is complete in code (S13 `156bd76`). Public sign-up stays off in production until counsel's wording (D-245).
+- **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
+- **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
+- **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.
+- **End of day:** push the branches (not `main` or `slice/pm0.2-s12-trustproxy`), write a new bundle in `Documents/ayoungvest-backups/`, stop Docker. 2026-10-28 bundle: `ayoungvest-2026-10-28.bundle`.
+
+## Earlier state (2026-10-26)
+
+**PM0.4-S00 (SRS gap analysis and design-tool vetting)** on `slice/pm0.4-s00` (docs only, stacked on `chore/m0.3-maintenance`): all proposals approved (D-212); **SRS v0.2 approved (D-213): the clean `docs/AyoungVest — Software Requirements Specification v0.2.docx` is now the SRS source of truth** (the tracked-changes copy is the record; v0.1 unchanged). S00 is complete locally; its docs-only PR follows the maintenance PR. Next M0.4 work: S44–S52 (gate passed once S00 merges) and S53 (diagram redraw). Impeccable: not installed (D-211, `docs/product/design-tool-vetting.md`).
+
+- **More M0.4, local only (stacked branches `slice/pm0.4-s00` → `slice/pm0.4-s53` → `slice/pm0.4-s47`):** S53 diagram redrawn (`docs/architecture/system-context.{svg,png}`); S47 voice-and-tone guide proposed (`docs/product/voice-and-tone.md`, D-214). **SRS v0.3 approved (D-215): the clean `docs/AyoungVest — Software Requirements Specification v0.3.docx` is the SRS source of truth** (tracked copy = record; v0.2 and v0.1 are history). S47 guide approved (D-215). S48 (`docs/product/action-labels.md`, incl. the full-stop fix) and S49 (`docs/product/empty-states.md`) drafted on stacked branches `slice/pm0.4-s48` → `slice/pm0.4-s49`; **approved (D-216)**; strings enter the translation files with their feature slices. The **full-stop fix is committed on `slice/pm0.3-s10`** (ships in the S10 PR after 2026-11-01; rebase S11 onto main after S10 merges). **"Start building"** is reserved: proposal in `action-labels.md` §10, awaiting the founder's decision.
+- **Backups (founder, 2026-10-26):** all local branches except `main` and `slice/pm0.2-s12-trustproxy` are pushed to GitHub as backup (no PRs; pushes to non-main branches trigger no workflow). Full bundle: `C:/Users/Administrator/Documents/ayoungvest-backups/ayoungvest-2026-10-26.bundle`. Repeat at the end of each working day until the PRs go up.
+- **M0.4 design track complete locally (2026-10-27):** S44, S45, S46, S51, S52 on the stacked branches above S11; Logo A recorded (D-223/D-224), wired in S08 after the trademark search. Next: P1.1 planning (founder asked for its slices and questions); no PRs before 2026-11-01.
+- **M0.3 complete locally:** S10 (`slice/pm0.3-s10`) and S11 (`slice/pm0.3-s11`, stacked) are built and committed, not pushed. S09 merged (#49, `dc5267b`).
+- **PR schedule (D-208 amended):** on/after 2026-10-30 00:35 UTC the maintenance PR from `chore/m0.3-maintenance` (body-parser/Express "Fixes #40", `serialize-javascript` 7.1.4, Playwright container, Dependabot monthly, name corrections, docs); then the S00 docs-only PR; on/after 2026-11-01 S10 and S11 as separate PRs rebased onto main. Ask before every merge.
 
 - **PR freeze until 2026-11-01 (D-206):** CI minutes ~80% used. Build and commit slices locally; **open no PRs unless the founder asks**. After 2026-10-30, batch: body-parser + `serialize-javascript` 7.1.3 override (one PR, "Fixes #40"), the Playwright container, the name corrections, and this branch's Dependabot-monthly change and docs.
 - **Network note:** `gh` may resolve `api.github.com` to an unreachable address from this machine; curl to `140.82.121.6` works.
@@ -26,6 +42,7 @@
   - **Interacts with S07 (risk R-1):** the planned Vercel `/api/*` proxy adds a hop in front of Render, so the right count may differ for requests from the web app. Verify the count again once the proxy is live, before fixing the value.
 - **Migrations log line:** confirm `migrations applied` with `0000_init` in the first post-merge deploy (about 21:51–21:53 UTC on 2026-10-25), and that there are no `outbox poll failed` warnings.
 - **Render dashboard check:** confirm `ayoungvest-db` and `ayoungvest-redis` are in Frankfurt and Key Value is set to `noeviction`.
+- **Database plan (D-220):** recreate the free PostgreSQL **before 2026-11-24** (founder, runbook §5); upgrade to option B (~$40/month) before any real users, after the founder reads exact dashboard prices (`docs/decisions/hosting-plans.md` §8); nightly encrypted 30-day EU export added to PP1.14-S08.
 - **Free Postgres:**
   - created **2026-10-25**; **expires 2026-11-24** (30 days), then deleted 14 days later;
   - **remind the founder on 2026-11-17**: tracked in issue [#38](https://github.com/ictrobera/ayoungvest/issues/38) (founder's choice; GitHub emailed when it was created but sends no automatic reminder on the date);
