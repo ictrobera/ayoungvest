@@ -10,6 +10,7 @@ export const ROUTES = {
   opportunities: '/opportunities',
   notifications: '/notifications',
   profile: '/profile',
+  userProfile: '/u/:param',
   settings: '/settings',
   accountSettings: '/settings/account',
   signIn: '/sign-in',

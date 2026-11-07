@@ -38,6 +38,32 @@ export function formatDate(
   return new Intl.DateTimeFormat(locale, { dateStyle: style }).format(date);
 }
 
+/**
+ * A month as "Mar 2024" (or "Megabit 2016 E.C.") from a `YYYY-MM` value (PP1.3-S11, A-10). A Gregorian
+ * month spans two Ethiopian months; the one holding the 15th is shown.
+ */
+export function formatMonth(
+  value: string,
+  { locale, calendar = 'gregorian', t }: Omit<DateOptions, 'style'>,
+): string {
+  const [year, month] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year ?? NaN, (month ?? NaN) - 1, 15));
+  if (!isValidDate(date)) return '';
+  if (calendar === 'ethiopian') {
+    const et = toEthiopian(date);
+    return t('common:dates.ethiopianMonthYear', {
+      month: t(ETHIOPIAN_MONTH_KEYS[et.month - 1]!),
+      year: et.year,
+      era: t('common:dates.era'),
+    });
+  }
+  return new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 /** A time of day in the locale's style, e.g. "2:05 PM" (PP1.2-S03: audit entries need the time). */
 export function formatTime(date: Date, { locale }: { locale: string }): string {
   return new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(date);

@@ -9,6 +9,11 @@ export function searchSkills(q: string, signal?: AbortSignal): Promise<string[]>
   return apiFetch<string[]>(`/skills?q=${encodeURIComponent(q)}`, signal ? { signal } : {});
 }
 
+/** A profile as the viewer may see it; 404 when hidden or unknown (PP1.3-S03, PRF-06). */
+export function getProfile(userId: string): Promise<Profile> {
+  return apiFetch<Profile>(`/profiles/${encodeURIComponent(userId)}`);
+}
+
 /** The signed-in user's own profile, with the owner fields (PP1.3-S03). */
 export function getMyProfile(): Promise<Profile> {
   return apiFetch<Profile>('/me/profile');

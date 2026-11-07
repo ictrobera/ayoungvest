@@ -98,7 +98,6 @@ describe('routes for a member', () => {
   it.each([
     ['/network', 'Network'],
     ['/notifications', 'Notifications'],
-    ['/profile', 'Profile'],
     ['/settings', 'Settings'],
     ['/projects/new', 'Post a project'],
     ['/projects', 'Marketplace'],

@@ -3,10 +3,9 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { E2E_EMAIL, E2E_PASSWORD } from './support/accounts';
 
-// Onboarding, full stack (PP1.3-S09/S10, ACC-07, PRF-06, LEG-01; D-261, D-263; plan E2E "skip all
-// → done; fill all → the profile shows the values"). Finishing goes Home until the profile page
-// exists (S11), so the values are checked through GET /me/profile. Each test has its own account,
-// which the seed resets before every run. One run (desktop): the tests complete onboarding.
+// Onboarding, full stack (PP1.3-S09–S11, ACC-07, PRF-06, LEG-01; D-261, D-263, D-264; plan E2E
+// "skip all → profile; fill all → the profile shows the values"). Finishing opens the profile.
+// Each test has its own account, which the seed resets before every run. One run (desktop): the tests complete onboarding.
 
 async function signIn(page: Page, email: string) {
   await page.goto('/sign-in');
@@ -15,6 +14,7 @@ async function signIn(page: Page, email: string) {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+const PROFILE_URL = /\/u\/[0-9a-f-]{36}$/;
 const stepTitle = (page: Page) => page.getByRole('heading', { level: 2 });
 
 /** Presses Next and waits for that step's save. */
@@ -32,7 +32,7 @@ test.describe('onboarding wizard', () => {
     'one run: the tests complete onboarding for their accounts',
   );
 
-  test('fill every step, choose Public, Finish → Home; the profile has every value', async ({
+  test('fill every step, choose Public, Finish → the profile shows every value', async ({
     page,
   }) => {
     await signIn(page, E2E_EMAIL.onboarding);
@@ -75,7 +75,14 @@ test.describe('onboarding wizard', () => {
     await expect(page.getByRole('radio', { name: 'Members only' })).toBeChecked();
     await page.getByRole('radio', { name: 'Public' }).click();
     await next(page, 'Finish');
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(PROFILE_URL);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('E2E onboarding');
+    for (const text of ['Addis Ababa, Ethiopia', 'Founder', 'Amharic', 'Product design']) {
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+    }
+    for (const text of ['Health', 'Agriculture and food', 'Co-founder', 'Mentoring']) {
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+    }
 
     const me = await page.request.get('/api/v1/me/profile');
     const { data } = (await me.json()) as { data: Record<string, unknown> };
@@ -97,11 +104,11 @@ test.describe('onboarding wizard', () => {
     // The consent rows themselves are checked in the API tests (profiles.update.test.ts).
 
     // Done: a new app load no longer sends the member to the wizard.
-    await page.reload();
+    await page.goto('/home');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
   });
 
-  test('leave at step 3 and sign in again → back to the wizard; skip all → Home, members only', async ({
+  test('leave at step 3 and sign in again → back to the wizard; skip all → the profile, members only', async ({
     page,
   }) => {
     await signIn(page, E2E_EMAIL.onboardingSkip);
@@ -120,7 +127,8 @@ test.describe('onboarding wizard', () => {
       await expect(page.getByText(`Step ${step} of 8`)).toBeVisible();
       await page.getByRole('button', { name: 'Skip' }).click();
     }
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(PROFILE_URL);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('E2E onboardingSkip');
 
     const me = await page.request.get('/api/v1/me/profile');
     const { data } = (await me.json()) as { data: Record<string, unknown> };

@@ -14,7 +14,7 @@ import { routes } from '@/app/router';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 
 // The onboarding wizard and its guard (PP1.3-S09/S10, ACC-07, D-261, D-263): skippable steps, the step in
-// the URL, a save per step, Finish completes and goes Home, one redirect per app load.
+// the URL, a save per step, Finish completes and opens the profile, one redirect per app load.
 
 beforeAll(setupAppTest);
 afterEach(() => {
@@ -26,8 +26,9 @@ afterEach(() => {
 vi.setConfig({ testTimeout: 20_000 });
 const SLOW = { timeout: 15_000 };
 
+const ME = '0190a000-0000-7000-8000-000000000001';
 const PROFILE: Profile = {
-  userId: 'test-member',
+  userId: ME,
   displayName: 'Test Member',
   headline: null,
   bio: null,
@@ -68,10 +69,11 @@ function fakeApi(patch: (body: unknown) => Response = () => json(200, { data: PR
     if (path === '/auth/session') {
       const session = sessionFor('member');
       return json(200, {
-        data: { ...session, user: { ...session.user!, onboardingCompleted: completed } },
+        data: { ...session, user: { ...session.user!, id: ME, onboardingCompleted: completed } },
       });
     }
     if (path === '/me/profile' && method === 'GET') return json(200, { data: PROFILE });
+    if (path === `/profiles/${ME}`) return json(200, { data: PROFILE });
     if (path === '/me/profile' && method === 'PATCH') return patch(body);
     if (path === '/me/onboarding/complete') {
       completed = true;
@@ -145,7 +147,7 @@ describe('onboarding wizard', () => {
     expect(button('Founder').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('skipping every step and pressing Finish completes onboarding and goes Home', async () => {
+  it('skipping every step and pressing Finish completes onboarding and opens the profile (D-264)', async () => {
     const calls = fakeApi();
     const router = open('/onboarding?step=7');
     await stepTitle('What are you looking for, and how can you help?');
@@ -154,9 +156,11 @@ describe('onboarding wizard', () => {
     expect(screen.getByText('Step 8 of 8')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
     fireEvent.click(button('Skip'));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/home'), SLOW);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/u/${ME}`), SLOW);
     expect(calls).toEqual([{ method: 'POST', path: '/me/onboarding/complete', body: undefined }]);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Home' }, SLOW)).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Test Member' }, SLOW),
+    ).toBeTruthy();
   });
 
   it('an out-of-range ?step= shows the nearest step', async () => {
@@ -190,7 +194,7 @@ describe('onboarding wizard', () => {
     );
     expect(screen.getByRole('radiogroup', { name: 'Profile visibility' })).toBeTruthy();
     fireEvent.click(button('Finish'));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/home'), SLOW);
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/u/${ME}`), SLOW);
     expect(calls).toEqual([
       {
         method: 'PATCH',

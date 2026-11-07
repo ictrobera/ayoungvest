@@ -5,8 +5,8 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import { STEPS } from '../components/steps/steps';
 
-import { ROUTES } from '@/app/routes';
 import { useCompleteOnboarding, useMyProfile, useUpdateMyProfile } from '@/features/profile/hooks';
+import { profilePath } from '@/features/profile/resolve-param';
 import { errorMessage } from '@/shared/api/error-messages';
 import { PageMeta } from '@/shared/components/PageMeta';
 import type { SkeletonVariant } from '@/shared/components/states/LoadingSkeleton';
@@ -16,7 +16,8 @@ import { Button } from '@/shared/ui/button';
 // Onboarding (PP1.3-S09, ACC-07, USE-01, D-261): one step at a time, every step skippable. The
 // step is in the URL (?step=2), so a refresh keeps the place; drafts survive Back and Skip. Next
 // saves only that step's fields (PATCH /me/profile) and keeps the values on an error. The last
-// step finishes (POST /me/onboarding/complete, even with nothing filled in) and goes Home.
+// step finishes (POST /me/onboarding/complete, even with nothing filled in) and opens the
+// member's profile (D-261, D-264).
 
 const DETAIL: SkeletonVariant = 'detail';
 
@@ -56,7 +57,7 @@ function Wizard({ profile }: { profile: Profile }) {
   const advance = async () => {
     if (!last) return go(index + 1);
     await complete.mutateAsync();
-    void navigate(ROUTES.home, { replace: true });
+    void navigate(profilePath(profile.userId), { replace: true });
   };
   const failed = (error: unknown) => {
     const { key, values } = errorMessage(error);

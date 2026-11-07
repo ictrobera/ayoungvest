@@ -82,9 +82,10 @@
 | PP1.3-S08 | Shared profile pickers | S01, S03 | ~260 | `TagPicker`, `SkillAutocomplete`, `CountrySelect`, `LanguagePicker`, display-name utility. Actual 448. |
 | PP1.3-S09 | Onboarding wizard, part 1 | S04, S08 | ~470 (with S10) | Wizard shell (progress, Back/Skip/Next, step in the URL, save per step), redirect-until-done guard, steps 1–4. |
 | PP1.3-S10 | Onboarding wizard, part 2 | S09 | (with S09) | Steps 5–8 (incl. visibility with consent), completion, settings link, full browser test. |
-| PP1.3-S11 | Profile page, share link and preferences | S04, S07 | ~430 | `/u/:id`, `/profile` redirect, visitor sign-in prompt, copy link, placeholders; Preferences page with theme sync. |
-| PP1.3-S12 | Profile editing with entries and photo | S04, S05, S06, S08, S11 | ~470 | `/profile/edit`: basics, tags, skills, links, visibility; entry editors with keyboard reorder; avatar uploader with crop dialog. |
-| | **Total** | | **~3,160** (planned) | Twelve slices after the splits; actual LOC per slice in its notes. |
+| PP1.3-S11 | Profile page and share link | S04, S07 | ~430 (with S12) | `/u/:id`, `/profile` redirect, header, about, read-only entries, visitor sign-in prompt, copy link, placeholders. |
+| PP1.3-S12 | Preferences and theme sync | S04, S11 | (with S11) | Preferences page (language, calendar, theme on the server), theme sync rules. |
+| PP1.3-S13 | Profile editing with entries and photo | S04, S05, S06, S08, S11 | ~470 | `/profile/edit`: basics, tags, skills, links, visibility; entry editors with keyboard reorder; avatar uploader with crop dialog. |
+| | **Total** | | **~3,160** (planned) | Thirteen slices after the splits; actual LOC per slice in its notes. |
 
 ---
 
@@ -637,13 +638,15 @@
 - **Branch:** `slice/pp1.3-s10` from `slice/pp1.3-s09`. Actual LOC: about 180 production lines (about 150 of code and 28 of strings); below the 300–500 range after the split, as with S05–S07.
 - **Built:** steps 5–8: interests (sector codes, Q-6), sectors, goals (looking for and can help with, saved together) and visibility (two radio options with one plain line each, Members only preselected); a shared `CodesInput` for the toggle-chip steps; "Set up your profile" in the settings hub, which re-runs the wizard with the saved values (completion stays).
 - **Consent (D-263):** `PATCH /me/profile` takes `confirmVisibility: true` (only with `visibility`, else 422 `REQUIRED`). The visibility step's Finish sends it, so the choice is recorded as consent even when Members only is kept; Skip records nothing; `ProfileVisibilityChanged` only on a real change.
-- **Tests:** API: an unchanged confirmed choice adds one consent row and no event; the flag without `visibility` → 422. Web: 11 wizard tests (adds goals, the preselected visibility, Public, and the consent flag). Browser (two new seeded accounts that haven't onboarded): fill every step and choose Public → Home, and `GET /me/profile` has every value; leave at step 3, sign out and in → back at step 1; skip all 8 → Home, Members only; the settings link reopens the wizard. Full runs: all pass except the two local-only PWA checks (D-254).
+- **Tests:** API: an unchanged confirmed choice adds one consent row and no event; the flag without `visibility` → 422. Web: 10 wizard tests (adds goals, the preselected visibility, Public, and the consent flag). Browser (two new seeded accounts that haven't onboarded): fill every step and choose Public → Home, and `GET /me/profile` has every value; leave at step 3, sign out and in → back at step 1; skip all 8 → Home, Members only; the settings link reopens the wizard. Full runs: all pass except the two local-only PWA checks (D-254).
 - **Seen once, not caused by this slice:** in two runs the sign-up and password-reset browser tests got no email or an older one. The worker logs show email jobs left from an earlier run being sent when the worker starts. A full rerun passed; watch for it in CI.
 - **Copy:** steps 5–8 and the settings entry approved by the founder on 2026-11-07 (D-192), as proposed. Open: whether the two visibility explanations (consent text) need counsel review before public sign-up, as with D-245.
 
 ---
 
-### PP1.3-S11 — Profile page, share link and preferences
+### PP1.3-S11 and S12 — Profile page, share link and preferences
+
+> **Split (D-264, 2026-11-07):** built as **S11** (profile page: `/u/:id`, `/profile` redirect, header, about, read-only entries, visitor sign-in prompt, `noindex`, Copy profile link, placeholders; onboarding Finish goes to the profile) and **S12** (Preferences and theme sync). Profile editing becomes **S13**. "Edit profile" stays hidden until S13 (no dead buttons).
 
 **1. Identity**
 - **Feature:** (a) **Profile page** at `/u/:param` (layout by session), with `/profile` redirecting to your own: header (photo, name, headline, status, location), About (bio, languages with proficiency, skills, interests, sectors, looking for, can help with, links), entries (experience, education/training, research/publications), a "Projects" placeholder (P1.7) and an "Activity" tab placeholder (P1.8); "Edit profile" and "Copy profile link" on your own profile; visitors opening a members-only or unknown profile see a sign-in prompt with no profile data; page `<title>`, client-side `noindex` for non-public profiles. The `:param` resolver treats UUIDs as IDs and is ready for handles later. (b) **Preferences** at `/settings/preferences`: language, calendar and theme saved on the server, with theme sync rules (your decision).
@@ -717,9 +720,16 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**Implementation notes (2026-11-07, S11 = profile page, D-264)**
+
+- **Branch:** `slice/pp1.3-s11` from `slice/pp1.3-s10`. Actual LOC: about 430 production lines (351 in new files, about 80 in changed files including 33 lines of strings).
+- **Built:** `/u/:param` in the adaptive layout (`resolveProfileParam`: UUIDs only for now, A-3) and `/profile` → `/u/<me>`; `ProfilePage` with a Profile tab (header with photo or initials, name, headline, status line, location; About with bio, the five tag kinds, skills, languages with level, links with `rel="noopener noreferrer nofollow ugc"`; experience, education and training, research and publications in read mode; a Projects placeholder) and an Activity tab placeholder; empty parts are left out. Visitors get one sign-in prompt for members-only, unknown and non-ID profiles (no profile data); members get "Page not found". `<meta name="robots" content="noindex">` unless a visitor is viewing (only public profiles reach visitors). "Copy profile link" for the owner (clipboard, else a selected field with the link); "Edit profile" hidden until S13. Months as month and year in the chosen calendar (`formatMonth`, the Ethiopian month holding the 15th; A-10). Onboarding Finish now opens the profile.
+- **Tests:** 10 unit tests (each viewer case, noindex, calendar, copy and its fallback, `/profile`, the resolver, `formatMonth`); browser: a public profile seen by a visitor, then members-only → sign-in prompt with no data and noindex, an unknown ID the same; the owner's `/profile`, placeholders, no Edit button, the copied link; the onboarding spec now checks the values on the profile page. A new seeded account `e2e-profile@example.com` is used only by the profile-view spec.
+- **Copy:** profile page strings and `common:dates.ethiopianMonthYear` approved by the founder on 2026-11-07 (D-192), as proposed.
+
 ---
 
-### PP1.3-S12 — Profile editing with entries and photo
+### PP1.3-S13 — Profile editing with entries and photo
 
 **1. Identity**
 - **Feature:** `/profile/edit` lets owners maintain everything: basics (name, headline, bio with counter, status line, country, city), tags, languages, skills, links, and visibility (with the same plain-language explanations as onboarding); experience, education/training and publication editors with add, edit, delete and reorder (drag and drop with up/down buttons as the keyboard alternative); and an avatar uploader with a square crop/zoom dialog that works by keyboard and touch, a "Use as is" option, preview and upload progress, and photo removal.

@@ -117,6 +117,14 @@ export const routes: RouteObject[] = [
         children: [
           comingSoon(ROUTES.projects, 'common:nav.marketplace'),
           comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
+          // Profiles (PP1.3-S11): visitors see public ones; the page picks what each viewer gets.
+          {
+            path: ROUTES.userProfile,
+            lazy: () =>
+              import('@/features/profile/pages/ProfilePage').then((m) => ({
+                Component: m.ProfilePage,
+              })),
+          },
           ...['/legal/:doc', '/legal/:doc/:version'].map((path): RouteObject => ({
             path,
             lazy: () =>
@@ -141,7 +149,13 @@ export const routes: RouteObject[] = [
                   comingSoon(ROUTES.home, 'common:nav.home'),
                   comingSoon(ROUTES.network, 'common:nav.network'),
                   comingSoon(ROUTES.notifications, 'common:nav.notifications'),
-                  comingSoon(ROUTES.profile, 'common:nav.profile'),
+                  {
+                    path: ROUTES.profile,
+                    lazy: () =>
+                      import('@/features/profile/pages/ProfilePage').then((m) => ({
+                        Component: m.MyProfileRedirect,
+                      })),
+                  },
                   // Settings (PP1.1-S13, D-247): the hub and the account section.
                   {
                     path: ROUTES.settings,

@@ -21,6 +21,7 @@
   },
   "dates": {
     "ethiopianDate": "{{month}} {{day}}, {{year}} {{era}}",
+    "ethiopianMonthYear": "{{month}} {{year}} {{era}}",
     "era": "E.C.",
     "justNow": "just now",
     "calendar": {
