@@ -23,6 +23,16 @@ export async function closeOwnerDb(): Promise<void> {
   ownerPool = undefined;
 }
 
+/** Postgres 40P01 (deadlock), from pg directly or wrapped by Prisma's driver adapter. */
+function isDeadlock(error: unknown): boolean {
+  if ((error as { code?: string } | null)?.code === '40P01') return true;
+  try {
+    return JSON.stringify(error).includes('40P01');
+  } catch {
+    return false;
+  }
+}
+
 export async function truncateAll(prisma: PrismaClient): Promise<void> {
   const owner = ownerDb();
   const run = async (sql: string): Promise<{ table_name: string }[]> =>
@@ -36,7 +46,17 @@ export async function truncateAll(prisma: PrismaClient): Promise<void> {
   );
   if (rows.length > 0) {
     const tables = rows.map((r) => `"${r.table_name.replaceAll('"', '""')}"`).join(', ');
-    await run(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+    // Background work from the previous test (session touches, the outbox) can still be writing,
+    // and Postgres then picks the TRUNCATE as the deadlock victim (main's CI after #63). Retry.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await run(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+        break;
+      } catch (error) {
+        if (attempt >= 5 || !isDeadlock(error)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+      }
+    }
   }
   await run(
     `UPDATE audit_chain_head SET last_seq = 0, last_hash = '${GENESIS}', locked_at = NULL
