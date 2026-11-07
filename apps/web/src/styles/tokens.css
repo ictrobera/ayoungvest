@@ -1,54 +1,55 @@
 /*
- * Design tokens (PM0.3-S01, UI-04, D-192).
- * PLACEHOLDER COLOURS, replaced in M0.4 T3 (final brand); the token names and structure stay.
- * Contrast is checked by tokens.test.ts: 4.5:1 normal text, 3:1 large text and UI elements.
- * Gold (--highlight) is for decorative accents or large text only.
+ * Design tokens (PM0.3-S01, UI-04, D-192). Final palette: PM0.4-S44 (D-219), docs/design/palette-proposal.md.
+ * Forest green primary, charcoal text on warm white; accent is the light hover/selected surface.
+ * Contrast is checked by tokens.test.ts: 4.5:1 normal text, 3:1 large text and UI elements, including the
+ * primary used as text in dark mode (SRS v0.3 UI-04).
+ * Gold (--highlight) is decorative or large text only, and only on page and card surfaces, never on green.
  * Success, warning and danger never rely on colour alone: always pair them with an icon or text.
  */
 :root {
-  --background: #ffffff;
-  --foreground: #0f1b2d;
+  --background: #fbfaf7;
+  --foreground: #1c211e;
   --card: #ffffff;
-  --card-foreground: #0f1b2d;
-  --muted: #f1f4f8;
-  --muted-foreground: #4a5568;
-  --primary: #13294b;
+  --card-foreground: #1c211e;
+  --muted: #f0eee8;
+  --muted-foreground: #555c57;
+  --primary: #17643f;
   --primary-foreground: #ffffff;
-  --accent: #0f766e;
-  --accent-foreground: #ffffff;
-  --highlight: #b8862b;
+  --accent: #e4f0e8;
+  --accent-foreground: #163d29;
+  --highlight: #a8741a;
   --success: #15803d;
   --success-foreground: #ffffff;
   --warning: #b45309;
   --warning-foreground: #ffffff;
   --danger: #b91c1c;
   --danger-foreground: #ffffff;
-  --border: #7b8494;
-  --input: #7b8494;
-  --ring: #0f766e;
+  --border: #8b918c;
+  --input: #8b918c;
+  --ring: #17643f;
   --radius: 0.5rem;
 }
 
 .dark {
-  --background: #0b1220;
-  --foreground: #e6edf6;
-  --card: #111a2e;
-  --card-foreground: #e6edf6;
-  --muted: #1a2438;
-  --muted-foreground: #a3b1c6;
-  --primary: #1e3a6e;
-  --primary-foreground: #ffffff;
-  --accent: #2dd4bf;
-  --accent-foreground: #0b1220;
-  --highlight: #e3b341;
+  --background: #0e1311;
+  --foreground: #e9eeea;
+  --card: #151c18;
+  --card-foreground: #e9eeea;
+  --muted: #1e2622;
+  --muted-foreground: #a5afa8;
+  --primary: #4cc48a;
+  --primary-foreground: #0e1311;
+  --accent: #1f3329;
+  --accent-foreground: #dcefe3;
+  --highlight: #e2b34e;
   --success: #4ade80;
-  --success-foreground: #0b1220;
+  --success-foreground: #0e1311;
   --warning: #fbbf24;
-  --warning-foreground: #0b1220;
+  --warning-foreground: #0e1311;
   --danger: #f87171;
-  --danger-foreground: #0b1220;
-  --border: #66758f;
-  --input: #66758f;
-  --ring: #2dd4bf;
+  --danger-foreground: #0e1311;
+  --border: #6d7871;
+  --input: #6d7871;
+  --ring: #4cc48a;
   --radius: 0.5rem;
 }

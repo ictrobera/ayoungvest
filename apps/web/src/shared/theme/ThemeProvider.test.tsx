@@ -48,8 +48,8 @@ const themeColors = () =>
 beforeEach(() => {
   document.documentElement.className = '';
   document.head.innerHTML =
-    '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">' +
-    '<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">';
+    '<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">' +
+    '<meta name="theme-color" content="#0e1311" media="(prefers-color-scheme: dark)">';
   window.localStorage.clear();
 });
 afterEach(() => {
@@ -86,7 +86,7 @@ describe('ThemeProvider', () => {
 
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
-    expect(themeColors()).toEqual(['#0b1220', '#0b1220']);
+    expect(themeColors()).toEqual(['#0e1311', '#0e1311']);
   });
 
   it('uses a stored explicit choice over the OS preference', () => {
@@ -100,7 +100,7 @@ describe('ThemeProvider', () => {
     expect(screen.getByTestId('theme').textContent).toBe('light');
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     // Both OS-scheme theme-color metas follow the explicit choice (found in the Chrome check).
-    expect(themeColors()).toEqual(['#ffffff', '#ffffff']);
+    expect(themeColors()).toEqual(['#fbfaf7', '#fbfaf7']);
   });
 
   it('falls back to "system" without crashing when storage is blocked', () => {

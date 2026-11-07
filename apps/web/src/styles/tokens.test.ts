@@ -18,15 +18,22 @@ const PAIRS: Pair[] = [
   { fg: 'muted-foreground', bg: 'background', min: NORMAL, why: 'secondary text' },
   { fg: 'muted-foreground', bg: 'muted', min: NORMAL, why: 'secondary text on muted' },
   { fg: 'primary-foreground', bg: 'primary', min: NORMAL, why: 'primary buttons' },
-  { fg: 'accent-foreground', bg: 'accent', min: NORMAL, why: 'accent buttons' },
+  { fg: 'accent-foreground', bg: 'accent', min: NORMAL, why: 'hover and selected surfaces' },
+  { fg: 'foreground', bg: 'accent', min: NORMAL, why: 'text on hover surfaces' },
   { fg: 'success-foreground', bg: 'success', min: NORMAL, why: 'success fill' },
   { fg: 'warning-foreground', bg: 'warning', min: NORMAL, why: 'warning fill' },
   { fg: 'danger-foreground', bg: 'danger', min: NORMAL, why: 'danger fill' },
   { fg: 'success', bg: 'background', min: NORMAL, why: 'success text' },
   { fg: 'warning', bg: 'background', min: NORMAL, why: 'warning text' },
   { fg: 'danger', bg: 'background', min: NORMAL, why: 'danger text' },
-  { fg: 'accent', bg: 'background', min: NORMAL, why: 'links and accent text' },
-  { fg: 'highlight', bg: 'primary', min: LARGE_OR_UI, why: 'gold: decorative or large text only' },
+  {
+    fg: 'primary',
+    bg: 'background',
+    min: NORMAL,
+    why: 'links and primary text (UI-04, both themes)',
+  },
+  { fg: 'primary', bg: 'card', min: NORMAL, why: 'primary text on cards' },
+  { fg: 'highlight', bg: 'card', min: LARGE_OR_UI, why: 'gold accents on cards' },
   { fg: 'highlight', bg: 'background', min: LARGE_OR_UI, why: 'gold icons and accents' },
   { fg: 'border', bg: 'background', min: LARGE_OR_UI, why: 'borders (WCAG 1.4.11)' },
   { fg: 'input', bg: 'background', min: LARGE_OR_UI, why: 'input borders' },
@@ -78,6 +85,10 @@ describe('design tokens contrast (WCAG AA)', () => {
 
   it('never uses gold as a normal-text foreground', () => {
     expect(PAIRS.filter((p) => p.fg === 'highlight' && p.min === NORMAL)).toEqual([]);
+    // Gold sits only on page and card surfaces, never on green fills (D-219).
+    expect(
+      PAIRS.filter((p) => p.fg === 'highlight' && !['background', 'card'].includes(p.bg)),
+    ).toEqual([]);
   });
 
   it('guards the parser: a deliberately low-contrast pair fails', () => {

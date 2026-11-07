@@ -27,7 +27,7 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 px-4">
           <Link
             to={ROUTES.root}
-            className="truncate rounded-md text-lg font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-foreground"
+            className="truncate rounded-md text-lg font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {t('common:appName')}
           </Link>

@@ -17,7 +17,7 @@ export type ResolvedTheme = 'light' | 'dark';
 /** localStorage key for an explicit choice; P1.3 syncs it with the server-side setting. */
 export const THEME_STORAGE_KEY = 'av:theme';
 /** Browser UI colour per theme; must match `--background` in tokens.css and index.html. */
-const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#ffffff', dark: '#0b1220' };
+const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#fbfaf7', dark: '#0e1311' };
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 type ThemeContextValue = {
