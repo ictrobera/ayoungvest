@@ -11,4 +11,5 @@
 // query. Params objects must be serialisable (plain values only).
 export const keys = {
   session: () => ['session'] as const,
+  legalCurrent: (locale: string) => ['legal', 'current', locale] as const,
 };

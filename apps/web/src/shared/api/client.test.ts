@@ -129,6 +129,19 @@ describe('401 handling', () => {
     expect(handler).toHaveBeenCalledOnce();
     expect(queryClient.getQueryData(keys.session())).toBeUndefined();
   });
+
+  it('a credentials 401 (INVALID_CREDENTIALS) keeps the session (PP1.1-S13)', async () => {
+    const handler = vi.fn();
+    setUnauthorizedHandler(handler);
+    const session = { user: { id: 'u1' }, csrfToken: 't' };
+    queryClient.setQueryData(keys.session(), session);
+    respond(401, envelope('INVALID_CREDENTIALS'));
+    await expect(apiFetch('/auth/reauthenticate', { method: 'POST' })).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+    });
+    expect(handler).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(keys.session())).toEqual(session);
+  });
 });
 
 describe('isErrorEnvelope agrees with errorEnvelopeSchema (@ayoungvest/shared)', () => {

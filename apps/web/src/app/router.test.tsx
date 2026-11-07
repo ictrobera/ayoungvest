@@ -3,13 +3,13 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import i18next from 'i18next';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { setupAppTest } from '../test/render-app';
+import { stubSession } from '../test/session';
 
 import { routes } from './router';
 
-import { DEV_SESSION_KEY } from '@/features/auth/dev-session';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 
 // The route × session matrix (PM0.3-S06): each path renders the expected frame and page.
@@ -18,10 +18,11 @@ beforeAll(setupAppTest);
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 function open(path: string, as: 'visitor' | 'member' | 'admin') {
-  window.localStorage.setItem(DEV_SESSION_KEY, as);
+  stubSession(as);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -35,7 +36,8 @@ function open(path: string, as: 'visitor' | 'member' | 'admin') {
   return router;
 }
 
-const heading = () => screen.findByRole('heading', { level: 1 });
+// Lazy chunks (the legal page brings react-markdown) can take over a second under full-suite load.
+const heading = () => screen.findByRole('heading', { level: 1 }, { timeout: 5000 });
 // The member frame has the Notifications bell in its top bar; the visitor frame doesn't.
 const inMemberFrame = () =>
   within(screen.getByRole('banner')).queryByRole('link', { name: 'Notifications' }) !== null;
@@ -75,7 +77,9 @@ describe('routes for a visitor', () => {
     expect(inMemberFrame()).toBe(false);
   });
 
-  it.each(['/nope', '/legal/terms', '/legal/privacy'])('%s is "Page not found"', async (path) => {
+  // Legal pages render their v0 drafts in test builds (D-229); production is covered in
+  // LegalDocumentPage.test.tsx. Unknown documents and versions stay "Page not found".
+  it.each(['/nope', '/legal/cookies', '/legal/terms/9'])('%s is "Page not found"', async (path) => {
     open(path, 'visitor');
     expect((await heading()).textContent).toBe('Page not found');
   });

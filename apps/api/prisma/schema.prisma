@@ -23,3 +23,172 @@ model OutboxEvent {
   @@index([dispatchedAt, createdAt])
   @@map("outbox_events")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Identity (PP1.1-S01): accounts, roles, sessions, single-use tokens, legal documents, consents,
+// minimal profiles and daily activity. Enums are closed state sets only (plan §2.2).
+
+enum UserStatus {
+  active
+  suspended
+  banned
+  pending_deletion
+  deleted
+}
+
+enum Calendar {
+  gregorian
+  ethiopian
+}
+
+enum Theme {
+  light
+  dark
+  system
+}
+
+enum Role {
+  member
+  curator
+  moderator
+  admin
+}
+
+enum AuthTokenPurpose {
+  email_verify
+  password_reset
+  account_delete
+  email_change
+}
+
+enum LegalDocumentType {
+  terms
+  privacy
+  code_of_conduct
+  ip_notice
+}
+
+/// An account. Email uniqueness uses the normalized address (trimmed, lowercased; PP1.1-S02).
+model User {
+  id              String     @id
+  email           String
+  emailNormalized String     @unique @map("email_normalized")
+  passwordHash    String?    @map("password_hash")
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  status          UserStatus @default(active)
+  suspendedUntil  DateTime?  @map("suspended_until")
+  locale          String     @default("en")
+  calendar        Calendar   @default(gregorian)
+  theme           Theme      @default(system)
+  lastActiveAt    DateTime?  @map("last_active_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  roles        UserRole[]
+  sessions     Session[]
+  authTokens   AuthToken[]
+  consents     Consent[]
+  profile      Profile?
+  activityDays UserActivityDay[]
+
+  @@map("users")
+}
+
+/// Roles beyond the implicit member role (ADM-01). Pure join table.
+model UserRole {
+  userId String @map("user_id")
+  role   Role
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@map("user_roles")
+}
+
+/// A server-side session (SEC-03): only the token's hash is stored.
+model Session {
+  id         String    @id
+  tokenHash  String    @unique @map("token_hash")
+  userId     String    @map("user_id")
+  csrfToken  String    @map("csrf_token")
+  lastSeenAt DateTime  @map("last_seen_at")
+  expiresAt  DateTime  @map("expires_at")
+  reauthAt   DateTime? @map("reauth_at")
+  ipHash     String?   @map("ip_hash")
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Single-use links (verification, reset, …): only the SHA-256 of the raw token is stored.
+model AuthToken {
+  id        String           @id
+  userId    String           @map("user_id")
+  purpose   AuthTokenPurpose
+  tokenHash String           @unique @map("token_hash")
+  expiresAt DateTime         @map("expires_at")
+  usedAt    DateTime?        @map("used_at")
+  payload   Json?
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("auth_tokens")
+}
+
+/// A published version of a legal document (LEG-04); the text is Markdown in the web app.
+model LegalDocument {
+  id          String            @id
+  type        LegalDocumentType
+  version     String
+  locale      String
+  url         String
+  publishedAt DateTime          @map("published_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  @@unique([type, version, locale])
+  @@map("legal_documents")
+}
+
+/// A recorded consent or acceptance (TRS-08, LEG-01). `kind` is an open code list (string).
+model Consent {
+  id              String    @id
+  userId          String    @map("user_id")
+  kind            String
+  documentVersion String?   @map("document_version")
+  grantedAt       DateTime  @map("granted_at")
+  withdrawnAt     DateTime? @map("withdrawn_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+  @@map("consents")
+}
+
+/// The minimal profile created at sign-up; P1.3 adds the rest.
+model Profile {
+  userId      String   @id @map("user_id")
+  displayName String   @map("display_name")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+/// One row per user per UTC day with activity (ADM-02). `day` is "YYYY-MM-DD": a portable string
+/// instead of a native date type (plan §2.2, A-7).
+model UserActivityDay {
+  userId String @map("user_id")
+  day    String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("user_activity_days")
+}

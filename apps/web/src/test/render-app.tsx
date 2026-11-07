@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import i18next from 'i18next';
 import type { ReactNode } from 'react';
@@ -5,19 +6,26 @@ import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 
+import auth from '../../../../packages/shared/locales/en/auth.json';
 import common from '../../../../packages/shared/locales/en/common.json';
 import errors from '../../../../packages/shared/locales/en/errors.json';
 import legal from '../../../../packages/shared/locales/en/legal.json';
 import vocab from '../../../../packages/shared/locales/en/vocab.json';
 import { ThemeProvider } from '../shared/theme/ThemeProvider';
 
-// Test helper (PM0.3-S05): renders UI with the real English strings, the theme provider and a
-// MemoryRouter, and fills the jsdom gaps Radix and the theme provider need.
+// Test helper (PM0.3-S05): renders UI with the real English strings, the theme provider, a
+// MemoryRouter and a query client, and fills the jsdom gaps Radix and the theme provider need.
 
 export async function setupAppTest(): Promise<void> {
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => {};
   Element.prototype.scrollIntoView ??= () => {};
+  // Radix Checkbox measures itself (PP1.1-S11); jsdom has no ResizeObserver.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
   vi.stubGlobal(
     'matchMedia',
     vi.fn().mockImplementation((query: string) => ({
@@ -30,7 +38,7 @@ export async function setupAppTest(): Promise<void> {
   if (!i18next.isInitialized) {
     await i18next.use(initReactI18next).init({
       lng: 'en',
-      resources: { en: { common, vocab, legal, errors } },
+      resources: { en: { common, vocab, legal, errors, auth } },
       defaultNS: 'common',
       interpolation: { escapeValue: false },
       react: { useSuspense: false },
@@ -39,11 +47,15 @@ export async function setupAppTest(): Promise<void> {
 }
 
 export function renderApp(ui: ReactNode, { path = '/home' }: { path?: string } = {}) {
+  // A fresh query client per render (PP1.1-S10: nav uses the sign-out mutation).
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <ThemeProvider>
-      <I18nextProvider i18n={i18next}>
-        <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
-      </I18nextProvider>
-    </ThemeProvider>,
+    <QueryClientProvider client={client}>
+      <ThemeProvider>
+        <I18nextProvider i18n={i18next}>
+          <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+        </I18nextProvider>
+      </ThemeProvider>
+    </QueryClientProvider>,
   );
 }

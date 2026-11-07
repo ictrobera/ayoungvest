@@ -104,7 +104,9 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions<T> = {}
   const payload = await readJson(response);
   if (!response.ok) {
     const error = toApiError(response, payload);
-    if (response.status === 401) {
+    // Only a lost session (UNAUTHENTICATED) signs the user out here. Other 401s are answers about
+    // credentials, e.g. a wrong password in the re-authentication dialog (PP1.1-S13).
+    if (response.status === 401 && error.code === 'UNAUTHENTICATED') {
       void queryClient.resetQueries({ queryKey: keys.session() });
       onUnauthorized?.();
     }

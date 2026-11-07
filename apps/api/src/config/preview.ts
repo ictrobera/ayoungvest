@@ -48,6 +48,7 @@ export function previewSource(
     SENTRY_DSN: undefined,
     SESSION_SECRET: secret(),
     RATE_LIMIT_PEPPER: secret(),
+    IP_HASH_SALT: secret(),
     // No data services, so no job workers or outbox dispatcher in the preview API.
     WORKER_MODE: 'separate',
   };

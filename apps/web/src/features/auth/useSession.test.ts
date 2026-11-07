@@ -1,41 +1,44 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DEV_SESSION_KEY } from './dev-session';
 import { fetchSession, VISITOR } from './useSession';
 
+// The real session (PP1.1-S10, D-244): GET /api/v1/auth/session; no dev override remains.
 afterEach(() => {
-  vi.unstubAllEnvs();
-  window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
-describe('fetchSession (PM0.3-S06, A-3/D-199)', () => {
-  it('is a visitor by default', async () => {
-    vi.stubEnv('VITE_DEV_SESSION', '');
+const reply = (body: unknown) =>
+  vi.fn(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  );
+
+describe('fetchSession (PP1.1-S10)', () => {
+  it('asks the API and returns the visitor answer as is', async () => {
+    const fetchMock = reply({ data: VISITOR });
+    vi.stubGlobal('fetch', fetchMock);
     expect(await fetchSession()).toEqual(VISITOR);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/v1/auth/session',
+      expect.objectContaining({ method: 'GET', credentials: 'include' }),
+    );
   });
 
-  it('dev/test builds: the stored override gives a fake member or admin', async () => {
-    window.localStorage.setItem(DEV_SESSION_KEY, 'member');
-    const member = await fetchSession();
-    expect(member.user).toMatchObject({ roles: [], locale: 'en', emailVerified: true });
-
-    window.localStorage.setItem(DEV_SESSION_KEY, 'admin');
-    expect((await fetchSession()).user?.roles).toEqual(['admin']);
-  });
-
-  it('dev/test builds: VITE_DEV_SESSION applies when nothing is stored; junk is ignored', async () => {
-    vi.stubEnv('VITE_DEV_SESSION', 'admin');
-    expect((await fetchSession()).user?.roles).toEqual(['admin']);
-    window.localStorage.setItem(DEV_SESSION_KEY, 'superuser');
-    expect(await fetchSession()).toEqual(VISITOR);
-    window.localStorage.setItem(DEV_SESSION_KEY, 'visitor');
-    expect(await fetchSession()).toEqual(VISITOR);
-  });
-
-  it('production mode: always a visitor, even with the override set', async () => {
-    vi.stubEnv('MODE', 'production');
-    vi.stubEnv('VITE_DEV_SESSION', 'admin');
-    window.localStorage.setItem(DEV_SESSION_KEY, 'admin');
-    expect(await fetchSession()).toEqual(VISITOR);
+  it('returns the signed-in user and CSRF token', async () => {
+    const user = {
+      id: 'u1',
+      email: 'a@example.com',
+      displayName: 'Abebe',
+      emailVerified: true,
+      roles: ['member'],
+      status: 'active',
+      locale: 'en',
+      calendar: 'gregorian',
+    };
+    vi.stubGlobal('fetch', reply({ data: { user, csrfToken: 'c' } }));
+    expect(await fetchSession()).toEqual({ user, csrfToken: 'c' });
   });
 });

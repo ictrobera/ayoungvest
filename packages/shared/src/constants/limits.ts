@@ -9,4 +9,6 @@ const deepFreeze = <T extends object>(value: T): Readonly<T> => {
 export const limits = deepFreeze({
   pagination: { defaultLimit: 20, maxLimit: 50 },
   http: { jsonBodyLimitBytes: 102_400 },
+  // Identity (PM P1.1-S02, ACC-01): password length in Unicode code points; display name length.
+  auth: { passwordMin: 10, passwordMax: 128, nameMax: 100 },
 } as const);

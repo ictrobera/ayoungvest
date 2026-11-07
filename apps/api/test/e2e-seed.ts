@@ -1,0 +1,64 @@
+import { loadConfig } from '../src/config/env.js';
+import { Argon2PasswordHasher } from '../src/modules/identity/infrastructure/argon2.hasher.js';
+import { seedLegalDocuments } from '../src/modules/identity/infrastructure/legal-documents.seed.js';
+import { createIdGenerator } from '../src/shared/domain/ids.js';
+import { createLogger } from '../src/shared/infrastructure/logger.js';
+import { createPrismaClient } from '../src/shared/infrastructure/prisma.js';
+import { closeRedis, createRedis } from '../src/shared/infrastructure/redis.js';
+
+// Full-stack browser-test data (PP1.1-S10, D-244). Test code: run only through
+// `scripts/with-test-db.mjs`, so it writes to the test database, never the development one.
+// It replaces the e2e accounts, publishes the legal documents and clears sign-in counters and
+// rate limits, so every browser-test run starts from the same state.
+// Usage: E2E_PASSWORD=... node scripts/with-test-db.mjs tsx --env-file-if-exists=.env test/e2e-seed.ts
+
+export const E2E_ACCOUNTS = {
+  member: { email: 'e2e-member@example.com', verified: true, roles: ['member'] },
+  admin: { email: 'e2e-admin@example.com', verified: true, roles: ['member', 'admin'] },
+  unverified: { email: 'e2e-unverified@example.com', verified: false, roles: ['member'] },
+  lockout: { email: 'e2e-lockout@example.com', verified: true, roles: ['member'] },
+  // Its sessions all end when it resets its password (S12), so no other spec may use it.
+  reset: { email: 'e2e-reset@example.com', verified: true, roles: ['member'] },
+  // Changes its password in the settings spec (S13), which ends its other sessions.
+  settings: { email: 'e2e-settings@example.com', verified: true, roles: ['member'] },
+} as const;
+
+const password = process.env.E2E_PASSWORD;
+if (!password) throw new Error('E2E_PASSWORD must be set');
+const config = loadConfig();
+if (config.DATABASE_URL !== process.env.DATABASE_URL_TEST) {
+  throw new Error('e2e-seed only runs against DATABASE_URL_TEST (use scripts/with-test-db.mjs)');
+}
+
+const logger = createLogger(config, { service: 'worker' });
+const prisma = createPrismaClient(config, logger);
+const redis = createRedis(config, logger, { forWorker: false });
+const newId = createIdGenerator();
+try {
+  await seedLegalDocuments(prisma, newId);
+  const passwordHash = await new Argon2PasswordHasher().hash(password);
+  const emails = Object.values(E2E_ACCOUNTS).map((a) => a.email);
+  await prisma.user.deleteMany({ where: { emailNormalized: { in: emails } } });
+  for (const [name, account] of Object.entries(E2E_ACCOUNTS)) {
+    await prisma.user.create({
+      data: {
+        id: newId(),
+        email: account.email,
+        emailNormalized: account.email,
+        passwordHash,
+        emailVerifiedAt: account.verified ? new Date() : null,
+        roles: { create: account.roles.map((role) => ({ role })) },
+        profile: { create: { displayName: `E2E ${name}` } },
+      },
+    });
+  }
+  await redis.connect();
+  for (const pattern of ['login_fail:*', 'login_lock:*', 'rl:*', 'rlc:*']) {
+    const keys = await redis.keys(pattern);
+    if (keys.length > 0) await redis.del(...keys);
+  }
+  console.log(`e2e-seed: ${emails.length} accounts ready`);
+} finally {
+  await prisma.$disconnect();
+  await closeRedis(redis);
+}

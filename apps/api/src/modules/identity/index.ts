@@ -1,0 +1,106 @@
+import type { Router } from 'express';
+
+import type { Container } from '../../container.js';
+import { enqueueEmail } from '../../jobs/email.send.js';
+import { newId } from '../../shared/domain/ids.js';
+import { csrf } from '../../shared/http/middleware/csrf.js';
+import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
+import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
+
+import { ActivityService } from './application/activity.service.js';
+import { AuthService } from './application/auth.service.js';
+import { identityHandlers } from './application/handlers.js';
+import { SessionService } from './application/session.service.js';
+import { identityEmailTemplates } from './email/templates.js';
+import { activityMiddleware } from './http/activity.middleware.js';
+import { authRoutes } from './http/auth.routes.js';
+import { legalRoutes } from './http/legal.routes.js';
+import { sessionMiddleware } from './http/session.middleware.js';
+import { Argon2PasswordHasher } from './infrastructure/argon2.hasher.js';
+import { PrismaAuthTokenRepository } from './infrastructure/prisma-auth-token.repository.js';
+import { PrismaConsentRepository } from './infrastructure/prisma-consent.repository.js';
+import { PrismaLegalDocumentRepository } from './infrastructure/prisma-legal-document.repository.js';
+import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
+import { PrismaUserActivityRepository } from './infrastructure/prisma-user-activity.repository.js';
+import { PrismaUserRepository } from './infrastructure/prisma-user.repository.js';
+import { RedisAttemptCounter } from './infrastructure/redis-attempt-counter.js';
+import { RedisDailyFlags } from './infrastructure/redis-daily-flags.js';
+
+// Identity module (PP1.1): accounts, sessions, sign-up and sign-in, legal documents. Registered
+// first, so the session middleware and the CSRF check (S03) run before every other module's routes.
+export function register(container: Container, router: Router): void {
+  const { config, prisma } = container;
+  const cookieName = config.SESSION_COOKIE_NAME;
+  const users = new PrismaUserRepository(prisma);
+  const legal = new PrismaLegalDocumentRepository(prisma);
+  const sessions = new SessionService({
+    sessions: new PrismaSessionRepository(prisma),
+    users,
+    clock: container.clock,
+    newId,
+    ipHashSalt: config.IP_HASH_SALT,
+  });
+  const auth = new AuthService({
+    users,
+    consents: new PrismaConsentRepository(),
+    tokens: new PrismaAuthTokenRepository(prisma),
+    sessions,
+    attempts: new RedisAttemptCounter({
+      redis: container.redis,
+      pepper: config.RATE_LIMIT_PEPPER,
+      logger: container.logger,
+      errorReporter: container.errorReporter,
+    }),
+    legal,
+    hasher: new Argon2PasswordHasher(),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    newId,
+  });
+  router.use(sessionMiddleware(sessions, cookieName));
+  const activity = new ActivityService({
+    flags: new RedisDailyFlags(container.redis),
+    activity: new PrismaUserActivityRepository(prisma),
+    clock: container.clock,
+  });
+  router.use(activityMiddleware(activity, container.logger)); // after the session: needs req.actor
+  router.use(csrf({ allowedOrigins: [config.APP_ORIGIN, config.API_ORIGIN] }));
+  router.use(
+    authRoutes({
+      sessions,
+      auth,
+      cookieName,
+      signUpLimit: container.rateLimit('signUp'),
+      resendLimit: container.rateLimit('resendVerification'),
+      signInLimit: container.rateLimit('signIn'),
+      forgotLimit: container.rateLimit('passwordForgot'),
+      resetLimit: container.rateLimit('passwordReset'),
+      clock: container.clock,
+    }),
+  );
+  router.use(legalRoutes(legal));
+}
+
+/** Account emails (PP1.1-S04, S07); registered where the email.send job runs. */
+export function registerEmailTemplates(registry: EmailTemplateRegistry): void {
+  for (const template of identityEmailTemplates) registry.register(template);
+}
+
+/** Outbox handlers that create verification and reset tokens and enqueue their emails (S04, S07). */
+export function registerOutboxHandlers(registry: OutboxHandlerRegistry, container: Container) {
+  const handlers = identityHandlers({
+    users: new PrismaUserRepository(container.prisma),
+    tokens: new PrismaAuthTokenRepository(container.prisma),
+    emails: { enqueue: (email) => enqueueEmail(container.jobQueue, email) },
+    rateLimiter: container.rateLimiter,
+    clock: container.clock,
+    newId,
+    appOrigin: container.config.APP_ORIGIN,
+  });
+  registry.on('UserSignedUp', handlers.UserSignedUp);
+  registry.on('VerificationRequested', handlers.VerificationRequested);
+  registry.on('SignUpAttemptedOnExistingAccount', handlers.SignUpAttemptedOnExistingAccount);
+  registry.on('PasswordResetRequested', handlers.PasswordResetRequested);
+  registry.on('PasswordChanged', handlers.PasswordChanged);
+}

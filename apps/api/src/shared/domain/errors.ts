@@ -17,11 +17,27 @@ export class DomainError extends Error {
 export type FieldErrors = Record<string, string[]>;
 
 export class ValidationError extends DomainError {
+  /** `extra` adds details next to fieldErrors, e.g. the current legal versions (PP1.1-S04). */
   constructor(
     readonly fieldErrors: FieldErrors,
     code: Code = 'VALIDATION_FAILED',
+    extra: Record<string, unknown> = {},
   ) {
-    super(code, { fieldErrors });
+    super(code, { ...extra, fieldErrors });
+  }
+}
+
+/** A malformed or unusable request that isn't a field problem, e.g. a used link (400). */
+export class BadRequestError extends DomainError {
+  constructor(code: Code, details?: Record<string, unknown>) {
+    super(code, details);
+  }
+}
+
+/** Something that existed but is gone for good, e.g. an expired link (410, PP1.1-S05). */
+export class GoneError extends DomainError {
+  constructor(code: Code, details?: Record<string, unknown>) {
+    super(code, details);
   }
 }
 

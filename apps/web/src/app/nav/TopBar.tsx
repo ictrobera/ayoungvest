@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router';
 
 import { ROUTES } from '../routes';
 
+import { AccountMenuButton } from './AccountMenuButton';
 import { visibleNavItems } from './nav-items';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -10,7 +11,8 @@ import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitche
 
 /**
  * App top bar (PM0.3-S05): the text wordmark (until the M0.4 brand work, D-197), Notifications,
- * theme toggle, and on desktop the language switcher (mobile has it in the More sheet).
+ * theme toggle, and on desktop the language switcher and the account menu (PP1.1-S10); mobile has
+ * both in the More sheet.
  */
 export function TopBar() {
   const { t } = useTranslation();
@@ -37,6 +39,10 @@ export function TopBar() {
             <LanguageSwitcher />
           </div>
           <ThemeToggle />
+          {/* Phones sign out from the More sheet (PP1.1-S10). */}
+          <div className="hidden md:block">
+            <AccountMenuButton />
+          </div>
         </div>
       </div>
     </header>

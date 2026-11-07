@@ -15,8 +15,8 @@ import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 
 // The R1 route tree (PM0.3-S06). Later phases replace a route's ComingSoonPage with the real page.
-// Legal pages have no route until they pass legal review (M0.4, D-199), so they are "Page not
-// found", like their hidden footer links. Guards are UX only; the API enforces access (C-1).
+// Legal pages (PP1.1-S01): drafts (v0) show only in dev and test builds; production shows "Page
+// not found" until a real version exists (D-199, D-229), like their hidden footer links. Guards are UX only; the API enforces access (C-1).
 
 /** Route `handle`: marks the subtree behind RequireAuth, so a 401 there redirects to sign-in. */
 type RouteHandle = { requiresAuth?: boolean };
@@ -63,8 +63,51 @@ export const routes: RouteObject[] = [
               },
             ],
           },
-          comingSoon(ROUTES.signIn, 'common:nav.signIn'), // "Coming soon" until P1.1 (D-199)
-          comingSoon(ROUTES.signUp, 'common:nav.signUp'),
+          // Sign-in (PP1.1-S10): redirects members itself, to `next` or /home.
+          {
+            path: ROUTES.signIn,
+            lazy: () =>
+              import('@/features/auth/pages/SignInPage').then((m) => ({ Component: m.SignInPage })),
+          },
+          {
+            path: ROUTES.forgotPassword,
+            lazy: () =>
+              import('@/features/auth/pages/ForgotPasswordPage').then((m) => ({
+                Component: m.ForgotPasswordPage,
+              })),
+          },
+          {
+            path: ROUTES.resetPassword,
+            lazy: () =>
+              import('@/features/auth/pages/ResetPasswordPage').then((m) => ({
+                Component: m.ResetPasswordPage,
+              })),
+          },
+          // Sign-up (PP1.1-S11): the data-hosting wording is a dev/test placeholder, so production
+          // builds keep "Coming soon" until counsel's wording replaces it (D-229, D-245).
+          import.meta.env.MODE === 'production'
+            ? comingSoon(ROUTES.signUp, 'common:nav.signUp')
+            : {
+                path: ROUTES.signUp,
+                lazy: () =>
+                  import('@/features/auth/pages/SignUpPage').then((m) => ({
+                    Component: m.SignUpPage,
+                  })),
+              },
+          {
+            path: ROUTES.checkEmail,
+            lazy: () =>
+              import('@/features/auth/pages/CheckEmailPage').then((m) => ({
+                Component: m.CheckEmailPage,
+              })),
+          },
+          {
+            path: ROUTES.verifyEmail,
+            lazy: () =>
+              import('@/features/auth/pages/VerifyEmailPage').then((m) => ({
+                Component: m.VerifyEmailPage,
+              })),
+          },
         ],
       },
       {
@@ -72,6 +115,13 @@ export const routes: RouteObject[] = [
         children: [
           comingSoon(ROUTES.projects, 'common:nav.marketplace'),
           comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
+          ...['/legal/:doc', '/legal/:doc/:version'].map((path): RouteObject => ({
+            path,
+            lazy: () =>
+              import('@/features/legal/pages/LegalDocumentPage').then((m) => ({
+                Component: m.LegalDocumentPage,
+              })),
+          })),
           { path: '*', element: <NotFoundPage /> },
         ],
       },
@@ -86,8 +136,23 @@ export const routes: RouteObject[] = [
               comingSoon(ROUTES.network, 'common:nav.network'),
               comingSoon(ROUTES.notifications, 'common:nav.notifications'),
               comingSoon(ROUTES.profile, 'common:nav.profile'),
-              comingSoon(ROUTES.settings, 'common:nav.settings'),
+              // Settings (PP1.1-S13, D-247): the hub and the account section.
+              {
+                path: ROUTES.settings,
+                lazy: () =>
+                  import('@/features/settings/pages/SettingsHubPage').then((m) => ({
+                    Component: m.SettingsHubPage,
+                  })),
+              },
+              {
+                path: ROUTES.accountSettings,
+                lazy: () =>
+                  import('@/features/settings/pages/AccountSettingsPage').then((m) => ({
+                    Component: m.AccountSettingsPage,
+                  })),
+              },
               comingSoon(ROUTES.newProject, 'common:nav.postProject'),
+              comingSoon(ROUTES.onboarding, 'auth:onboarding.title'), // the page is P1.3
             ],
           },
           {

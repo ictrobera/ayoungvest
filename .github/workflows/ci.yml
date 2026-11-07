@@ -225,6 +225,7 @@ jobs:
       SESSION_SECRET: change-me
       SESSION_COOKIE_NAME: av_sid
       RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
+      IP_HASH_SALT: change-me-ip-hash-salt
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -273,6 +274,59 @@ jobs:
     # update container images). Tag v1.64.1-noble, build 2026-10-23 (7-day rule: usable from 2026-10-30).
     container:
       image: mcr.microsoft.com/playwright@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
+    # Full stack since PP1.1-S10 (D-244): the browser tests sign in for real against the API and
+    # worker on this database and read emails from Mailpit. The job runs in the Playwright container,
+    # so the services are reached by their names (postgres, redis, mailpit). Local-only CI
+    # credentials, as in the integration job; never real secrets.
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: ayoungvest
+          POSTGRES_PASSWORD: ayoungvest
+          POSTGRES_DB: ayoungvest_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4.11
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.31.5
+        ports: ['1025:1025', '8025:8025']
+    env:
+      NODE_ENV: test
+      APP_ENV: test
+      DATABASE_URL: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
+      REDIS_URL: redis://redis:6379
+      MAIL_PROVIDER: smtp
+      MAIL_SMTP_HOST: mailpit
+      MAIL_SMTP_PORT: '1025'
+      MAIL_FROM: AyoungVest <no-reply@localhost>
+      APP_ORIGIN: http://localhost:4173
+      API_ORIGIN: http://localhost:3000
+      PORT: '3000'
+      SESSION_SECRET: change-me
+      SESSION_COOKIE_NAME: av_sid
+      RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
+      IP_HASH_SALT: change-me-ip-hash-salt
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ayoungvest-local
+      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
+      S3_BUCKET_PUBLIC: av-public
+      S3_BUCKET_PRIVATE: av-private
+      S3_PUBLIC_BASE_URL: http://localhost:9000/av-public
+      S3_FORCE_PATH_STYLE: 'true'
+      # The browser tests read emails from Mailpit by its service name (e2e/support/mailpit.ts).
+      MAILPIT_URL: http://mailpit:8025
+      # The API is built in a step below, so Playwright's start script doesn't build it again.
+      E2E_SKIP_BUILD: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -283,6 +337,8 @@ jobs:
       # Playwright's own webServer builds the web app in test mode (dev/test overrides compile only
       # into test builds, PM0.3-S06); the shared package must be built first.
       - run: npm run build -w @ayoungvest/shared
+      - run: npm run db:deploy -w @ayoungvest/api
+      - run: npm run build -w @ayoungvest/api
       - run: npm run e2e -w @ayoungvest/web
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -305,5 +361,5 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: build
-      # Initial JavaScript of the production build ≤ 250 KB gzip (PERF-04, .size-limit.json).
+      # Initial JavaScript of the production build ≤ 250 KB gzip (PERF-04, .size-limit.js: what index.html loads, D-247).
       - run: npm run size -w @ayoungvest/web

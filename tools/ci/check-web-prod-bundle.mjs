@@ -11,6 +11,7 @@ export const DEV_MARKERS = [
   'VITE_DEV_SESSION',
   '__AV_DEV_ONLY__',
   'dev/components', // the component gallery route (PM0.3-S11)
+  'This is a placeholder for the AyoungVest', // v0 legal drafts never ship (PP1.1-S01, D-229)
   'locales/en-XA/',
 ];
 

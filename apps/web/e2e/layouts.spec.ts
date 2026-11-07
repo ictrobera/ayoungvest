@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { openAs } from './support/accounts';
 
-// App navigation and layouts (PM0.3-S05), on the real routes (PM0.3-S06) with the dev/test-only
-// session override set before the page loads (A-3, D-199).
+// App navigation and layouts (PM0.3-S05), on the real routes (PM0.3-S06) with real seeded
+// sessions since PP1.1-S10 (D-244).
 
 const LATER_ITEMS = ['Messages', 'Mentors', 'Lab', 'Challenges', 'Mentor'];
 // Declared before the test body runs, so a skipped test never opens a page (or gets an axe scan).
@@ -11,10 +12,7 @@ const phoneOnly = () => test.skip(({ isMobile }) => !isMobile, 'phone layout');
 const desktopOnly = () => test.skip(({ isMobile }) => isMobile, 'desktop layout');
 // The page loads lazily; wait for it before using the keyboard.
 const ready = (page: Page) => page.getByRole('heading', { level: 1 }).waitFor();
-const open = async (page: Page, as: 'visitor' | 'member' | 'admin', path: string) => {
-  await page.addInitScript((role) => window.localStorage.setItem('av:dev-session', role), as);
-  await page.goto(path);
-};
+const open = openAs;
 
 test.describe('phone', () => {
   phoneOnly();

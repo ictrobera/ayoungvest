@@ -10,7 +10,7 @@ try {
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations' },
+  migrations: { path: 'prisma/migrations', seed: 'npm run db:seed' },
   // `prisma generate` doesn't need a database, so a missing URL must not break installs.
   datasource: { url: process.env.DATABASE_URL ?? '' },
 });

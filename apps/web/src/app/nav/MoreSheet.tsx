@@ -1,4 +1,4 @@
-import { MenuIcon } from 'lucide-react';
+import { LogOutIcon, MenuIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
@@ -7,19 +7,23 @@ import { visibleNavItems } from './nav-items';
 import { TAB_CLASS } from './tab-class';
 import { ThemeToggle } from './ThemeToggle';
 
+import { useSignOut } from '@/features/auth/hooks';
 import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitcher';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/shared/ui/sheet';
 
 /**
  * The More tab and its bottom sheet (PM0.3-S05, UI-02): Profile, Settings and later releases'
- * items, plus language and theme. Escape closes it and returns focus to the More tab (Radix).
+ * items, plus language and theme, and Sign out (PP1.1-S10). Escape closes it and returns focus to
+ * the More tab (Radix).
  */
 export function MoreSheet() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const title = t('common:nav.more');
   const items = visibleNavItems('more');
+  const signOut = useSignOut();
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -59,6 +63,21 @@ export function MoreSheet() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 pt-3 pb-4">
           <LanguageSwitcher />
           <ThemeToggle />
+        </div>
+        <div className="border-t px-2 pt-2 pb-4">
+          <Button
+            type="button"
+            variant="ghost"
+            className="min-h-11 w-full justify-start gap-3 px-3"
+            disabled={signOut.isPending}
+            onClick={() => {
+              setOpen(false);
+              signOut.mutate();
+            }}
+          >
+            <LogOutIcon className="size-5 shrink-0" />
+            {t('common:nav.signOut')}
+          </Button>
         </div>
       </SheetContent>
     </Sheet>

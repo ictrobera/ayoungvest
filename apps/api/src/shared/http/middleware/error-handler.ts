@@ -2,10 +2,12 @@ import type { ErrorRequestHandler, Request } from 'express';
 import type { Logger } from 'pino';
 
 import {
+  BadRequestError,
   ConflictError,
   DomainError,
   EmailNotVerifiedError,
   ForbiddenError,
+  GoneError,
   LimitExceededError,
   NotFoundError,
   RateLimitedError,
@@ -25,11 +27,13 @@ type Mapped = {
 
 const STATUS: [new (...args: never[]) => DomainError, number][] = [
   [ValidationError, 422],
+  [BadRequestError, 400],
   [UnauthenticatedError, 401],
   [EmailNotVerifiedError, 403],
   [ForbiddenError, 403],
   [NotFoundError, 404],
   [ConflictError, 409],
+  [GoneError, 410],
   [LimitExceededError, 429],
   [RateLimitedError, 429],
 ];

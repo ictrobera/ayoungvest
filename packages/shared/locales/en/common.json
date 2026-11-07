@@ -75,7 +75,9 @@
     "signIn": "Sign in",
     "signUp": "Sign up",
     "admin": "Admin",
-    "backToApp": "Back to app"
+    "backToApp": "Back to app",
+    "accountMenu": "Account menu",
+    "signOut": "Sign out"
   },
   "theme": {
     "label": "Theme",
@@ -136,5 +138,9 @@
       "idea": "A rough idea",
       "skill": "A skill you want to put to work"
     }
+  },
+  "settings": {
+    "accountSection": "Account",
+    "accountDescription": "Your email and password"
   }
 }

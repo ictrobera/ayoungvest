@@ -29,6 +29,7 @@ const valid = (): Record<string, string | undefined> => ({
   SESSION_SECRET: 'change-me',
   SESSION_COOKIE_NAME: 'av_sid',
   RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
+  IP_HASH_SALT: 'change-me-ip-hash-salt',
   SENTRY_DSN: '',
 });
 
@@ -49,6 +50,7 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   API_ORIGIN: 'https://api.example.com',
   SESSION_SECRET: SECRET,
   RATE_LIMIT_PEPPER: `${SECRET}-rl`,
+  IP_HASH_SALT: `${SECRET}-ip`,
 });
 
 const omit = (source: Record<string, string | undefined>, ...names: string[]) =>
@@ -125,6 +127,13 @@ describe('loadConfig', () => {
       RESEND_API_KEY: 're_test_123',
     }); // gitleaks:allow fake Resend key, only for config validation
     expect(config.RESEND_API_KEY).toBe('re_test_123');
+  });
+
+  it('requires IP_HASH_SALT (32+ characters when hosted)', () => {
+    expect(() => loadConfig(omit(valid(), 'IP_HASH_SALT'))).toThrow('IP_HASH_SALT — missing');
+    expect(() => loadConfig({ ...hosted('preview'), IP_HASH_SALT: 'short' })).toThrow(
+      'IP_HASH_SALT — invalid (expected at least 32 characters in preview)',
+    );
   });
 
   it('requires RATE_LIMIT_PEPPER (32+ characters when hosted) and parses RATE_LIMIT_OVERRIDES', () => {
