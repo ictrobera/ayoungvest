@@ -137,7 +137,7 @@ test('the theme toggle switches dark and light, and the choice survives a reload
   await expect(html).not.toHaveClass(/\bdark\b/);
 });
 
-// PM0.3-S12: the language and theme controls load their Radix code on first use. By keyboard they
+// M0.3 bundle follow-up: the language and theme controls load their Radix code on first use. By keyboard they
 // open on the first key press, and Escape returns focus to the trigger.
 test('language and theme controls open by keyboard on first use; focus returns', async ({
   page,
