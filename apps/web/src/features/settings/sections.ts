@@ -15,4 +15,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     descriptionKey: 'common:settings.accountDescription',
     path: '/settings/account',
   },
+  {
+    // Re-run the wizard with the saved values; completion stays as it is (PP1.3-S10, T9).
+    id: 'onboarding',
+    labelKey: 'common:settings.onboardingSection',
+    descriptionKey: 'common:settings.onboardingDescription',
+    path: '/onboarding',
+  },
 ];

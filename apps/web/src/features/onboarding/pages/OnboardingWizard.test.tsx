@@ -13,7 +13,7 @@ import { resetOnboardingRedirect } from '@/app/guards/RequireOnboarding';
 import { routes } from '@/app/router';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 
-// The onboarding wizard and its guard (PP1.3-S09, ACC-07, D-261): skippable steps, the step in
+// The onboarding wizard and its guard (PP1.3-S09/S10, ACC-07, D-261, D-263): skippable steps, the step in
 // the URL, a save per step, Finish completes and goes Home, one redirect per app load.
 
 beforeAll(setupAppTest);
@@ -102,13 +102,13 @@ const button = (name: string) => screen.getByRole('button', { name });
 const stepTitle = (name: string) => screen.findByRole('heading', { level: 2, name }, SLOW);
 
 describe('onboarding wizard', () => {
-  it('sends a member who has not onboarded to step 1 of 4', async () => {
+  it('sends a member who has not onboarded to step 1 of 8', async () => {
     fakeApi();
     const router = open('/home');
     await stepTitle('What do you do?');
     expect(router.state.location.pathname).toBe('/onboarding');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Set up your profile');
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 8')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
@@ -125,7 +125,7 @@ describe('onboarding wizard', () => {
       { method: 'PATCH', path: '/me/profile', body: { tags: { role: ['founder'] } } },
     ]);
     expect(router.state.location.search).toBe('?step=2');
-    expect(screen.getByText('Step 2 of 4')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 8')).toBeTruthy();
 
     fireEvent.click(button('Back'));
     await stepTitle('What do you do?');
@@ -141,17 +141,17 @@ describe('onboarding wizard', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Something went wrong on our side. Please try again.',
     );
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 8')).toBeTruthy();
     expect(button('Founder').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('skipping every step and pressing Finish completes onboarding and goes Home', async () => {
     const calls = fakeApi();
-    const router = open('/onboarding?step=3');
-    await stepTitle('Which languages do you speak?');
+    const router = open('/onboarding?step=7');
+    await stepTitle('What are you looking for, and how can you help?');
     fireEvent.click(button('Skip'));
-    await stepTitle('What are your skills?');
-    expect(screen.getByText('Step 4 of 4')).toBeTruthy();
+    await stepTitle('Who can see your profile?');
+    expect(screen.getByText('Step 8 of 8')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
     fireEvent.click(button('Skip'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/home'), SLOW);
@@ -162,8 +162,53 @@ describe('onboarding wizard', () => {
   it('an out-of-range ?step= shows the nearest step', async () => {
     fakeApi();
     open('/onboarding?step=99');
-    await stepTitle('What are your skills?');
+    await stepTitle('Who can see your profile?');
     expect(button('Finish')).toBeTruthy();
+  });
+
+  it('goals save both kinds together', async () => {
+    const calls = fakeApi();
+    open('/onboarding?step=7');
+    await stepTitle('What are you looking for, and how can you help?');
+    fireEvent.click(button('Co-founder'));
+    fireEvent.click(button('Mentoring'));
+    fireEvent.click(button('Next'));
+    await stepTitle('Who can see your profile?');
+    expect(calls[0]?.body).toEqual({
+      tags: { lookingFor: ['co_founder'], canHelpWith: ['mentoring'] },
+    });
+  });
+
+  it('visibility: Members only is preselected; Finish records the choice, then completes (D-263)', async () => {
+    const calls = fakeApi();
+    const router = open('/onboarding?step=8');
+    await stepTitle('Who can see your profile?');
+    const members = screen.getByRole('radio', { name: 'Members only' });
+    expect(members.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Public' }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Profile visibility' })).toBeTruthy();
+    fireEvent.click(button('Finish'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/home'), SLOW);
+    expect(calls).toEqual([
+      {
+        method: 'PATCH',
+        path: '/me/profile',
+        body: { visibility: 'members', confirmVisibility: true },
+      },
+      { method: 'POST', path: '/me/onboarding/complete', body: undefined },
+    ]);
+  });
+
+  it('choosing Public sends public', async () => {
+    const calls = fakeApi();
+    open('/onboarding?step=8');
+    await stepTitle('Who can see your profile?');
+    fireEvent.click(screen.getByRole('radio', { name: 'Public' }));
+    fireEvent.click(button('Finish'));
+    await waitFor(() => expect(calls).toHaveLength(2), SLOW);
+    expect(calls[0]?.body).toEqual({ visibility: 'public', confirmVisibility: true });
   });
 });
 

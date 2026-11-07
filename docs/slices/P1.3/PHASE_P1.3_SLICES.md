@@ -632,6 +632,15 @@
 - **Docs:** this document renumbered to the 12 slices (D-262).
 - **Copy:** `onboarding.json` approved by the founder on 2026-11-07 (D-192), as proposed.
 
+**Implementation notes (2026-11-07, S10 = wizard part 2, D-261, D-263)**
+
+- **Branch:** `slice/pp1.3-s10` from `slice/pp1.3-s09`. Actual LOC: about 180 production lines (about 150 of code and 28 of strings); below the 300–500 range after the split, as with S05–S07.
+- **Built:** steps 5–8: interests (sector codes, Q-6), sectors, goals (looking for and can help with, saved together) and visibility (two radio options with one plain line each, Members only preselected); a shared `CodesInput` for the toggle-chip steps; "Set up your profile" in the settings hub, which re-runs the wizard with the saved values (completion stays).
+- **Consent (D-263):** `PATCH /me/profile` takes `confirmVisibility: true` (only with `visibility`, else 422 `REQUIRED`). The visibility step's Finish sends it, so the choice is recorded as consent even when Members only is kept; Skip records nothing; `ProfileVisibilityChanged` only on a real change.
+- **Tests:** API: an unchanged confirmed choice adds one consent row and no event; the flag without `visibility` → 422. Web: 11 wizard tests (adds goals, the preselected visibility, Public, and the consent flag). Browser (two new seeded accounts that haven't onboarded): fill every step and choose Public → Home, and `GET /me/profile` has every value; leave at step 3, sign out and in → back at step 1; skip all 8 → Home, Members only; the settings link reopens the wizard. Full runs: all pass except the two local-only PWA checks (D-254).
+- **Seen once, not caused by this slice:** in two runs the sign-up and password-reset browser tests got no email or an older one. The worker logs show email jobs left from an earlier run being sent when the worker starts. A full rerun passed; watch for it in CI.
+- **Copy:** steps 5–8 and the settings entry approved by the founder on 2026-11-07 (D-192), as proposed. Open: whether the two visibility explanations (consent text) need counsel review before public sign-up, as with D-245.
+
 ---
 
 ### PP1.3-S11 — Profile page, share link and preferences

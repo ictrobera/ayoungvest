@@ -31,8 +31,10 @@ export const E2E_ACCOUNTS = {
   roles: { email: 'e2e-roles@example.com', verified: true, roles: ['member'] },
   // A moderator: Users read-only, no role editor (PP1.2-S05, D-255 A-9).
   moderator: { email: 'e2e-moderator@example.com', verified: true, roles: ['member', 'moderator'] },
-  // Hasn't finished onboarding (PP1.3-S09); the others have, so they land where their specs expect.
+  // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
+  // their specs expect. Each is used by one onboarding test only.
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },
+  onboardingSkip: { email: 'e2e-onboarding-skip@example.com', verified: true, roles: ['member'] },
 } as const;
 
 const password = process.env.E2E_PASSWORD;
@@ -64,7 +66,7 @@ try {
         profile: {
           create: {
             displayName: `E2E ${name}`,
-            onboardingCompletedAt: name === 'onboarding' ? null : new Date(),
+            onboardingCompletedAt: name.startsWith('onboarding') ? null : new Date(),
           },
         },
       },

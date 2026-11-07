@@ -1,53 +1,135 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
 import { E2E_EMAIL, E2E_PASSWORD } from './support/accounts';
 
-// Onboarding, full stack (PP1.3-S09, ACC-07, D-261): a member who hasn't onboarded is sent to the
-// wizard after sign-in, saves a step, skips the rest and finishes on Home. One run (desktop): it
-// completes onboarding for its account, which the seed resets before each run.
+// Onboarding, full stack (PP1.3-S09/S10, ACC-07, PRF-06, LEG-01; D-261, D-263; plan E2E "skip all
+// → done; fill all → the profile shows the values"). Finishing goes Home until the profile page
+// exists (S11), so the values are checked through GET /me/profile. Each test has its own account,
+// which the seed resets before every run. One run (desktop): the tests complete onboarding.
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+const stepTitle = (page: Page) => page.getByRole('heading', { level: 2 });
+
+/** Presses Next and waits for that step's save. */
+async function next(page: Page, label = 'Next') {
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === 'PATCH' && r.url().endsWith('/me/profile'),
+  );
+  await page.getByRole('button', { name: label }).click();
+  expect((await saved).status()).toBe(200);
+}
 
 test.describe('onboarding wizard', () => {
-  test.skip(({ isMobile }) => isMobile, 'one run: the test completes onboarding for its account');
+  test.skip(
+    ({ isMobile }) => isMobile,
+    'one run: the tests complete onboarding for their accounts',
+  );
 
-  test('sign in → wizard; save roles, skip the rest, Finish → Home, no more redirects', async ({
+  test('fill every step, choose Public, Finish → Home; the profile has every value', async ({
     page,
   }) => {
-    await page.goto('/sign-in');
-    await page.getByLabel('Email').fill(E2E_EMAIL.onboarding);
-    await page.getByLabel('Password').fill(E2E_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await signIn(page, E2E_EMAIL.onboarding);
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Set up your profile');
-    await expect(page.getByText('Step 1 of 4')).toBeVisible();
+    await expect(page.getByText('Step 1 of 8')).toBeVisible();
 
     await page.getByRole('button', { name: 'Founder' }).click();
-    const saved = page.waitForResponse(
-      (r) => r.request().method() === 'PATCH' && r.url().endsWith('/me/profile'),
-    );
-    await page.getByRole('button', { name: 'Next' }).click();
-    expect((await saved).status()).toBe(200);
+    await next(page);
     await expect(page).toHaveURL(/\/onboarding\?step=2$/);
 
-    // A refresh keeps the place, and the saved role is still chosen after Back.
+    // A refresh keeps the place, and Back shows the saved role.
     await page.reload();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText('Where are you based?');
+    await expect(stepTitle(page)).toHaveText('Where are you based?');
     await page.getByRole('button', { name: 'Back' }).click();
     await expect(page.getByRole('button', { name: 'Founder' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-
-    for (const title of ['Where are you based?', 'Which languages do you speak?']) {
-      await page.getByRole('button', { name: 'Skip' }).click();
-      await expect(page.getByRole('heading', { level: 2 })).toHaveText(title);
-    }
     await page.getByRole('button', { name: 'Skip' }).click();
-    await expect(page.getByText('Step 4 of 4')).toBeVisible();
-    await page.getByRole('button', { name: 'Finish' }).click();
+
+    await page.getByLabel('Country').selectOption('ET');
+    await page.getByLabel('City or town').fill('Addis Ababa');
+    await next(page);
+    await page.getByRole('button', { name: 'Amharic' }).click();
+    await next(page);
+    await page.getByLabel('Skills').fill('Product design');
+    await page.getByLabel('Skills').press('Enter');
+    await next(page);
+    await expect(stepTitle(page)).toHaveText('What are you interested in?');
+    await page.getByRole('button', { name: 'Health' }).click();
+    await next(page);
+    await page.getByRole('button', { name: 'Agriculture and food' }).click();
+    await next(page);
+    await page.getByRole('button', { name: 'Co-founder' }).click();
+    await page.getByRole('button', { name: 'Mentoring' }).click();
+    await next(page);
+
+    await expect(page.getByText('Step 8 of 8')).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Members only' })).toBeChecked();
+    await page.getByRole('radio', { name: 'Public' }).click();
+    await next(page, 'Finish');
     await expect(page).toHaveURL(/\/home$/);
+
+    const me = await page.request.get('/api/v1/me/profile');
+    const { data } = (await me.json()) as { data: Record<string, unknown> };
+    expect(data).toMatchObject({
+      countryCode: 'ET',
+      city: 'Addis Ababa',
+      languages: [{ code: 'am', proficiency: null }],
+      skills: ['Product design'],
+      tags: {
+        role: ['founder'],
+        interest: ['healthtech'],
+        sector: ['agritech'],
+        lookingFor: ['co_founder'],
+        canHelpWith: ['mentoring'],
+      },
+      visibility: 'public',
+      onboardingCompleted: true,
+    });
+    // The consent rows themselves are checked in the API tests (profiles.update.test.ts).
 
     // Done: a new app load no longer sends the member to the wizard.
     await page.reload();
-    await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home');
+  });
+
+  test('leave at step 3 and sign in again → back to the wizard; skip all → Home, members only', async ({
+    page,
+  }) => {
+    await signIn(page, E2E_EMAIL.onboardingSkip);
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByText('Step 3 of 8')).toBeVisible();
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL(/\/$/);
+
+    await signIn(page, E2E_EMAIL.onboardingSkip);
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByText('Step 1 of 8')).toBeVisible();
+    for (let step = 1; step <= 8; step += 1) {
+      await expect(page.getByText(`Step ${step} of 8`)).toBeVisible();
+      await page.getByRole('button', { name: 'Skip' }).click();
+    }
+    await expect(page).toHaveURL(/\/home$/);
+
+    const me = await page.request.get('/api/v1/me/profile');
+    const { data } = (await me.json()) as { data: Record<string, unknown> };
+    expect(data).toMatchObject({ visibility: 'members', onboardingCompleted: true });
+
+    // Settings links back to the wizard, with completion kept.
+    await page.goto('/settings');
+    await page.getByRole('link', { name: /Set up your profile/ }).click();
+    await expect(page).toHaveURL(/\/onboarding$/);
+    await expect(page.getByText('Step 1 of 8')).toBeVisible();
   });
 });

@@ -142,6 +142,8 @@
   },
   "settings": {
     "accountSection": "Account",
-    "accountDescription": "Your email and password"
+    "accountDescription": "Your email and password",
+    "onboardingSection": "Set up your profile",
+    "onboardingDescription": "Go through the profile questions again"
   }
 }

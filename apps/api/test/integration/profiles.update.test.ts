@@ -187,6 +187,24 @@ describe('PATCH /me/profile', () => {
     const me = await client.agent.get('/api/v1/me/profile').expect(200);
     expect(me.body.data.visibility).toBe('members');
   });
+
+  it('the onboarding step confirms an unchanged choice as consent; without visibility → 422 (D-263)', async () => {
+    const outboxBefore = await prisma.outboxEvent.count({
+      where: { type: 'ProfileVisibilityChanged' },
+    });
+    await patch({ visibility: 'members', confirmVisibility: true }).expect(200);
+    const rows = await prisma.consent.findMany({
+      where: { userId: owner.id, kind: 'profile_visibility' },
+    });
+    expect(rows.map((r) => [r.documentVersion, r.withdrawnAt])).toEqual([['members', null]]);
+    // Nothing changed, so nothing to invalidate.
+    expect(await prisma.outboxEvent.count({ where: { type: 'ProfileVisibilityChanged' } })).toBe(
+      outboxBefore,
+    );
+    const res = await patch({ confirmVisibility: true }).expect(422);
+    expect(fieldErrors(res).visibility).toEqual(['REQUIRED']);
+    await patch({ visibility: 'members', confirmVisibility: false }).expect(422);
+  });
 });
 
 describe('PATCH /me/settings and the session (L10N-01, D-h, D-257 A-9)', () => {

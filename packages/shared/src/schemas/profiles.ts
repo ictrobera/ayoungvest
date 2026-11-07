@@ -148,9 +148,18 @@ export const profilePatchSchema = z
       )
       .max(p.links.max, limit('links', p.links.max)),
     visibility: z.enum(['public', 'members']),
+    /**
+     * Sent only by the onboarding visibility step (D-263): records `visibility` as consent even
+     * when it doesn't change. Without it, only a real change is recorded.
+     */
+    confirmVisibility: z.literal(true),
   })
   .partial()
-  .strict();
+  .strict()
+  .refine((patch) => !patch.confirmVisibility || patch.visibility !== undefined, {
+    path: ['visibility'],
+    message: 'REQUIRED',
+  });
 export type ProfilePatch = z.infer<typeof profilePatchSchema>;
 export type ProfilePatchInput = z.input<typeof profilePatchSchema>;
 

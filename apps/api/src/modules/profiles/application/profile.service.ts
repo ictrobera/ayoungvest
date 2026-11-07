@@ -49,35 +49,40 @@ export class ProfileService {
 
   /**
    * The owner edits their profile (PP1.3-S04, PRF-01): everything in one transaction. Skills are
-   * normalized and de-duplicated (first spelling kept); a new visibility is recorded as consent.
+   * normalized and de-duplicated (first spelling kept); a new visibility is recorded as consent, and
+   * so is an unchanged one the onboarding step confirms (D-263).
    */
   async updateProfile(
     actor: Actor & { userId: string },
     patch: ProfilePatch,
   ): Promise<ProfileView> {
-    const { skills, ...rest } = patch;
+    const { skills, confirmVisibility, visibility, ...rest } = patch;
     const normalizedSkills = skills && uniqueSkills(skills);
     await this.deps.tx.run(async (tx) => {
       const current = await this.deps.profiles.visibilityOf(tx, actor.userId);
       if (current === null) throw new NotFoundError('PROFILE_NOT_FOUND');
       await this.deps.profiles.save(tx, actor.userId, {
         ...rest,
+        ...(visibility ? { visibility } : {}),
         ...(normalizedSkills ? { skills: normalizedSkills } : {}),
       });
       await this.deps.events.publish(tx, {
         type: 'ProfileUpdated',
         payload: { userId: actor.userId },
       });
-      if (patch.visibility && patch.visibility !== current) {
+      const changed = visibility !== undefined && visibility !== current;
+      if (visibility && (changed || confirmVisibility)) {
         await this.deps.profiles.recordVisibilityConsent(
           tx,
           actor.userId,
-          patch.visibility,
+          visibility,
           this.deps.clock.now(),
         );
+      }
+      if (visibility && changed) {
         await this.deps.events.publish(tx, {
           type: 'ProfileVisibilityChanged',
-          payload: { userId: actor.userId, visibility: patch.visibility },
+          payload: { userId: actor.userId, visibility },
         });
       }
     });

@@ -1,6 +1,12 @@
 import type { Profile, ProfilePatchInput } from '@ayoungvest/shared';
 import { limits } from '@ayoungvest/shared/limits';
-import { LANGUAGE_PROFICIENCY, ROLES } from '@ayoungvest/shared/vocab';
+import {
+  CAN_HELP_WITH,
+  LANGUAGE_PROFICIENCY,
+  LOOKING_FOR,
+  ROLES,
+  SECTORS,
+} from '@ayoungvest/shared/vocab';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,10 +16,11 @@ import { SkillAutocomplete } from '@/shared/components/SkillAutocomplete';
 import { TagPicker } from '@/shared/components/TagPicker';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group';
 
 // Onboarding steps (PP1.3-S09, ACC-07, D-261): each one reads its draft from the profile, turns
-// it into the PATCH /me/profile body for its own fields only, and renders its inputs. S10 adds
-// steps 5–8 (interests, sectors, goals, visibility).
+// it into the PATCH /me/profile body for its own fields only, and renders its inputs. Steps 1–4
+// came in S09; S10 adds interests, sectors, goals and visibility.
 
 const p = limits.profile;
 
@@ -28,17 +35,88 @@ export type Step<D> = {
 /** Keeps each step's own draft type while the list holds them together. */
 const step = <D,>(definition: Step<D>) => definition as unknown as Step<unknown>;
 
-function RolesInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+type Codes = { value: string[]; onChange: (v: string[]) => void };
+
+/** One vocabulary as toggle chips: `vocab` names the label group, `legend` the string key. */
+function CodesInput({
+  legend,
+  options,
+  vocab,
+  ...props
+}: Codes & { legend: string; options: readonly string[]; vocab: string }) {
   const { t } = useTranslation(['onboarding', 'vocab']);
   return (
     <TagPicker
-      legend={t('onboarding:steps.roles.legend')}
-      options={ROLES}
-      label={(code) => t(`vocab:roles.${code}`)}
-      value={value}
-      onChange={onChange}
+      legend={t(legend)}
+      options={options}
+      label={(code) => t(`vocab:${vocab}.${code}`)}
       max={p.tagsPerKindMax}
+      {...props}
     />
+  );
+}
+
+type Goals = { lookingFor: string[]; canHelpWith: string[] };
+const LOOKING = {
+  legend: 'onboarding:steps.goals.lookingFor',
+  options: LOOKING_FOR,
+  vocab: 'lookingFor',
+} as const;
+const HELPING = {
+  legend: 'onboarding:steps.goals.canHelpWith',
+  options: CAN_HELP_WITH,
+  vocab: 'canHelpWith',
+} as const;
+
+function GoalsInput({ value, onChange }: { value: Goals; onChange: (v: Goals) => void }) {
+  return (
+    <div className="flex flex-col gap-8">
+      <CodesInput
+        {...LOOKING}
+        value={value.lookingFor}
+        onChange={(lookingFor) => onChange({ ...value, lookingFor })}
+      />
+      <CodesInput
+        {...HELPING}
+        value={value.canHelpWith}
+        onChange={(canHelpWith) => onChange({ ...value, canHelpWith })}
+      />
+    </div>
+  );
+}
+
+type Visibility = 'members' | 'public';
+const VISIBILITY: readonly Visibility[] = ['members', 'public'];
+
+/** PRF-06: Members only is preselected; one plain line per option (LEG-01, D-263). */
+function VisibilityInput(props: { value: Visibility; onChange: (v: Visibility) => void }) {
+  const { t } = useTranslation(['onboarding']);
+  return (
+    <RadioGroup
+      aria-label={t('onboarding:steps.visibility.legend')}
+      value={props.value}
+      onValueChange={(v) => props.onChange(v as Visibility)}
+      className="gap-4"
+    >
+      {VISIBILITY.map((option) => (
+        <div key={option} className="flex items-start gap-3">
+          <RadioGroupItem
+            id={`visibility-${option}`}
+            value={option}
+            aria-describedby={`visibility-${option}-hint`}
+            className="mt-0.5"
+          />
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`visibility-${option}`}>
+              {t(`onboarding:steps.visibility.${option}.label`)}
+            </Label>
+            <p id={`visibility-${option}-hint`} className="text-sm text-muted-foreground">
+              {t(`onboarding:steps.visibility.${option}.hint`)}
+            </p>
+          </div>
+        </div>
+      ))}
+    </RadioGroup>
   );
 }
 
@@ -100,7 +178,15 @@ export const STEPS: readonly Step<unknown>[] = [
     titleKey: 'onboarding:steps.roles.title',
     fromProfile: (profile) => profile.tags.role,
     toPatch: (role) => ({ tags: { role } }),
-    render: (value, onChange) => <RolesInput value={value} onChange={onChange} />,
+    render: (value, onChange) => (
+      <CodesInput
+        legend="onboarding:steps.roles.legend"
+        options={ROLES}
+        vocab="roles"
+        value={value}
+        onChange={onChange}
+      />
+    ),
   }),
   step<Location>({
     id: 'location',
@@ -127,5 +213,51 @@ export const STEPS: readonly Step<unknown>[] = [
     fromProfile: (profile) => profile.skills,
     toPatch: (skills) => ({ skills }),
     render: (value, onChange) => <SkillsInput value={value} onChange={onChange} />,
+  }),
+  step<string[]>({
+    id: 'interests',
+    titleKey: 'onboarding:steps.interests.title',
+    fromProfile: (profile) => profile.tags.interest,
+    toPatch: (interest) => ({ tags: { interest } }),
+    render: (value, onChange) => (
+      // Interests use the sector codes (plan Q-6).
+      <CodesInput
+        legend="onboarding:steps.interests.legend"
+        options={SECTORS}
+        vocab="sectors"
+        value={value}
+        onChange={onChange}
+      />
+    ),
+  }),
+  step<string[]>({
+    id: 'sectors',
+    titleKey: 'onboarding:steps.sectors.title',
+    fromProfile: (profile) => profile.tags.sector,
+    toPatch: (sector) => ({ tags: { sector } }),
+    render: (value, onChange) => (
+      <CodesInput
+        legend="onboarding:steps.sectors.legend"
+        options={SECTORS}
+        vocab="sectors"
+        value={value}
+        onChange={onChange}
+      />
+    ),
+  }),
+  step<Goals>({
+    id: 'goals',
+    titleKey: 'onboarding:steps.goals.title',
+    fromProfile: ({ tags }) => ({ lookingFor: tags.lookingFor, canHelpWith: tags.canHelpWith }),
+    toPatch: (goals) => ({ tags: goals }),
+    render: (value, onChange) => <GoalsInput value={value} onChange={onChange} />,
+  }),
+  step<Visibility>({
+    id: 'visibility',
+    titleKey: 'onboarding:steps.visibility.title',
+    fromProfile: (profile) => profile.visibility ?? 'members',
+    // Next records the choice as consent even when unchanged; Skip records nothing (D-263, A-2).
+    toPatch: (visibility) => ({ visibility, confirmVisibility: true }),
+    render: (value, onChange) => <VisibilityInput value={value} onChange={onChange} />,
   }),
 ];

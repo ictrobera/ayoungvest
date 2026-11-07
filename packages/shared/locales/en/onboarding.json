@@ -24,6 +24,31 @@
     "skills": {
       "title": "What are your skills?",
       "label": "Skills"
+    },
+    "interests": {
+      "title": "What are you interested in?",
+      "legend": "Your interests"
+    },
+    "sectors": {
+      "title": "Which sectors do you work in?",
+      "legend": "Your sectors"
+    },
+    "goals": {
+      "title": "What are you looking for, and how can you help?",
+      "lookingFor": "Looking for",
+      "canHelpWith": "Can help with"
+    },
+    "visibility": {
+      "title": "Who can see your profile?",
+      "legend": "Profile visibility",
+      "members": {
+        "label": "Members only",
+        "hint": "Only signed-in AyoungVest members can see your profile. Search engines can’t find it."
+      },
+      "public": {
+        "label": "Public",
+        "hint": "Anyone can see your profile, even without signing in. Search engines can find it, and shared links show your name, headline and photo."
+      }
     }
   }
 }
