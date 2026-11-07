@@ -5,7 +5,7 @@
     "description": "AyoungVest is an innovation network and venture ecosystem, starting in Ethiopia."
   },
   "comingSoon": {
-    "text": "This part of AyoungVest is coming soon"
+    "text": "This part of AyoungVest is coming soon."
   },
   "notFound": {
     "title": "Page not found",
@@ -15,7 +15,7 @@
     "reference": "Reference: {{id}}"
   },
   "pwa": {
-    "updateAvailable": "A new version of AyoungVest is available",
+    "updateAvailable": "A new version of AyoungVest is available.",
     "reload": "Reload",
     "later": "Later"
   },
@@ -44,7 +44,7 @@
     }
   },
   "routeError": {
-    "title": "This page couldn't load."
+    "title": "This page couldn't load"
   },
   "language": {
     "label": "Language",

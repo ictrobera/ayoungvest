@@ -8,7 +8,7 @@ import { showToast, ToastHost } from './toast';
 import { ThemeToggle } from '@/app/nav/ThemeToggle';
 import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitcher';
 
-// Lazy controls (PM0.3-S12): light stand-ins with the same names open the real Radix controls on
+// Lazy controls (M0.3 bundle follow-up): light stand-ins with the same names open the real Radix controls on
 // first use, focus returns to the trigger, and the first toast is shown once sonner has loaded.
 
 beforeAll(async () => {

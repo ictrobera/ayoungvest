@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1336" height="790" viewBox="0 0 1336 790" role="img" aria-labelledby="t d">
+  <!-- SRS §2.1 system context (PM0.4-S53, D-213), redrawn without Supabase per FD-3 to FD-5.
+       Source for docs/architecture/system-context.png; same layout and content as the v0.1 diagram. -->
+  <title id="t">AyoungVest system context, R1 to R3</title>
+  <desc id="d">Visitors, members, organization admins and curators use the AyoungVest apps, which talk to the AyoungVest API and worker. The API uses PostgreSQL, Redis and S3-compatible storage, and calls external email, push, AI model (R3), opportunity source (R3), payment (R3) and monitoring services. Secrets and AI keys stay on the server.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b9b8ad"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Inter, "Helvetica Neue", Arial, sans-serif; fill: #1f1f1f; }
+      .h1 { font-size: 26px; font-weight: 600; }
+      .h { font-size: 23px; font-weight: 600; }
+      .s { font-size: 20px; fill: #5f5f5f; }
+      .box { fill: #ffffff; stroke: #cfcec4; stroke-width: 2; }
+      .line { stroke: #b9b8ad; stroke-width: 2; fill: none; }
+    </style>
+  </defs>
+  <rect width="1336" height="790" fill="#ffffff"/>
+  <text class="h1" x="43" y="59">All clients share one app and one secured backend</text>
+
+  <!-- Users -->
+  <rect class="box" x="42" y="170" width="312" height="98" rx="10"/>
+  <text class="h" x="64" y="212">Visitors</text><text class="s" x="64" y="244">public pages only</text>
+  <rect class="box" x="42" y="312" width="312" height="98" rx="10"/>
+  <text class="h" x="64" y="354">Builders, helpers</text><text class="s" x="64" y="386">members, mentors, investors</text>
+  <rect class="box" x="42" y="454" width="312" height="98" rx="10"/>
+  <text class="h" x="64" y="496">Organization admins</text><text class="s" x="64" y="528">listings, challenges</text>
+  <rect class="box" x="42" y="596" width="312" height="98" rx="10"/>
+  <text class="h" x="64" y="638">Curators, moderators</text><text class="s" x="64" y="670">admin console</text>
+  <path class="line" d="M354,219 H414" marker-end="url(#arrow)"/>
+  <path class="line" d="M354,361 H414" marker-end="url(#arrow)"/>
+  <path class="line" d="M354,503 H414" marker-end="url(#arrow)"/>
+  <path class="line" d="M354,645 H414" marker-end="url(#arrow)"/>
+
+  <!-- Platform -->
+  <rect x="417" y="127" width="496" height="616" rx="12" fill="#ededeb" stroke="#cfcec4" stroke-width="2"/>
+  <text class="h" x="446" y="170">AyoungVest platform</text>
+  <rect x="446" y="191" width="438" height="155" rx="10" fill="#efefed" stroke="#cfcec4" stroke-width="2"/>
+  <text class="h" x="467" y="234">AyoungVest apps</text>
+  <text class="s" x="467" y="270">Web app and PWA (React)</text>
+  <text class="s" x="467" y="298">Android and iOS (Capacitor, R3)</text>
+  <text class="s" x="467" y="326">Admin console</text>
+  <path class="line" d="M665,346 V420" marker-end="url(#arrow)"/>
+  <rect x="446" y="424" width="438" height="214" rx="10" fill="#dbe4ee" stroke="#2a78d6" stroke-width="3"/>
+  <text class="h" x="467" y="467">AyoungVest API and worker</text>
+  <text class="s" x="467" y="503">REST API (/api/v1) with policy checks</text>
+  <text class="s" x="467" y="531">Background worker (BullMQ on Redis)</text>
+  <text class="s" x="467" y="559">PostgreSQL via Prisma</text>
+  <text class="s" x="467" y="587">S3-compatible file storage</text>
+  <text class="s" x="467" y="615">Infrastructure behind interfaces</text>
+  <text class="s" x="446" y="707">Secrets and AI keys stay on the server</text>
+
+  <!-- External services -->
+  <path class="line" d="M913,170 H972" marker-end="url(#arrow)"/>
+  <path class="line" d="M913,276 H972" marker-end="url(#arrow)"/>
+  <path class="line" d="M913,382 H972" marker-end="url(#arrow)"/>
+  <path class="line" d="M913,488 H972" marker-end="url(#arrow)"/>
+  <path class="line" d="M913,594 H972" marker-end="url(#arrow)"/>
+  <path class="line" d="M913,700 H972" marker-end="url(#arrow)"/>
+  <rect class="box" x="976" y="128" width="325" height="84" rx="10"/>
+  <text class="h" x="998" y="163">Email provider</text><text class="s" x="998" y="193">verification, alerts, digests</text>
+  <rect class="box" x="976" y="234" width="325" height="84" rx="10"/>
+  <text class="h" x="998" y="269">Push services</text><text class="s" x="998" y="299">Android and Apple push</text>
+  <rect class="box" x="976" y="340" width="325" height="84" rx="10"/>
+  <text class="h" x="998" y="375">AI model API (R3)</text><text class="s" x="998" y="405">server-side calls only</text>
+  <rect class="box" x="976" y="446" width="325" height="84" rx="10"/>
+  <text class="h" x="998" y="481">Opportunity sources</text><text class="s" x="998" y="511">feeds, partners (R3)</text>
+  <rect class="box" x="976" y="552" width="325" height="84" rx="10"/>
+  <text class="h" x="998" y="587">Payment provider</text><text class="s" x="998" y="617">organizations only (R3)</text>
+  <rect class="box" x="976" y="658" width="325" height="84" rx="10"/>
+  <text class="h" x="998" y="693">Monitoring</text><text class="s" x="998" y="723">errors, analytics, uptime</text>
+</svg>

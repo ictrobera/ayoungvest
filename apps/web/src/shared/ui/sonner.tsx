@@ -22,7 +22,7 @@ const toastOptions: ToasterProps['toastOptions'] = {
 const Toaster = ({ ...props }: ToasterProps) => {
   // Our ThemeProvider replaces next-themes (PM0.3-S01).
   const { resolvedTheme } = useTheme();
-  // Loaded on the first toast (PM0.3-S12, toast.tsx), which waits for this.
+  // Loaded on the first toast (M0.3 bundle follow-up, toast.tsx), which waits for this.
   useEffect(() => toasterMounted(), []);
 
   return (

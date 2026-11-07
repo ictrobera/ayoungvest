@@ -5,10 +5,13 @@ const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 
 type Summary = { ID: string; Created: string; To: { Address: string }[]; Subject: string };
 
-/** The newest email to `address`, waiting up to `timeoutMs` for one newer than `since`. */
+/**
+ * The newest email to `address`, waiting up to `timeoutMs` for one newer than `since` (and, if given,
+ * with exactly `subject`: two emails to one address can arrive seconds apart, PR #63).
+ */
 export async function latestEmailTo(
   address: string,
-  options: { since?: Date; timeoutMs?: number } = {},
+  options: { since?: Date; subject?: string; timeoutMs?: number } = {},
 ): Promise<{ subject: string; text: string }> {
   const deadline = Date.now() + (options.timeoutMs ?? 15_000);
   const since = options.since?.getTime() ?? 0;
@@ -17,7 +20,11 @@ export async function latestEmailTo(
       `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${address}`)}`,
     );
     const { messages } = (await res.json()) as { messages: Summary[] };
-    const fresh = messages.find((m) => new Date(m.Created).getTime() >= since);
+    const fresh = messages.find(
+      (m) =>
+        new Date(m.Created).getTime() >= since &&
+        (options.subject === undefined || m.Subject === options.subject),
+    );
     if (fresh) {
       const full = (await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json()) as {
         Subject: string;

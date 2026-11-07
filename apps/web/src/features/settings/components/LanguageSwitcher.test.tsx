@@ -12,7 +12,7 @@ import { LANGUAGE_STORAGE_KEY } from '@/shared/i18n/detect';
 
 // jsdom lacks a few DOM APIs Radix Select uses.
 beforeAll(async () => {
-  // The real select is a lazy chunk (PM0.3-S12); load it up front so tests don't time the import.
+  // The real select is a lazy chunk (M0.3 bundle follow-up); load it up front so tests don't time the import.
   await import('./LanguageSelect');
   Element.prototype.hasPointerCapture ??= () => false;
   Element.prototype.releasePointerCapture ??= () => {};
