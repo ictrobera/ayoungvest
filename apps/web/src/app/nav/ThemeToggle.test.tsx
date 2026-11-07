@@ -7,7 +7,7 @@ import { ThemeToggle } from './ThemeToggle';
 
 beforeAll(async () => {
   await setupAppTest();
-  await import('./ThemeMenu'); // lazy chunk (PM0.3-S12), loaded up front
+  await import('./ThemeMenu'); // lazy chunk (M0.3 bundle follow-up), loaded up front
 });
 afterEach(() => {
   cleanup();

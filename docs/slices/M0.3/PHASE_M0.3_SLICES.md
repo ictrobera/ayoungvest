@@ -1516,9 +1516,10 @@
 - **Found while taking screenshots:** the heading first used `text-primary` (navy), which is unreadable in dark mode (axe `color-contrast`, serious). It now uses the normal text colour. A new e2e test runs the axe scan on the landing in dark mode; it fails with the old colour (checked).
 - **Tests:** router (landing in the visitor frame, no links in `main`, title "AyoungVest"; one description tag after navigation), `index-html-meta.test.ts` (2), e2e `shell.spec.ts` (landing text, no links, title, one description, OG tags; dark-mode scan).
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 145), build, prod-bundle scan; Playwright 57 passed + 7 skipped by design. **First load 175.9 kB** (+0.1 kB; the page is a lazy chunk).
-- **Screenshots:** mobile and desktop light, desktop dark, sent to the founder (not committed, as in earlier slices).
+- **Screenshots:** desktop and mobile, light and dark, from a production build, committed in `docs/screenshots/pm0.3-s10/` so the PR can show them (2026-11-02).
 - **Actual LOC:** **~52** added: `LandingPage.tsx` 18, `PageMeta.tsx` +14/−4, `router.tsx` +13/−2, `index.html` +11. Tests excluded.
-- **Status:** committed on `slice/pm0.3-s10`, **not pushed** (D-206); it goes into the batch PR after 2026-10-30 (D-208) unless the founder asks earlier.
+- **Status:** opened from `slice/pm0.3-s10-rebased`, made from current `main` without rewriting `slice/pm0.3-s10` (no force-push). Docs commits already on `main` drop out (D-208, D-234).
+- **Full-stop fix added (D-216):** approved in PM0.4-S48 and shipped in this PR to save a CI run: `common:comingSoon.text` "This part of AyoungVest is coming soon." (body sentence), `common:routeError.title` "This page couldn't load" (heading), `common:pwa.updateAvailable` "A new version of AyoungVest is available." (toast sentence); tests and comments updated. Unit tests (145) and the routing and PWA browser tests pass.
 
 ### PM0.3-S11 — Component documentation and dev gallery
 
@@ -1635,12 +1636,14 @@
 - **Tests:** `e2e/gallery.spec.ts` (sections and the Ethiopic sample; axe scan in light and dark, both projects); the bundle-scan tool tests cover the new marker.
 - **Results (local):** lint (0 errors), typecheck, format, depcruise, unit tests (web 145), test:tools 87, build, prod-bundle scan clean; Playwright 61 passed + 7 skipped by design. First load **175.9 kB** (unchanged).
 - **Actual LOC:** **~475** code lines added (blank lines and comments excluded), of which **~455 are the dev-only gallery** (`PrimitivesSection.tsx` alone ~230, half of it imports and JSX). The plan's estimate was ~260; the gallery shows more states than estimated. Shipped production code changes: ~20 lines (router, `button`/`tabs` classes, removed constant). Under the 500 cap.
-- **Screenshots:** desktop light and dark, mobile light (full page), sent to the founder.
-- **Status:** committed on `slice/pm0.3-s11` (stacked on `slice/pm0.3-s10`), **not pushed**; goes into the batch PR (D-208).
+- **Screenshots:** desktop light and dark, mobile light (whole page), from a test-mode build, committed in `docs/screenshots/pm0.3-s11/` so the PR can show them (2026-11-03).
+- **Status:** opened from `slice/pm0.3-s11-rebased`, made from `main` after S10 merged (#56), without rewriting `slice/pm0.3-s11` (no force-push). The handoff keeps `main`'s text; `ComingSoonPage`'s doc comment keeps the D-216 full stop.
 
 ---
 
-### PM0.3-S12 — First-load bundle trim (follow-up, D-200)
+### M0.3 bundle follow-up — lazy toasts and dropdowns (D-200)
+
+_Founder, 2026-10-26: this is the M0.3 bundle follow-up, not a numbered slice ("S12" was a working name)._
 
 **1. Identity**
 - **Feature:** visitors download less on the first page.
@@ -1694,6 +1697,7 @@
   - E2E: keyboard open of both controls on first use, with focus returning on Escape.
   - Reliability: 3 consecutive full Playwright runs clean (49/49 each), plus 40 repetitions of the keyboard and theme tests on 6 workers.
 - **Results (local):** lint (0 errors), typecheck, format, unit tests (web 110), test:tools, depcruise, build, prod-bundle scan; audit body-parser only.
+- **PR #45 merged (2026-10-26):** CI 11/11 (the e2e job took 15m53s, 833 s of it installing Linux packages). Founder approved; the PR title was corrected to "M0.3 bundle follow-up: lazy toasts and dropdowns" before merging, and the notes, decision log and code comments were renamed in the next PR. Merged as `15f0e50`; branch deleted.
 
 ---
 

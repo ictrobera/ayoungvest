@@ -42,7 +42,10 @@ test.describe('forgot and reset', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/home$/);
 
-    const changed = await latestEmailTo(E2E_EMAIL.reset, { since: new Date(Date.now() - 30_000) });
+    const changed = await latestEmailTo(E2E_EMAIL.reset, {
+      since,
+      subject: 'Your AyoungVest password was changed',
+    });
     expect(changed.subject).toBe('Your AyoungVest password was changed');
   });
 

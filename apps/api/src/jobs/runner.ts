@@ -57,28 +57,33 @@ export async function startJobWorkers(container: Container): Promise<string[]> {
   });
 
   // If Redis is down at start, keep retrying instead of exiting, so the process doesn't
-  // crash-loop. Warn on the first failure, then at most once a minute (message only).
+  // crash-loop. Warn on the first failure, then at most once a minute (message only). In the
+  // background: the workers are already started and must not wait for Redis (PR #64; the nightly
+  // audit check from PP1.2-S01 was the first schedule).
   let lastScheduleError: number | undefined;
-  for (const { name, spec, payload } of schedules) {
-    while (!stopping) {
-      try {
-        await jobQueue.schedule(name, spec, payload);
-        break;
-      } catch (error) {
-        const now = Date.now();
-        if (
-          lastScheduleError === undefined ||
-          now - lastScheduleError >= SCHEDULE_ERROR_REPORT_MS
-        ) {
-          lastScheduleError = now;
-          logger.warn(
-            { job: name, reason: describeError(error) },
-            'could not create job schedule; retrying every 5 s',
-          );
+  const createSchedules = async () => {
+    for (const { name, spec, payload } of schedules) {
+      while (!stopping) {
+        try {
+          await jobQueue.schedule(name, spec, payload);
+          break;
+        } catch (error) {
+          const now = Date.now();
+          if (
+            lastScheduleError === undefined ||
+            now - lastScheduleError >= SCHEDULE_ERROR_REPORT_MS
+          ) {
+            lastScheduleError = now;
+            logger.warn(
+              { job: name, reason: describeError(error) },
+              'could not create job schedule; retrying every 5 s',
+            );
+          }
+          await new Promise((resolve) => setTimeout(resolve, SCHEDULE_RETRY_MS));
         }
-        await new Promise((resolve) => setTimeout(resolve, SCHEDULE_RETRY_MS));
       }
     }
-  }
+  };
+  void createSchedules();
   return names;
 }

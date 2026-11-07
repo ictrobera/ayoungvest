@@ -9,7 +9,7 @@ import { SELECT_TRIGGER_CLASS } from '@/shared/ui/select-trigger-class';
 
 // Switch language at any time (PM0.3-S03, L10N-01). Names are endonyms with their own `lang`, so
 // screen readers pronounce them and the Ethiopic font loads only for Amharic.
-// PM0.3-S12: the Radix select is a lazy chunk. Until it's needed, a look-alike combobox with the
+// M0.3 bundle follow-up: the Radix select is a lazy chunk. Until it's needed, a look-alike combobox with the
 // same name stands in; it preloads the chunk on idle or first intent and opens it when activated.
 
 const loadSelect = () => import('./LanguageSelect');

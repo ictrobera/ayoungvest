@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * Open state for a lazily loaded Radix control that the user already asked to open (PM0.3-S12).
+ * Open state for a lazily loaded Radix control that the user already asked to open (M0.3 bundle follow-up).
  * Opening in the first render (`defaultOpen`) raced with Radix's own close-on-blur/resize under
  * load; instead the control mounts closed, and in the next frame (after layout) its trigger takes
  * focus and it opens, as if clicked. Focus then returns to that trigger on close.

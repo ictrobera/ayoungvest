@@ -39,7 +39,7 @@ describe('ReloadPrompt (PM0.3-S09, D-205)', () => {
         <ReloadPrompt />
       </>,
     );
-    expect(await screen.findByText('A new version of AyoungVest is available')).toBeTruthy();
+    expect(await screen.findByText('A new version of AyoungVest is available.')).toBeTruthy();
     expect(sw.updateServiceWorker).not.toHaveBeenCalled();
 
     // 44 px touch targets (ACC-A-01), set on the Toaster for every toast button.

@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 
-// The real theme menu (PM0.3-S05), a lazy chunk since PM0.3-S12: ThemeToggle shows a light stand-in
+// The real theme menu (PM0.3-S05), a lazy chunk since M0.3 bundle follow-up: ThemeToggle shows a light stand-in
 // until the user opens it.
 
 const THEMES: readonly Theme[] = ['light', 'dark', 'system'];

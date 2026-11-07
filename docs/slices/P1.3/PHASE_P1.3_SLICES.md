@@ -624,6 +624,10 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**Later decisions (2026-10-26, D-216, D-217) to apply when this slice is built** (found when the P1.3 PR branch was prepared; applied per D-266):
+- **Final step "What's next":** after the 8 steps, the wizard offers **"Post a project"** (opens a new draft project, P1.6) or **"Skip for now"** (opens the profile). If P1.6 isn't live yet, only "Skip for now" is shown (no dead buttons). This completes the "Start building" path from the landing page (D-217). *Amended by D-261: the last step shows only the finish button for now; "Post a project" comes with P1.6.*
+- **Labels:** use the approved S48 labels (`docs/product/action-labels.md`): "Continue" (instead of "Next"), "Back", "Skip for now", "Finish setup", in sentence case. *Applied in the P1.3 PR (D-266), replacing "Next", "Skip" and "Finish" from S09/S10.* Step headings and help text follow `docs/product/voice-and-tone.md` and need approval as usual (D-192).
+
 **Implementation notes (2026-11-07, S09 = wizard part 1, D-261)**
 
 - **Branch:** `slice/pp1.3-s09` from `slice/pp1.3-s08`. Actual LOC: about 320 production lines (279 in new files including 29 lines of strings, about 40 in changed files).
