@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useChooseTheme } from '@/features/settings/preferences';
 import { useOpenAfterMount } from '@/shared/lib/use-open-after-mount';
 import { useTheme, type Theme } from '@/shared/theme/ThemeProvider';
 import { Button } from '@/shared/ui/button';
@@ -27,7 +28,8 @@ export default function ThemeMenu({
   openOnMount: boolean;
 }) {
   const { t } = useTranslation();
-  const { theme, setTheme } = useTheme();
+  const { theme } = useTheme();
+  const setTheme = useChooseTheme(); // saved on the server when signed in (PP1.3-S12)
   const { triggerRef, open, setOpen } = useOpenAfterMount<HTMLButtonElement>(openOnMount);
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>

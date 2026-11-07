@@ -1,7 +1,11 @@
+import type { SettingsPatch } from '@ayoungvest/shared';
 import { useTranslation } from 'react-i18next';
 
+import { useSaveSettings } from '../preferences';
+
+import { useSession } from '@/features/auth/useSession';
 import { chooseLanguage } from '@/shared/i18n';
-import { LANGUAGES } from '@/shared/i18n/languages';
+import { isEnabledLanguage, LANGUAGES } from '@/shared/i18n/languages';
 import { useOpenAfterMount } from '@/shared/lib/use-open-after-mount';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
 
@@ -18,13 +22,17 @@ export default function LanguageSelect({
 }) {
   const { t } = useTranslation(['common', 'vocab']);
   const { triggerRef, open, setOpen } = useOpenAfterMount<HTMLButtonElement>(openOnMount);
+  const signedIn = Boolean(useSession().data?.user);
+  const save = useSaveSettings();
+  const choose = (code: string) => {
+    void chooseLanguage(code);
+    // Signed in: the language follows the member to other devices (PP1.3-S12, L10N-01).
+    if (signedIn && isEnabledLanguage(code)) {
+      save.mutate({ locale: code as NonNullable<SettingsPatch['locale']> });
+    }
+  };
   return (
-    <Select
-      value={current}
-      open={open}
-      onOpenChange={setOpen}
-      onValueChange={(code) => void chooseLanguage(code)}
-    >
+    <Select value={current} open={open} onOpenChange={setOpen} onValueChange={choose}>
       <SelectTrigger ref={triggerRef} aria-labelledby={labelId} className="min-w-32 sm:min-w-44">
         <SelectValue />
       </SelectTrigger>

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
@@ -32,9 +33,12 @@ afterEach(() => {
 
 const renderSwitcher = () =>
   render(
-    <I18nextProvider i18n={i18next}>
-      <LanguageSwitcher />
-    </I18nextProvider>,
+    // The select reads the session (PP1.3-S12: signed-in members save their language).
+    <QueryClientProvider client={new QueryClient()}>
+      <I18nextProvider i18n={i18next}>
+        <LanguageSwitcher />
+      </I18nextProvider>
+    </QueryClientProvider>,
   );
 
 describe('LanguageSwitcher (PM0.3-S03, D-194)', () => {

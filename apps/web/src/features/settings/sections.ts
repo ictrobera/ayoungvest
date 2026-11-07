@@ -16,6 +16,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     path: '/settings/account',
   },
   {
+    // Saved on the server, so they follow the member to every device (PP1.3-S12).
+    id: 'preferences',
+    labelKey: 'common:settings.preferencesSection',
+    descriptionKey: 'common:settings.preferencesDescription',
+    path: '/settings/preferences',
+  },
+  {
     // Re-run the wizard with the saved values; completion stays as it is (PP1.3-S10, T9).
     id: 'onboarding',
     labelKey: 'common:settings.onboardingSection',

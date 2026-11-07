@@ -18,6 +18,7 @@ export const E2E_EMAIL = {
   roles: 'e2e-roles@example.com',
   moderator: 'e2e-moderator@example.com',
   profile: 'e2e-profile@example.com',
+  preferences: 'e2e-preferences@example.com',
   onboarding: 'e2e-onboarding@example.com',
   onboardingSkip: 'e2e-onboarding-skip@example.com',
 } as const;

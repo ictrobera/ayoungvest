@@ -727,6 +727,13 @@
 - **Tests:** 10 unit tests (each viewer case, noindex, calendar, copy and its fallback, `/profile`, the resolver, `formatMonth`); browser: a public profile seen by a visitor, then members-only → sign-in prompt with no data and noindex, an unknown ID the same; the owner's `/profile`, placeholders, no Edit button, the copied link; the onboarding spec now checks the values on the profile page. A new seeded account `e2e-profile@example.com` is used only by the profile-view spec.
 - **Copy:** profile page strings and `common:dates.ethiopianMonthYear` approved by the founder on 2026-11-07 (D-192), as proposed.
 
+**Implementation notes (2026-11-07, S12 = preferences and theme sync, D-264)**
+
+- **Branch:** `slice/pp1.3-s12` from `slice/pp1.3-s11`. Actual LOC: about 165 production lines (129 in new files, 36 in changed files including 5 lines of strings); below the 300–500 range after the split.
+- **Built:** `PreferencesPage` at `/settings/preferences` (settings hub entry): the language switcher, calendar (Gregorian, Ethiopian) and theme (Light, Dark, System) as radio groups; each change saves at once with `PATCH /me/settings`, whose answer replaces the cached session user, so dates and theme update immediately. `useChooseTheme` (top-bar menu and Preferences): applies at once; signed in, also saves and puts the previous theme back with an error toast if the save fails; visitors keep it on the device only. `SessionTheme`: the server's theme wins when the session arrives or changes and is stored on the device (no flash next load); sign-out changes nothing. The language select also saves an enabled language for signed-in members.
+- **Tests:** 6 unit tests (settings entry, calendar save, theme applied/stored/saved, failed save reverts, server theme wins, visitor theme not saved); the language switcher test now has a query client (test-only). Browser (new seeded account `e2e-preferences@example.com`, used only here): Ethiopian calendar → the profile shows "Megabit 2016 E.C. – Present"; Dark on one device → dark on a second device, and `html.dark` before React on its next load; a failed save (mocked 500) reverts. Full run: all pass except the two local-only PWA checks (D-254).
+- **Copy:** "Preferences", "Language, calendar and theme" and "Calendar for dates" approved by the founder on 2026-11-07 (D-192).
+
 ---
 
 ### PP1.3-S13 — Profile editing with entries and photo

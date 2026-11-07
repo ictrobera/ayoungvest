@@ -145,6 +145,9 @@
     "accountSection": "Account",
     "accountDescription": "Your email and password",
     "onboardingSection": "Set up your profile",
-    "onboardingDescription": "Go through the profile questions again"
+    "onboardingDescription": "Go through the profile questions again",
+    "preferencesSection": "Preferences",
+    "preferencesDescription": "Language, calendar and theme",
+    "calendar": "Calendar for dates"
   }
 }

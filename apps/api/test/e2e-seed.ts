@@ -33,6 +33,8 @@ export const E2E_ACCOUNTS = {
   moderator: { email: 'e2e-moderator@example.com', verified: true, roles: ['member', 'moderator'] },
   // Its profile is made public and members-only in the profile-view spec (PP1.3-S11) only.
   profile: { email: 'e2e-profile@example.com', verified: true, roles: ['member'] },
+  // Changes its calendar and theme in the preferences spec (PP1.3-S12) only.
+  preferences: { email: 'e2e-preferences@example.com', verified: true, roles: ['member'] },
   // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
   // their specs expect. Each is used by one onboarding test only.
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },

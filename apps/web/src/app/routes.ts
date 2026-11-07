@@ -13,6 +13,7 @@ export const ROUTES = {
   userProfile: '/u/:param',
   settings: '/settings',
   accountSettings: '/settings/account',
+  preferences: '/settings/preferences',
   signIn: '/sign-in',
   signUp: '/sign-up',
   forgotPassword: '/forgot-password',

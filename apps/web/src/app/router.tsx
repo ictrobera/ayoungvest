@@ -171,6 +171,13 @@ export const routes: RouteObject[] = [
                         Component: m.AccountSettingsPage,
                       })),
                   },
+                  {
+                    path: ROUTES.preferences,
+                    lazy: () =>
+                      import('@/features/settings/pages/PreferencesPage').then((m) => ({
+                        Component: m.PreferencesPage,
+                      })),
+                  },
                   comingSoon(ROUTES.newProject, 'common:nav.postProject'),
                   {
                     path: ROUTES.onboarding,
