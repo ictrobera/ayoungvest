@@ -640,7 +640,7 @@
 - **Consent (D-263):** `PATCH /me/profile` takes `confirmVisibility: true` (only with `visibility`, else 422 `REQUIRED`). The visibility step's Finish sends it, so the choice is recorded as consent even when Members only is kept; Skip records nothing; `ProfileVisibilityChanged` only on a real change.
 - **Tests:** API: an unchanged confirmed choice adds one consent row and no event; the flag without `visibility` → 422. Web: 10 wizard tests (adds goals, the preselected visibility, Public, and the consent flag). Browser (two new seeded accounts that haven't onboarded): fill every step and choose Public → Home, and `GET /me/profile` has every value; leave at step 3, sign out and in → back at step 1; skip all 8 → Home, Members only; the settings link reopens the wizard. Full runs: all pass except the two local-only PWA checks (D-254).
 - **Seen once, not caused by this slice:** in two runs the sign-up and password-reset browser tests got no email or an older one. The worker logs show email jobs left from an earlier run being sent when the worker starts. A full rerun passed; watch for it in CI.
-- **Copy:** steps 5–8 and the settings entry approved by the founder on 2026-11-07 (D-192), as proposed. Open: whether the two visibility explanations (consent text) need counsel review before public sign-up, as with D-245.
+- **Copy:** steps 5–8 and the settings entry approved by the founder on 2026-11-07 (D-192), as proposed. **Counsel (D-265):** the two visibility explanations join the legal review of the data-hosting text (D-245); public sign-up stays off until counsel approves both.
 
 ---
 
@@ -732,7 +732,7 @@
 - **Branch:** `slice/pp1.3-s12` from `slice/pp1.3-s11`. Actual LOC: about 165 production lines (129 in new files, 36 in changed files including 5 lines of strings); below the 300–500 range after the split.
 - **Built:** `PreferencesPage` at `/settings/preferences` (settings hub entry): the language switcher, calendar (Gregorian, Ethiopian) and theme (Light, Dark, System) as radio groups; each change saves at once with `PATCH /me/settings`, whose answer replaces the cached session user, so dates and theme update immediately. `useChooseTheme` (top-bar menu and Preferences): applies at once; signed in, also saves and puts the previous theme back with an error toast if the save fails; visitors keep it on the device only. `SessionTheme`: the server's theme wins when the session arrives or changes and is stored on the device (no flash next load); sign-out changes nothing. The language select also saves an enabled language for signed-in members.
 - **Tests:** 6 unit tests (settings entry, calendar save, theme applied/stored/saved, failed save reverts, server theme wins, visitor theme not saved); the language switcher test now has a query client (test-only). Browser (new seeded account `e2e-preferences@example.com`, used only here): Ethiopian calendar → the profile shows "Megabit 2016 E.C. – Present"; Dark on one device → dark on a second device, and `html.dark` before React on its next load; a failed save (mocked 500) reverts. Full run: all pass except the two local-only PWA checks (D-254).
-- **Copy:** "Preferences", "Language, calendar and theme" and "Calendar for dates" approved by the founder on 2026-11-07 (D-192).
+- **Copy:** "Preferences" and "Language, calendar and theme" approved by the founder on 2026-11-07 (D-192); the calendar field reads "Calendar" (changed from "Calendar for dates", D-265).
 
 ---
 
