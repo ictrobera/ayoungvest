@@ -19,6 +19,9 @@ updates:
       # Remove when the project moves to a newer Node LTS (.nvmrc / engines).
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # D-201: pinned at 3.6.1; newer versions pull in zod 4.1.11 (high advisory GHSA-mrhx-c7xc-m3w5).
+      # Remove when a newer version keeps the audit clean.
+      - dependency-name: '@vercel/functions'
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]

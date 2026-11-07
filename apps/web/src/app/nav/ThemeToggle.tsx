@@ -7,7 +7,7 @@ import { useTheme } from '@/shared/theme/ThemeProvider';
 import { Button } from '@/shared/ui/button';
 
 // Light / Dark / System (PM0.3-S05, UI-04); applies at once and is remembered (ThemeProvider).
-// PM0.3-S12: the Radix menu is a lazy chunk. Until it's needed, a look-alike menu button with the
+// M0.3 bundle follow-up: the Radix menu is a lazy chunk. Until it's needed, a look-alike menu button with the
 // same name stands in; it preloads the chunk on idle or first intent and opens it when activated.
 
 const loadMenu = () => import('./ThemeMenu');

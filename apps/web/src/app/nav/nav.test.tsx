@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { setupAppTest, renderApp } from '../../test/render-app';
@@ -49,7 +49,8 @@ describe('BottomTabBar (UI-02)', () => {
       fireEvent.keyDown(sheet, { key: 'Escape' });
     });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(more);
+    // Radix gives focus back just after closing; a busy CI runner can check first (PR #62).
+    await waitFor(() => expect(document.activeElement).toBe(more));
   });
 });
 

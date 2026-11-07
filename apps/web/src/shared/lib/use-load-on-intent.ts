@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { whenIdle } from './idle';
 
 /**
- * For a control whose real implementation is a lazy chunk (PM0.3-S12): preloads it when the page is
+ * For a control whose real implementation is a lazy chunk (M0.3 bundle follow-up): preloads it when the page is
  * idle or on the user's first intent (hover, focus, touch), and `activate()` swaps the light
  * stand-in for the real control. `load` must be a stable, module-level import function.
  */
