@@ -11,4 +11,22 @@ export const limits = deepFreeze({
   http: { jsonBodyLimitBytes: 102_400 },
   // Identity (PM P1.1-S02, ACC-01): password length in Unicode code points; display name length.
   auth: { passwordMin: 10, passwordMax: 128, nameMax: 100 },
+  // Profiles (PP1.3-S01, PRF-01, PRF-02): field lengths in characters, and count caps enforced
+  // on the server (D-i).
+  profile: {
+    nameMax: 100,
+    headlineMax: 120,
+    bioMax: 2_000,
+    statusLineMax: 100,
+    cityMax: 100,
+    links: { max: 10, labelMax: 60, urlMax: 2_048 },
+    skills: { max: 30, nameMax: 60 },
+    languagesMax: 15,
+    tagsPerKindMax: 15,
+    experiencesMax: 50,
+    educationsMax: 50,
+    publicationsMax: 100,
+    entryTitleMax: 150,
+    entryDescriptionMax: 1_000,
+  },
 } as const);

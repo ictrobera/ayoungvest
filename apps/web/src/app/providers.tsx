@@ -5,6 +5,7 @@ import { I18nextProvider } from 'react-i18next';
 import { serviceWorkerAllowed } from './pwa/sw-policy';
 
 import { SessionLocale } from '@/features/auth/SessionLocale';
+import { SessionTheme } from '@/features/auth/SessionTheme';
 import { queryClient } from '@/shared/api/query-client';
 import { i18next } from '@/shared/i18n';
 import { ThemeProvider } from '@/shared/theme/ThemeProvider';
@@ -22,6 +23,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ThemeProvider>
         <I18nextProvider i18n={i18next}>
           <SessionLocale />
+          <SessionTheme />
           {/* Translations load lazily per namespace; show a neutral skeleton meanwhile. */}
           <Suspense fallback={<Skeleton className="mx-auto mt-10 h-8 w-48" />}>
             <TooltipProvider>

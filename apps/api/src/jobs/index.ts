@@ -1,6 +1,7 @@
 import type { Container } from '../container.js';
 import * as audit from '../modules/audit/index.js';
 import * as identity from '../modules/identity/index.js';
+import * as profiles from '../modules/profiles/index.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
 import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
@@ -35,10 +36,12 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
   registry.schedule('audit.verify-chain', AUDIT_VERIFY_SCHEDULE, {});
 }
 
-// The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04.
+// The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
+// share-preview cache (PP1.3-S07).
 export function registerOutboxHandlers(
   registry: OutboxHandlerRegistry,
   container: Container,
 ): void {
   identity.registerOutboxHandlers(registry, container);
+  profiles.registerOutboxHandlers(registry, container);
 }

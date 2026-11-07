@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
   formatDate,
+  formatMonth,
   formatNumber,
   formatRelative,
   formatTime,
@@ -31,6 +32,7 @@ export function useFormat() {
       calendar,
       formatDate: (date: Date, style?: 'short' | 'medium' | 'long') =>
         formatDate(date, { locale, calendar, t: translate, ...(style ? { style } : {}) }),
+      formatMonth: (value: string) => formatMonth(value, { locale, calendar, t: translate }),
       formatTime: (date: Date) => formatTime(date, { locale }),
       formatNumber: (value: number, options: Intl.NumberFormatOptions = {}) =>
         formatNumber(value, { locale, ...options }),

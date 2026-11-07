@@ -1,5 +1,7 @@
 import type { Actor } from '../application/actor.js';
 
+import type { UploadedFile } from './upload.js';
+
 // Express request augmentation: request ID (PM0.2-S02), validated input (PM0.2-S03), and the
 // actor and session from the session cookie (PP1.1-S03).
 declare global {
@@ -20,6 +22,8 @@ declare global {
         expiresAt: Date;
         reauthAt: Date | null;
       };
+      /** The uploaded file, on routes that use `upload()` (PP1.3-S06). */
+      file?: UploadedFile;
     }
   }
 }

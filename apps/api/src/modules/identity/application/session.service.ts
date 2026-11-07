@@ -133,6 +133,8 @@ export function toSessionUser(user: AuthUser): SessionUser {
     status: user.status,
     locale: user.locale,
     calendar: user.calendar,
+    theme: user.theme,
+    onboardingCompleted: user.onboardingCompleted,
   };
 }
 

@@ -1,6 +1,7 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { RequireAuth } from './guards/RequireAuth';
+import { RequireOnboarding } from './guards/RequireOnboarding';
 import { RequireRole } from './guards/RequireRole';
 import { VisitorOnly } from './guards/VisitorOnly';
 import { AdaptiveLayout } from './layouts/AdaptiveLayout';
@@ -116,6 +117,14 @@ export const routes: RouteObject[] = [
         children: [
           comingSoon(ROUTES.projects, 'common:nav.marketplace'),
           comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
+          // Profiles (PP1.3-S11): visitors see public ones; the page picks what each viewer gets.
+          {
+            path: ROUTES.userProfile,
+            lazy: () =>
+              import('@/features/profile/pages/ProfilePage').then((m) => ({
+                Component: m.ProfilePage,
+              })),
+          },
           ...['/legal/:doc', '/legal/:doc/:version'].map((path): RouteObject => ({
             path,
             lazy: () =>
@@ -131,80 +140,107 @@ export const routes: RouteObject[] = [
         handle: { requiresAuth: true } satisfies RouteHandle,
         children: [
           {
-            element: <AppLayout />,
-            children: [
-              comingSoon(ROUTES.home, 'common:nav.home'),
-              comingSoon(ROUTES.network, 'common:nav.network'),
-              comingSoon(ROUTES.notifications, 'common:nav.notifications'),
-              comingSoon(ROUTES.profile, 'common:nav.profile'),
-              // Settings (PP1.1-S13, D-247): the hub and the account section.
-              {
-                path: ROUTES.settings,
-                lazy: () =>
-                  import('@/features/settings/pages/SettingsHubPage').then((m) => ({
-                    Component: m.SettingsHubPage,
-                  })),
-              },
-              {
-                path: ROUTES.accountSettings,
-                lazy: () =>
-                  import('@/features/settings/pages/AccountSettingsPage').then((m) => ({
-                    Component: m.AccountSettingsPage,
-                  })),
-              },
-              comingSoon(ROUTES.newProject, 'common:nav.postProject'),
-              comingSoon(ROUTES.onboarding, 'auth:onboarding.title'), // the page is P1.3
-            ],
-          },
-          {
-            // Staff only (PP1.2-S03); each section adds its own role guard. A separate lazy chunk
-            // (PERF-04, plan §2.3). The server decides access; this only hides (C-1).
-            element: <RequireRole roles={STAFF_ROLES} />,
+            // Until onboarding is done, the first page of each app load is /onboarding (D-261).
+            element: <RequireOnboarding />,
             children: [
               {
-                path: ROUTES.admin,
-                lazy: () =>
-                  import('./layouts/AdminLayout').then((m) => ({ Component: m.AdminLayout })),
+                element: <AppLayout />,
                 children: [
+                  comingSoon(ROUTES.home, 'common:nav.home'),
+                  comingSoon(ROUTES.network, 'common:nav.network'),
+                  comingSoon(ROUTES.notifications, 'common:nav.notifications'),
                   {
-                    index: true,
+                    path: ROUTES.profile,
                     lazy: () =>
-                      import('@/features/admin/pages/AdminHomePage').then((m) => ({
-                        Component: m.AdminHomePage,
+                      import('@/features/profile/pages/ProfilePage').then((m) => ({
+                        Component: m.MyProfileRedirect,
+                      })),
+                  },
+                  // Settings (PP1.1-S13, D-247): the hub and the account section.
+                  {
+                    path: ROUTES.settings,
+                    lazy: () =>
+                      import('@/features/settings/pages/SettingsHubPage').then((m) => ({
+                        Component: m.SettingsHubPage,
                       })),
                   },
                   {
-                    element: <RequireRole roles={USERS_ROLES} bare />,
-                    children: [
-                      {
-                        path: ROUTES.adminUsers,
-                        lazy: () =>
-                          import('@/features/admin/users/pages/AdminUsersPage').then((m) => ({
-                            Component: m.AdminUsersPage,
-                          })),
-                      },
-                      {
-                        path: ROUTES.adminUser,
-                        lazy: () =>
-                          import('@/features/admin/users/pages/AdminUserDetailPage').then((m) => ({
-                            Component: m.AdminUserDetailPage,
-                          })),
-                      },
-                    ],
+                    path: ROUTES.accountSettings,
+                    lazy: () =>
+                      import('@/features/settings/pages/AccountSettingsPage').then((m) => ({
+                        Component: m.AccountSettingsPage,
+                      })),
                   },
                   {
-                    element: <RequireRole roles={ADMIN_ONLY} bare />,
+                    path: ROUTES.preferences,
+                    lazy: () =>
+                      import('@/features/settings/pages/PreferencesPage').then((m) => ({
+                        Component: m.PreferencesPage,
+                      })),
+                  },
+                  comingSoon(ROUTES.newProject, 'common:nav.postProject'),
+                  {
+                    path: ROUTES.onboarding,
+                    lazy: () =>
+                      import('@/features/onboarding/pages/OnboardingWizard').then((m) => ({
+                        Component: m.OnboardingWizard,
+                      })),
+                  },
+                ],
+              },
+              {
+                // Staff only (PP1.2-S03); each section adds its own role guard. A separate lazy chunk
+                // (PERF-04, plan §2.3). The server decides access; this only hides (C-1).
+                element: <RequireRole roles={STAFF_ROLES} />,
+                children: [
+                  {
+                    path: ROUTES.admin,
+                    lazy: () =>
+                      import('./layouts/AdminLayout').then((m) => ({ Component: m.AdminLayout })),
                     children: [
                       {
-                        path: ROUTES.adminAudit,
+                        index: true,
                         lazy: () =>
-                          import('@/features/admin/audit/pages/AuditLogPage').then((m) => ({
-                            Component: m.AuditLogPage,
+                          import('@/features/admin/pages/AdminHomePage').then((m) => ({
+                            Component: m.AdminHomePage,
                           })),
                       },
+                      {
+                        element: <RequireRole roles={USERS_ROLES} bare />,
+                        children: [
+                          {
+                            path: ROUTES.adminUsers,
+                            lazy: () =>
+                              import('@/features/admin/users/pages/AdminUsersPage').then((m) => ({
+                                Component: m.AdminUsersPage,
+                              })),
+                          },
+                          {
+                            path: ROUTES.adminUser,
+                            lazy: () =>
+                              import('@/features/admin/users/pages/AdminUserDetailPage').then(
+                                (m) => ({
+                                  Component: m.AdminUserDetailPage,
+                                }),
+                              ),
+                          },
+                        ],
+                      },
+                      {
+                        element: <RequireRole roles={ADMIN_ONLY} bare />,
+                        children: [
+                          {
+                            path: ROUTES.adminAudit,
+                            lazy: () =>
+                              import('@/features/admin/audit/pages/AuditLogPage').then((m) => ({
+                                Component: m.AuditLogPage,
+                              })),
+                          },
+                        ],
+                      },
+                      { path: '*', element: <NotFoundPage /> },
                     ],
                   },
-                  { path: '*', element: <NotFoundPage /> },
                 ],
               },
             ],

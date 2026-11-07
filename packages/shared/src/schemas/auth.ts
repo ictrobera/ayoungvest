@@ -25,6 +25,10 @@ export const sessionUserSchema = z.object({
   status: z.enum(userStatuses),
   locale: z.string(),
   calendar: z.enum(calendars),
+  /** Synced from the server after sign-in (PP1.3-S04, D-h). */
+  theme: z.enum(['light', 'dark', 'system']),
+  /** False until onboarding is done or skipped through (PP1.3-S04, D-257 A-9). */
+  onboardingCompleted: z.boolean(),
 });
 export type SessionUser = z.infer<typeof sessionUserSchema>;
 

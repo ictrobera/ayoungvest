@@ -1,0 +1,54 @@
+{
+  "intro": "Every step is optional. You can change all of this later.",
+  "progress": "Step {{current}} of {{total}}",
+  "actions": {
+    "back": "Back",
+    "skip": "Skip for now",
+    "continue": "Continue",
+    "finish": "Finish setup"
+  },
+  "steps": {
+    "roles": {
+      "title": "What do you do?",
+      "legend": "Your roles"
+    },
+    "location": {
+      "title": "Where are you based?",
+      "country": "Country",
+      "city": "City or town"
+    },
+    "languages": {
+      "title": "Which languages do you speak?",
+      "legend": "Languages you speak"
+    },
+    "skills": {
+      "title": "What are your skills?",
+      "label": "Skills"
+    },
+    "interests": {
+      "title": "What are you interested in?",
+      "legend": "Your interests"
+    },
+    "sectors": {
+      "title": "Which sectors do you work in?",
+      "legend": "Your sectors"
+    },
+    "goals": {
+      "title": "What are you looking for, and how can you help?",
+      "lookingFor": "Looking for",
+      "canHelpWith": "Can help with"
+    },
+    "visibility": {
+      "title": "Who can see your profile?",
+      "legend": "Profile visibility",
+      "members": {
+        "label": "Members only",
+        "hint": "Only signed-in AyoungVest members can see your profile. Search engines can’t find it."
+      },
+      "public": {
+        "label": "Public",
+        "hint": "Anyone can see your profile, even without signing in. Search engines can find it, and shared links show your name, headline and photo."
+      }
+    }
+  }
+}

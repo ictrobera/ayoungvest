@@ -21,6 +21,7 @@
   },
   "dates": {
     "ethiopianDate": "{{month}} {{day}}, {{year}} {{era}}",
+    "ethiopianMonthYear": "{{month}} {{year}} {{era}}",
     "era": "E.C.",
     "justNow": "just now",
     "calendar": {
@@ -142,6 +143,11 @@
   },
   "settings": {
     "accountSection": "Account",
-    "accountDescription": "Your email and password"
+    "accountDescription": "Your email and password",
+    "onboardingSection": "Set up your profile",
+    "onboardingDescription": "Go through the profile questions again",
+    "preferencesSection": "Preferences",
+    "preferencesDescription": "Language, calendar and theme",
+    "calendar": "Calendar"
   }
 }

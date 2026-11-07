@@ -171,15 +171,176 @@ model Consent {
   @@map("consents")
 }
 
-/// The minimal profile created at sign-up; P1.3 adds the rest.
+/// A member's profile (PP1.1-S01 minimal; PP1.3-S02 adds the rest, PRF-01). Members only by
+/// default, whatever created the account (sign-up, CLI, seed, import; PRF-06).
 model Profile {
-  userId      String   @id @map("user_id")
-  displayName String   @map("display_name")
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                String            @id @map("user_id")
+  displayName           String            @map("display_name")
+  headline              String?
+  bio                   String?
+  statusLine            String?           @map("status_line")
+  countryCode           String?           @map("country_code")
+  city                  String?
+  avatarKey             String?           @map("avatar_key")
+  visibility            ProfileVisibility @default(members)
+  onboardingCompletedAt DateTime?         @map("onboarding_completed_at")
+  deletedAt             DateTime?         @map("deleted_at")
+  createdAt             DateTime          @default(now()) @map("created_at")
+  updatedAt             DateTime          @updatedAt @map("updated_at")
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tags         ProfileTag[]
+  languages    ProfileLanguage[]
+  skills       ProfileSkill[]
+  links        ProfileLink[]
+  experiences  Experience[]
+  educations   Education[]
+  publications Publication[]
 
   @@map("profiles")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Profiles (PP1.3-S02, PRF-01, PRF-02, ACC-07). Codes come from @ayoungvest/shared/vocab and are
+// validated by the API (open code lists stored as strings, plan §2.2); enums are closed sets.
+
+enum ProfileVisibility {
+  public
+  members
+}
+
+/// `language` is not a tag kind: languages have their own table with a proficiency (D-256 A-4).
+enum ProfileTagKind {
+  role
+  interest
+  sector
+  looking_for
+  can_help_with
+}
+
+enum LanguageProficiency {
+  basic
+  conversational
+  fluent
+  native
+}
+
+enum EducationKind {
+  education
+  training
+}
+
+enum PublicationKind {
+  research
+  publication
+}
+
+model ProfileTag {
+  profileId String         @map("profile_id")
+  kind      ProfileTagKind
+  code      String
+  profile   Profile        @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@id([profileId, kind, code])
+  @@index([kind, code])
+  @@map("profile_tags")
+}
+
+/// A spoken language: a BCP 47 code, lowercase (D-256 A-1).
+model ProfileLanguage {
+  profileId   String               @map("profile_id")
+  code        String               @db.VarChar(35)
+  proficiency LanguageProficiency?
+  position    Int
+  profile     Profile              @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@id([profileId, code])
+  @@index([code])
+  @@map("profile_languages")
+}
+
+/// Free-text skills shared by everyone; `nameNormalized` makes "UX Design" and "ux  design" one.
+model Skill {
+  id             String         @id
+  name           String
+  nameNormalized String         @unique @map("name_normalized")
+  profiles       ProfileSkill[]
+
+  @@map("skills")
+}
+
+model ProfileSkill {
+  profileId String  @map("profile_id")
+  skillId   String  @map("skill_id")
+  position  Int
+  profile   Profile @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+  skill     Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, skillId])
+  @@map("profile_skills")
+}
+
+model ProfileLink {
+  id        String  @id
+  profileId String  @map("profile_id")
+  label     String
+  url       String
+  position  Int
+  profile   Profile @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("profile_links")
+}
+
+/// Dates are "YYYY-MM" strings (Gregorian), shown in the user's calendar (D-256 A-10).
+model Experience {
+  id           String  @id
+  profileId    String  @map("profile_id")
+  title        String
+  organization String
+  countryCode  String? @map("country_code")
+  startDate    String  @map("start_date")
+  endDate      String? @map("end_date")
+  isCurrent    Boolean @default(false) @map("is_current")
+  description  String?
+  position     Int
+  profile      Profile @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("experiences")
+}
+
+model Education {
+  id            String        @id
+  profileId     String        @map("profile_id")
+  kind          EducationKind
+  institution   String
+  qualification String
+  field         String?
+  startDate     String?       @map("start_date")
+  endDate       String?       @map("end_date")
+  description   String?
+  position      Int
+  profile       Profile       @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("educations")
+}
+
+model Publication {
+  id          String          @id
+  profileId   String          @map("profile_id")
+  kind        PublicationKind
+  title       String
+  venue       String?
+  year        Int?
+  url         String?
+  description String?
+  position    Int
+  profile     Profile         @relation(fields: [profileId], references: [userId], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("publications")
 }
 
 /// One row per user per UTC day with activity (ADM-02). `day` is "YYYY-MM-DD": a portable string

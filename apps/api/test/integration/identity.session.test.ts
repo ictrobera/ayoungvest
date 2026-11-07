@@ -48,6 +48,8 @@ describe('GET /auth/session (PP1.1-S03)', () => {
         status: 'active',
         locale: 'en',
         calendar: 'gregorian',
+        theme: 'system',
+        onboardingCompleted: false,
       },
       csrfToken: csrf,
     });

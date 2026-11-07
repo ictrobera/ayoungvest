@@ -12,19 +12,21 @@ const AUTH_USER = {
   status: true,
   locale: true,
   calendar: true,
+  theme: true,
   roles: { select: { role: true }, orderBy: { role: 'asc' } },
-  profile: { select: { displayName: true } },
+  profile: { select: { displayName: true, onboardingCompletedAt: true } },
 } as const;
 
 type Row = {
   roles: { role: AuthUser['roles'][number] }[];
-  profile: { displayName: string } | null;
-} & Omit<AuthUser, 'roles' | 'displayName'>;
+  profile: { displayName: string; onboardingCompletedAt: Date | null } | null;
+} & Omit<AuthUser, 'roles' | 'displayName' | 'onboardingCompleted'>;
 
 const toAuthUser = ({ roles, profile, ...rest }: Row): AuthUser => ({
   ...rest,
   roles: roles.map((r) => r.role),
   displayName: profile?.displayName ?? null,
+  onboardingCompleted: Boolean(profile?.onboardingCompletedAt),
 });
 
 /** Prisma's unique-constraint violation (P2002). */
@@ -93,5 +95,13 @@ export class PrismaUserRepository implements UserRepository {
 
   async touchLastActive(id: string, at: Date, tx: Tx): Promise<void> {
     await asPrismaTx(tx).user.update({ where: { id }, data: { lastActiveAt: at } });
+  }
+
+  async updateSettings(
+    id: string,
+    settings: { [K in 'locale' | 'calendar' | 'theme']?: AuthUser[K] | undefined },
+  ): Promise<void> {
+    const data = Object.fromEntries(Object.entries(settings).filter(([, v]) => v !== undefined));
+    await this.prisma.user.update({ where: { id }, data });
   }
 }

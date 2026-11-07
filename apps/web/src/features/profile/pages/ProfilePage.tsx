@@ -1,0 +1,114 @@
+import { LockIcon } from 'lucide-react';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
+
+import { AboutSection, ProfileSection } from '../components/AboutSection';
+import { CopyProfileLink } from '../components/CopyProfileLink';
+import { EntryLists } from '../components/EntryList';
+import { ProfileHeader } from '../components/ProfileHeader';
+import { useProfile } from '../hooks';
+import { profilePath, resolveProfileParam } from '../resolve-param';
+
+import { signInPath } from '@/features/auth/next-path';
+import { useSession } from '@/features/auth/useSession';
+import { isApiError } from '@/shared/api/api-error';
+import { NotFoundPage } from '@/shared/components/NotFoundPage';
+import { PageMeta } from '@/shared/components/PageMeta';
+import { EmptyState } from '@/shared/components/states/EmptyState';
+import type { SkeletonVariant } from '@/shared/components/states/LoadingSkeleton';
+import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
+import { buttonVariants } from '@/shared/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
+
+// A profile at /u/:param (PP1.3-S11, PRF-01/02/06, D-g, D-264). Visitors who open a members-only
+// or unknown profile get the same sign-in prompt, with no profile data; members get "Page not
+// found". Only a profile a visitor can see may be indexed: everything else is `noindex` (the edge
+// middleware sends the header for crawlers, S07). "Edit profile" comes with editing (S13).
+
+const DETAIL: SkeletonVariant = 'detail';
+const TAB = { profile: 'profile', activity: 'activity' } as const;
+
+/** Adds `<meta name="robots" content="noindex">` while mounted. */
+function useNoIndex(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const tag = document.createElement('meta');
+    tag.name = 'robots';
+    tag.content = 'noindex';
+    document.head.append(tag);
+    return () => tag.remove();
+  }, [active]);
+}
+
+function SignInPrompt() {
+  const { t } = useTranslation(['profile', 'auth']);
+  const { pathname } = useLocation();
+  return (
+    <section className="mx-auto flex max-w-md flex-col items-center gap-2 px-4 py-12 text-center">
+      <PageMeta title={t('profile:page.signInTitle')} />
+      <LockIcon aria-hidden className="mb-2 size-10 text-muted-foreground" />
+      <h1 className="text-xl font-semibold">{t('profile:page.signInTitle')}</h1>
+      <p className="text-sm text-muted-foreground">{t('profile:page.signInText')}</p>
+      <Link to={signInPath(pathname)} className={buttonVariants({ className: 'mt-4' })}>
+        {t('auth:signIn.submit')}
+      </Link>
+    </section>
+  );
+}
+
+export function ProfilePage() {
+  const { t } = useTranslation(['profile', 'common']);
+  const { param } = useParams();
+  const userId = resolveProfileParam(param);
+  const session = useSession();
+  const viewer = session.data?.user ?? null;
+  const profile = useProfile(userId ?? '');
+  const hidden = userId === null || (isApiError(profile.error) && profile.error.status === 404);
+  // Indexable only when a visitor (like a crawler) can see it, which means it is public.
+  useNoIndex(session.isPending || viewer !== null || hidden);
+
+  if (session.isPending) return null;
+  if (hidden) return viewer ? <NotFoundPage /> : <SignInPrompt />;
+  const own = viewer?.id === userId;
+
+  return (
+    <section className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-6">
+      <QueryBoundary query={profile} skeleton={DETAIL}>
+        {(data) => (
+          <>
+            <PageMeta title={data.displayName} />
+            <ProfileHeader
+              profile={data}
+              actions={own ? <CopyProfileLink userId={data.userId} /> : undefined}
+            />
+            <Tabs defaultValue={TAB.profile}>
+              <TabsList>
+                <TabsTrigger value={TAB.profile}>{t('profile:page.tabProfile')}</TabsTrigger>
+                <TabsTrigger value={TAB.activity}>{t('profile:page.tabActivity')}</TabsTrigger>
+              </TabsList>
+              <TabsContent value={TAB.profile} className="mt-4 flex flex-col gap-8">
+                <AboutSection profile={data} />
+                <EntryLists profile={data} />
+                {/* PRF-03: projects arrive with P1.7. */}
+                <ProfileSection title={t('profile:page.projects')}>
+                  <p className="text-sm text-muted-foreground">{t('common:comingSoon.text')}</p>
+                </ProfileSection>
+              </TabsContent>
+              <TabsContent value={TAB.activity} className="mt-4">
+                {/* PRF-05: activity arrives with P1.8. */}
+                <EmptyState title={t('common:comingSoon.text')} />
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
+      </QueryBoundary>
+    </section>
+  );
+}
+
+/** /profile → your own profile (signed in; RequireAuth handles visitors). */
+export function MyProfileRedirect() {
+  const { data } = useSession();
+  return data?.user ? <Navigate to={profilePath(data.user.id)} replace /> : null;
+}

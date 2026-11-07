@@ -1,0 +1,55 @@
+{
+  "picker": {
+    "capReached_one": "You can choose up to {{count}}.",
+    "capReached_other": "You can choose up to {{count}}.",
+    "remove": "Remove {{name}}",
+    "add": "Add",
+    "country": {
+      "none": "Not set"
+    },
+    "skills": {
+      "hint": "Type a skill and press Enter.",
+      "capReached_one": "You can add up to {{count}} skill.",
+      "capReached_other": "You can add up to {{count}} skills."
+    },
+    "languages": {
+      "common": "Common languages",
+      "other": "Add another language",
+      "otherHint": "Start typing a language name.",
+      "proficiency": "Level for {{name}}",
+      "proficiencyNone": "Level not set",
+      "capReached_one": "You can add up to {{count}} language.",
+      "capReached_other": "You can add up to {{count}} languages."
+    }
+  },
+  "page": {
+    "photo": "Photo of {{name}}",
+    "location": "{{city}}, {{country}}",
+    "tabProfile": "Profile",
+    "tabActivity": "Activity",
+    "about": "About",
+    "tags": {
+      "role": "Roles",
+      "interest": "Interests",
+      "sector": "Sectors",
+      "lookingFor": "Looking for",
+      "canHelpWith": "Can help with"
+    },
+    "skills": "Skills",
+    "languages": "Languages",
+    "languageLevel": "{{name}} ({{level}})",
+    "links": "Links",
+    "experience": "Experience",
+    "education": "Education and training",
+    "training": "Training",
+    "publications": "Research and publications",
+    "present": "Present",
+    "dateRange": "{{start}} – {{end}}",
+    "projects": "Projects",
+    "copyLink": "Copy profile link",
+    "copied": "Profile link copied.",
+    "linkField": "Your profile link",
+    "signInTitle": "Sign in to see this profile",
+    "signInText": "This profile is visible to AyoungVest members only, or it doesn’t exist."
+  }
+}
