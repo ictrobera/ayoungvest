@@ -1,4 +1,8 @@
-# Handoff — 2026-11-04
+# Handoff — 2026-11-07
+
+## Security incidents
+
+- **2026-11-07: Render database password exposed in a screenshot.** The founder noticed that a screenshot showed the live Postgres password (`ayoungvest-db`). External connections to the database are blocked, so it could only be used from inside Render; no misuse is known. **Response:** credential rotation in the Render dashboard by the founder, in this order: (1) create a new default credential; (2) the API gets `DATABASE_URL` through `fromDatabase: ayoungvest-db` (`connectionString`) in `render.yaml`, not a hand-entered value, and no GitHub secret or variable holds it, so the API follows the new default after a redeploy; (3) redeploy `ayoungvest-api` and confirm `GET /api/v1/health` shows `db: ok` with the new credential; (4) only then delete the old credential. No password or URL was shared in chat or committed. **Status:** in progress; update this entry with the time of each step and the health result. **Follow-up:** screenshots of the Render dashboard are checked for credentials before sharing.
 
 ## Current slice
 
