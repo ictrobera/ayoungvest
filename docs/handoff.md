@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4-S01** (notification engine) is committed on `slice/pp1.4-s01` (D-274, D-275); S02 (API) and S03 (web bell) follow. Notes: `docs/slices/P1.4/PHASE_P1.4_SLICES.md`; last decision **D-275**.
+**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4-S01** (notification engine) on `slice/pp1.4-s01` and **S02** (notifications API) on `slice/pp1.4-s02` are committed (D-274 to D-277); S03 (web bell and page) follows. Notes: `docs/slices/P1.4/PHASE_P1.4_SLICES.md`; last decision **D-277**.
 
-- **Next step:** ask A-2 to A-5 for P1.4-S02 (notifications API), then build it. **Deploys:** the failing Dependabot run blocks Render auto-deploys; the founder runs Manual Deploy after each merge and Claude checks the health version (D-271 option A).
+- **Next step:** ask A-5 to A-7 for P1.4-S03 (web bell and notifications page), then build it. **Deploys:** the failing Dependabot run blocks Render auto-deploys; the founder runs Manual Deploy after each merge and Claude checks the health version (D-271 option A).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

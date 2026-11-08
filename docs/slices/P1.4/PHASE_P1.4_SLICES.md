@@ -242,6 +242,18 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S02 notes (2026-11-08):**
+- **Built:** `GET /notifications` (keyset on last activity and id, 20 per page, up to 50, `unreadOnly`, refilled from up to three fetches when rows are skipped), `GET /notifications/unread-count` (cached 15 s), `POST /notifications/seen`, `POST /notifications/:id/read`, `POST /notifications/read-all` (undo token) and `POST /notifications/read-all/undo` (`NOTIFICATIONS_UNDO_SECONDS`, default 10; 410 `UNDO_EXPIRED` after). `registerTargetResolver` (one batched call per target type per page); names and photos in one query (active accounts only, else "Someone"). Error codes `NOTIFICATION_NOT_FOUND` and `UNDO_EXPIRED`. The module is now in the HTTP module list.
+- **Changes from the plan, for review:**
+  - **Block list:** a `BlockList` port in the notifications module (`blockedIdsFor`, one call per request; a stub until P1.5) instead of extending the profiles module's `BlockQuery`.
+  - **Undo and like groups:** undo makes rows unread again but does not reopen a like group (its key was cleared on read, D-275), so a new like on the same post after an undo starts a new group.
+  - **Opening an already-read row** after "Mark all as read" takes it out of that batch, so undo leaves it read (A-4).
+  - **Badge edge case:** the count leaves out ungrouped rows from blocked people; a like group whose likers are all blocked still counts until the list is opened (the list hides it).
+  - **Not done:** the planned performance smoke test (10,000 notifications, p95 under 500 ms) and a database query counter; the test checks one actor lookup and one resolver call per type per page instead.
+- **Tests:** `notifications.api.test.ts` (9): order, live names and targets, pages; grouped likes with two names; removed content (comment unavailable, like dropped and deleted); no resolver yet; removed account; badge with seen and a growing group; read, read all and undo (incl. a row opened after read all); 410 after the window; [SEC-01] visitors 401, another member 404, CSRF; blocked people and batching.
+- **Approved (D-277):** the slice and its two strings, with the changes above.
+- **Actual LOC:** about 500 production lines (453 in new files without comments or blank lines, 44 in changed files and strings).
+
 ---
 
 ### PP1.4-S03 — Web bell and notifications page
@@ -425,6 +437,8 @@ Linear: S01 → S02 → S03. No cycles, no parallel windows inside the phase (P1
 **Unresolved questions:** none block S01–S03. A-1 to A-8 are open for your confirmation.
 
 **Answers (D-274, 2026-11-08):** A-1 and A-8 confirmed as written. A-2 to A-7 are asked when S02 and S03 start.
+
+**Answers (D-276, 2026-11-08):** A-2, A-3 and A-4 confirmed as written. A-5 to A-7 are asked when S03 starts.
 
 ---
 

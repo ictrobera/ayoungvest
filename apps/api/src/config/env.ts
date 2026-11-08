@@ -60,6 +60,13 @@ const schema = z.object({
   // How long notifications are kept (PP1.4-S01, D-e, PRIV-01); moderation notices longer.
   NOTIFICATIONS_RETENTION_DAYS: days.default(90),
   MODERATION_NOTICE_RETENTION_DAYS: days.default(365),
+  // How long "Mark all as read" can be undone (PP1.4-S02, A-4).
+  NOTIFICATIONS_UNDO_SECONDS: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(60))
+    .default(10),
   SESSION_SECRET: text,
   SESSION_COOKIE_NAME: text,
   // HMAC pepper for rate-limit keys (D-169): its own secret, rotatable (old counters just expire).
@@ -117,6 +124,7 @@ const EXPECTED: Record<Name, string> = {
   TRUST_PROXY: 'a whole number of proxy hops (0 or more)',
   NOTIFICATIONS_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   MODERATION_NOTICE_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  NOTIFICATIONS_UNDO_SECONDS: 'a whole number of seconds from 1 to 60',
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   RATE_LIMIT_PEPPER: 'a non-empty secret (at least 32 characters in hosted environments)',

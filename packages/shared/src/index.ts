@@ -8,3 +8,4 @@ export * from './schemas/admin.js';
 export * from './schemas/profiles.js';
 export * from './vocab/index.js';
 export * from './notifications/types.js';
+export * from './schemas/notifications.js';
