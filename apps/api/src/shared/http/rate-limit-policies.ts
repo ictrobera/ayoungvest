@@ -30,6 +30,8 @@ export const defaultRateLimitPolicies = {
   post: [{ windowSec: H, max: 20, keyBy: 'user' }],
   comment: [{ windowSec: H, max: 60, keyBy: 'user' }],
   connectionRequest: [{ windowSec: H, max: 30, keyBy: 'user' }], // + NET-03 (P1.5)
+  // Connections, followers and mutual-connections lists (PP1.5-S04, D-286 A-6).
+  connectionsList: [{ windowSec: H, max: 60, keyBy: 'user' }],
   report: [{ windowSec: H, max: 20, keyBy: 'user' }],
   message: [{ windowSec: H, max: 120, keyBy: 'user' }], // + NET-12 (P2.3)
   ai: [{ windowSec: 60, max: 20, keyBy: 'user' }], // + AI-12 daily quota (P3.10)

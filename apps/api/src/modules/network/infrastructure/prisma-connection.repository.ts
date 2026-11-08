@@ -65,11 +65,20 @@ export class PrismaConnectionRepository implements ConnectionRepository {
   }
 
   async reopen(tx: Tx, id: string, r: NewRequest): Promise<void> {
-    await asPrismaTx(tx).connection.update({
+    const db = asPrismaTx(tx).connection;
+    const old = await db.findUniqueOrThrow({
+      where: { id },
+      select: { requesterId: true, requesterFollowOptOut: true, addresseeFollowOptOut: true },
+    });
+    // The follow opt-outs belong to people, not roles: swap them when the other person asks now.
+    const swapped = old.requesterId !== r.requesterId;
+    await db.update({
       where: { id },
       data: {
         requesterId: r.requesterId,
         addresseeId: r.addresseeId,
+        requesterFollowOptOut: swapped ? old.addresseeFollowOptOut : old.requesterFollowOptOut,
+        addresseeFollowOptOut: swapped ? old.requesterFollowOptOut : old.addresseeFollowOptOut,
         note: r.note,
         status: 'pending',
         held: r.held,

@@ -351,6 +351,13 @@
 - **Approved (D-285).**
 - **Actual LOC:** about 400 production lines (230 in new files without comments or blank lines, 169 in changed files).
 
+**S04 notes (2026-11-08, built as split by D-282; the scope is the rest of the section above):**
+- **Built:** `GET /users/:id/network-counts` (anyone who can see the profile; counts leave out the owner's block relationships only, A-7), `GET /users/:id/connections` (the member and their connections; others 403 `CONNECTIONS_LIST_PRIVATE`, A-5; blocked people of the viewer and the owner left out), `GET /users/:id/mutual-connections` (up to 20 and a total), `PUT`/`DELETE /follows/:targetType/:targetId` (idempotent; projects and organizations 422 `TARGET_TYPE_NOT_AVAILABLE` until P1.6/P2.8; self 422; hidden or blocked 404), `GET /me/following`, `GET /me/followers` (with `following` and `connected` per row), `DELETE /me/followers/:userId` (silent). Unfollowing a connection's follow, or removing that follower, sets the opt-out so it is never re-created. Lists rate-limited by the new `connectionsList` policy (60 per hour, A-6). `connectionQuery(container)` exported.
+- **Changes from the plan, for review:** the profile visibility rule (PRF-06) is repeated in the network module, because the profiles module depends on network for blocks; follow opt-outs now stay with the person when a request row is reused with the roles swapped (a bug the tests found); `FollowQuery` waits for its first user (P1.8).
+- **Tests:** `network.lists.test.ts` (6): lists for self and connections, 403 for others, mutuals, counts; blocks leave lists and mutuals, counts the same for every viewer; visitors see counts on public profiles only; follows idempotent, refused types and self, following and followers lists; unfollowed connection follow not re-created after reconnecting, remove follower silent; blocked, hidden or unverified can't follow.
+- **Approved (D-287).**
+- **Actual LOC:** about 475 production lines (411 in new files without comments or blank lines, 64 in changed files).
+
 ---
 
 ### PP1.5-S04 — Profile network actions
@@ -622,6 +629,8 @@ Linear: S01 → S02 → S03 → S04 → S05. No cycles.
 **Answers (D-282, 2026-11-08):** A-3 and A-8 confirmed as written. **Split:** S02 = request writes (send incl. auto-accept, accept, decline, withdraw, limits, expiry, silent hold); new S03 = request lists, request notifications and resolver, remove connection, relationship status; S04 = connections lists, counts, mutuals, follows; web slices renumbered S05 (profile actions) and S06 (Network page, blocked members). The sections below keep their original headings.
 
 **Answer (D-284, 2026-11-08):** A-4 confirmed as written.
+
+**Answers (D-286, 2026-11-08):** A-5, A-6 and A-7 confirmed as written.
 
 **Risks:**
 - **R-1:** the silent-decline rules (expiry, held re-sends, identical counting) are subtle; mitigated by unit tests on the derived views and byte-comparison integration tests.

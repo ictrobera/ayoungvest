@@ -6,14 +6,17 @@ import { newId } from '../../shared/domain/ids.js';
 import { CachedBlockQuery } from './application/block-query.js';
 import { BlockService } from './application/block.service.js';
 import { ConnectionService } from './application/connection.service.js';
+import { NetworkListService } from './application/network-list.service.js';
 import { NetworkQueryService } from './application/network-query.service.js';
 import { blockRoutes } from './http/blocks.routes.js';
 import { connectionRoutes } from './http/connections.routes.js';
+import { networkRoutes } from './http/network.routes.js';
 import { PrismaBlockRepository } from './infrastructure/prisma-block.repository.js';
 import { PrismaConnectionReader } from './infrastructure/prisma-connection.reader.js';
 import { PrismaConnectionRepository } from './infrastructure/prisma-connection.repository.js';
+import { PrismaNetworkReader } from './infrastructure/prisma-network.reader.js';
 
-// Network module (PP1.5): blocks (S01) and connection requests (S02); lists, follows next. Others
+// Network module (PP1.5): blocks (S01), connection requests (S02, S03), lists and follows (S04). Others
 // ask `blockQuery(container)` whether two members are blocked (profiles, notifications, later
 // posts, search and messages).
 export { blockCacheKey } from './application/block-query.js';
@@ -56,6 +59,37 @@ export function register(container: Container, router: Router): void {
       publicUrl: (key) => container.storage.publicUrl(key),
     }),
   );
+  router.use(
+    networkRoutes({
+      network: networkListService(container),
+      listLimit: container.rateLimit('connectionsList'),
+      publicUrl: (key) => container.storage.publicUrl(key),
+    }),
+  );
+}
+
+export function networkListService(container: Container): NetworkListService {
+  const reader = new PrismaNetworkReader(container.prisma, newId);
+  return new NetworkListService({
+    reader,
+    follows: reader,
+    blocks: blockQuery(container),
+    clock: container.clock,
+  });
+}
+
+/** For later phases (feed, messages, mentions): block-aware connection and follow questions. */
+export function connectionQuery(container: Container) {
+  const reader = new PrismaNetworkReader(container.prisma, newId);
+  const blocks = blockQuery(container);
+  return {
+    areConnected: async (a: string, b: string) =>
+      !(await blocks.blockedEither(a, b)) && (await reader.areConnected(a, b)),
+    connectedIds: async (userId: string) => {
+      const hidden = await blocks.blockedIdsFor(userId);
+      return (await reader.connectedIds(userId)).filter((id) => !hidden.has(id));
+    },
+  };
 }
 
 const connectionRules = ({ config: c }: Container) => ({

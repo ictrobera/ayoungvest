@@ -48,3 +48,13 @@ export type ConnectionStatusDto = {
   following: boolean;
   followsYou: boolean;
 };
+
+// Connections lists, counts and follows (PP1.5-S04).
+export const pageQuerySchema = z.object({ cursor: z.string().max(200).optional() });
+export const followParamsSchema = z.object({
+  targetType: z.enum(['user', 'project', 'organization']),
+  targetId: z.string().min(1).max(64),
+});
+export type NetworkCountsDto = { connections: number; followers: number };
+export type MutualConnectionsDto = { total: number; members: MemberSummaryDto[] };
+export type FollowerDto = MemberSummaryDto & { following: boolean; connected: boolean };
