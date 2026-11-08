@@ -22,6 +22,7 @@ const urlWith = (...protocols: string[]) =>
   });
 const text = z.string().min(1);
 const port = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(65535));
+const days = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(3650));
 const boolFromString = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
@@ -56,6 +57,16 @@ const schema = z.object({
   PORT: port,
   // Number of proxies in front of the API (Render, Vercel rewrite); 0 locally (PM0.2-S04).
   TRUST_PROXY: z.string().regex(/^\d+$/).transform(Number).default(0),
+  // How long notifications are kept (PP1.4-S01, D-e, PRIV-01); moderation notices longer.
+  NOTIFICATIONS_RETENTION_DAYS: days.default(90),
+  MODERATION_NOTICE_RETENTION_DAYS: days.default(365),
+  // How long "Mark all as read" can be undone (PP1.4-S02, A-4).
+  NOTIFICATIONS_UNDO_SECONDS: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(60))
+    .default(10),
   SESSION_SECRET: text,
   SESSION_COOKIE_NAME: text,
   // HMAC pepper for rate-limit keys (D-169): its own secret, rotatable (old counters just expire).
@@ -111,6 +122,9 @@ const EXPECTED: Record<Name, string> = {
   API_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   PORT: 'an integer port 1-65535',
   TRUST_PROXY: 'a whole number of proxy hops (0 or more)',
+  NOTIFICATIONS_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  MODERATION_NOTICE_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  NOTIFICATIONS_UNDO_SECONDS: 'a whole number of seconds from 1 to 60',
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   RATE_LIMIT_PEPPER: 'a non-empty secret (at least 32 characters in hosted environments)',

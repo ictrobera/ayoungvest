@@ -21,4 +21,9 @@ export const keys = {
     users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,
     user: (id: string) => ['admin', 'user', id] as const,
   },
+  notifications: {
+    all: () => ['notifications'] as const,
+    count: () => ['notifications', 'count'] as const,
+    list: (unreadOnly: boolean) => ['notifications', 'list', { unreadOnly }] as const,
+  },
 };

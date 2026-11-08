@@ -84,12 +84,14 @@ model User {
   createdAt       DateTime   @default(now()) @map("created_at")
   updatedAt       DateTime   @updatedAt @map("updated_at")
 
-  roles        UserRole[]
-  sessions     Session[]
-  authTokens   AuthToken[]
-  consents     Consent[]
-  profile      Profile?
-  activityDays UserActivityDay[]
+  roles         UserRole[]
+  sessions      Session[]
+  authTokens    AuthToken[]
+  consents      Consent[]
+  profile       Profile?
+  activityDays  UserActivityDay[]
+  notifications Notification[]
+  preferences   UserPreference?
 
   @@map("users")
 }
@@ -387,4 +389,60 @@ model AuditChainHead {
   lockedAt DateTime? @map("locked_at")
 
   @@map("audit_chain_head")
+}
+
+/// An in-app notification (PP1.4-S01, NOT-01, D-d). IDs and codes only: names and content are
+/// looked up when the list is read (A-8). `actorId` has no foreign key: a removed account shows as
+/// "Someone". `sourceEventId` makes a redelivered outbox event harmless (at-least-once delivery).
+model Notification {
+  id             String    @id
+  userId         String    @map("user_id")
+  type           String
+  actorId        String?   @map("actor_id")
+  targetType     String?   @map("target_type")
+  targetId       String?   @map("target_id")
+  /// Set only while unread (cleared when read), so the unique index allows one unread group (A-1).
+  groupKey       String?   @map("group_key")
+  actorCount     Int       @default(1) @map("actor_count")
+  urgent         Boolean   @default(false)
+  data           Json      @default("{}")
+  sourceEventId  String?   @map("source_event_id")
+  readAt         DateTime? @map("read_at")
+  readBatchId    String?   @map("read_batch_id")
+  createdAt      DateTime  @map("created_at")
+  lastActivityAt DateTime  @map("last_activity_at")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  actors NotificationActor[]
+
+  @@unique([sourceEventId, userId, type])
+  @@unique([userId, groupKey])
+  @@index([userId, lastActivityAt])
+  @@index([userId, readAt])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+/// The people in a grouped notification, newest first (likes, D-b); also used to retract one.
+model NotificationActor {
+  notificationId String       @map("notification_id")
+  actorId        String       @map("actor_id")
+  createdAt      DateTime     @map("created_at")
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, actorId])
+  @@map("notification_actors")
+}
+
+/// Per-user settings: notification preferences arrive in P2.2; `notificationsSeenAt` is the bell
+/// badge baseline (S02, D-c).
+model UserPreference {
+  userId              String    @id @map("user_id")
+  settings            Json      @default("{}")
+  notificationsSeenAt DateTime? @map("notifications_seen_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
 }

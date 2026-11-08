@@ -1,0 +1,34 @@
+{
+  "empty": {
+    "title": "You’re all caught up",
+    "text": "New requests, comments and updates will appear here."
+  },
+  "unreadOnly": "Unread only",
+  "markAllRead": "Mark all as read",
+  "markedAllRead_one": "{{count}} notification marked as read.",
+  "markedAllRead_other": "{{count}} notifications marked as read.",
+  "undo": "Undo",
+  "unread": "Unread",
+  "important": "Important",
+  "someone": "Someone",
+  "thisItem": "this item",
+  "unavailable": "This content is no longer available.",
+  "names": {
+    "two": "{{first}} and {{second}}",
+    "more_one": "{{first}}, {{second}} and {{count}} other",
+    "more_other": "{{first}}, {{second}} and {{count}} others"
+  },
+  "types": {
+    "connection.requested": "{{actor}} wants to connect with you.",
+    "connection.accepted": "{{actor}} accepted your connection request.",
+    "comment.created": "{{actor}} commented on {{target}}.",
+    "like.created": "{{actor}} liked {{target}}.",
+    "mention.created": "{{actor}} mentioned you in {{target}}.",
+    "project.join_requested": "{{actor}} asked to join {{target}}.",
+    "project.join_accepted": "You were accepted into {{target}}.",
+    "project.invited": "{{actor}} invited you to join {{target}}.",
+    "moderation.content_removed": "Some of your content was removed because it broke the Code of Conduct.",
+    "moderation.account_restricted": "Your account has been restricted.",
+    "moderation.warning": "You received a warning from the moderators."
+  }
+}

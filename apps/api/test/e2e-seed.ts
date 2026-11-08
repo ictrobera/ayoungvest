@@ -37,6 +37,8 @@ export const E2E_ACCOUNTS = {
   preferences: { email: 'e2e-preferences@example.com', verified: true, roles: ['member'] },
   // Edits its profile and makes it public in the profile-edit spec (PP1.3-S13) only.
   editProfile: { email: 'e2e-edit-profile@example.com', verified: true, roles: ['member'] },
+  // Gets three notifications below and reads them in the notifications spec (PP1.4-S03) only.
+  notifications: { email: 'e2e-notifications@example.com', verified: true, roles: ['member'] },
   // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
   // their specs expect. Each is used by one onboarding test only.
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },
@@ -75,6 +77,44 @@ try {
             onboardingCompletedAt: name.startsWith('onboarding') ? null : new Date(),
           },
         },
+      },
+    });
+  }
+  // No feature creates notifications before P1.5, so the spec's are seeded (PP1.4-S03, D-278 A-7):
+  // a grouped like from two people, a comment, and a moderation warning.
+  const idOf = async (email: string) =>
+    (await prisma.user.findUniqueOrThrow({ where: { emailNormalized: email } })).id;
+  const recipient = await idOf(E2E_ACCOUNTS.notifications.email);
+  const [hana, dawit] = await Promise.all([
+    idOf(E2E_ACCOUNTS.member.email),
+    idOf(E2E_ACCOUNTS.profile.email),
+  ]);
+  const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000);
+  const seeded = [
+    { type: 'moderation.warning', urgent: true, actorId: null, minutes: 30 },
+    { type: 'comment.created', actorId: dawit, targetId: 'p2', minutes: 20 },
+    { type: 'like.created', actorId: hana, targetId: 'p1', actors: [hana, dawit], minutes: 10 },
+  ];
+  for (const n of seeded) {
+    await prisma.notification.create({
+      data: {
+        id: newId(),
+        userId: recipient,
+        type: n.type,
+        urgent: n.urgent ?? false,
+        actorId: n.actorId,
+        ...(n.targetId ? { targetType: 'post', targetId: n.targetId } : {}),
+        actorCount: n.actors?.length ?? 1,
+        createdAt: at(n.minutes),
+        lastActivityAt: at(n.minutes),
+        ...(n.actors
+          ? {
+              groupKey: `like.created:post:${n.targetId}`,
+              actors: {
+                create: n.actors.map((actorId, i) => ({ actorId, createdAt: at(n.minutes + i) })),
+              },
+            }
+          : {}),
       },
     });
   }

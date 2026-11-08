@@ -147,6 +147,17 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S01 notes (2026-11-08):**
+- **Built:** migration `0004_p1_4_notifications` (`notifications`, `notification_actors`, `user_preferences`); shared type codes; the per-type rules (urgent, grouping, drop when the target is gone, retention class, allowed `data` keys); `NotificationService` (`notify`, `retract`, mark read by target, delete for target); `registerNotificationHandler` with the outbox wiring in the module index; the nightly `notifications.purge` job (02:30 UTC, batches of 1,000); `NOTIFICATIONS_RETENTION_DAYS` (90) and `MODERATION_NOTICE_RETENTION_DAYS` (365).
+- **Changes from the plan, for review:**
+  - **Redelivery:** the outbox delivers at least once, so `notifications` has `source_event_id` with a unique index on (event, recipient, type): the same event never creates a second notification.
+  - **One unread group (A-1):** `group_key` is kept only while the notification is unread (cleared when read), with a unique index on (recipient, group key) in place of the planned (recipient, group key, read) index. Inserts skip duplicates (ON CONFLICT DO NOTHING / INSERT IGNORE), because a failed insert would abort the transaction in PostgreSQL; then the existing group is re-read and the liker added.
+  - **Counts under concurrency:** adding or removing a liker first locks the group row (an update), so concurrent likes don't overwrite each other's count. Six likes at the same moment give one group with a count of 6 (integration test).
+  - The module has no routes yet (S02), so it is not in the HTTP module list.
+- **Tests:** `notification.test.ts` (5: registry, self-actions, group keys, codes and IDs only); `notifications.engine.test.ts` (10: a registered event through the outbox notifies the right recipient once and again on redelivery; self and blocked; event ids; grouping, same liker twice, concurrent likes, new group after read, unlikes; mark read and delete by target; purge by class in batches).
+- **Approved (D-275):** committed as one slice, with the three changes above.
+- **Actual LOC:** about 550 production lines (451 in new files without comments or blank lines, 96 in changed files including the schema), over the 500 limit.
+
 ---
 
 ### PP1.4-S02 — Notifications API with live resolution
@@ -231,6 +242,18 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S02 notes (2026-11-08):**
+- **Built:** `GET /notifications` (keyset on last activity and id, 20 per page, up to 50, `unreadOnly`, refilled from up to three fetches when rows are skipped), `GET /notifications/unread-count` (cached 15 s), `POST /notifications/seen`, `POST /notifications/:id/read`, `POST /notifications/read-all` (undo token) and `POST /notifications/read-all/undo` (`NOTIFICATIONS_UNDO_SECONDS`, default 10; 410 `UNDO_EXPIRED` after). `registerTargetResolver` (one batched call per target type per page); names and photos in one query (active accounts only, else "Someone"). Error codes `NOTIFICATION_NOT_FOUND` and `UNDO_EXPIRED`. The module is now in the HTTP module list.
+- **Changes from the plan, for review:**
+  - **Block list:** a `BlockList` port in the notifications module (`blockedIdsFor`, one call per request; a stub until P1.5) instead of extending the profiles module's `BlockQuery`.
+  - **Undo and like groups:** undo makes rows unread again but does not reopen a like group (its key was cleared on read, D-275), so a new like on the same post after an undo starts a new group.
+  - **Opening an already-read row** after "Mark all as read" takes it out of that batch, so undo leaves it read (A-4).
+  - **Badge edge case:** the count leaves out ungrouped rows from blocked people; a like group whose likers are all blocked still counts until the list is opened (the list hides it).
+  - **Not done:** the planned performance smoke test (10,000 notifications, p95 under 500 ms) and a database query counter; the test checks one actor lookup and one resolver call per type per page instead.
+- **Tests:** `notifications.api.test.ts` (9): order, live names and targets, pages; grouped likes with two names; removed content (comment unavailable, like dropped and deleted); no resolver yet; removed account; badge with seen and a growing group; read, read all and undo (incl. a row opened after read all); 410 after the window; [SEC-01] visitors 401, another member 404, CSRF; blocked people and batching.
+- **Approved (D-277):** the slice and its two strings, with the changes above.
+- **Actual LOC:** about 500 production lines (453 in new files without comments or blank lines, 44 in changed files and strings).
+
 ---
 
 ### PP1.4-S03 — Web bell and notifications page
@@ -299,6 +322,17 @@
 - **Unresolved:** A-5, A-6, A-7.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S03 notes (2026-11-08):**
+- **Built:** `NotificationBell` in the top bar (accessible name "Notifications" or "Notifications, N new"; badge hidden at 0, "9+" above 9; checks every 60 s while the tab is visible and on focus; other tabs updated at once through `BroadcastChannel`, A-5); `/notifications` replaces "Coming soon": opening it marks the list seen (badge 0, items stay unread), "Unread only", "Mark all as read" applied at once with an "Undo" toast for 10 seconds, "Show more" pages, a group that moved is shown once; `NotificationItem`: text per type from `notifications:types.<type>`, grouped likes with two names and "and N others", "Someone", removed content ("This content is no longer available.", not a link), moderation notices marked "Important", relative time, opening marks read. The bell labels are in `common` (always loaded).
+- **Changes from the plan, for review:**
+  - "Show more" (approved label) in place of infinite scroll.
+  - **API:** `targetRemoved` added to the S02 list items, so removed content ("no longer available") can be told apart from a target whose feature isn't built yet (shown without a link, A-3).
+  - Moderation reasons and the "Appeal" link come with P1.11, which creates appeals (no dead links); the warning text is generic until then.
+  - Fix in an S15 test: the photo browser test is now skipped when it is declared, so no accessibility scan of a blank page runs.
+- **Tests:** `notifications.test.tsx` (5: a text for every type, grouped likes, "Someone" and removed content, important notices, the bell's 9+); `e2e/notifications.spec.ts` (bell count, the page clears it, opening one reads it, mark all and undo, unread only) with three seeded notifications for a new `notifications` account (D-278 A-7). Locally, the PWA install check fails with "in-incognito" on this computer's Chrome only (not in CI's Chromium).
+- **Approved (D-279):** the slice and its 22 strings; the three moderation texts are flagged for counsel review.
+- **Actual LOC:** about 395 production lines (325 in new files without comments or blank lines, 36 in changed files, 34 lines of strings).
 
 ---
 
@@ -412,6 +446,12 @@ Linear: S01 → S02 → S03. No cycles, no parallel windows inside the phase (P1
 **Gaps:** **G-1** messages and deadline notifications (P2.3, P2.7); **G-2** email/push and preferences (P2.2); **G-3** the plan's real E2E (connection request → bell) waits for P1.5; **G-4** the Privacy Notice must mention the 90-day retention (added to PM0.4-S01's content checklist).
 
 **Unresolved questions:** none block S01–S03. A-1 to A-8 are open for your confirmation.
+
+**Answers (D-274, 2026-11-08):** A-1 and A-8 confirmed as written. A-2 to A-7 are asked when S02 and S03 start.
+
+**Answers (D-276, 2026-11-08):** A-2, A-3 and A-4 confirmed as written. A-5 to A-7 are asked when S03 starts.
+
+**Answers (D-278, 2026-11-08):** A-5, A-6 and A-7 confirmed as written (A-7: the e2e seed script, not a test route).
 
 ---
 
