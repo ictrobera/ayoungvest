@@ -4,6 +4,7 @@ import { follow, unfollow } from '../api';
 import { useConnectionStatus, useNetworkAction } from '../hooks';
 
 import { ConnectButton } from './ConnectButton';
+import { ProfileMoreMenu } from './ProfileMoreMenu';
 
 import { VerifyEmailPrompt } from '@/features/auth/components/VerifyEmailPrompt';
 import { useSession } from '@/features/auth/useSession';
@@ -44,6 +45,7 @@ export function ProfileNetworkActions({ userId, name }: { userId: string; name: 
       >
         {following ? t('network:following') : t('network:follow')}
       </Button>
+      <ProfileMoreMenu userId={userId} name={name} />
     </VerifyEmailPrompt>
   );
 }

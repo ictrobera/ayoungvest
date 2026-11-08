@@ -1,4 +1,9 @@
-import type { ConnectionRequestResult, ConnectionStatusDto } from '@ayoungvest/shared';
+import type {
+  ConnectionRequestResult,
+  ConnectionStatusDto,
+  MutualConnectionsDto,
+  NetworkCountsDto,
+} from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -26,3 +31,11 @@ export const removeConnection = (userId: string) =>
 const follows = (userId: string) => `/follows/user/${encodeURIComponent(userId)}`;
 export const follow = (userId: string) => apiFetch<void>(follows(userId), { method: 'PUT' });
 export const unfollow = (userId: string) => apiFetch<void>(follows(userId), { method: 'DELETE' });
+
+// Counts, mutual connections and blocking (PP1.5-S06).
+export const getNetworkCounts = (userId: string) =>
+  apiFetch<NetworkCountsDto>(`/users/${encodeURIComponent(userId)}/network-counts`);
+export const getMutualConnections = (userId: string) =>
+  apiFetch<MutualConnectionsDto>(`/users/${encodeURIComponent(userId)}/mutual-connections`);
+export const blockMember = (userId: string) =>
+  apiFetch<void>(`/blocks/${encodeURIComponent(userId)}`, { method: 'PUT' });

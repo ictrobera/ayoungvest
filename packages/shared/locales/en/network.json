@@ -15,5 +15,19 @@
   "connectWith": "Connect with {{name}}",
   "note": "Add a note (optional)",
   "noteCount": "{{used}} of {{max}} characters",
-  "seeRequests": "See your requests"
+  "seeRequests": "See your requests",
+  "connectionsCount_one": "{{count}} connection",
+  "connectionsCount_other": "{{count}} connections",
+  "followersCount_one": "{{count}} follower",
+  "followersCount_other": "{{count}} followers",
+  "mutualOne": "{{name}} is a mutual connection",
+  "mutualMore_one": "{{name}} and {{count}} other mutual connection",
+  "mutualMore_other": "{{name}} and {{count}} other mutual connections",
+  "mutualTitle": "Mutual connections",
+  "more": "More actions for {{name}}",
+  "block": "Block",
+  "blockTitle": "Block {{name}}?",
+  "blockText": "{{name}} won’t be able to see your profile or contact you, and you won’t see theirs. Your connection, requests and follows between you will be removed. {{name}} won’t be notified.",
+  "blockConfirm": "Block {{name}}",
+  "blocked": "You blocked {{name}}."
 }

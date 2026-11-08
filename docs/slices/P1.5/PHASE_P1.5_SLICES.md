@@ -442,6 +442,12 @@
 - **Approved (D-289):** with its 11 strings.
 - **Actual LOC:** about 365 production lines (324 in new files without comments or blank lines, 22 in changed files, 19 lines of strings).
 
+**S06 notes (2026-11-08, split by D-288):**
+- **Built:** a "More actions for Hana" menu next to Follow with **Block** → "Block Hana?" with what it does ("…won't be able to see your profile or contact you…; your connection, requests and follows between you will be removed; …won't be notified") → "Block Hana" → a toast and Home (the profile is no longer theirs to see). No Report item (D-288). Under the profile details: "1 connection · 12 followers" for anyone who can see the profile, and for signed-in members on someone else's profile "Dawit and 2 other mutual connections", which opens a list of up to 20 linking to their profiles; whatever the API refuses is left out. `ProfileHeader` gained a `details` slot.
+- **Tests:** `network.test.tsx` adds counts and mutuals (6 in all); `e2e/network-profile.spec.ts` adds [TRS-02]: after blocking, the blocker goes Home and the other member gets "Page not found" on the blocker's profile.
+- **Approved (D-290):** with its 11 strings; kept as its own slice.
+- **Actual LOC:** about 230 production lines (167 in new files without comments or blank lines, 46 in changed files, 14 lines of strings), below the 300 minimum: the split (D-288) left this part small.
+
 ---
 
 ### PP1.5-S05 — Network page and blocked members

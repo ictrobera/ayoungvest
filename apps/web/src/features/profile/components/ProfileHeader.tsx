@@ -33,7 +33,16 @@ export function ProfilePhoto({ profile }: { profile: Profile }) {
   );
 }
 
-export function ProfileHeader({ profile, actions }: { profile: Profile; actions?: ReactNode }) {
+export function ProfileHeader({
+  profile,
+  actions,
+  details,
+}: {
+  profile: Profile;
+  actions?: ReactNode;
+  /** Under the location: counts and mutual connections (PP1.5-S06). */
+  details?: ReactNode;
+}) {
   const { t } = useTranslation(['profile']);
   const names = useDisplayNames();
   const country = profile.countryCode ? names.country(profile.countryCode) : null;
@@ -56,6 +65,7 @@ export function ProfileHeader({ profile, actions }: { profile: Profile; actions?
             {location}
           </p>
         )}
+        {details}
       </div>
       {actions && <div className="flex gap-2">{actions}</div>}
     </header>

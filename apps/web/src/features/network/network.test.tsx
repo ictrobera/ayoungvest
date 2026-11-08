@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { renderApp, setupAppTest } from '../../test/render-app';
 
+import { NetworkSummary } from './components/NetworkSummary';
 import { ProfileNetworkActions } from './components/ProfileNetworkActions';
 
 // Profile network actions (PP1.5-S05, NET-01–04, ACC-03): the button for each relationship
@@ -16,6 +17,7 @@ afterEach(() => {
 });
 
 const HANA = { userId: 'hana', name: 'Hana' };
+const SUMMARY = { userId: 'hana', own: false };
 type Call = { method: string; path: string; body?: unknown };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -118,5 +120,29 @@ describe('verify first (ACC-03)', () => {
     expect(await screen.findByText('Verify your email to continue.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Resend verification email' })).toBeTruthy();
+  });
+});
+
+describe('counts and mutual connections (S06)', () => {
+  it('shows counts and "Dawit and 2 other mutual connections"', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input), 'http://x').pathname.replace(/^\/api\/v1/, '');
+      if (path === '/auth/session') {
+        return json(200, {
+          data: { user: { id: 'me', email: 'me@example.com', emailVerified: true } },
+        });
+      }
+      if (path.endsWith('/network-counts'))
+        return json(200, { data: { connections: 1, followers: 12 } });
+      return json(200, {
+        data: { total: 3, members: [{ id: 'd', displayName: 'Dawit', avatarUrl: null }] },
+      });
+    });
+    renderApp(<NetworkSummary {...SUMMARY} />);
+    expect(await screen.findByText('1 connection · 12 followers')).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Dawit and 2 other mutual connections' }),
+    );
+    expect((await screen.findByRole('link', { name: /Dawit/ })).getAttribute('href')).toBe('/u/d');
   });
 });

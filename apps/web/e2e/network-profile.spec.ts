@@ -28,7 +28,7 @@ test.describe('network actions on profiles', () => {
     const b = await member(browser, E2E_EMAIL.connectB);
 
     await a.page.goto(`/u/${b.id}`);
-    await a.page.getByRole('button', { name: 'Connect' }).click();
+    await a.page.getByRole('button', { name: 'Connect', exact: true }).click();
     await a.page.getByLabel('Add a note (optional)').fill('We met at the agritech meetup.');
     await a.page.getByRole('button', { name: 'Send request' }).click();
     await expect(a.page.getByRole('button', { name: /Pending/ })).toBeVisible();
@@ -46,7 +46,15 @@ test.describe('network actions on profiles', () => {
     await a.page.getByRole('button', { name: /Connected/ }).click();
     await a.page.getByRole('menuitem', { name: 'Remove connection' }).click();
     await a.page.getByRole('dialog').getByRole('button', { name: 'Remove connection' }).click();
-    await expect(a.page.getByRole('button', { name: 'Connect' })).toBeVisible();
+    await expect(a.page.getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
+
+    // [TRS-02] A blocks B: A leaves the profile, and B can no longer open A's.
+    await a.page.getByRole('button', { name: 'More actions for E2E connectB' }).click();
+    await a.page.getByRole('menuitem', { name: 'Block' }).click();
+    await a.page.getByRole('dialog').getByRole('button', { name: 'Block E2E connectB' }).click();
+    await expect(a.page).toHaveURL(/\/home$/);
+    await b.page.goto(`/u/${a.id}`);
+    await expect(b.page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
     await a.context.close();
     await b.context.close();
   });
