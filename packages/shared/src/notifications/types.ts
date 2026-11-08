@@ -1,0 +1,21 @@
+// Notification type codes (PP1.4-S01, NOT-01 R1 subset, TRS-05), shared by the API and the web.
+// Each feature phase publishes the events that create them (P1.5, P1.7, P1.8, P1.11).
+
+export const NOTIFICATION_TYPES = [
+  'connection.requested',
+  'connection.accepted',
+  'comment.created',
+  'like.created',
+  'mention.created',
+  'project.join_requested',
+  'project.join_accepted',
+  'project.invited',
+  'moderation.content_removed',
+  'moderation.account_restricted',
+  'moderation.warning',
+] as const;
+
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const isNotificationType = (value: string): value is NotificationType =>
+  (NOTIFICATION_TYPES as readonly string[]).includes(value);

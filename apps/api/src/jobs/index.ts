@@ -1,11 +1,16 @@
 import type { Container } from '../container.js';
 import * as audit from '../modules/audit/index.js';
 import * as identity from '../modules/identity/index.js';
+import * as notifications from '../modules/notifications/index.js';
 import * as profiles from '../modules/profiles/index.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
 import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
 import { emailSendProcessor } from './email.send.js';
+import {
+  NOTIFICATIONS_PURGE_SCHEDULE,
+  notificationsPurgeProcessor,
+} from './notifications-purge.js';
 import type { JobRegistry } from './registry.js';
 
 // The single list of job registrations (PM0.2-S06).
@@ -34,6 +39,20 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('audit.verify-chain', AUDIT_VERIFY_SCHEDULE, {});
+  // Nightly notification purge (PP1.4-S01, D-e).
+  registry.process(
+    'notifications.purge',
+    notificationsPurgeProcessor({
+      notifications: notifications.notificationRepository(container),
+      retentionDays: {
+        default: container.config.NOTIFICATIONS_RETENTION_DAYS,
+        moderation: container.config.MODERATION_NOTICE_RETENTION_DAYS,
+      },
+      logger: container.logger,
+      clock: container.clock,
+    }),
+  );
+  registry.schedule('notifications.purge', NOTIFICATIONS_PURGE_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
@@ -44,4 +63,6 @@ export function registerOutboxHandlers(
 ): void {
   identity.registerOutboxHandlers(registry, container);
   profiles.registerOutboxHandlers(registry, container);
+  // Last: feature modules register their notification mappers before this wires them (PP1.4).
+  notifications.registerOutboxHandlers(registry, container);
 }

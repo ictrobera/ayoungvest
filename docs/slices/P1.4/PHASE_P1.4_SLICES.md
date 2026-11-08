@@ -147,6 +147,17 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S01 notes (2026-11-08):**
+- **Built:** migration `0004_p1_4_notifications` (`notifications`, `notification_actors`, `user_preferences`); shared type codes; the per-type rules (urgent, grouping, drop when the target is gone, retention class, allowed `data` keys); `NotificationService` (`notify`, `retract`, mark read by target, delete for target); `registerNotificationHandler` with the outbox wiring in the module index; the nightly `notifications.purge` job (02:30 UTC, batches of 1,000); `NOTIFICATIONS_RETENTION_DAYS` (90) and `MODERATION_NOTICE_RETENTION_DAYS` (365).
+- **Changes from the plan, for review:**
+  - **Redelivery:** the outbox delivers at least once, so `notifications` has `source_event_id` with a unique index on (event, recipient, type): the same event never creates a second notification.
+  - **One unread group (A-1):** `group_key` is kept only while the notification is unread (cleared when read), with a unique index on (recipient, group key) in place of the planned (recipient, group key, read) index. Inserts skip duplicates (ON CONFLICT DO NOTHING / INSERT IGNORE), because a failed insert would abort the transaction in PostgreSQL; then the existing group is re-read and the liker added.
+  - **Counts under concurrency:** adding or removing a liker first locks the group row (an update), so concurrent likes don't overwrite each other's count. Six likes at the same moment give one group with a count of 6 (integration test).
+  - The module has no routes yet (S02), so it is not in the HTTP module list.
+- **Tests:** `notification.test.ts` (5: registry, self-actions, group keys, codes and IDs only); `notifications.engine.test.ts` (10: a registered event through the outbox notifies the right recipient once and again on redelivery; self and blocked; event ids; grouping, same liker twice, concurrent likes, new group after read, unlikes; mark read and delete by target; purge by class in batches).
+- **Approved (D-275):** committed as one slice, with the three changes above.
+- **Actual LOC:** about 550 production lines (451 in new files without comments or blank lines, 96 in changed files including the schema), over the 500 limit.
+
 ---
 
 ### PP1.4-S02 — Notifications API with live resolution
@@ -412,6 +423,8 @@ Linear: S01 → S02 → S03. No cycles, no parallel windows inside the phase (P1
 **Gaps:** **G-1** messages and deadline notifications (P2.3, P2.7); **G-2** email/push and preferences (P2.2); **G-3** the plan's real E2E (connection request → bell) waits for P1.5; **G-4** the Privacy Notice must mention the 90-day retention (added to PM0.4-S01's content checklist).
 
 **Unresolved questions:** none block S01–S03. A-1 to A-8 are open for your confirmation.
+
+**Answers (D-274, 2026-11-08):** A-1 and A-8 confirmed as written. A-2 to A-7 are asked when S02 and S03 start.
 
 ---
 
