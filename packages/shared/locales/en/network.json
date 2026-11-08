@@ -1,0 +1,19 @@
+{
+  "connect": "Connect",
+  "sendRequest": "Send request",
+  "withdraw": "Withdraw request",
+  "accept": "Accept",
+  "decline": "Decline",
+  "follow": "Follow",
+  "following": "Following",
+  "unfollow": "Unfollow {{name}}",
+  "pending": "Pending",
+  "connected": "Connected",
+  "removeConnection": "Remove connection",
+  "removeTitle": "Remove {{name}} from your connections?",
+  "removeText": "{{name}} won’t be notified. Follows that came with the connection are removed; you can send a new request later.",
+  "connectWith": "Connect with {{name}}",
+  "note": "Add a note (optional)",
+  "noteCount": "{{used}} of {{max}} characters",
+  "seeRequests": "See your requests"
+}

@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4 merged** (PR #67, `1381d89`); Manual Deploy needed for migration 0004. **P1.5-S01** (blocking) on `slice/pp1.5-s01` , **S02**, **S03** and **S04** (lists, counts, follows) are committed on stacked branches up to `slice/pp1.5-s04` (D-280 to D-287; P1.5 is 6 slices, D-282). Notes: `docs/slices/P1.5/PHASE_P1.5_SLICES.md`; last decision **D-287**.
+**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4 merged** (PR #67, `1381d89`); Manual Deploy needed for migration 0004. **P1.5-S01** (blocking) on `slice/pp1.5-s01`  to **S05** (profile connect and follow) are committed on stacked branches up to `slice/pp1.5-s05` (D-280 to D-289; P1.5 is 7 slices, D-282, D-288). Notes: `docs/slices/P1.5/PHASE_P1.5_SLICES.md`; last decision **D-289**.
 
-- **Next step:** P1.5-S05 (web: profile network actions); then S06 (Network page, blocked members) and the P1.5 PR. The local PWA install check fails with "in-incognito" on this computer's Chrome only.
+- **Next step:** P1.5-S06 (profile More menu with Block, counts, mutuals); then S07 (Network page, blocked members) and the P1.5 PR. The local PWA install check fails with "in-incognito" on this computer's Chrome only.
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

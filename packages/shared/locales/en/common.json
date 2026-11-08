@@ -156,5 +156,6 @@
     "preferencesSection": "Preferences",
     "preferencesDescription": "Language, calendar and theme",
     "calendar": "Calendar"
-  }
+  },
+  "verifyToContinue": "Verify your email to continue."
 }

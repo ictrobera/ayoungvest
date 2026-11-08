@@ -47,6 +47,8 @@ export type ConnectionStatusDto = {
   status: 'none' | 'pending_outgoing' | 'pending_incoming' | 'connected' | 'expired_outgoing';
   following: boolean;
   followsYou: boolean;
+  /** Set while a request is pending either way (to withdraw, accept or decline it). */
+  requestId: string | null;
 };
 
 // Connections lists, counts and follows (PP1.5-S04).

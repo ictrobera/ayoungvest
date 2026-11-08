@@ -59,8 +59,9 @@
 | PP1.5-S02 | Connection request writes | S01 | ~480 | Send (with auto-accept), accept, decline, withdraw; limits; derived expiry; silent hold after a decline; mutual auto-follow (D-282). |
 | PP1.5-S03 | Request lists, notifications, remove and status | S01, S02 | ~350 | `GET /connections/requests`, request notifications and resolver, remove connection, `connection-status` (D-282). |
 | PP1.5-S04 | Connections, follows and counts | S01–S03 | ~350 | Connections list (privacy), counts, mutuals, follow/unfollow, followers list with remove, `ConnectionQuery`/`FollowQuery` (D-282). |
-| PP1.5-S05 | Profile network actions | S01–S04 | ~360 | Connect / Pending / Accept request / Connected button, connect dialog, follow button, block and remove confirmations, counts and mutuals on profiles, verify prompt. |
-| PP1.5-S06 | Network page and blocked members | S01–S05 | ~420 | `/network` tabs (Connections, Requests, Following, Followers) and `/settings/blocked`. |
+| PP1.5-S05 | Profile connect and follow actions | S01–S04 | ~450 | Connect button in every state, connect dialog with limit messages, remove connection, follow button, shared verify-email prompt (D-288). |
+| PP1.5-S06 | Profile More menu, counts and mutuals | S01–S05 | ~300 | More menu with Block and its confirmation; network counts and mutual connections on profiles (D-288). |
+| PP1.5-S07 | Network page and blocked members | S01–S06 | ~420 | `/network` tabs (Connections, Requests, Following, Followers) and `/settings/blocked`. |
 | | **Total** | | **~1,935** | All five in range. |
 
 ---
@@ -431,6 +432,16 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S05 notes (2026-11-08, built as split by D-288; this section's heading is the old S04):**
+- **Built:** on someone else's profile (signed-in members), `ConnectButton`: Connect (dialog with an optional note and an "x of 300 characters" counter; the daily limit shows the time more requests are possible in the member's calendar and time; the pending limit links to the Requests tab), Pending (menu: Withdraw request), Accept and Decline when they asked first, Connected (menu: Remove connection, after "Remove Hana from your connections?"). Follow / Following (accessible name "Unfollow Hana"). `VerifyEmailPrompt` (in `features/auth`): until the email is confirmed, "Verify your email to continue." and the resend button replace the social buttons; later phases reuse it. The status refetches on focus.
+- **Changes from the plan, for review:**
+  - **API:** `GET /me/connection-status/:userId` now also returns `requestId` while a request is pending either way, so the buttons can withdraw, accept or decline it.
+  - Approved labels used as written ("Accept", not "Accept request").
+  - The verify prompt's text is in `common` (always loaded); the prompt lives in `features/auth` next to the resend button.
+- **Tests:** `network.test.tsx` (5: Connect sends the note, the daily limit in local time, Accept, Pending and Connected with Unfollow, the verify prompt); `e2e/network-profile.spec.ts` (connect with a note, pending, accept on the other profile, connected, unfollow, remove) with two new seeded accounts; the S03 status test checks `requestId`.
+- **Approved (D-289):** with its 11 strings.
+- **Actual LOC:** about 365 production lines (324 in new files without comments or blank lines, 22 in changed files, 19 lines of strings).
+
 ---
 
 ### PP1.5-S05 — Network page and blocked members
@@ -631,6 +642,8 @@ Linear: S01 → S02 → S03 → S04 → S05. No cycles.
 **Answer (D-284, 2026-11-08):** A-4 confirmed as written.
 
 **Answers (D-286, 2026-11-08):** A-5, A-6 and A-7 confirmed as written.
+
+**Split (D-288, 2026-11-08):** web profile actions as **S05** (connect button and dialog, remove connection, follow, verify-email prompt) and **S06** (More menu with Block, counts and mutual connections); the Network page becomes **S07**. No disabled "Report" item: it comes with P1.11.
 
 **Risks:**
 - **R-1:** the silent-decline rules (expiry, held re-sends, identical counting) are subtle; mitigated by unit tests on the derived views and byte-comparison integration tests.

@@ -72,6 +72,7 @@ describe('request lists and status', () => {
       { id, status: 'pending', member: { displayName: 'Bontu' } },
     ]);
     expect((await status(a, b.user.id)).status).toBe('pending_outgoing');
+    expect((await status(b, a.user.id)).requestId).toBe(id);
     expect((await status(b, a.user.id)).status).toBe('pending_incoming');
 
     await act(b, id, 'decline').expect(204);
@@ -109,6 +110,7 @@ describe('remove connection', () => {
     await act(b, id, 'accept').expect(204);
     expect(await status(a, b.user.id)).toEqual({
       status: 'connected',
+      requestId: null,
       following: true,
       followsYou: true,
     });
@@ -123,6 +125,7 @@ describe('remove connection', () => {
       .expect(204);
     expect(await status(a, b.user.id)).toEqual({
       status: 'none',
+      requestId: null,
       following: false,
       followsYou: true,
     });

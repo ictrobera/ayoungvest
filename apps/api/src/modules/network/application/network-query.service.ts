@@ -56,7 +56,12 @@ export class NetworkQueryService {
 
   async status(viewerId: string, otherId: string) {
     const { reader, blocks, clock, rules } = this.deps;
-    const none = { status: 'none' as RelationshipStatus, following: false, followsYou: false };
+    const none = {
+      status: 'none' as RelationshipStatus,
+      requestId: null,
+      following: false,
+      followsYou: false,
+    };
     if (viewerId === otherId || (await blocks.blockedEither(viewerId, otherId))) return none;
     const now = clock.now();
     const [row, follows] = [
@@ -70,6 +75,8 @@ export class NetworkQueryService {
     } else if (row && row.addresseeId === viewerId && isVisibleToAddressee(row, now, rules)) {
       status = 'pending_incoming'; // a held request never shows
     }
-    return { status, following: follows.aFollowsB, followsYou: follows.bFollowsA };
+    // The request id, so the buttons can withdraw, accept or decline it (PP1.5-S05).
+    const requestId = status.startsWith('pending') && row ? row.id : null;
+    return { status, requestId, following: follows.aFollowsB, followsYou: follows.bFollowsA };
   }
 }
