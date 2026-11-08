@@ -1,13 +1,17 @@
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
+import { newId } from '../../shared/domain/ids.js';
 
 import { CachedBlockQuery } from './application/block-query.js';
 import { BlockService } from './application/block.service.js';
+import { ConnectionService } from './application/connection.service.js';
 import { blockRoutes } from './http/blocks.routes.js';
+import { connectionRoutes } from './http/connections.routes.js';
 import { PrismaBlockRepository } from './infrastructure/prisma-block.repository.js';
+import { PrismaConnectionRepository } from './infrastructure/prisma-connection.repository.js';
 
-// Network module (PP1.5): blocks (S01); connections and follows follow in S02–S03. Other modules
+// Network module (PP1.5): blocks (S01) and connection requests (S02); lists, follows next. Others
 // ask `blockQuery(container)` whether two members are blocked (profiles, notifications, later
 // posts, search and messages).
 export { blockCacheKey } from './application/block-query.js';
@@ -37,4 +41,29 @@ export function register(container: Container, router: Router): void {
     clock: container.clock,
   });
   router.use(blockRoutes({ blocks, publicUrl: (key) => container.storage.publicUrl(key) }));
+  router.use(
+    connectionRoutes({
+      connections: connectionService(container),
+      requestLimit: container.rateLimit('connectionRequest'),
+    }),
+  );
+}
+
+export function connectionService(container: Container): ConnectionService {
+  const c = container.config;
+  return new ConnectionService({
+    connections: new PrismaConnectionRepository(container.prisma, newId),
+    blocks: blockQuery(container),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    newId,
+    rules: {
+      pendingLimit: c.CONNECTION_PENDING_LIMIT,
+      dailyLimit: c.CONNECTION_DAILY_LIMIT,
+      dailyWindowHours: c.CONNECTION_DAILY_WINDOW_HOURS,
+      expiryDays: c.CONNECTION_REQUEST_EXPIRY_DAYS,
+      cooldownDays: c.CONNECTION_DECLINE_COOLDOWN_DAYS,
+    },
+  });
 }

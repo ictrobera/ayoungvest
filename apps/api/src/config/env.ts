@@ -23,6 +23,7 @@ const urlWith = (...protocols: string[]) =>
 const text = z.string().min(1);
 const port = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(65535));
 const days = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(3650));
+const count = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(1000));
 const boolFromString = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
@@ -67,6 +68,12 @@ const schema = z.object({
     .transform(Number)
     .pipe(z.number().int().min(1).max(60))
     .default(10),
+  // Connection requests (PP1.5-S02, NET-03, your P1.5 decisions).
+  CONNECTION_PENDING_LIMIT: count.default(50),
+  CONNECTION_DAILY_LIMIT: count.default(20),
+  CONNECTION_DAILY_WINDOW_HOURS: count.default(24),
+  CONNECTION_REQUEST_EXPIRY_DAYS: days.default(30),
+  CONNECTION_DECLINE_COOLDOWN_DAYS: days.default(90),
   SESSION_SECRET: text,
   SESSION_COOKIE_NAME: text,
   // HMAC pepper for rate-limit keys (D-169): its own secret, rotatable (old counters just expire).
@@ -125,6 +132,11 @@ const EXPECTED: Record<Name, string> = {
   NOTIFICATIONS_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   MODERATION_NOTICE_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   NOTIFICATIONS_UNDO_SECONDS: 'a whole number of seconds from 1 to 60',
+  CONNECTION_PENDING_LIMIT: 'a whole number from 1 to 1000',
+  CONNECTION_DAILY_LIMIT: 'a whole number from 1 to 1000',
+  CONNECTION_DAILY_WINDOW_HOURS: 'a whole number of hours from 1 to 1000',
+  CONNECTION_REQUEST_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',
+  CONNECTION_DECLINE_COOLDOWN_DAYS: 'a whole number of days from 1 to 3650',
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   RATE_LIMIT_PEPPER: 'a non-empty secret (at least 32 characters in hosted environments)',

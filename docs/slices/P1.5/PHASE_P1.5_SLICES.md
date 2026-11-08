@@ -56,10 +56,11 @@
 | Slice ID | Feature | Dependencies | Estimated production LOC | Main deliverable |
 |---|---|---|---|---|
 | PP1.5-S01 | Blocking and the shared block query | P1.3, P1.4 | ~320 | Migration `p1_5_network`, block/unblock with cascade, cached `BlockQuery` wired into profiles and notifications, shared `socialAction` guard. |
-| PP1.5-S02 | Connection requests | S01 | ~450 | Request, accept, decline, withdraw; limits; derived expiry; silent decline cooldown (held requests); auto-accept; mutual auto-follow; notifications and resolver. |
-| PP1.5-S03 | Connections, follows and relationship status | S01, S02 | ~385 | Remove connection, connections list (privacy), counts, mutuals, `connection-status`, follow/unfollow, followers list with remove, `ConnectionQuery`/`FollowQuery`. |
-| PP1.5-S04 | Profile network actions | S01–S03 | ~360 | Connect / Pending / Accept request / Connected button, connect dialog, follow button, block and remove confirmations, counts and mutuals on profiles, verify prompt. |
-| PP1.5-S05 | Network page and blocked members | S01–S04 | ~420 | `/network` tabs (Connections, Requests, Following, Followers) and `/settings/blocked`. |
+| PP1.5-S02 | Connection request writes | S01 | ~480 | Send (with auto-accept), accept, decline, withdraw; limits; derived expiry; silent hold after a decline; mutual auto-follow (D-282). |
+| PP1.5-S03 | Request lists, notifications, remove and status | S01, S02 | ~350 | `GET /connections/requests`, request notifications and resolver, remove connection, `connection-status` (D-282). |
+| PP1.5-S04 | Connections, follows and counts | S01–S03 | ~350 | Connections list (privacy), counts, mutuals, follow/unfollow, followers list with remove, `ConnectionQuery`/`FollowQuery` (D-282). |
+| PP1.5-S05 | Profile network actions | S01–S04 | ~360 | Connect / Pending / Accept request / Connected button, connect dialog, follow button, block and remove confirmations, counts and mutuals on profiles, verify prompt. |
+| PP1.5-S06 | Network page and blocked members | S01–S05 | ~420 | `/network` tabs (Connections, Requests, Following, Followers) and `/settings/blocked`. |
 | | **Total** | | **~1,935** | All five in range. |
 
 ---
@@ -251,6 +252,16 @@
 - **Unresolved:** A-3, A-4.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S02 notes (2026-11-08, built as split by D-282):**
+- **Built:** `POST /connections/requests` (note up to 300, rate-limited by `connectionRequest`), `POST …/:id/accept`, `POST …/:id/decline`, `DELETE …/:id` (withdraw). Rules in `domain/connection.ts`: the requester sees pending until 30 days after sending, declined or not; the recipient sees only unheld, undeclined, unexpired requests (A-8); a re-send by the same person within 90 days of a decline is held; crossing requests auto-accept (a held one too) without counting toward limits; 50 live outgoing (declined and held included, A-3) and 20 per rolling 24 hours (withdrawn included), with `retryAt`. Accepting makes both follow each other (`source: connection`) unless a follow exists or they opted out. Events `ConnectionRequested` (with `held`), `ConnectionAccepted` (with `autoAccepted`), `ConnectionDeclined`, `ConnectionWithdrawn`; the notifications for them come in S03. Five settings with the decided defaults. Six error codes and messages.
+- **Changes from the plan, for review:**
+  - **Visibility of the recipient:** the network module can't use the profiles module's `canViewProfile` (profiles depends on network for blocks, so that would be a cycle). Requesters are active verified members, for whom the rule reduces to "the other account is active and its profile isn't deleted", which is checked directly.
+  - **Crossing requests at the same moment:** the pair row is inserted with skip-duplicates; the second request re-reads the row and accepts it.
+  - The pending-limit message doesn't name the number, since the limit is a setting.
+- **Tests:** `connection.test.ts` (5: what each side sees, the hold, limits at 49/50 and 19/20); `network.requests.test.ts` (11): note over 300 → 422; accept connects and follows both ways, only the recipient may answer, already connected → 409; decline looks like no answer; expiry (recipient can't accept, requester may resend); hold within 90 days and normal after; crossing requests incl. a held one; 51st live request → 429; 21st in 24 h → 429 with `retryAt`, allowed 1 s after; five parallel requests at 49 → exactly one passes; withdrawn requests count; unverified 403, blocked or unknown 404, self 422.
+- **Approved (D-283):** with its six error messages.
+- **Actual LOC:** about 520 production lines (447 in new files without comments or blank lines, 77 in changed files and strings), slightly over 500.
 
 ---
 
@@ -598,6 +609,8 @@ Linear: S01 → S02 → S03 → S04 → S05. No cycles.
 - **A-8:** expired requests are not shown in the addressee's incoming list and can no longer be accepted.
 
 **Answers (D-280, 2026-11-08):** A-1 and A-2 confirmed as written. A-3 to A-8 are asked when their slices start.
+
+**Answers (D-282, 2026-11-08):** A-3 and A-8 confirmed as written. **Split:** S02 = request writes (send incl. auto-accept, accept, decline, withdraw, limits, expiry, silent hold); new S03 = request lists, request notifications and resolver, remove connection, relationship status; S04 = connections lists, counts, mutuals, follows; web slices renumbered S05 (profile actions) and S06 (Network page, blocked members). The sections below keep their original headings.
 
 **Risks:**
 - **R-1:** the silent-decline rules (expiry, held re-sends, identical counting) are subtle; mitigated by unit tests on the derived views and byte-comparison integration tests.

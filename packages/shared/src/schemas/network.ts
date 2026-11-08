@@ -12,3 +12,18 @@ export type BlockedMemberDto = {
   avatarUrl: string | null;
   blockedAt: string;
 };
+
+// Connection requests (PP1.5-S02, NET-01).
+export const CONNECTION_NOTE_MAX = 300;
+export const connectionRequestSchema = z.object({
+  addresseeId: z.string().min(1).max(64),
+  note: z
+    .string()
+    .trim()
+    .max(CONNECTION_NOTE_MAX, 'TOO_LONG')
+    .transform((value) => value || null)
+    .nullable()
+    .default(null),
+});
+export const connectionIdParamsSchema = z.object({ id: z.string().min(1).max(64) });
+export type ConnectionRequestResult = { id: string; status: 'pending' | 'accepted' };
