@@ -137,4 +137,17 @@ export class PrismaConnectionRepository implements ConnectionRepository {
       skipDuplicates: true, // an existing (manual) follow stays as it is
     });
   }
+
+  async deleteConnectionFollows(tx: Tx, a: string, b: string): Promise<void> {
+    await asPrismaTx(tx).follow.deleteMany({
+      where: {
+        targetType: 'user',
+        source: 'connection',
+        OR: [
+          { followerId: a, targetId: b },
+          { followerId: b, targetId: a },
+        ],
+      },
+    });
+  }
 }

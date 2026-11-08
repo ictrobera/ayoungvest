@@ -7,6 +7,7 @@ import * as audit from './audit/index.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
 import * as network from './network/index.js';
+import { registerNetworkNotifications } from './network/notifications.js';
 import * as notifications from './notifications/index.js';
 import * as profiles from './profiles/index.js';
 
@@ -21,6 +22,8 @@ export const modules: readonly Module[] = [
   audit,
   admin,
   network,
+  // Links in network notifications (PP1.5-S03); outside the network index to avoid a cycle.
+  { register: (container) => registerNetworkNotifications(container) },
   profiles,
   notifications,
   health,

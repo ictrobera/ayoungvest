@@ -43,4 +43,26 @@ export interface ConnectionRepository {
     follows: { followerId: string; targetId: string }[],
     at: Date,
   ): Promise<void>;
+  /** S03: the connection-created follows between the pair; follows people added stay. */
+  deleteConnectionFollows(tx: Tx, a: string, b: string): Promise<void>;
+}
+
+// Read side (PP1.5-S03).
+
+export type MemberSummary = { id: string; displayName: string; avatarKey: string | null };
+export type RequestListRow = ConnectionRow & { note: string | null; other: MemberSummary };
+export type Page = { after: { at: Date; id: string } | null; limit: number };
+
+export interface ConnectionReader {
+  /** Requests to the user that aren't held, declined or created before `since` (expired). */
+  incoming(userId: string, since: Date, page: Page): Promise<RequestListRow[]>;
+  /** The user's own requests that are still pending or declined (shown as pending or expired). */
+  outgoing(userId: string, page: Page): Promise<RequestListRow[]>;
+  pair(a: string, b: string): Promise<ConnectionRow | null>;
+  /** Which of the two follows the other. */
+  follows(a: string, b: string): Promise<{ aFollowsB: boolean; bFollowsA: boolean }>;
+  /** Requests that still exist, for the notification links. */
+  existingRequests(ids: readonly string[]): Promise<Set<string>>;
+  /** Active members with a live profile, for the notification links. */
+  activeMembers(ids: readonly string[]): Promise<Set<string>>;
 }

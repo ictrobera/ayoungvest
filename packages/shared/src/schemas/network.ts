@@ -27,3 +27,24 @@ export const connectionRequestSchema = z.object({
 });
 export const connectionIdParamsSchema = z.object({ id: z.string().min(1).max(64) });
 export type ConnectionRequestResult = { id: string; status: 'pending' | 'accepted' };
+
+// Request lists and relationship status (PP1.5-S03).
+export const requestsQuerySchema = z.object({
+  direction: z.enum(['incoming', 'outgoing']),
+  cursor: z.string().max(200).optional(),
+});
+export type MemberSummaryDto = { id: string; displayName: string; avatarUrl: string | null };
+/** Outgoing requests read "pending" until they expire, declined or not (silent decline). */
+export type ConnectionRequestDto = {
+  id: string;
+  member: MemberSummaryDto;
+  note: string | null;
+  status: 'pending' | 'expired';
+  createdAt: string;
+  expiresAt: string;
+};
+export type ConnectionStatusDto = {
+  status: 'none' | 'pending_outgoing' | 'pending_incoming' | 'connected' | 'expired_outgoing';
+  following: boolean;
+  followsYou: boolean;
+};

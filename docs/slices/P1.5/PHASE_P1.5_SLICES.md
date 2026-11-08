@@ -342,6 +342,15 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S03 notes (2026-11-08, built as split by D-282; this section's heading is the old S03):**
+- **Built:** `GET /connections/requests?direction=incoming|outgoing` (incoming: not held, not declined, not expired, A-8; outgoing: the sender's own requests as "pending" until 30 days after sending, then "expired", declined or not), `GET /me/connection-status/:userId` (`none`, `pending_outgoing`, `pending_incoming` (never for a held request), `connected`, `expired_outgoing`, plus `following` and `followsYou`; blocked → `none`), `DELETE /connections/:userId` (silent; connection-created follows go, follows people added stay; 404 `NOT_CONNECTED`). Request notifications: `connection.requested` (not for held requests), `connection.accepted` (to the requester; to both for crossing requests), the recipient's request notification marked read on accept or decline, retracted on withdraw. Link resolvers: `connection_request` → `/network?tab=requests`, `user` → `/u/<id>`.
+- **Changes from the plan, for review:**
+  - **Wiring:** the notification mappers and link resolvers live in `modules/network/notifications.ts`, outside the network index, because the notifications module already uses the network's block check (the two indexes can't import each other). The module list and the job list call it; the mappers are registered once even when the worker runs in the API process.
+  - "Remove connection" publishes no event (nothing listens yet; no notification by design).
+- **Tests:** `network.read.test.ts` (7): lists and status on both sides incl. a silent decline and expiry; a held request never shows; a block removes the request from both lists (A-4); remove connection (manual follow kept, 404 when not connected, new request allowed); notifications for request and accept with their links, crossing requests notify both while held and declined notify nobody, withdraw takes the notification back.
+- **Approved (D-285).**
+- **Actual LOC:** about 400 production lines (230 in new files without comments or blank lines, 169 in changed files).
+
 ---
 
 ### PP1.5-S04 — Profile network actions
@@ -611,6 +620,8 @@ Linear: S01 → S02 → S03 → S04 → S05. No cycles.
 **Answers (D-280, 2026-11-08):** A-1 and A-2 confirmed as written. A-3 to A-8 are asked when their slices start.
 
 **Answers (D-282, 2026-11-08):** A-3 and A-8 confirmed as written. **Split:** S02 = request writes (send incl. auto-accept, accept, decline, withdraw, limits, expiry, silent hold); new S03 = request lists, request notifications and resolver, remove connection, relationship status; S04 = connections lists, counts, mutuals, follows; web slices renumbered S05 (profile actions) and S06 (Network page, blocked members). The sections below keep their original headings.
+
+**Answer (D-284, 2026-11-08):** A-4 confirmed as written.
 
 **Risks:**
 - **R-1:** the silent-decline rules (expiry, held re-sends, identical counting) are subtle; mitigated by unit tests on the derived views and byte-comparison integration tests.

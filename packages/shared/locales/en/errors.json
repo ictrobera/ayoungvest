@@ -38,6 +38,7 @@
   "CONNECTION_PENDING_LIMIT": "You have too many pending connection requests. Wait for answers, or withdraw some, before sending more.",
   "CONNECTION_DAILY_LIMIT": "You’ve sent the most connection requests allowed for now. You can send more after {{time}}.",
   "CONNECTION_REQUEST_NOT_FOUND": "We couldn’t find this connection request.",
+  "NOT_CONNECTED": "You aren’t connected with this member.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

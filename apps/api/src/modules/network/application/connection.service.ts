@@ -164,6 +164,20 @@ export class ConnectionService {
     });
   }
 
+  /**
+   * Removes a connection silently (PP1.5-S03, your decision): connection-created follows go,
+   * follows people added themselves stay; either may send a new request under the normal rules.
+   */
+  async remove(userId: string, otherId: string): Promise<void> {
+    const { connections, clock, tx } = this.deps;
+    await tx.run(async (t) => {
+      const row = await connections.findPair(t, userId, otherId);
+      if (row?.status !== 'accepted') throw new NotFoundError('NOT_CONNECTED');
+      await connections.setStatus(t, row.id, 'removed', clock.now());
+      await connections.deleteConnectionFollows(t, userId, otherId);
+    });
+  }
+
   /** A request this member may answer; anyone else's, held or expired, is "not found". */
   private async incoming(t: Tx, userId: string, id: string): Promise<ConnectionRow> {
     const row = await this.deps.connections.findById(t, id);
