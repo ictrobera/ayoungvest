@@ -24,7 +24,11 @@ export function useUpdateMyProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (patch: ProfilePatchInput) => updateMyProfile(patch),
-    onSuccess: (profile) => queryClient.setQueryData(keys.myProfile(), profile),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(keys.myProfile(), profile);
+      // The profile page reads /profiles/:id; refetch it when next shown.
+      void queryClient.invalidateQueries({ queryKey: keys.profile(profile.userId) });
+    },
   });
 }
 

@@ -84,7 +84,9 @@
 | PP1.3-S10 | Onboarding wizard, part 2 | S09 | (with S09) | Steps 5–8 (incl. visibility with consent), completion, settings link, full browser test. |
 | PP1.3-S11 | Profile page and share link | S04, S07 | ~430 (with S12) | `/u/:id`, `/profile` redirect, header, about, read-only entries, visitor sign-in prompt, copy link, placeholders. |
 | PP1.3-S12 | Preferences and theme sync | S04, S11 | (with S11) | Preferences page (language, calendar, theme on the server), theme sync rules. |
-| PP1.3-S13 | Profile editing with entries and photo | S04, S05, S06, S08, S11 | ~470 | `/profile/edit`: basics, tags, skills, links, visibility; entry editors with keyboard reorder; avatar uploader with crop dialog. |
+| PP1.3-S13 | Profile editing: basics, about, visibility | S04, S08, S11 | ~400 | `/profile/edit` Basics, About (tags, languages, skills, links), Visibility; Edit profile button (D-269). |
+| PP1.3-S14 | Entry editors | S05, S13 | ~420 | Experience, education and training, research and publications: add, edit, delete, reorder by drag or Up/Down (D-269). |
+| PP1.3-S15 | Photo upload and crop | S06, S13 | ~380 | Avatar uploader, crop dialog (keyboard and touch), Use as is, progress bar (A-11), Remove photo (D-269). |
 | | **Total** | | **~3,160** (planned) | Thirteen slices after the splits; actual LOC per slice in its notes. |
 
 ---
@@ -742,6 +744,8 @@
 
 ### PP1.3-S13 — Profile editing with entries and photo
 
+> **Split (D-269, 2026-11-08):** about 1,100 lines with strings, so built as **S13** (`/profile/edit`: Basics, About, Visibility; the Edit profile button), **S14** (entry editors with add, edit, delete and reorder) and **S15** (photo upload, crop dialog, Use as is, Remove photo). **A-11:** real upload progress with XHR, giving the same errors as `apiFetch`. The sections below describe all three.
+
 **1. Identity**
 - **Feature:** `/profile/edit` lets owners maintain everything: basics (name, headline, bio with counter, status line, country, city), tags, languages, skills, links, and visibility (with the same plain-language explanations as onboarding); experience, education/training and publication editors with add, edit, delete and reorder (drag and drop with up/down buttons as the keyboard alternative); and an avatar uploader with a square crop/zoom dialog that works by keyboard and touch, a "Use as is" option, preview and upload progress, and photo removal.
 - **Value:** PRF-01, PRF-02, PRF-06 (change visibility any time), PRF-07 (upload UX), ACC-07 ("edited later").
@@ -806,6 +810,12 @@
 - **Unresolved:** A-11.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S13 notes (2026-11-08):**
+- **Built:** `/profile/edit` (signed in) with three sections, each saving on its own: **Basics** (name, headline, bio with an "x of 2000 characters" counter, status line, country, city; React Hook Form with the shared `profilePatchSchema`, empty text saved as null, server field errors at the field), **About** (the onboarding pickers for roles, languages, skills, interests, sectors, goals, plus a links editor with up to 10 rows; checked with the shared schema before sending; link errors at the field, others above the button) and **Visibility** (the onboarding choice and explanations; saves at once, toast, the previous choice comes back on an error). Owners get **Edit profile** on their profile (D-269). Saving refreshes the profile page. Error codes `REQUIRED`, `TOO_LONG`, `URL_INVALID`, `VOCAB_INVALID` and `limit:<list>:<max>` are shown in words.
+- **Tests:** `EditProfilePage.test.tsx` (9), the profile page owner test; `e2e/profile-edit.spec.ts` (full stack, new seeded account `editProfile`, a visitor sees the public profile afterwards); `profile-view.spec.ts` now expects the Edit link.
+- **Approved (D-270):** the slice and its 22 strings, as written.
+- **Actual LOC:** about 467 production lines (412 in the new files without comments or blank lines, 55 in changed files and strings).
 
 ---
 

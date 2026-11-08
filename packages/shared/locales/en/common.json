@@ -54,7 +54,8 @@
   "actions": {
     "close": "Close",
     "goHome": "Go to home",
-    "retry": "Try again"
+    "retry": "Try again",
+    "saveChanges": "Save changes"
   },
   "loading": "Loading…",
   "nav": {

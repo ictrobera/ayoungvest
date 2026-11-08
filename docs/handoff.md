@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**M0.3 is complete** (S10 #56, S11 #57). **P1.1 (sign-up and sign-in):** S01–S13 built and pushed on stacked branches `slice/pm0.4-s52` → `slice/pp1.1-s02` → `s01` → `s03` → `s04` → `s05` → `slice/pp1.1-s06` → `slice/pp1.1-s07` → `slice/pp1.1-s08` → `slice/pp1.1-s09` → `slice/pp1.1-s10` → `slice/pp1.1-s11` → `slice/pp1.1-s12` → `slice/pp1.1-s13`; none merged yet. **Rebase caveat:** the stack predates #54 (see S10 notes, CI). Notes: `docs/slices/P1.1/PHASE_P1.1_SLICES.md`; last decision **D-250**.
+**Merged and live:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 S01–S12 (#65, `5a15a94`). The founder ran a Manual Deploy on 2026-11-08; the health page reports `5a15a94` with db and redis ok. **P1.3-S13** (profile editing: basics, about, visibility; Edit profile button) is committed on `slice/pp1.3-s13` (D-269, D-270); S14 (entry editors) and S15 (photo upload) follow. Notes: `docs/slices/P1.3/PHASE_P1.3_SLICES.md`; last decision **D-270**.
 
-- **Next step:** PRs in the D-248 order: the docs PR first, then the M0.4 design slices S44, S45, S46, S51, S52, then P1.1 S01–S13, one at a time, asking before each merge. P1.1 is complete in code (S13 `156bd76`). Public sign-up stays off in production until counsel's wording (D-245).
+- **Next step:** build S14 (check its size first). Open: the lasting fix for the failing Dependabot check that blocks Render auto-deploys (founder to choose; no option that turns off or skips a security check). Public sign-up stays off until counsel approves the hosting text and the visibility strings (D-265).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

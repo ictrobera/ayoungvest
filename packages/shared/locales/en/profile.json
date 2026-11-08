@@ -51,5 +51,30 @@
     "linkField": "Your profile link",
     "signInTitle": "Sign in to see this profile",
     "signInText": "This profile is visible to AyoungVest members only, or it doesn’t exist."
+  },
+  "edit": {
+    "title": "Edit profile",
+    "view": "View profile",
+    "basics": "Basics",
+    "displayName": "Name",
+    "headline": "Headline",
+    "bio": "Bio",
+    "bioCount": "{{used}} of {{max}} characters",
+    "statusLine": "Status line",
+    "city": "City or town",
+    "linkLabel": "Link name",
+    "linkUrl": "Web address",
+    "addLink": "Add link",
+    "removeLink": "Remove link {{number}}",
+    "saved": "Changes saved.",
+    "visibilitySaved": "Profile visibility saved.",
+    "errors": {
+      "REQUIRED": "Fill in this field.",
+      "TOO_LONG": "This is too long.",
+      "URL_INVALID": "Enter a web address that starts with http:// or https://.",
+      "VOCAB_INVALID": "Choose an option from the list.",
+      "limit_one": "You can add up to {{count}}.",
+      "limit_other": "You can add up to {{count}}."
+    }
   }
 }

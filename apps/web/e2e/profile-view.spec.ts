@@ -86,7 +86,10 @@ test.describe('profile page', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Projects' })).toBeVisible();
     await page.getByRole('tab', { name: 'Activity' }).click();
     await expect(page.getByText('This part of AyoungVest is coming soon')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Edit profile' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Edit profile' })).toHaveAttribute(
+      'href',
+      '/profile/edit',
+    );
 
     await page.getByRole('button', { name: 'Copy profile link' }).click();
     await expect(page.getByText('Profile link copied.')).toBeVisible();
