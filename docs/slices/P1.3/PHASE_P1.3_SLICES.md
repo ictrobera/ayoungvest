@@ -815,6 +815,14 @@
 - **Built:** `/profile/edit` (signed in) with three sections, each saving on its own: **Basics** (name, headline, bio with an "x of 2000 characters" counter, status line, country, city; React Hook Form with the shared `profilePatchSchema`, empty text saved as null, server field errors at the field), **About** (the onboarding pickers for roles, languages, skills, interests, sectors, goals, plus a links editor with up to 10 rows; checked with the shared schema before sending; link errors at the field, others above the button) and **Visibility** (the onboarding choice and explanations; saves at once, toast, the previous choice comes back on an error). Owners get **Edit profile** on their profile (D-269). Saving refreshes the profile page. Error codes `REQUIRED`, `TOO_LONG`, `URL_INVALID`, `VOCAB_INVALID` and `limit:<list>:<max>` are shown in words.
 - **Tests:** `EditProfilePage.test.tsx` (9), the profile page owner test; `e2e/profile-edit.spec.ts` (full stack, new seeded account `editProfile`, a visitor sees the public profile afterwards); `profile-view.spec.ts` now expects the Edit link.
 - **Approved (D-270):** the slice and its 22 strings, as written.
+
+**S14 answers (D-271, 2026-11-08):** reorder with Up/Down buttons only (no drag and drop); dates are picked in the chosen calendar and stored as the Gregorian month holding the picked Ethiopian month’s 15th; Pagume is left out of the month list.
+
+**S14 notes (2026-11-08):**
+- **Built:** the edit page lists Experience, Education and training, Research and publications. Each has Add (disabled at the cap, with the limit message), and each entry has Edit, Delete (after a confirmation naming it), Move up and Move down (announced through a live region; the order is saved at once with `PUT …/order`). Add and Edit open one generic form in a dialog, configured per type (`entry-fields.ts`), checked with the shared `ENTRY_TYPES` schemas and then by the server, with errors at their field. `MonthInput` picks a month and year in the chosen calendar; `storedMonth`/`monthParts` convert (the Ethiopian month by its 15th; Pagume not offered). The shared dialog close button is now 44 px; on phones entry titles have their own row.
+- **Tests:** `EntryEditor.test.tsx` (4), calendar round trip 1893–2092 in `format.test.ts`; `e2e/profile-edit.spec.ts` adds three experiences, moves one by keyboard, deletes one, adds an education and a publication, and checks the profile.
+- **Approved (D-272):** the slice and its 46 strings; committed as one slice.
+- **Actual LOC:** about 660 production lines (528 in the new files without comments or blank lines, 134 in changed files and strings), over 500; see D-272.
 - **Actual LOC:** about 467 production lines (412 in the new files without comments or blank lines, 55 in changed files and strings).
 
 ---

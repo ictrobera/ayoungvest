@@ -1,22 +1,29 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './fixtures';
 import { E2E_EMAIL, E2E_PASSWORD } from './support/accounts';
 
-// Profile editing, full stack (PP1.3-S13, PRF-01, PRF-06, D-269). The edit-profile account is used
-// only here; the seed resets it before every run. One run (desktop): the test changes it.
+// Profile editing, full stack (PP1.3-S13, S14, PRF-01, PRF-02, PRF-06, D-269, D-271). The
+// edit-profile account is used only here; the seed resets it before every run. One run (desktop):
+// the tests change it.
+
+async function signIn(page: Page) {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email').fill(E2E_EMAIL.editProfile);
+  await page.getByLabel('Password').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/home$/);
+}
 
 test.describe('profile editing', () => {
-  test.skip(({ isMobile }) => isMobile, 'one run: the test changes the edit-profile account');
+  test.skip(({ isMobile }) => isMobile, 'one run: the tests change the edit-profile account');
+  test.describe.configure({ mode: 'serial' });
 
   test('basics, about and visibility are saved and shown on the profile', async ({
     page,
     browser,
   }) => {
-    await page.goto('/sign-in');
-    await page.getByLabel('Email').fill(E2E_EMAIL.editProfile);
-    await page.getByLabel('Password').fill(E2E_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/home$/);
-
+    await signIn(page);
     await page.goto('/profile');
     await page.getByRole('link', { name: 'Edit profile' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Edit profile' })).toBeVisible();
@@ -54,5 +61,55 @@ test.describe('profile editing', () => {
     await expect(view.getByText('Founder', { exact: true })).toBeVisible();
     await expect(view.getByRole('link', { name: 'Website' })).toBeVisible();
     await visitor.close();
+  });
+
+  test('entries are added, reordered by keyboard and deleted', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/profile/edit');
+
+    for (const [title, year] of [
+      ['Lead engineer', '2023'],
+      ['Field engineer', '2021'],
+      ['Intern', '2019'],
+    ] as const) {
+      await page.getByRole('button', { name: 'Add experience' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Add experience' });
+      await dialog.getByLabel('Job title').fill(title);
+      await dialog.getByLabel('Organization').fill('Sensa');
+      await dialog.getByLabel('Month').first().selectOption('3');
+      await dialog.getByLabel('Year').first().fill(year);
+      await dialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByText(title, { exact: true })).toBeVisible();
+    }
+
+    await page.getByRole('button', { name: 'Move Lead engineer down' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Lead engineer moved to position 2 of 3.')).toBeAttached();
+    await page.getByRole('button', { name: 'Delete Intern' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete entry' }).click();
+    await expect(page.getByText('Intern', { exact: true })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Add education or training' }).click();
+    const education = page.getByRole('dialog', { name: 'Add education or training' });
+    await education.getByLabel('School or institution').fill('Hawassa University');
+    await education.getByLabel('Qualification').fill('BSc Electrical Engineering');
+    await education.getByRole('button', { name: 'Save changes' }).click();
+    await expect(education).toBeHidden();
+
+    await page.getByRole('button', { name: 'Add research or publication' }).click();
+    const publication = page.getByRole('dialog', { name: 'Add research or publication' });
+    await publication.getByLabel('Title').fill('Low-cost soil sensors');
+    await publication.getByLabel('Year').fill('2025');
+    await publication.getByRole('button', { name: 'Save changes' }).click();
+    await expect(publication).toBeHidden();
+
+    // The profile shows the new order and every list.
+    await page.getByRole('link', { name: 'View profile' }).click();
+    const titles = page.getByRole('heading', { level: 3 });
+    await expect(titles.first()).toHaveText('Field engineer');
+    await expect(titles.nth(1)).toHaveText('Lead engineer');
+    await expect(page.getByText('BSc Electrical Engineering')).toBeVisible();
+    await expect(page.getByText('Low-cost soil sensors')).toBeVisible();
   });
 });

@@ -3,6 +3,8 @@ import { Link } from 'react-router';
 
 import { AboutEditor } from '../edit/AboutEditor';
 import { BasicsSection } from '../edit/BasicsSection';
+import { ENTRY_TYPE_LIST } from '../edit/entry-fields';
+import { EntryEditor } from '../edit/EntryEditor';
 import { VisibilityEditor } from '../edit/VisibilityEditor';
 import { useMyProfile } from '../hooks';
 import { profilePath } from '../resolve-param';
@@ -13,7 +15,7 @@ import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { buttonVariants } from '@/shared/ui/button';
 
 // /profile/edit (PP1.3-S13, PRF-01, PRF-06, ACC-07, D-269): Basics, About and Visibility, each
-// saved on its own. The entry editors come in S14, the photo in S15.
+// saved on its own, then the entry lists (S14). The photo comes in S15.
 
 const DETAIL: SkeletonVariant = 'detail';
 
@@ -37,6 +39,9 @@ export function EditProfilePage() {
             </div>
             <BasicsSection profile={data} />
             <AboutEditor profile={data} />
+            {ENTRY_TYPE_LIST.map((type) => (
+              <EntryEditor key={type} type={type} profile={data} />
+            ))}
             <VisibilityEditor profile={data} />
           </>
         )}

@@ -74,7 +74,62 @@
       "URL_INVALID": "Enter a web address that starts with http:// or https://.",
       "VOCAB_INVALID": "Choose an option from the list.",
       "limit_one": "You can add up to {{count}}.",
-      "limit_other": "You can add up to {{count}}."
+      "limit_other": "You can add up to {{count}}.",
+      "DATE_INVALID": "Choose a month and enter the year.",
+      "END_BEFORE_START": "The end date can’t be before the start date.",
+      "CURRENT_WITH_END": "Leave the end date empty if you still work here.",
+      "YEAR_INVALID": "Enter a year from 1900 to next year."
     }
+  },
+  "entry": {
+    "experiences": {
+      "title": "Job title",
+      "organization": "Organization",
+      "countryCode": "Country",
+      "startDate": "Start date",
+      "isCurrent": "I work here now",
+      "endDate": "End date",
+      "description": "Description"
+    },
+    "educations": {
+      "kind": "Type",
+      "institution": "School or institution",
+      "qualification": "Qualification",
+      "field": "Field of study",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "description": "Description"
+    },
+    "publications": {
+      "kind": "Type",
+      "title": "Title",
+      "venue": "Published in",
+      "year": "Year",
+      "url": "Web address",
+      "description": "Description"
+    },
+    "kinds": {
+      "education": "Education",
+      "training": "Training",
+      "research": "Research",
+      "publication": "Publication"
+    },
+    "add": {
+      "experiences": "Add experience",
+      "educations": "Add education or training",
+      "publications": "Add research or publication"
+    },
+    "month": "Month",
+    "year": "Year",
+    "edit": "Edit {{title}}",
+    "delete": "Delete {{title}}",
+    "moveUp": "Move {{title}} up",
+    "moveDown": "Move {{title}} down",
+    "moved": "{{title}} moved to position {{position}} of {{total}}.",
+    "deleteTitle": "Delete this entry?",
+    "deleteText": "“{{title}}” will be removed from your profile. This can’t be undone.",
+    "deleteConfirm": "Delete entry",
+    "saved": "Entry saved.",
+    "deleted": "Entry deleted."
   }
 }

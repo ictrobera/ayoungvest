@@ -40,3 +40,12 @@ export function useCompleteOnboarding() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.session() }),
   });
 }
+
+/** Saves, deletes and reorders entries; the profile is fetched again afterwards (PP1.3-S14). */
+export function useEntryMutation<T>(run: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
+  });
+}

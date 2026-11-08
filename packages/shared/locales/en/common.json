@@ -55,7 +55,10 @@
     "close": "Close",
     "goHome": "Go to home",
     "retry": "Try again",
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete"
   },
   "loading": "Loading…",
   "nav": {

@@ -3,7 +3,14 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import common from '../../../../../packages/shared/locales/en/common.json';
 
-import { formatDate, formatNumber, formatRelative, formatTime } from './format';
+import {
+  formatDate,
+  formatNumber,
+  formatRelative,
+  formatTime,
+  monthParts,
+  storedMonth,
+} from './format';
 
 // Locale formatting (PM0.3-S04, D-204).
 
@@ -108,5 +115,23 @@ describe('formatTime (PP1.2-S03)', () => {
   it('gives hours and minutes in the locale style', () => {
     const at = new Date(2026, 10, 5, 14, 5);
     expect(formatTime(at, { locale: 'en' })).toMatch(/^2:05\sPM$/);
+  });
+});
+
+describe('month pickers (PP1.3-S14, D-271)', () => {
+  it('every Ethiopian month except Pagume shows back as picked, 1900–2100', () => {
+    for (let year = 1893; year <= 2092; year++) {
+      for (let month = 1; month <= 12; month++) {
+        const stored = storedMonth(year, month, 'ethiopian');
+        expect(monthParts(stored, 'ethiopian')).toEqual({ year, month });
+      }
+    }
+  });
+
+  it('stores Megabit 2016 as March 2024 and Gregorian months as they are', () => {
+    expect(storedMonth(2016, 7, 'ethiopian')).toBe('2024-03');
+    expect(storedMonth(2024, 3, 'gregorian')).toBe('2024-03');
+    expect(monthParts('2024-03', 'gregorian')).toEqual({ year: 2024, month: 3 });
+    expect(monthParts(null, 'ethiopian')).toBeNull();
   });
 });
