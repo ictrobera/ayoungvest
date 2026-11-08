@@ -823,6 +823,12 @@
 - **Tests:** `EntryEditor.test.tsx` (4), calendar round trip 1893–2092 in `format.test.ts`; `e2e/profile-edit.spec.ts` adds three experiences, moves one by keyboard, deletes one, adds an education and a publication, and checks the profile.
 - **Approved (D-272):** the slice and its 46 strings; committed as one slice.
 - **Actual LOC:** about 660 production lines (528 in the new files without comments or blank lines, 134 in changed files and strings), over 500; see D-272.
+
+**S15 notes (2026-11-08):**
+- **Built:** a Photo section at the top of the edit page: Choose photo / Change photo, Remove photo, and a type check (JPEG, PNG, WebP) before uploading. `CropDialog`: a 256 px square; move by dragging (mouse or one finger) or the arrow keys; zoom by the slider, two fingers or + and -; the photo always covers the square; Save photo draws the crop on a canvas (at most 1024 px, JPEG) and Use as is sends the original. `uploadFile` in the API client uses XMLHttpRequest for real progress (A-11) with the same errors as `apiFetch`; the client error handling was factored so both share it. `ProfilePhoto` is shared with the profile header.
+- **Tests:** `PhotoSection.test.tsx` (4: wrong type, Use as is with progress, a server error, keyboard crop and Escape); `e2e/profile-edit.spec.ts` adds a photo test (GIF refused, crop and save, `.webp` shown, remove) that runs only with `E2E_STORAGE=1` (D-273); it passed locally against RustFS.
+- **Approved (D-273):** the slice and its 15 strings.
+- **Actual LOC:** about 380 production lines (275 in the new files without comments or blank lines, 107 in changed files and strings).
 - **Actual LOC:** about 467 production lines (412 in the new files without comments or blank lines, 55 in changed files and strings).
 
 ---

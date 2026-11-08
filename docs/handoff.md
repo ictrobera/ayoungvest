@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged and live:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 S01–S12 (#65, `5a15a94`). The founder ran a Manual Deploy on 2026-11-08; the health page reports `5a15a94` with db and redis ok. **P1.3-S13** (profile editing: basics, about, visibility) is committed on `slice/pp1.3-s13` and **S14** (entry editors) on `slice/pp1.3-s14` (D-269 to D-272); S15 (photo upload) follows. Notes: `docs/slices/P1.3/PHASE_P1.3_SLICES.md`; last decision **D-272**.
+**Merged and live:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 S01–S12 (#65, `5a15a94`). The founder ran a Manual Deploy on 2026-11-08; the health page reports `5a15a94` with db and redis ok. **P1.3-S13** (profile editing: basics, about, visibility) is committed on `slice/pp1.3-s13` **S14** (entry editors) on `slice/pp1.3-s14` and **S15** (photo upload) on `slice/pp1.3-s15` (D-269 to D-273). **P1.3 is complete in code**; S13–S15 are not merged yet. Notes: `docs/slices/P1.3/PHASE_P1.3_SLICES.md`; last decision **D-273**.
 
-- **Next step:** size S15 (photo upload and crop) and propose a split if needed. **Deploys:** the failing Dependabot run blocks Render auto-deploys; the founder runs Manual Deploy after each merge and Claude checks the health version (D-271 option A). Public sign-up stays off until counsel approves the hosting text and the visibility strings (D-265).
+- **Next step:** propose the PR for S13–S15 (ask before merging; send the copy list), then start **P1.4** (in-app notifications). **Deploys:** the failing Dependabot run blocks Render auto-deploys; the founder runs Manual Deploy after each merge and Claude checks the health version (D-271 option A). Public sign-up stays off until counsel approves the hosting text and the visibility strings (D-265).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

@@ -54,35 +54,48 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-function retryAfter(response: Response): number | undefined {
-  const seconds = Number(response.headers.get('Retry-After'));
+type HeaderSource = { get: (name: string) => string | null };
+
+function retryAfter(headers: HeaderSource): number | undefined {
+  const seconds = Number(headers.get('Retry-After'));
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
 }
 
-function toApiError(response: Response, payload: unknown): ApiError {
+function toApiError(status: number, headers: HeaderSource, payload: unknown): ApiError {
   if (!isErrorEnvelope(payload)) {
-    const requestId = response.headers.get('X-Request-Id') ?? undefined;
-    return new ApiError(
-      'INTERNAL_ERROR',
-      response.status,
-      'Unexpected response',
-      undefined,
-      requestId,
-    );
+    const requestId = headers.get('X-Request-Id') ?? undefined;
+    return new ApiError('INTERNAL_ERROR', status, 'Unexpected response', undefined, requestId);
   }
   const { code, message, details, requestId } = payload.error;
-  return new ApiError(code, response.status, message, details, requestId, retryAfter(response));
+  return new ApiError(code, status, message, details, requestId, retryAfter(headers));
 }
+
+/** The error for a failed response. Only a lost session (UNAUTHENTICATED) signs the user out. */
+function failure(status: number, headers: HeaderSource, payload: unknown): ApiError {
+  const error = toApiError(status, headers, payload);
+  // Other 401s are answers about credentials, e.g. a wrong password in the re-authentication
+  // dialog (PP1.1-S13).
+  if (status === 401 && error.code === 'UNAUTHENTICATED') {
+    void queryClient.resetQueries({ queryKey: keys.session() });
+    onUnauthorized?.();
+  }
+  return error;
+}
+
+const csrfToken = () =>
+  queryClient.getQueryData<{ csrfToken?: string | null }>(keys.session())?.csrfToken ?? null;
+
+/** `{ data }` is unwrapped; list responses (`{ data, nextCursor }`) are returned whole. */
+const unwrap = (payload: unknown) =>
+  isRecord(payload) && 'data' in payload && !('nextCursor' in payload) ? payload.data : payload;
 
 /** Calls the API; resolves with `data` (or the whole list response) and throws `ApiError`. */
 export async function apiFetch<T>(path: string, options: ApiFetchOptions<T> = {}): Promise<T> {
   const { method = 'GET', body, signal, schema } = options;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (MUTATING.has(method)) {
-    const session = queryClient.getQueryData<{ csrfToken?: string | null }>(keys.session());
-    if (session?.csrfToken) headers['X-CSRF-Token'] = session.csrfToken;
-  }
+  const csrf = MUTATING.has(method) ? csrfToken() : null;
+  if (csrf) headers['X-CSRF-Token'] = csrf;
 
   let response: Response;
   try {
@@ -102,20 +115,46 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions<T> = {}
 
   if (response.status === 204) return undefined as T;
   const payload = await readJson(response);
-  if (!response.ok) {
-    const error = toApiError(response, payload);
-    // Only a lost session (UNAUTHENTICATED) signs the user out here. Other 401s are answers about
-    // credentials, e.g. a wrong password in the re-authentication dialog (PP1.1-S13).
-    if (response.status === 401 && error.code === 'UNAUTHENTICATED') {
-      void queryClient.resetQueries({ queryKey: keys.session() });
-      onUnauthorized?.();
-    }
-    throw error;
-  }
-
-  // `{ data }` is unwrapped; list responses (`{ data, nextCursor }`) are returned whole.
-  const value =
-    isRecord(payload) && 'data' in payload && !('nextCursor' in payload) ? payload.data : payload;
+  if (!response.ok) throw failure(response.status, response.headers, payload);
+  const value = unwrap(payload);
   if (schema && import.meta.env.MODE !== 'production') return schema.parse(value);
   return value as T;
+}
+
+/**
+ * Uploads one file as the multipart field `file` and reports progress from 0 to 1 (PP1.3-S15,
+ * A-11). XMLHttpRequest, because fetch has no upload progress; the errors match apiFetch.
+ */
+export function uploadFile<T>(
+  path: string,
+  file: Blob,
+  onProgress: (fraction: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE_URL}${path}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('Accept', 'application/json');
+    const csrf = csrfToken();
+    if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    xhr.onerror = () =>
+      reject(new NetworkError(typeof navigator !== 'undefined' && navigator.onLine === false));
+    xhr.onload = () => {
+      let payload: unknown;
+      try {
+        payload = JSON.parse(xhr.responseText) as unknown;
+      } catch {
+        payload = undefined;
+      }
+      const headers = { get: (name: string) => xhr.getResponseHeader(name) };
+      if (xhr.status >= 200 && xhr.status < 300) resolve(unwrap(payload) as T);
+      else reject(failure(xhr.status, headers, payload));
+    };
+    const form = new FormData();
+    form.append('file', file);
+    xhr.send(form);
+  });
 }

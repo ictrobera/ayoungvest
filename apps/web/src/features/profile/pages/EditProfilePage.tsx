@@ -5,6 +5,7 @@ import { AboutEditor } from '../edit/AboutEditor';
 import { BasicsSection } from '../edit/BasicsSection';
 import { ENTRY_TYPE_LIST } from '../edit/entry-fields';
 import { EntryEditor } from '../edit/EntryEditor';
+import { PhotoSection } from '../edit/PhotoSection';
 import { VisibilityEditor } from '../edit/VisibilityEditor';
 import { useMyProfile } from '../hooks';
 import { profilePath } from '../resolve-param';
@@ -14,8 +15,8 @@ import type { SkeletonVariant } from '@/shared/components/states/LoadingSkeleton
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { buttonVariants } from '@/shared/ui/button';
 
-// /profile/edit (PP1.3-S13, PRF-01, PRF-06, ACC-07, D-269): Basics, About and Visibility, each
-// saved on its own, then the entry lists (S14). The photo comes in S15.
+// /profile/edit (PP1.3-S13–S15, PRF-01, PRF-02, PRF-06, PRF-07, ACC-07, D-269): the photo,
+// Basics, About, the entry lists and Visibility, each saved on its own.
 
 const DETAIL: SkeletonVariant = 'detail';
 
@@ -37,6 +38,7 @@ export function EditProfilePage() {
                 {t('profile:edit.view')}
               </Link>
             </div>
+            <PhotoSection profile={data} />
             <BasicsSection profile={data} />
             <AboutEditor profile={data} />
             {ENTRY_TYPE_LIST.map((type) => (

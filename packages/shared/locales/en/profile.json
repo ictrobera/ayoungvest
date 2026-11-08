@@ -131,5 +131,22 @@
     "deleteConfirm": "Delete entry",
     "saved": "Entry saved.",
     "deleted": "Entry deleted."
+  },
+  "photo": {
+    "title": "Photo",
+    "choose": "Choose photo",
+    "change": "Change photo",
+    "remove": "Remove photo",
+    "hint": "A JPEG, PNG or WebP image, up to 5 MB. It is cropped to a square.",
+    "wrongType": "Choose a JPEG, PNG or WebP image.",
+    "cropTitle": "Crop your photo",
+    "cropHint": "Drag the photo or use the arrow keys to move it. Zoom with the slider, two fingers, or the + and - keys.",
+    "cropArea": "Photo crop area",
+    "zoom": "Zoom",
+    "useAsIs": "Use as is",
+    "save": "Save photo",
+    "uploading": "Uploading photo… {{percent}}%",
+    "saved": "Photo saved.",
+    "removed": "Photo removed."
   }
 }
