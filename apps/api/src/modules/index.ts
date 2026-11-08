@@ -6,13 +6,22 @@ import * as admin from './admin/index.js';
 import * as audit from './audit/index.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
+import * as network from './network/index.js';
 import * as notifications from './notifications/index.js';
 import * as profiles from './profiles/index.js';
 
 // Every module exports `register(container, router)` from its index.ts; the router is mounted at
 // /api/v1. Modules register in this order (plan M0.2 "Integration"); identity comes first so its
 // session middleware (PP1.1-S03) runs before every other module; then audit (PP1.2-S01), admin
-// (PP1.2-S02), profiles (PP1.3) and notifications (PP1.4).
+// (PP1.2-S02), network (PP1.5), profiles (PP1.3) and notifications (PP1.4).
 export type Module = { register(container: Container, router: Router): void };
 
-export const modules: readonly Module[] = [identity, audit, admin, profiles, notifications, health];
+export const modules: readonly Module[] = [
+  identity,
+  audit,
+  admin,
+  network,
+  profiles,
+  notifications,
+  health,
+];

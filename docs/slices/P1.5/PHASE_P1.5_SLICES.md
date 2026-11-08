@@ -146,6 +146,16 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S01 notes (2026-11-08):**
+- **Built:** migration `0005_p1_5_network` (`connections`, `connection_request_log`, `follows`, `blocks`); `PUT` and `DELETE /blocks/:userId` (204, idempotent) and `GET /me/blocks` (people I blocked, newest first, 20 per page); blocking deletes the pair's connection row and follows both ways in one transaction, publishes `UserBlocked`/`UserUnblocked`, notifies nobody; `blockQuery(container)` (`blockedEither`, `blockedIdsFor`) now used by profiles and notifications in place of the stubs; `socialAction` (signed in with a confirmed email) for every social write.
+- **Changes from the plan, for review:**
+  - **Cache:** each member's block list is cached for **60 seconds** (not longer) and dropped for both people on every change: a read that overlaps a block could otherwise re-cache the old list. The cache fails open, so a Redis outage reads the database (A-2).
+  - **Self-block** answers 422 `VALIDATION_FAILED` (field `userId`: `SELF`); an unknown account 404 `PROFILE_NOT_FOUND` (no new strings).
+  - The block check is one shared object per container exported from the network module, rather than set up in `container.ts`.
+- **Tests:** `network.blocks.test.ts` (6): profiles 404 both ways, connection and follows deleted, no notification created, unblock restores the profile only; two blocks; a hidden (banned) account can be blocked, an unknown one cannot; Redis down still blocks; my blocks only; [SEC-01] visitor 401, unverified 403, self 422, CSRF.
+- **Approved (D-281).**
+- **Actual LOC:** about 375 production lines (262 in new files without comments or blank lines, 114 in changed files including the schema).
+
 ---
 
 ### PP1.5-S02 — Connection requests
@@ -586,6 +596,8 @@ Linear: S01 → S02 → S03 → S04 → S05. No cycles.
 - **A-6:** new rate-limit policy `connectionsList`: 60 requests per hour per user for connections, followers and mutual-connections lists.
 - **A-7:** connection and follower counts exclude users in a block relationship with the profile owner; because the exclusion depends only on the owner's relationships, a viewer cannot infer blocks between other people.
 - **A-8:** expired requests are not shown in the addressee's incoming list and can no longer be accepted.
+
+**Answers (D-280, 2026-11-08):** A-1 and A-2 confirmed as written. A-3 to A-8 are asked when their slices start.
 
 **Risks:**
 - **R-1:** the silent-decline rules (expiry, held re-sends, identical counting) are subtle; mitigated by unit tests on the derived views and byte-comparison integration tests.
