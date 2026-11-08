@@ -7,7 +7,11 @@ import { AccountMenuButton } from './AccountMenuButton';
 import { visibleNavItems } from './nav-items';
 import { ThemeToggle } from './ThemeToggle';
 
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitcher';
+
+const ITEM_CLASS =
+  'flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm hover:bg-accent aria-[current=page]:text-primary';
 
 /**
  * App top bar (PM0.3-S05): the text wordmark (until the M0.4 brand work, D-197), Notifications,
@@ -24,17 +28,17 @@ export function TopBar() {
           {t('common:appName')}
         </Link>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {items.map(({ id, labelKey, path, icon: Icon }) => (
-            <NavLink
-              key={id}
-              to={path}
-              title={t(labelKey)}
-              className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm hover:bg-accent aria-[current=page]:text-primary"
-            >
-              <Icon className="size-5" />
-              <span className="sr-only lg:not-sr-only">{t(labelKey)}</span>
-            </NavLink>
-          ))}
+          {items.map(({ id, labelKey, path, icon: Icon }) =>
+            // The bell shows the unread badge (PP1.4-S03).
+            id === 'notifications' ? (
+              <NotificationBell key={id} className={ITEM_CLASS} />
+            ) : (
+              <NavLink key={id} to={path} title={t(labelKey)} className={ITEM_CLASS}>
+                <Icon className="size-5" />
+                <span className="sr-only lg:not-sr-only">{t(labelKey)}</span>
+              </NavLink>
+            ),
+          )}
           <div className="hidden md:block">
             <LanguageSwitcher />
           </div>

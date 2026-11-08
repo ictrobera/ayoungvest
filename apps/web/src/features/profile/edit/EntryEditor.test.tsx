@@ -71,6 +71,8 @@ function open(calendar = 'gregorian') {
       return json(200, { data: { ...session, user } });
     }
     if (path === '/me/profile' && method === 'GET') return json(200, { data: PROFILE });
+    // Other reads (e.g. the bell's unread count) are not what these tests check.
+    if (method === 'GET') return json(200, { data: { count: 0 } });
     const body = init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined;
     calls.push({ method, path, body });
     if (method === 'DELETE' || method === 'PUT') return new Response(null, { status: 204 });

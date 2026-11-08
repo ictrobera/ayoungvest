@@ -323,6 +323,17 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S03 notes (2026-11-08):**
+- **Built:** `NotificationBell` in the top bar (accessible name "Notifications" or "Notifications, N new"; badge hidden at 0, "9+" above 9; checks every 60 s while the tab is visible and on focus; other tabs updated at once through `BroadcastChannel`, A-5); `/notifications` replaces "Coming soon": opening it marks the list seen (badge 0, items stay unread), "Unread only", "Mark all as read" applied at once with an "Undo" toast for 10 seconds, "Show more" pages, a group that moved is shown once; `NotificationItem`: text per type from `notifications:types.<type>`, grouped likes with two names and "and N others", "Someone", removed content ("This content is no longer available.", not a link), moderation notices marked "Important", relative time, opening marks read. The bell labels are in `common` (always loaded).
+- **Changes from the plan, for review:**
+  - "Show more" (approved label) in place of infinite scroll.
+  - **API:** `targetRemoved` added to the S02 list items, so removed content ("no longer available") can be told apart from a target whose feature isn't built yet (shown without a link, A-3).
+  - Moderation reasons and the "Appeal" link come with P1.11, which creates appeals (no dead links); the warning text is generic until then.
+  - Fix in an S15 test: the photo browser test is now skipped when it is declared, so no accessibility scan of a blank page runs.
+- **Tests:** `notifications.test.tsx` (5: a text for every type, grouped likes, "Someone" and removed content, important notices, the bell's 9+); `e2e/notifications.spec.ts` (bell count, the page clears it, opening one reads it, mark all and undo, unread only) with three seeded notifications for a new `notifications` account (D-278 A-7). Locally, the PWA install check fails with "in-incognito" on this computer's Chrome only (not in CI's Chromium).
+- **Approved (D-279):** the slice and its 22 strings; the three moderation texts are flagged for counsel review.
+- **Actual LOC:** about 395 production lines (325 in new files without comments or blank lines, 36 in changed files, 34 lines of strings).
+
 ---
 
 ## 5. Slice dependency graph
@@ -439,6 +450,8 @@ Linear: S01 → S02 → S03. No cycles, no parallel windows inside the phase (P1
 **Answers (D-274, 2026-11-08):** A-1 and A-8 confirmed as written. A-2 to A-7 are asked when S02 and S03 start.
 
 **Answers (D-276, 2026-11-08):** A-2, A-3 and A-4 confirmed as written. A-5 to A-7 are asked when S03 starts.
+
+**Answers (D-278, 2026-11-08):** A-5, A-6 and A-7 confirmed as written (A-7: the e2e seed script, not a test route).
 
 ---
 

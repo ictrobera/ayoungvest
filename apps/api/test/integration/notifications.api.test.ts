@@ -110,9 +110,10 @@ describe('GET /notifications', () => {
     removedPosts.add('gone');
     const rows = (await list()).data;
     expect(rows).toHaveLength(2);
-    expect(rows.find((n: { type: string }) => n.type === 'comment.created').targetAvailable).toBe(
-      false,
-    );
+    expect(rows.find((n: { type: string }) => n.type === 'comment.created')).toMatchObject({
+      targetAvailable: false,
+      targetRemoved: true,
+    });
     expect(await prisma.notification.count()).toBe(2); // the like was deleted
 
     // No resolver yet (feature not built): shown, without a link.
@@ -121,7 +122,11 @@ describe('GET /notifications', () => {
       actorId: ids.c,
       target: { type: 'request', id: 'r1' },
     });
-    expect((await list()).data[0]).toMatchObject({ target: null, targetAvailable: false });
+    expect((await list()).data[0]).toMatchObject({
+      target: null,
+      targetAvailable: false,
+      targetRemoved: false,
+    });
   });
 
   it('a removed account shows as "Someone" (null)', async () => {

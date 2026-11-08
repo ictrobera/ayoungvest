@@ -109,6 +109,7 @@ export class NotificationQueryService {
         actorCount: row.grouped ? count : ids.length,
         target: target ? { type: row.targetType!, id: row.targetId!, ...target } : null,
         targetAvailable: !!target,
+        targetRemoved: target === null,
         data: row.data,
         readAt: row.readAt?.toISOString() ?? null,
         seen: !!seenAt && row.lastActivityAt <= seenAt,

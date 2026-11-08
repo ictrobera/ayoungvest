@@ -35,6 +35,8 @@ export type NotificationItem = {
   target: NotificationTargetView | null;
   /** False when the target was removed, or its feature isn't built yet (A-3). */
   targetAvailable: boolean;
+  /** The target was removed (or the viewer may no longer see it): "no longer available". */
+  targetRemoved: boolean;
   data: Record<string, string | number | boolean>;
   readAt: string | null;
   /** Arrived before the list was last opened (the badge no longer counts it). */

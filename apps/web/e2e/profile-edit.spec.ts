@@ -115,44 +115,52 @@ test.describe('profile editing', () => {
 
   // Needs S3 storage (RustFS), which only the integration job starts in CI; the upload pipeline
   // itself is covered there (PP1.3-S06). Locally: E2E_STORAGE=1 with docker compose running.
-  test('a photo is cropped, uploaded and removed', async ({ page }) => {
-    test.skip(!process.env.E2E_STORAGE, 'needs S3 storage (E2E_STORAGE=1)');
-    await signIn(page);
-    await page.goto('/profile/edit');
-    const fileInput = page.locator('input[type="file"]');
+  // Skipped when it is declared, so no page (and no accessibility scan of a blank page) runs.
+  (process.env.E2E_STORAGE ? test : test.skip)(
+    'a photo is cropped, uploaded and removed',
+    async ({ page }) => {
+      await signIn(page);
+      await page.goto('/profile/edit');
+      const fileInput = page.locator('input[type="file"]');
 
-    await fileInput.setInputFiles({
-      name: 'me.gif',
-      mimeType: 'image/gif',
-      buffer: Buffer.from('GIF89a'),
-    });
-    await expect(page.getByText('Choose a JPEG, PNG or WebP image.')).toBeVisible();
+      await fileInput.setInputFiles({
+        name: 'me.gif',
+        mimeType: 'image/gif',
+        buffer: Buffer.from('GIF89a'),
+      });
+      await expect(page.getByText('Choose a JPEG, PNG or WebP image.')).toBeVisible();
 
-    // A wide JPEG, drawn in the browser.
-    const jpeg = await page.evaluate(async () => {
-      const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 });
-      const context = canvas.getContext('2d')!;
-      context.fillStyle = '#1d6b45';
-      context.fillRect(0, 0, 1600, 900);
-      const blob = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), 'image/jpeg'));
-      return [...new Uint8Array(await blob.arrayBuffer())];
-    });
-    await fileInput.setInputFiles({
-      name: 'me.jpg',
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from(jpeg),
-    });
-    const dialog = page.getByRole('dialog', { name: 'Crop your photo' });
-    await dialog.getByRole('group', { name: 'Photo crop area' }).focus();
-    await page.keyboard.press('+');
-    await page.keyboard.press('ArrowLeft');
-    await dialog.getByRole('button', { name: 'Save photo' }).click();
-    await expect(page.getByText('Photo saved.')).toBeVisible();
-    const avatar = page.getByRole('img', { name: /^Photo of / });
-    await expect(avatar).toHaveAttribute('src', /\.webp$/);
+      // A wide JPEG, drawn in the browser.
+      const jpeg = await page.evaluate(async () => {
+        const canvas = Object.assign(document.createElement('canvas'), {
+          width: 1600,
+          height: 900,
+        });
+        const context = canvas.getContext('2d')!;
+        context.fillStyle = '#1d6b45';
+        context.fillRect(0, 0, 1600, 900);
+        const blob = await new Promise<Blob>((done) =>
+          canvas.toBlob((b) => done(b!), 'image/jpeg'),
+        );
+        return [...new Uint8Array(await blob.arrayBuffer())];
+      });
+      await fileInput.setInputFiles({
+        name: 'me.jpg',
+        mimeType: 'image/jpeg',
+        buffer: Buffer.from(jpeg),
+      });
+      const dialog = page.getByRole('dialog', { name: 'Crop your photo' });
+      await dialog.getByRole('group', { name: 'Photo crop area' }).focus();
+      await page.keyboard.press('+');
+      await page.keyboard.press('ArrowLeft');
+      await dialog.getByRole('button', { name: 'Save photo' }).click();
+      await expect(page.getByText('Photo saved.')).toBeVisible();
+      const avatar = page.getByRole('img', { name: /^Photo of / });
+      await expect(avatar).toHaveAttribute('src', /\.webp$/);
 
-    await page.getByRole('button', { name: 'Remove photo' }).click();
-    await expect(page.getByText('Photo removed.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Choose photo' })).toBeVisible();
-  });
+      await page.getByRole('button', { name: 'Remove photo' }).click();
+      await expect(page.getByText('Photo removed.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Choose photo' })).toBeVisible();
+    },
+  );
 });

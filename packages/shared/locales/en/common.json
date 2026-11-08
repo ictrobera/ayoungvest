@@ -58,7 +58,8 @@
     "saveChanges": "Save changes",
     "cancel": "Cancel",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "showMore": "Show more"
   },
   "loading": "Loading…",
   "nav": {
@@ -83,7 +84,9 @@
     "backToApp": "Back to app",
     "accountMenu": "Account menu",
     "signOut": "Sign out",
-    "adminConsole": "Admin console"
+    "adminConsole": "Admin console",
+    "notificationsNew_one": "Notifications, {{count}} new",
+    "notificationsNew_other": "Notifications, {{count}} new"
   },
   "theme": {
     "label": "Theme",

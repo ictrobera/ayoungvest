@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4-S01** (notification engine) on `slice/pp1.4-s01` and **S02** (notifications API) on `slice/pp1.4-s02` are committed (D-274 to D-277); S03 (web bell and page) follows. Notes: `docs/slices/P1.4/PHASE_P1.4_SLICES.md`; last decision **D-277**.
+**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4 is complete in code** (S01 engine, S02 API, S03 bell and page; D-274 to D-279) on `slice/pp1.4-s03`, in one PR. Notes: `docs/slices/P1.4/PHASE_P1.4_SLICES.md`; last decision **D-279**.
 
-- **Next step:** ask A-5 to A-7 for P1.4-S03 (web bell and notifications page), then build it. **Deploys:** the failing Dependabot run blocks Render auto-deploys; the founder runs Manual Deploy after each merge and Claude checks the health version (D-271 option A).
+- **Next step:** watch the P1.4 PR CI and ask the founder before merging; then P1.5 (connections, follows, blocks). The local PWA install check fails with "in-incognito" on this computer's Chrome only. **Deploys:** the failing Dependabot run blocks Render auto-deploys; the founder runs Manual Deploy after each merge and Claude checks the health version (D-271 option A).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

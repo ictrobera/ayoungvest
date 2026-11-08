@@ -20,6 +20,7 @@ export const E2E_EMAIL = {
   profile: 'e2e-profile@example.com',
   preferences: 'e2e-preferences@example.com',
   editProfile: 'e2e-edit-profile@example.com',
+  notifications: 'e2e-notifications@example.com',
   onboarding: 'e2e-onboarding@example.com',
   onboardingSkip: 'e2e-onboarding-skip@example.com',
 } as const;
