@@ -35,6 +35,8 @@ export const E2E_ACCOUNTS = {
   profile: { email: 'e2e-profile@example.com', verified: true, roles: ['member'] },
   // Changes its calendar and theme in the preferences spec (PP1.3-S12) only.
   preferences: { email: 'e2e-preferences@example.com', verified: true, roles: ['member'] },
+  // Edits its profile and makes it public in the profile-edit spec (PP1.3-S13) only.
+  editProfile: { email: 'e2e-edit-profile@example.com', verified: true, roles: ['member'] },
   // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
   // their specs expect. Each is used by one onboarding test only.
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },

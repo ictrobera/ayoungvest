@@ -156,6 +156,13 @@ export const routes: RouteObject[] = [
                         Component: m.MyProfileRedirect,
                       })),
                   },
+                  {
+                    path: ROUTES.editProfile,
+                    lazy: () =>
+                      import('@/features/profile/pages/EditProfilePage').then((m) => ({
+                        Component: m.EditProfilePage,
+                      })),
+                  },
                   // Settings (PP1.1-S13, D-247): the hub and the account section.
                   {
                     path: ROUTES.settings,

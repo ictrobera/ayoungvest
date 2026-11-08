@@ -20,7 +20,7 @@ import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group';
 
 // Onboarding steps (PP1.3-S09, ACC-07, D-261): each one reads its draft from the profile, turns
 // it into the PATCH /me/profile body for its own fields only, and renders its inputs. Steps 1–4
-// came in S09; S10 adds interests, sectors, goals and visibility.
+// came in S09; S10 adds interests, sectors, goals and visibility. Profile editing reuses them (S13).
 
 const p = limits.profile;
 
@@ -85,11 +85,11 @@ function GoalsInput({ value, onChange }: { value: Goals; onChange: (v: Goals) =>
   );
 }
 
-type Visibility = 'members' | 'public';
+export type Visibility = 'members' | 'public';
 const VISIBILITY: readonly Visibility[] = ['members', 'public'];
 
 /** PRF-06: Members only is preselected; one plain line per option (LEG-01, D-263). */
-function VisibilityInput(props: { value: Visibility; onChange: (v: Visibility) => void }) {
+export function VisibilityInput(props: { value: Visibility; onChange: (v: Visibility) => void }) {
   const { t } = useTranslation(['onboarding']);
   return (
     <RadioGroup

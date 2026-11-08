@@ -19,6 +19,7 @@ export const E2E_EMAIL = {
   moderator: 'e2e-moderator@example.com',
   profile: 'e2e-profile@example.com',
   preferences: 'e2e-preferences@example.com',
+  editProfile: 'e2e-edit-profile@example.com',
   onboarding: 'e2e-onboarding@example.com',
   onboardingSkip: 'e2e-onboarding-skip@example.com',
 } as const;

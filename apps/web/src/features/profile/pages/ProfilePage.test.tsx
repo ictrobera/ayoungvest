@@ -139,11 +139,14 @@ describe('profile page', () => {
     expect(screen.getByText('Megabit 2016 E.C. – Present')).toBeTruthy();
   });
 
-  it('the owner copies their profile link', async () => {
+  it('the owner gets Edit profile and copies their profile link', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     open(`/u/${ME}`, 'member', () => json(200, { data: { ...PROFILE, userId: ME } }));
     await heading('Hanna Girma');
+    expect(screen.getByRole('link', { name: 'Edit profile' }).getAttribute('href')).toBe(
+      '/profile/edit',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Copy profile link' }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/u/${ME}`),

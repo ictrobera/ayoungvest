@@ -17,6 +17,22 @@ const initials = (name: string) =>
     .map((part) => part[0]!.toUpperCase())
     .join('');
 
+/** The photo, or initials without one (also on the edit page, S15). */
+export function ProfilePhoto({ profile }: { profile: Profile }) {
+  const { t } = useTranslation(['profile']);
+  return (
+    <Avatar className="size-24 text-2xl">
+      {profile.avatarUrl && (
+        <AvatarImage
+          src={profile.avatarUrl}
+          alt={t('profile:page.photo', { name: profile.displayName })}
+        />
+      )}
+      <AvatarFallback aria-hidden>{initials(profile.displayName)}</AvatarFallback>
+    </Avatar>
+  );
+}
+
 export function ProfileHeader({ profile, actions }: { profile: Profile; actions?: ReactNode }) {
   const { t } = useTranslation(['profile']);
   const names = useDisplayNames();
@@ -27,15 +43,7 @@ export function ProfileHeader({ profile, actions }: { profile: Profile; actions?
       : (profile.city ?? country);
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-start">
-      <Avatar className="size-24 text-2xl">
-        {profile.avatarUrl && (
-          <AvatarImage
-            src={profile.avatarUrl}
-            alt={t('profile:page.photo', { name: profile.displayName })}
-          />
-        )}
-        <AvatarFallback aria-hidden>{initials(profile.displayName)}</AvatarFallback>
-      </Avatar>
+      <ProfilePhoto profile={profile} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight break-words">{profile.displayName}</h1>
         {profile.headline && <p className="text-lg text-foreground/90">{profile.headline}</p>}

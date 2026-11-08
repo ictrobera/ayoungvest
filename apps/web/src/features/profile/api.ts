@@ -1,4 +1,4 @@
-import type { Profile, ProfilePatchInput } from '@ayoungvest/shared';
+import type { EntryType, Profile, ProfilePatchInput } from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -27,4 +27,28 @@ export function updateMyProfile(patch: ProfilePatchInput): Promise<Profile> {
 /** Marks onboarding done; repeating it changes nothing (PP1.3-S03, ACC-07). */
 export function completeOnboarding(): Promise<void> {
   return apiFetch<void>('/me/onboarding/complete', { method: 'POST' });
+}
+
+// Entries (PP1.3-S14, PRF-02): the same four calls for each list.
+
+/** Adds an entry at the end of its list. */
+export function createEntry(type: EntryType, body: Record<string, unknown>): Promise<unknown> {
+  return apiFetch(`/me/${type}`, { method: 'POST', body });
+}
+
+export function updateEntry(
+  type: EntryType,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  return apiFetch(`/me/${type}/${encodeURIComponent(id)}`, { method: 'PATCH', body });
+}
+
+export function deleteEntry(type: EntryType, id: string): Promise<void> {
+  return apiFetch<void>(`/me/${type}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Sets the order of the whole list. */
+export function reorderEntries(type: EntryType, ids: string[]): Promise<void> {
+  return apiFetch<void>(`/me/${type}/order`, { method: 'PUT', body: { ids } });
 }

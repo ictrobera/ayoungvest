@@ -10,6 +10,7 @@ import { ProfileHeader } from '../components/ProfileHeader';
 import { useProfile } from '../hooks';
 import { profilePath, resolveProfileParam } from '../resolve-param';
 
+import { ROUTES } from '@/app/routes';
 import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
 import { isApiError } from '@/shared/api/api-error';
@@ -24,7 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 // A profile at /u/:param (PP1.3-S11, PRF-01/02/06, D-g, D-264). Visitors who open a members-only
 // or unknown profile get the same sign-in prompt, with no profile data; members get "Page not
 // found". Only a profile a visitor can see may be indexed: everything else is `noindex` (the edge
-// middleware sends the header for crawlers, S07). "Edit profile" comes with editing (S13).
+// middleware sends the header for crawlers, S07). Owners get "Edit profile" (S13, D-269).
 
 const DETAIL: SkeletonVariant = 'detail';
 const TAB = { profile: 'profile', activity: 'activity' } as const;
@@ -80,7 +81,16 @@ export function ProfilePage() {
             <PageMeta title={data.displayName} />
             <ProfileHeader
               profile={data}
-              actions={own ? <CopyProfileLink userId={data.userId} /> : undefined}
+              actions={
+                own ? (
+                  <>
+                    <Link to={ROUTES.editProfile} className={buttonVariants()}>
+                      {t('profile:edit.title')}
+                    </Link>
+                    <CopyProfileLink userId={data.userId} />
+                  </>
+                ) : undefined
+              }
             />
             <Tabs defaultValue={TAB.profile}>
               <TabsList>

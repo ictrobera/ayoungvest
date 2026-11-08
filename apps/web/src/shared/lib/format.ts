@@ -1,4 +1,9 @@
-import { ETHIOPIAN_MONTH_KEYS, toEthiopian } from '@ayoungvest/shared/dates';
+import {
+  ETHIOPIAN_MONTH_KEYS,
+  ethiopianToGregorian,
+  gregorianToEthiopian,
+  toEthiopian,
+} from '@ayoungvest/shared/dates';
 
 // Locale formatting (PM0.3-S04, L10N-01, D-204): dates in the Gregorian or Ethiopian calendar,
 // numbers, and relative times, for the current language. Ethiopian dates read "Meskerem 1, 2019
@@ -62,6 +67,28 @@ export function formatMonth(
     year: 'numeric',
     timeZone: 'UTC',
   }).format(date);
+}
+
+/** A stored `YYYY-MM` as the month and year to show in a picker for the calendar (A-10). */
+export function monthParts(
+  value: string | null,
+  calendar: CalendarSystem,
+): { year: number; month: number } | null {
+  const [year, month] = (value ?? '').split('-').map(Number);
+  if (!year || !month) return null;
+  if (calendar === 'gregorian') return { year, month };
+  const et = gregorianToEthiopian({ year, month, day: 15 });
+  return { year: et.year, month: et.month };
+}
+
+/**
+ * A picked month and year as the stored `YYYY-MM`. An Ethiopian month is stored as the Gregorian
+ * month holding its 15th, so it shows back as picked; Pagume is not offered (D-271).
+ */
+export function storedMonth(year: number, month: number, calendar: CalendarSystem): string {
+  const g =
+    calendar === 'gregorian' ? { year, month } : ethiopianToGregorian({ year, month, day: 15 });
+  return `${String(g.year).padStart(4, '0')}-${String(g.month).padStart(2, '0')}`;
 }
 
 /** A time of day in the locale's style, e.g. "2:05 PM" (PP1.2-S03: audit entries need the time). */

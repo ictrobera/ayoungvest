@@ -24,7 +24,11 @@ export function useUpdateMyProfile() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (patch: ProfilePatchInput) => updateMyProfile(patch),
-    onSuccess: (profile) => queryClient.setQueryData(keys.myProfile(), profile),
+    onSuccess: (profile) => {
+      queryClient.setQueryData(keys.myProfile(), profile);
+      // The profile page reads /profiles/:id; refetch it when next shown.
+      void queryClient.invalidateQueries({ queryKey: keys.profile(profile.userId) });
+    },
   });
 }
 
@@ -34,5 +38,14 @@ export function useCompleteOnboarding() {
   return useMutation({
     mutationFn: completeOnboarding,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.session() }),
+  });
+}
+
+/** Saves, deletes and reorders entries; the profile is fetched again afterwards (PP1.3-S14). */
+export function useEntryMutation<T>(run: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
   });
 }

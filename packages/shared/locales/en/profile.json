@@ -51,5 +51,102 @@
     "linkField": "Your profile link",
     "signInTitle": "Sign in to see this profile",
     "signInText": "This profile is visible to AyoungVest members only, or it doesn’t exist."
+  },
+  "edit": {
+    "title": "Edit profile",
+    "view": "View profile",
+    "basics": "Basics",
+    "displayName": "Name",
+    "headline": "Headline",
+    "bio": "Bio",
+    "bioCount": "{{used}} of {{max}} characters",
+    "statusLine": "Status line",
+    "city": "City or town",
+    "linkLabel": "Link name",
+    "linkUrl": "Web address",
+    "addLink": "Add link",
+    "removeLink": "Remove link {{number}}",
+    "saved": "Changes saved.",
+    "visibilitySaved": "Profile visibility saved.",
+    "errors": {
+      "REQUIRED": "Fill in this field.",
+      "TOO_LONG": "This is too long.",
+      "URL_INVALID": "Enter a web address that starts with http:// or https://.",
+      "VOCAB_INVALID": "Choose an option from the list.",
+      "limit_one": "You can add up to {{count}}.",
+      "limit_other": "You can add up to {{count}}.",
+      "DATE_INVALID": "Choose a month and enter the year.",
+      "END_BEFORE_START": "The end date can’t be before the start date.",
+      "CURRENT_WITH_END": "Leave the end date empty if you still work here.",
+      "YEAR_INVALID": "Enter a year from 1900 to next year."
+    }
+  },
+  "entry": {
+    "experiences": {
+      "title": "Job title",
+      "organization": "Organization",
+      "countryCode": "Country",
+      "startDate": "Start date",
+      "isCurrent": "I work here now",
+      "endDate": "End date",
+      "description": "Description"
+    },
+    "educations": {
+      "kind": "Type",
+      "institution": "School or institution",
+      "qualification": "Qualification",
+      "field": "Field of study",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "description": "Description"
+    },
+    "publications": {
+      "kind": "Type",
+      "title": "Title",
+      "venue": "Published in",
+      "year": "Year",
+      "url": "Web address",
+      "description": "Description"
+    },
+    "kinds": {
+      "education": "Education",
+      "training": "Training",
+      "research": "Research",
+      "publication": "Publication"
+    },
+    "add": {
+      "experiences": "Add experience",
+      "educations": "Add education or training",
+      "publications": "Add research or publication"
+    },
+    "month": "Month",
+    "year": "Year",
+    "edit": "Edit {{title}}",
+    "delete": "Delete {{title}}",
+    "moveUp": "Move {{title}} up",
+    "moveDown": "Move {{title}} down",
+    "moved": "{{title}} moved to position {{position}} of {{total}}.",
+    "deleteTitle": "Delete this entry?",
+    "deleteText": "“{{title}}” will be removed from your profile. This can’t be undone.",
+    "deleteConfirm": "Delete entry",
+    "saved": "Entry saved.",
+    "deleted": "Entry deleted."
+  },
+  "photo": {
+    "title": "Photo",
+    "choose": "Choose photo",
+    "change": "Change photo",
+    "remove": "Remove photo",
+    "hint": "A JPEG, PNG or WebP image, up to 5 MB. It is cropped to a square.",
+    "wrongType": "Choose a JPEG, PNG or WebP image.",
+    "cropTitle": "Crop your photo",
+    "cropHint": "Drag the photo or use the arrow keys to move it. Zoom with the slider, two fingers, or the + and - keys.",
+    "cropArea": "Photo crop area",
+    "zoom": "Zoom",
+    "useAsIs": "Use as is",
+    "save": "Save photo",
+    "uploading": "Uploading photo… {{percent}}%",
+    "saved": "Photo saved.",
+    "removed": "Photo removed."
   }
 }
