@@ -147,7 +147,14 @@ export const routes: RouteObject[] = [
                 element: <AppLayout />,
                 children: [
                   comingSoon(ROUTES.home, 'common:nav.home'),
-                  comingSoon(ROUTES.network, 'common:nav.network'),
+                  // Network (PP1.5-S07).
+                  {
+                    path: ROUTES.network,
+                    lazy: () =>
+                      import('@/features/network/pages/NetworkPage').then((m) => ({
+                        Component: m.NetworkPage,
+                      })),
+                  },
                   // Notifications (PP1.4-S03).
                   {
                     path: ROUTES.notifications,

@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4 merged** (PR #67, `1381d89`); Manual Deploy needed for migration 0004. **P1.5-S01** (blocking) on `slice/pp1.5-s01`  to **S06** (profile More menu, counts, mutuals) are committed on stacked branches up to `slice/pp1.5-s06` (D-280 to D-290; P1.5 is 7 slices, D-282, D-288). Notes: `docs/slices/P1.5/PHASE_P1.5_SLICES.md`; last decision **D-290**. The founder writes "aac" for "approve and commit".
+**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4 merged** (PR #67, `1381d89`); Manual Deploy needed for migration 0004. **P1.5-S01** (blocking) on `slice/pp1.5-s01`  to **S07** (Network page: connections and requests) are committed on stacked branches up to `slice/pp1.5-s07` (D-280 to D-292; P1.5 is 8 slices, D-282, D-288, D-291). Notes: `docs/slices/P1.5/PHASE_P1.5_SLICES.md`; last decision **D-292**. The founder writes "aac" for "approve and commit".
 
-- **Next step:** P1.5-S07 (Network page and blocked members), then the P1.5 PR; Manual Deploy for P1.4 (`1381d89`) is still to be done by the founder. The local PWA install check fails with "in-incognito" on this computer's Chrome only.
+- **Next step:** P1.5-S08 (Following and Followers tabs, Settings → Blocked members), then the P1.5 PR; Manual Deploy for P1.4 (`1381d89`) is still to be done by the founder. The local PWA install check fails with "in-incognito" on this computer's Chrome only.
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

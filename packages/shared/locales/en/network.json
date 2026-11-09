@@ -29,5 +29,27 @@
   "blockTitle": "Block {{name}}?",
   "blockText": "{{name}} won’t be able to see your profile or contact you, and you won’t see theirs. Your connection, requests and follows between you will be removed. {{name}} won’t be notified.",
   "blockConfirm": "Block {{name}}",
-  "blocked": "You blocked {{name}}."
+  "blocked": "You blocked {{name}}.",
+  "tabs": {
+    "connections": "Connections",
+    "requests": "Requests"
+  },
+  "requests": {
+    "incoming": "Received",
+    "outgoing": "Sent"
+  },
+  "pendingUntil": "Pending · expires {{date}}",
+  "expired": "Expired",
+  "sendAgain": "Send again",
+  "empty": {
+    "connections": {
+      "title": "No connections yet",
+      "text": "Connect with people who share your interests or can help with your work."
+    },
+    "requests": {
+      "title": "No pending requests",
+      "incoming": "Requests people send you will appear here.",
+      "outgoing": "Requests you send will appear here until they’re answered or expire."
+    }
+  }
 }

@@ -6,6 +6,7 @@ import { renderApp, setupAppTest } from '../../test/render-app';
 
 import { NetworkSummary } from './components/NetworkSummary';
 import { ProfileNetworkActions } from './components/ProfileNetworkActions';
+import { RequestCard } from './components/RequestCard';
 
 // Profile network actions (PP1.5-S05, NET-01–04, ACC-03): the button for each relationship
 // state, the connect dialog with the daily limit in local time, follow, and the verify prompt.
@@ -18,6 +19,9 @@ afterEach(() => {
 
 const HANA = { userId: 'hana', name: 'Hana' };
 const SUMMARY = { userId: 'hana', own: false };
+const INCOMING = 'incoming' as const;
+const OUTGOING = 'outgoing' as const;
+const EXPIRED = 'expired' as const;
 type Call = { method: string; path: string; body?: unknown };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -144,5 +148,32 @@ describe('counts and mutual connections (S06)', () => {
       await screen.findByRole('button', { name: 'Dawit and 2 other mutual connections' }),
     );
     expect((await screen.findByRole('link', { name: /Dawit/ })).getAttribute('href')).toBe('/u/d');
+  });
+});
+
+describe('request cards (S07)', () => {
+  const request = {
+    id: 'r1',
+    member: { id: 'hana', displayName: 'Hana', avatarUrl: null },
+    note: 'We met at the meetup.',
+    status: 'pending' as const,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    expiresAt: '2026-12-01T00:00:00.000Z',
+  };
+
+  it('received: the note, Accept and Decline; sent and expired: Send again', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(200, { data: null }));
+    renderApp(<RequestCard request={request} direction={INCOMING} />);
+    expect(screen.getByText('We met at the meetup.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Accept' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Decline' })).toBeTruthy();
+    cleanup();
+    renderApp(<RequestCard request={{ ...request, status: EXPIRED }} direction={OUTGOING} />);
+    expect(screen.getByText('Expired')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send again' })).toBeTruthy();
+    cleanup();
+    renderApp(<RequestCard request={request} direction={OUTGOING} />);
+    expect(screen.getByText(/Pending · expires/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Withdraw request' })).toBeTruthy();
   });
 });

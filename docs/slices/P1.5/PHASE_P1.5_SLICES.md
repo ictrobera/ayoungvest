@@ -61,7 +61,8 @@
 | PP1.5-S04 | Connections, follows and counts | S01–S03 | ~350 | Connections list (privacy), counts, mutuals, follow/unfollow, followers list with remove, `ConnectionQuery`/`FollowQuery` (D-282). |
 | PP1.5-S05 | Profile connect and follow actions | S01–S04 | ~450 | Connect button in every state, connect dialog with limit messages, remove connection, follow button, shared verify-email prompt (D-288). |
 | PP1.5-S06 | Profile More menu, counts and mutuals | S01–S05 | ~300 | More menu with Block and its confirmation; network counts and mutual connections on profiles (D-288). |
-| PP1.5-S07 | Network page and blocked members | S01–S06 | ~420 | `/network` tabs (Connections, Requests, Following, Followers) and `/settings/blocked`. |
+| PP1.5-S07 | Network page: connections and requests | S01–S06 | ~400 | `/network` with Connections and Requests tabs; request cards with accept, decline, withdraw, send again; remove; the bell-to-connected E2E (D-291). |
+| PP1.5-S08 | Following, followers and blocked members | S01–S07 | ~350 | Following and Followers tabs (follow back, remove follower, block); Settings → Blocked members with Unblock (D-291). |
 | | **Total** | | **~1,935** | All five in range. |
 
 ---
@@ -519,6 +520,12 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S07 notes (2026-11-09, split by D-291; this section's heading is the old S05):**
+- **Built:** `/network` replaces "Coming soon": tabs Connections and Requests in the URL (`?tab=requests`, so the request notification opens it). Connections: people with a profile link and "Remove connection" (the S05 confirmation). Requests: **Received** (note, Accept, Decline) and **Sent** ("Pending · expires {{date}}" with Withdraw request; "Expired" with Send again). "Show more" pages; the approved empty states (no "Find people" action until search, P1.9). `PersonRow` is shared by the lists.
+- **Tests:** `network.test.tsx` adds request cards (7 in all); `e2e/network.spec.ts` is the plan's E2E: A requests from B's profile and sees it as pending, B's bell shows "1 new", the notification opens the Requests tab, B accepts, both see each other under Connections, A removes the connection; two new seeded accounts.
+- **Approved (D-292).**
+- **Actual LOC:** about 365 production lines (292 in new files without comments or blank lines, 51 in changed files and strings).
+
 ---
 
 ## 5. Slice dependency graph
@@ -650,6 +657,8 @@ Linear: S01 → S02 → S03 → S04 → S05. No cycles.
 **Answers (D-286, 2026-11-08):** A-5, A-6 and A-7 confirmed as written.
 
 **Split (D-288, 2026-11-08):** web profile actions as **S05** (connect button and dialog, remove connection, follow, verify-email prompt) and **S06** (More menu with Block, counts and mutual connections); the Network page becomes **S07**. No disabled "Report" item: it comes with P1.11.
+
+**Split (D-291, 2026-11-08):** the Network page as **S07** (Connections and Requests tabs, the plan's E2E) and **S08** (Following and Followers tabs, Settings → Blocked members).
 
 **Risks:**
 - **R-1:** the silent-decline rules (expiry, held re-sends, identical counting) are subtle; mitigated by unit tests on the derived views and byte-comparison integration tests.

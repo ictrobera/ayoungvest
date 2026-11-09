@@ -1,11 +1,15 @@
 import type {
   ConnectionRequestResult,
   ConnectionStatusDto,
+  ConnectionRequestDto,
+  MemberSummaryDto,
   MutualConnectionsDto,
   NetworkCountsDto,
 } from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
+
+export type Paged<T> = { data: T[]; nextCursor: string | null };
 
 // Network calls (PP1.5-S05; the API is PP1.5-S01–S04). Type-only imports from shared (D-200).
 
@@ -39,3 +43,17 @@ export const getMutualConnections = (userId: string) =>
   apiFetch<MutualConnectionsDto>(`/users/${encodeURIComponent(userId)}/mutual-connections`);
 export const blockMember = (userId: string) =>
   apiFetch<void>(`/blocks/${encodeURIComponent(userId)}`, { method: 'PUT' });
+
+// The Network page (PP1.5-S07).
+const pageQuery = (cursor: string | undefined, extra: Record<string, string> = {}) => {
+  const params = new URLSearchParams(extra);
+  if (cursor) params.set('cursor', cursor);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+};
+export const listConnections = (userId: string, cursor?: string) =>
+  apiFetch<Paged<MemberSummaryDto>>(
+    `/users/${encodeURIComponent(userId)}/connections${pageQuery(cursor)}`,
+  );
+export const listRequests = (direction: 'incoming' | 'outgoing', cursor?: string) =>
+  apiFetch<Paged<ConnectionRequestDto>>(`/connections/requests${pageQuery(cursor, { direction })}`);

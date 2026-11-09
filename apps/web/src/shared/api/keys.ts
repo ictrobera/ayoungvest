@@ -26,6 +26,8 @@ export const keys = {
     status: (userId: string) => ['network', 'status', userId] as const,
     counts: (userId: string) => ['network', 'counts', userId] as const,
     mutuals: (userId: string) => ['network', 'mutuals', userId] as const,
+    connections: () => ['network', 'connections'] as const,
+    requests: (direction: 'incoming' | 'outgoing') => ['network', 'requests', direction] as const,
   },
   notifications: {
     all: () => ['notifications'] as const,
