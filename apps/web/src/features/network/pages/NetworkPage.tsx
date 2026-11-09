@@ -1,13 +1,14 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { InboxIcon, UsersIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
-import { listConnections, listRequests, removeConnection, type Paged } from '../api';
+import { listConnections, listRequests, removeConnection } from '../api';
+import { FollowersList, FollowingList } from '../components/FollowLists';
 import { PersonRow } from '../components/PersonRow';
 import { RequestCard } from '../components/RequestCard';
-import { useNetworkAction } from '../hooks';
+import { ShowMore } from '../components/ShowMore';
+import { useNetworkAction, usePaged } from '../hooks';
 
 import { useSession } from '@/features/auth/useSession';
 import { keys } from '@/shared/api/keys';
@@ -26,41 +27,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 
 // /network (PP1.5-S07, NET-01, NET-02, D-291): Connections (with Remove, after a confirmation)
 // and Requests (received, then sent). The tab is in the URL (?tab=requests), so notification
-// links open the right one. Following and Followers come in S08.
+// links open the right one. Following and Followers (S08).
 
-const TABS = ['connections', 'requests'] as const;
+const TABS = ['connections', 'requests', 'following', 'followers'] as const;
 type Tab = (typeof TABS)[number];
 const DIRECTIONS = ['incoming', 'outgoing'] as const;
-
-function usePaged<T>(key: readonly unknown[], load: (cursor?: string) => Promise<Paged<T>>) {
-  return useInfiniteQuery({
-    queryKey: key,
-    queryFn: ({ pageParam }) => load(pageParam),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-  });
-}
-
-type Pager = {
-  hasNextPage: boolean;
-  isFetchingNextPage: boolean;
-  fetchNextPage: () => Promise<unknown>;
-};
-
-function More({ query }: { query: Pager }) {
-  const { t } = useTranslation(['common']);
-  if (!query.hasNextPage) return null;
-  return (
-    <Button
-      variant="outline"
-      className="self-start"
-      disabled={query.isFetchingNextPage}
-      onClick={() => void query.fetchNextPage()}
-    >
-      {t('common:actions.showMore')}
-    </Button>
-  );
-}
 
 function Connections({ userId }: { userId: string }) {
   const { t } = useTranslation(['network', 'common']);
@@ -94,7 +65,7 @@ function Connections({ userId }: { userId: string }) {
                 </PersonRow>
               ))}
           </ul>
-          <More query={query} />
+          <ShowMore query={query} />
           {removing && (
             <Dialog open onOpenChange={(open) => !open && setRemoving(null)}>
               <DialogContent>
@@ -154,7 +125,7 @@ function Requests({ direction }: { direction: 'incoming' | 'outgoing' }) {
                   <RequestCard key={r.id} request={r} direction={direction} />
                 ))}
             </ul>
-            <More query={query} />
+            <ShowMore query={query} />
           </>
         )}
       </QueryBoundary>
@@ -187,6 +158,12 @@ export function NetworkPage() {
           {DIRECTIONS.map((direction) => (
             <Requests key={direction} direction={direction} />
           ))}
+        </TabsContent>
+        <TabsContent value={TABS[2]} className="mt-4">
+          <FollowingList />
+        </TabsContent>
+        <TabsContent value={TABS[3]} className="mt-4">
+          <FollowersList />
         </TabsContent>
       </Tabs>
     </section>

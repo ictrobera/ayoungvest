@@ -526,6 +526,13 @@
 - **Approved (D-292).**
 - **Actual LOC:** about 365 production lines (292 in new files without comments or blank lines, 51 in changed files and strings).
 
+**S08 notes (2026-11-09, split by D-291):**
+- **Built:** Network page tabs **Following** (people I follow, "Following" button to unfollow) and **Followers** (newest first; "Connect" if not connected, "Follow back" if I don't follow them, and the "More actions" menu with "Remove follower" and "Block", staying on the page). **Settings → Blocked members** (`/settings/blocked`, a new settings section): the people I blocked with Unblock after "Unblock Hana?" ("…will be able to see your profile and contact you again. Your previous connection won't be restored, and Hana won't be notified."). Empty states for the three lists. Paging and "Show more" moved to shared network files.
+- **Changes from the plan, for review:** "Remove follower" acts at once, without a confirmation (it is silent and the person can follow again); the Following tab lists people only (no "Projects" filter until P1.6, no dead controls); the More menu takes extra items and can stay on the page after blocking.
+- **Tests:** `e2e/network.spec.ts` adds following and Following, Follow back, blocking from a Followers row, and unblocking in Settings.
+- **Approved (D-293).**
+- **Actual LOC:** about 300 production lines (230 in new files without comments or blank lines, about 56 net in changed files, plus strings).
+
 ---
 
 ## 5. Slice dependency graph

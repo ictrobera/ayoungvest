@@ -30,7 +30,19 @@ import { showToast } from '@/shared/ui/toast';
 // what it does. Afterwards their profile is gone for this member, so the page moves on to Home.
 // Report comes with P1.11 (no dead buttons).
 
-export function ProfileMoreMenu({ userId, name }: { userId: string; name: string }) {
+export function ProfileMoreMenu({
+  userId,
+  name,
+  stay = false,
+  extra,
+}: {
+  userId: string;
+  name: string;
+  /** In a list (Followers, S08): stay on the page after blocking. */
+  stay?: boolean;
+  /** More items before Block (e.g. Remove follower). */
+  extra?: React.ReactNode;
+}) {
   const { t } = useTranslation(['network', 'common', 'errors']);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -44,7 +56,8 @@ export function ProfileMoreMenu({ userId, name }: { userId: string; name: string
       await queryClient.invalidateQueries({ queryKey: keys.network.all() });
       queryClient.removeQueries({ queryKey: keys.profile(userId) });
       void showToast((toast) => toast.success(t('network:blocked', { name })));
-      void navigate(ROUTES.home, { replace: true });
+      if (!stay) void navigate(ROUTES.home, { replace: true });
+      else setConfirming(false);
     } catch (error) {
       const { key, values } = errorMessage(error);
       void showToast((toast) => toast.error(t(key, values ?? {})));
@@ -66,6 +79,7 @@ export function ProfileMoreMenu({ userId, name }: { userId: string; name: string
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {extra}
           <DropdownMenuItem onSelect={() => setConfirming(true)}>
             {t('network:block')}
           </DropdownMenuItem>

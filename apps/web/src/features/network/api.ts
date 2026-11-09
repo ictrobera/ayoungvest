@@ -1,4 +1,6 @@
 import type {
+  BlockedMemberDto,
+  FollowerDto,
   ConnectionRequestResult,
   ConnectionStatusDto,
   ConnectionRequestDto,
@@ -57,3 +59,15 @@ export const listConnections = (userId: string, cursor?: string) =>
   );
 export const listRequests = (direction: 'incoming' | 'outgoing', cursor?: string) =>
   apiFetch<Paged<ConnectionRequestDto>>(`/connections/requests${pageQuery(cursor, { direction })}`);
+
+// Following, followers and blocked members (PP1.5-S08).
+export const listFollowing = (cursor?: string) =>
+  apiFetch<Paged<MemberSummaryDto>>(`/me/following${pageQuery(cursor)}`);
+export const listFollowers = (cursor?: string) =>
+  apiFetch<Paged<FollowerDto>>(`/me/followers${pageQuery(cursor)}`);
+export const removeFollower = (userId: string) =>
+  apiFetch<void>(`/me/followers/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+export const listBlocked = (cursor?: string) =>
+  apiFetch<Paged<BlockedMemberDto>>(`/me/blocks${pageQuery(cursor)}`);
+export const unblockMember = (userId: string) =>
+  apiFetch<void>(`/blocks/${encodeURIComponent(userId)}`, { method: 'DELETE' });

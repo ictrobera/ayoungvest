@@ -155,7 +155,9 @@
     "onboardingDescription": "Go through the profile questions again",
     "preferencesSection": "Preferences",
     "preferencesDescription": "Language, calendar and theme",
-    "calendar": "Calendar"
+    "calendar": "Calendar",
+    "blockedSection": "Blocked members",
+    "blockedDescription": "People you blocked, and unblocking them"
   },
   "verifyToContinue": "Verify your email to continue."
 }

@@ -193,6 +193,13 @@ export const routes: RouteObject[] = [
                       })),
                   },
                   {
+                    path: ROUTES.blockedMembers,
+                    lazy: () =>
+                      import('@/features/network/pages/BlockedMembersPage').then((m) => ({
+                        Component: m.BlockedMembersPage,
+                      })),
+                  },
+                  {
                     path: ROUTES.preferences,
                     lazy: () =>
                       import('@/features/settings/pages/PreferencesPage').then((m) => ({

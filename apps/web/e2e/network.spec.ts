@@ -53,6 +53,23 @@ test.describe('network page', () => {
     await a.page.getByRole('button', { name: 'Remove connection' }).click();
     await a.page.getByRole('dialog').getByRole('button', { name: 'Remove connection' }).click();
     await expect(a.page.getByText('No connections yet')).toBeVisible();
+
+    // PP1.5-S08: A follows B; B follows back from Followers, then blocks A and unblocks in Settings.
+    await a.page.goto(`/u/${b.id}`);
+    await a.page.getByRole('button', { name: 'Follow', exact: true }).click();
+    await a.page.goto('/network?tab=following');
+    await expect(a.page.getByRole('link', { name: 'E2E networkB' })).toBeVisible();
+    await b.page.goto('/network?tab=followers');
+    await b.page.getByRole('button', { name: 'Follow back' }).click();
+    await expect(b.page.getByRole('button', { name: 'Follow back' })).toBeHidden();
+    await b.page.getByRole('button', { name: 'More actions for E2E networkA' }).click();
+    await b.page.getByRole('menuitem', { name: 'Block' }).click();
+    await b.page.getByRole('dialog').getByRole('button', { name: 'Block E2E networkA' }).click();
+    await expect(b.page.getByText('No followers yet')).toBeVisible();
+    await b.page.goto('/settings/blocked');
+    await b.page.getByRole('button', { name: 'Unblock' }).click();
+    await b.page.getByRole('dialog').getByRole('button', { name: 'Unblock E2E networkA' }).click();
+    await expect(b.page.getByText('No blocked members')).toBeVisible();
     await a.context.close();
     await b.context.close();
   });

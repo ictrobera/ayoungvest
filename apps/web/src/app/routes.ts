@@ -15,6 +15,7 @@ export const ROUTES = {
   settings: '/settings',
   accountSettings: '/settings/account',
   preferences: '/settings/preferences',
+  blockedMembers: '/settings/blocked',
   signIn: '/sign-in',
   signUp: '/sign-up',
   forgotPassword: '/forgot-password',

@@ -32,7 +32,9 @@
   "blocked": "You blocked {{name}}.",
   "tabs": {
     "connections": "Connections",
-    "requests": "Requests"
+    "requests": "Requests",
+    "following": "Following",
+    "followers": "Followers"
   },
   "requests": {
     "incoming": "Received",
@@ -50,6 +52,24 @@
       "title": "No pending requests",
       "incoming": "Requests people send you will appear here.",
       "outgoing": "Requests you send will appear here until they’re answered or expire."
+    },
+    "following": {
+      "title": "Not following anyone yet",
+      "text": "People you follow will appear here."
+    },
+    "followers": {
+      "title": "No followers yet",
+      "text": "People who follow you will appear here."
+    },
+    "blocked": {
+      "title": "No blocked members",
+      "text": "People you block will appear here, and you can unblock them."
     }
-  }
+  },
+  "followBack": "Follow back",
+  "removeFollower": "Remove follower",
+  "unblock": "Unblock",
+  "unblockTitle": "Unblock {{name}}?",
+  "unblockText": "{{name}} will be able to see your profile and contact you again. Your previous connection won’t be restored, and {{name}} won’t be notified.",
+  "unblockConfirm": "Unblock {{name}}"
 }

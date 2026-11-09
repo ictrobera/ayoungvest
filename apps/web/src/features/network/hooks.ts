@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import * as api from './api';
+import type { Paged } from './api';
 
 import { keys } from '@/shared/api/keys';
 
@@ -25,5 +26,15 @@ export function useNetworkAction<T>(run: (input: T) => Promise<unknown>) {
       await queryClient.invalidateQueries({ queryKey: keys.network.all() });
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
     },
+  });
+}
+
+/** A paged network list ("Show more"), PP1.5-S07/S08. */
+export function usePaged<T>(key: readonly unknown[], load: (cursor?: string) => Promise<Paged<T>>) {
+  return useInfiniteQuery({
+    queryKey: key,
+    queryFn: ({ pageParam }) => load(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
 }
