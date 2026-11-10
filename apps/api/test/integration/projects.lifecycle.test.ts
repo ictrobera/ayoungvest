@@ -151,6 +151,9 @@ describe('[D-i] delete and restore', () => {
     // The owner's list still shows it, to restore.
     const mine = (await owner.agent.get('/api/v1/me/projects').expect(200)).body.data;
     expect(mine).toMatchObject([{ id, deleted: true }]);
+    // 30 days from the deletion, to the millisecond.
+    const { deletedAt } = (await row())!;
+    expect(mine[0].restoreUntil).toBe(new Date(deletedAt!.getTime() + 30 * DAY).toISOString());
   });
 
   it('the owner restores within 30 days, not after', async () => {

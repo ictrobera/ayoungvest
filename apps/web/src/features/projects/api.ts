@@ -1,5 +1,6 @@
 import type {
   CreateProjectInput,
+  MyProjectDto,
   ProjectDto,
   ProjectMediaDto,
   ProjectSection,
@@ -92,4 +93,33 @@ export function changeVisibility(id: string, body: PublishInput): Promise<Projec
 /** Back to a private draft; the chosen level is kept for next time. */
 export function unpublishProject(id: string): Promise<ProjectDto> {
   return apiFetch<ProjectDto>(`/projects/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
+}
+
+// The lifecycle (PP1.6-S14): archive, delete with the typed name, restore, and My projects.
+
+/** Every project the member is on, deleted ones included (restorable for 30 days). */
+export function listMyProjects(): Promise<MyProjectDto[]> {
+  return apiFetch<MyProjectDto[]>('/me/projects');
+}
+
+export function archiveProject(id: string, archive: boolean): Promise<ProjectDto> {
+  return apiFetch<ProjectDto>(
+    `/projects/${encodeURIComponent(id)}/${archive ? 'archive' : 'unarchive'}`,
+    {
+      method: 'POST',
+    },
+  );
+}
+
+/** The owner types the project name exactly; 422 CONFIRMATION_MISMATCH otherwise. */
+export function deleteProject(id: string, confirmTitle: string): Promise<void> {
+  return apiFetch<void>(`/projects/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    body: { confirmTitle },
+  });
+}
+
+/** Within the restore window; 410 RESTORE_EXPIRED after it. */
+export function restoreProject(id: string): Promise<ProjectDto> {
+  return apiFetch<ProjectDto>(`/projects/${encodeURIComponent(id)}/restore`, { method: 'POST' });
 }

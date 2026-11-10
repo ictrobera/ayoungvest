@@ -89,6 +89,8 @@ function open(
     create?: Handler;
     patch?: Handler;
     publish?: Handler;
+    lifecycle?: (url: string, method: string, body: Record<string, unknown>) => Response;
+    mine?: unknown[];
     verified?: boolean;
   } = {},
 ) {
@@ -130,6 +132,14 @@ function open(
       return json(200, {
         data: { url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', expiresAt: '' },
       });
+    }
+    if (url.endsWith('/me/projects')) return json(200, { data: options.mine ?? [] });
+    if (
+      ['/archive', '/unarchive', '/restore'].some((end) => url.endsWith(end)) ||
+      (init?.method === 'DELETE' && url.endsWith(`/projects/${ID}`))
+    ) {
+      sent.push({ url, body: { method: init?.method, ...body } });
+      return options.lifecycle?.(url, init?.method ?? 'GET', body) ?? json(200, { data: PROJECT });
     }
     if (url.endsWith(`/projects/${ID}`)) return options.project ?? json(200, { data: PROJECT });
     return failure(404, 'ROUTE_NOT_FOUND');
@@ -674,5 +684,87 @@ describe('[PRJ-06, PRJ-07] publishing (S13)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
     await waitFor(() => expect(sent).toHaveLength(3));
     expect(sent[2]!.url.endsWith('/unpublish')).toBe(true);
+  });
+});
+
+describe('[PRJ-01, D-i] archive, delete, restore and My projects (S14)', () => {
+  const ME = sessionFor('member').user!.id;
+  const MINE = { ...PROJECT, owner: { id: ME, displayName: 'Hanna Girma' } };
+  const ready = () => screen.findByRole('heading', { level: 1, name: 'Edit project' }, SLOW);
+
+  it('only the owner sees the actions; archive a published project', async () => {
+    const { sent } = open(`/projects/${ID}/edit`, {
+      project: json(200, { data: { ...MINE, status: 'published', visibility: 'members' } }),
+    });
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.url.endsWith('/archive')).toBe(true);
+    cleanup();
+    open(`/projects/${ID}/edit`); // owned by someone else
+    await ready();
+    expect(screen.queryByRole('button', { name: 'Delete project' })).toBeNull();
+  });
+
+  it('delete needs the name typed exactly, then opens the Deleted tab', async () => {
+    const { sent, router } = open(`/projects/${ID}/edit`, {
+      project: json(200, { data: MINE }),
+      lifecycle: () => new Response(null, { status: 204 }),
+    });
+    await ready();
+    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull(); // drafts can't be archived
+    fireEvent.click(screen.getByRole('button', { name: 'Delete project' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete this project?' }));
+    const confirm = dialog.getByRole('button', { name: 'Delete project' }) as HTMLButtonElement;
+    const name = dialog.getByLabelText(/Type the project name to confirm/);
+    fireEvent.change(name, { target: { value: 'soil sensors' } });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(name, { target: { value: 'Soil sensors' } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/projects/mine'));
+    expect(router.state.location.search).toBe('?tab=deleted');
+    expect(sent[0]!.body).toEqual({ method: 'DELETE', confirmTitle: 'Soil sensors' });
+  });
+
+  const row = (over: Record<string, unknown>) => ({
+    id: ID,
+    title: 'Soil sensors',
+    status: 'draft',
+    visibility: 'private',
+    updatedAt: new Date().toISOString(),
+    deleted: false,
+    restoreUntil: null,
+    ...over,
+  });
+
+  it('My projects: tabs by status; deleted ones with days left and Restore', async () => {
+    const until = new Date(Date.now() + 12.5 * 86_400_000).toISOString();
+    const { sent } = open('/projects/mine', {
+      mine: [row({}), row({ id: 'p2', title: 'Water meters', deleted: true, restoreUntil: until })],
+    });
+    expect(await screen.findByRole('link', { name: 'Soil sensors' }, SLOW)).toBeTruthy();
+    expect(screen.queryByText('Water meters')).toBeNull();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Deleted' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Deleted' }));
+    expect(await screen.findByText('13 days left to restore')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Water meters' })).toBeNull(); // not editable while deleted
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.url.endsWith('/restore')).toBe(true);
+  });
+
+  it('a restore after the window shows the reason', async () => {
+    open('/projects/mine?tab=deleted', {
+      mine: [row({ deleted: true, restoreUntil: new Date().toISOString() })],
+      lifecycle: () =>
+        json(410, { error: { code: 'RESTORE_EXPIRED', message: 'x', requestId: 'r' } }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore' }, SLOW));
+    expect(await screen.findByText(/more than 30 days ago/)).toBeTruthy();
+  });
+
+  it('empty tabs say what will appear', async () => {
+    open('/projects/mine?tab=archived');
+    expect(await screen.findByText('No archived projects', {}, SLOW)).toBeTruthy();
   });
 });

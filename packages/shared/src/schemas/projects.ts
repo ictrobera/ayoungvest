@@ -176,6 +176,18 @@ export type ProjectDto = Omit<ProjectSummaryDto, 'access'> & {
   sectionVersions?: Record<ProjectSection, number>;
 };
 
+/** A row of My projects (`GET /me/projects`, PP1.6-S03, S14). */
+export type MyProjectDto = {
+  id: string;
+  title: string;
+  status: ProjectStatus;
+  visibility: ProjectVisibility;
+  updatedAt: string;
+  deleted: boolean;
+  /** For deleted projects: the end of the restore window. */
+  restoreUntil: string | null;
+};
+
 /** A project file, without its link (PP1.6-S07). */
 export type ProjectMediaDto = {
   id: string;

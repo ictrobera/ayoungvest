@@ -56,6 +56,7 @@ export function projectRoutes(deps: {
   followers: ProjectFollowers;
   publishing: ProjectPublishingService;
   lifecycle: ProjectLifecycleService;
+  restoreDays: number;
   publicUrl: (key: string) => string;
 }): Router {
   const router = Router();
@@ -207,6 +208,10 @@ export function projectRoutes(deps: {
         visibility: r.visibility,
         updatedAt: r.updatedAt.toISOString(),
         deleted: r.deletedAt !== null,
+        // Until when a deleted project can be restored (PP1.6-S14).
+        restoreUntil: r.deletedAt
+          ? new Date(r.deletedAt.getTime() + deps.restoreDays * 86_400_000).toISOString()
+          : null,
       })),
     );
   });

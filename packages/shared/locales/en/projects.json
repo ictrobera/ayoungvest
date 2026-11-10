@@ -120,5 +120,48 @@
     "unpublished": "Project unpublished. It’s a private draft again.",
     "verify": "Verify your email to publish",
     "missing": "Missing: {{fields}}."
+  },
+  "lifecycle": {
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "archived": "Project archived. It can’t be changed until you unarchive it.",
+    "unarchived": "Project unarchived.",
+    "delete": "Delete project",
+    "deleteTitle": "Delete this project?",
+    "deleteText": "It disappears for everyone at once. You can restore it from My projects for 30 days; after that it’s gone for good.",
+    "typeName": "Type the project name to confirm: {{title}}",
+    "deleted": "Project deleted. You can restore it for 30 days.",
+    "restore": "Restore",
+    "restored": "Project restored."
+  },
+  "mine": {
+    "title": "My projects",
+    "tabs": {
+      "drafts": "Drafts",
+      "published": "Published",
+      "archived": "Archived",
+      "deleted": "Deleted"
+    },
+    "updated": "Updated {{when}}",
+    "daysLeft_one": "{{count}} day left to restore",
+    "daysLeft_other": "{{count}} days left to restore",
+    "empty": {
+      "drafts": {
+        "title": "No drafts",
+        "text": "Projects you start appear here until you publish them."
+      },
+      "published": {
+        "title": "No published projects",
+        "text": "Projects you publish appear here."
+      },
+      "archived": {
+        "title": "No archived projects",
+        "text": "Archived projects stay visible but can’t be changed."
+      },
+      "deleted": {
+        "title": "No deleted projects",
+        "text": "Deleted projects can be restored here for 30 days."
+      }
+    }
   }
 }

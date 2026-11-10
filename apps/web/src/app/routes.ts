@@ -8,6 +8,7 @@ export const ROUTES = {
   projects: '/projects', // Marketplace
   newProject: '/projects/new',
   editProject: '/projects/:id/edit',
+  myProjects: '/projects/mine',
   opportunities: '/opportunities',
   notifications: '/notifications',
   profile: '/profile',

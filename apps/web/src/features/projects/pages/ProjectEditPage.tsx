@@ -1,7 +1,8 @@
 import type { ProjectStatus } from '@ayoungvest/shared';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 
+import { LifecycleActions } from '../components/LifecycleActions';
 import { PublishBar } from '../components/PublishBar';
 import { BasicsSection } from '../edit/BasicsSection';
 import { DetailsSection } from '../edit/DetailsSection';
@@ -13,6 +14,7 @@ import { SkillsSection } from '../edit/SkillsSection';
 import { TagsSection } from '../edit/TagsSection';
 import { useProject } from '../hooks';
 
+import { ROUTES } from '@/app/routes';
 import { isApiError } from '@/shared/api/api-error';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PageMeta } from '@/shared/components/PageMeta';
@@ -64,7 +66,13 @@ export function ProjectEditPage() {
                   <SaveStatus />
                 </div>
               </div>
-              <PublishBar project={data} />
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <PublishBar project={data} />
+                <LifecycleActions project={data} />
+              </div>
+              <Link to={ROUTES.myProjects} className="self-start text-sm text-primary underline">
+                {t('projects:mine.title')}
+              </Link>
               {data.status === 'archived' && (
                 <p role="status" className="text-sm text-muted-foreground">
                   {t('errors:PROJECT_ARCHIVED')}

@@ -714,6 +714,15 @@
 - **Approved (D-315).** Counsel review: the IP notice line and the checkbox wording.
 - **Actual LOC:** about 285 production lines (estimate ~380), within the range.
 
+**S14 notes (2026-11-11, the lifecycle half of this section, split by D-314):**
+- **Built:** on the edit page, for the owner (admins too once P1.7 adds roles): "Archive" for published projects and "Unarchive" for archived ones; "Delete project" opens a dialog that asks for the project name typed exactly (the button stays disabled until it matches, spaces around it ignored like the server), then opens My projects on the Deleted tab. A "My projects" link on the edit page. `/projects/mine` (A-11): tabs Drafts, Published (with the level), Archived and Deleted; deleted rows show the days left and "Restore"; a restore after the window shows the approved `RESTORE_EXPIRED` message; each empty tab says what will appear there; "Post a project" at the top.
+- **API:** `GET /me/projects` rows now carry `restoreUntil` (deleted time plus `PROJECT_RESTORE_DAYS`), so the days left come from the server's setting; shared type `MyProjectDto`.
+- **Not added:** a nav entry for My projects (only the edit-page link and the redirect after deleting); the profile's Projects section is P1.7.
+- **Tests:** API `projects.lifecycle.test.ts` checks `restoreUntil`. Web `ProjectPages.test.tsx` (+5, 35 in all): only the owner sees the actions, archive sent; delete needs the exact name and opens the Deleted tab; tabs by status, days left and Restore; an expired restore shows the reason; empty tabs. E2E `projects.spec.ts` (+1, phone and desktop, axe): archive makes the editor read-only, unarchive; a wrong name keeps the button disabled; delete, "30 days left to restore", Restore, back under Published.
+- **Screenshots:** `delete-project-*`, `my-projects-deleted-*`, `my-projects-drafts-*` (desktop light and dark, mobile light).
+- **Approved (D-316).** No menu entry for My projects (question not answered).
+- **Actual LOC:** about 345 production lines (estimate ~330), within the range.
+
 ---
 
 ### PP1.6-S08 — Project page

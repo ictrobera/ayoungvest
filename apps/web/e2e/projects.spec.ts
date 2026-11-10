@@ -236,3 +236,41 @@ test('publish as Invited, change to Public summary with the IP notice, then unpu
   expect((await asVisitor()).status()).toBe(404);
   await visitor.dispose();
 });
+
+// Archive, delete and restore, full stack (PP1.6-S14, PRJ-01, D-i, D-314).
+test('archive is read-only; delete needs the name; restore from My projects', async ({ page }) => {
+  const title = `Lifecycle ${Date.now()}`;
+  await openAs(page, 'member', '/projects/new');
+  await page.getByLabel('Project name').fill(title);
+  await page.getByLabel('One-line summary').fill('Sensors.');
+  await page.getByLabel('Type of project').selectOption('startup');
+  await page.getByLabel('Stage').selectOption('idea');
+  await page.getByLabel('Main sector').selectOption('agritech');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await page.getByRole('button', { name: 'Publish project' }).click();
+  const publish = page.getByRole('dialog', { name: 'Publish project' });
+  await publish.getByRole('radio', { name: 'Private' }).click();
+  await publish.getByRole('button', { name: 'Publish project' }).click();
+
+  await page.getByRole('button', { name: 'Archive' }).click();
+  await expect(page.getByText('Archived', { exact: true })).toBeVisible();
+  await expect(page.getByText('This project is archived, so it can’t be changed.')).toBeVisible();
+  await expect(page.getByLabel('Project name')).toBeDisabled();
+  await page.getByRole('button', { name: 'Unarchive' }).click();
+  await expect(page.getByLabel('Project name')).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Delete project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete this project?' });
+  await dialog.getByLabel(/Type the project name to confirm/).fill('wrong name');
+  await expect(dialog.getByRole('button', { name: 'Delete project' })).toBeDisabled();
+  await dialog.getByLabel(/Type the project name to confirm/).fill(title);
+  await dialog.getByRole('button', { name: 'Delete project' }).click();
+  await expect(page).toHaveURL(/\/projects\/mine\?tab=deleted$/);
+  const row = page.getByRole('listitem').filter({ hasText: title });
+  await expect(row.getByText('30 days left to restore')).toBeVisible();
+  await row.getByRole('button', { name: 'Restore' }).click();
+  await expect(page.getByText('Project restored.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Published' }).click();
+  await expect(page.getByRole('link', { name: title })).toBeVisible();
+});

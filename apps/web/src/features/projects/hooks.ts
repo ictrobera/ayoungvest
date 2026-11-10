@@ -1,7 +1,7 @@
 import type { CreateProjectInput, ProjectDto, ProjectSection } from '@ayoungvest/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createProject, getMediaUrl, getProject, saveSection } from './api';
+import { createProject, getMediaUrl, getProject, listMyProjects, saveSection } from './api';
 
 import { keys } from '@/shared/api/keys';
 
@@ -72,5 +72,21 @@ export function useProjectChange<T>(id: string, run: (input: T) => Promise<Proje
   return useMutation({
     mutationFn: run,
     onSuccess: (project) => queryClient.setQueryData(keys.projects.detail(id), project),
+  });
+}
+
+export function useMyProjects() {
+  return useQuery({ queryKey: keys.projects.mine(), queryFn: listMyProjects });
+}
+
+/** A lifecycle step; My projects and the project are fetched again afterwards (S14). */
+export function useLifecycle<T>(id: string, run: (input: T) => Promise<unknown>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: keys.projects.mine() });
+      await queryClient.invalidateQueries({ queryKey: keys.projects.detail(id) });
+    },
   });
 }

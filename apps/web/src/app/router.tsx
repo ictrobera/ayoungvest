@@ -215,6 +215,13 @@ export const routes: RouteObject[] = [
                       })),
                   },
                   {
+                    path: ROUTES.myProjects,
+                    lazy: () =>
+                      import('@/features/projects/pages/MyProjectsPage').then((m) => ({
+                        Component: m.MyProjectsPage,
+                      })),
+                  },
+                  {
                     path: ROUTES.editProject,
                     lazy: () =>
                       import('@/features/projects/pages/ProjectEditPage').then((m) => ({

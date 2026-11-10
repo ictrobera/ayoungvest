@@ -123,6 +123,7 @@ export function register(container: Container, router: Router): void {
         newId,
         ipNoticeVersion: () => currentLegalVersion(container, 'ip_notice'),
       }),
+      restoreDays: container.config.PROJECT_RESTORE_DAYS,
       lifecycle: new ProjectLifecycleService({
         projects: repository,
         tx: container.tx,

@@ -35,6 +35,7 @@ export const keys = {
   projects: {
     all: () => ['projects'] as const,
     detail: (id: string) => ['projects', 'detail', id] as const,
+    mine: () => ['projects', 'mine'] as const,
   },
   notifications: {
     all: () => ['notifications'] as const,
