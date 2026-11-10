@@ -43,6 +43,9 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'moderation.content_removed': moderation,
   'moderation.account_restricted': moderation,
   'moderation.warning': moderation,
+  'project.archived': plain,
+  'project.deleted': plain,
+  'project.restored': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

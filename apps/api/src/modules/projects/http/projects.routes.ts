@@ -13,7 +13,14 @@ import { NotFoundError } from '../../../shared/application/errors.js';
 import { requireAuth } from '../../../shared/http/middleware/require-auth.js';
 import { socialAction } from '../../../shared/http/middleware/social-action.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
-import { created, decodeCursor, encodeCursor, ok } from '../../../shared/http/respond.js';
+import {
+  created,
+  decodeCursor,
+  encodeCursor,
+  noContent,
+  ok,
+} from '../../../shared/http/respond.js';
+import type { ProjectLifecycleService } from '../application/project-lifecycle.service.js';
 import type { ProjectPublishingService } from '../application/project-publishing.service.js';
 import type { ProjectSectionsService } from '../application/project-sections.service.js';
 import type { ProjectService } from '../application/project.service.js';
@@ -28,6 +35,7 @@ import { toProjectDto, toSummaryDto } from './project.mapper.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mineQuery = z.object({ status: z.enum(PROJECT_STATUSES).optional() });
 const PAGE = 20;
+const deleteBody = z.object({ confirmTitle: z.string().max(200) }).strict();
 
 type Follower = {
   id: string;
@@ -47,6 +55,7 @@ export function projectRoutes(deps: {
   sections: ProjectSectionsService;
   followers: ProjectFollowers;
   publishing: ProjectPublishingService;
+  lifecycle: ProjectLifecycleService;
   publicUrl: (key: string) => string;
 }): Router {
   const router = Router();
@@ -87,6 +96,27 @@ export function projectRoutes(deps: {
       await fresh(req, res, id);
     },
   );
+  // PP1.6-S06: archive, delete (type the title) and restore.
+  router.post('/projects/:id/archive', socialAction, async (req, res) => {
+    const id = projectId(req.params.id);
+    await deps.lifecycle.archive(req.actor, id);
+    await fresh(req, res, id);
+  });
+  router.post('/projects/:id/unarchive', socialAction, async (req, res) => {
+    const id = projectId(req.params.id);
+    await deps.lifecycle.unarchive(req.actor, id);
+    await fresh(req, res, id);
+  });
+  router.delete('/projects/:id', socialAction, validate({ body: deleteBody }), async (req, res) => {
+    const { confirmTitle } = req.valid.body as z.infer<typeof deleteBody>;
+    await deps.lifecycle.delete(req.actor, projectId(req.params.id), confirmTitle);
+    noContent(res);
+  });
+  router.post('/projects/:id/restore', socialAction, async (req, res) => {
+    const id = projectId(req.params.id);
+    await deps.lifecycle.restore(req.actor, id);
+    await fresh(req, res, id);
+  });
   router.post('/projects/:id/unpublish', socialAction, async (req, res) => {
     const id = projectId(req.params.id);
     await deps.publishing.unpublish(req.actor, id);

@@ -13,6 +13,10 @@ export const NOTIFICATION_TYPES = [
   'moderation.content_removed',
   'moderation.account_restricted',
   'moderation.warning',
+  // Project lifecycle, to the team (PP1.6-S06, D-302 A-7).
+  'project.archived',
+  'project.deleted',
+  'project.restored',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

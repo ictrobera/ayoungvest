@@ -119,4 +119,19 @@ export interface ProjectRepository {
     },
     at: Date,
   ): Promise<void>;
+
+  // Archive, delete, restore and purge (PP1.6-S06).
+  setDeleted(tx: Tx, id: string, deletedAt: Date | null): Promise<void>;
+  /** Everyone on the team (owner only until P1.7). */
+  teamIds(tx: Tx, id: string): Promise<string[]>;
+  /** Projects deleted before `before`, with their media keys, oldest first. */
+  purgeCandidates(before: Date, limit: number): Promise<{ id: string; mediaKeys: string[] }[]>;
+  /** Removes the project and everything attached (cascade). */
+  purge(id: string): Promise<void>;
 }
+
+/** A project under an open report or moderation case is never purged (P1.11 fills it in). */
+export interface ModerationHoldQuery {
+  hasOpenCase(targetType: 'project', id: string): Promise<boolean>;
+}
+export const noModerationHolds: ModerationHoldQuery = { hasOpenCase: async () => false };

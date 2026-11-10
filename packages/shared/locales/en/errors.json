@@ -51,6 +51,8 @@
   "IP_NOTICE_REQUIRED": "Please read and accept the IP notice to publish at this level.",
   "ALREADY_PUBLISHED": "This project is already published.",
   "PROJECT_NOT_PUBLISHED": "Publish the project first.",
+  "CONFIRMATION_MISMATCH": "Type the project title exactly as shown to confirm.",
+  "RESTORE_EXPIRED": "This project was deleted more than 30 days ago and can’t be restored.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

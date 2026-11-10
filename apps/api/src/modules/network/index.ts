@@ -97,6 +97,15 @@ export function followQuery(container: Container) {
 }
 
 /** For later phases (feed, messages, mentions): block-aware connection and follow questions. */
+/** When a project or organization is purged, its follows go too (PP1.6-S06). */
+export async function deleteFollowsOf(
+  container: Container,
+  targetType: FollowTargetType,
+  targetId: string,
+): Promise<void> {
+  await container.prisma.follow.deleteMany({ where: { targetType, targetId } });
+}
+
 export function connectionQuery(container: Container) {
   const reader = new PrismaNetworkReader(container.prisma, newId);
   const blocks = blockQuery(container);

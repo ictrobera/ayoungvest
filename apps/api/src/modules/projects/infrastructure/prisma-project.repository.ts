@@ -260,4 +260,32 @@ export class PrismaProjectRepository implements ProjectRepository {
   ): Promise<void> {
     await asPrismaTx(tx).project.update({ where: { id }, data: { ...state, lastActivityAt: at } });
   }
+
+  // Archive, delete, restore and purge (PP1.6-S06).
+
+  async setDeleted(tx: Tx, id: string, deletedAt: Date | null): Promise<void> {
+    await asPrismaTx(tx).project.update({ where: { id }, data: { deletedAt } });
+  }
+
+  async teamIds(tx: Tx, id: string): Promise<string[]> {
+    const rows = await asPrismaTx(tx).projectMember.findMany({
+      where: { projectId: id },
+      select: { userId: true },
+    });
+    return rows.map((r) => r.userId);
+  }
+
+  async purgeCandidates(before: Date, limit: number) {
+    const rows = await this.prisma.project.findMany({
+      where: { deletedAt: { lt: before } },
+      orderBy: { deletedAt: 'asc' },
+      take: limit,
+      select: { id: true, media: { select: { storageKey: true } } },
+    });
+    return rows.map((r) => ({ id: r.id, mediaKeys: r.media.map((m) => m.storageKey) }));
+  }
+
+  async purge(id: string): Promise<void> {
+    await this.prisma.project.deleteMany({ where: { id } });
+  }
 }

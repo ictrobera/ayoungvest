@@ -6,6 +6,7 @@ import { newId } from '../../shared/domain/ids.js';
 import { currentLegalVersion } from '../identity/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 
+import { ProjectLifecycleService } from './application/project-lifecycle.service.js';
 import { ProjectPublishingService } from './application/project-publishing.service.js';
 import { ProjectSectionsService } from './application/project-sections.service.js';
 import { ProjectVisibilityQuery } from './application/project-visibility.query.js';
@@ -15,11 +16,20 @@ import { projectRoutes } from './http/projects.routes.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
 
 // Projects module (PP1.6): the model and rules (S02), creating and reading projects (S03) and
-// section saves (S04) and publishing (S05); lifecycle (S06), media and previews follow. Other
+// section saves (S04), publishing (S05) and the lifecycle (S06); media and previews follow. Other
 // modules use only what is exported here.
 export { can, view, visitorSees, type ProjectView } from './domain/project.policy.js';
 export { forbiddenKeys } from './domain/dto-allow-list.js';
 export type { ProjectVisibilityQuery } from './application/project-visibility.query.js';
+export {
+  noModerationHolds,
+  type ModerationHoldQuery,
+  type ProjectRepository,
+} from './application/ports.js';
+
+export function projectRepository(container: Container): PrismaProjectRepository {
+  return new PrismaProjectRepository(container.prisma, newId);
+}
 
 export function projectService(container: Container): ProjectService {
   return new ProjectService({
@@ -75,6 +85,13 @@ export function register(container: Container, router: Router): void {
         clock: container.clock,
         newId,
         ipNoticeVersion: () => currentLegalVersion(container, 'ip_notice'),
+      }),
+      lifecycle: new ProjectLifecycleService({
+        projects: repository,
+        tx: container.tx,
+        events: container.events,
+        clock: container.clock,
+        restoreDays: container.config.PROJECT_RESTORE_DAYS,
       }),
     }),
   );

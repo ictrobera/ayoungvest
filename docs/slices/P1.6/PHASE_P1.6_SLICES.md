@@ -355,6 +355,15 @@
 - **Approved (D-303).**
 - **Actual LOC:** about 280 production lines (149 in the new service without comments or blank lines, about 131 net in changed files and messages), slightly below 300.
 
+**S06 notes (2026-11-10, built as split by D-302; the rest of this section's heading):**
+- **Built:** `POST /projects/:id/archive` and `/unarchive` (owner or admin; a published project only, else 409 `PROJECT_NOT_PUBLISHED`; repeating does nothing), `DELETE /projects/:id` with `{confirmTitle}` (owner; the title typed exactly, spaces around it ignored, else 422 `CONFIRMATION_MISMATCH`; hidden from everyone at once, still listed in `GET /me/projects` with `deleted: true`), `POST /projects/:id/restore` (owner; within `PROJECT_RESTORE_DAYS`, default 30, else 410 `RESTORE_EXPIRED`). Events `ProjectArchived`, `ProjectUnarchived`, `ProjectDeleted`, `ProjectRestored` carry the team at that moment.
+- **Purge:** the nightly job `projects.purge` (02:45 UTC, batches of 100) removes projects deleted more than 30 days ago: their private files, then their follows (network `deleteFollowsOf`), then the project (members, media, revisions and the rest cascade). `ModerationHoldQuery` is a stub that never holds until P1.11.
+- **Notifications (A-7):** `project.archived`, `project.deleted`, `project.restored` go to everyone on the team except whoever acted; the link goes to the project while the reader may see it. Wired outside the projects index (like network) to avoid an import cycle. Unarchiving notifies nobody.
+- **Tests:** `projects.lifecycle.test.ts` (6): archive needs a published project, archived is read-only, unarchive works; editors 403, outsiders 404, visitors refused; delete needs the exact title, hides the project, My projects still lists it; restore works at 29 days, 410 at 31; purge waits 30 days and for a hold, then removes files, follows and members; the team member gets the three notifications, the owner and outsiders none.
+- **Known limit:** if a whole batch of 100 were on hold, the job would not reach later projects that night. Holds start in P1.11, which should skip held projects in the query.
+- **Approved (D-304).**
+- **Actual LOC:** about 360 lines added, about 300 without comments and blank lines.
+
 ---
 
 ### PP1.6-S04 — Project media and share previews
