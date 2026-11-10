@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged:** M0.4 (#61, #62), P1.1 (#63), P1.2 (#64), P1.3 (#65, #66 `73f92fa`). **Live:** `5a15a94` until the founder runs Manual Deploy for `73f92fa`. **P1.4 merged** (PR #67, `1381d89`); Manual Deploy needed for migration 0004. **P1.5-S01** (blocking) on `slice/pp1.5-s01`  to **S08** are committed on stacked branches up to `slice/pp1.5-s08`: **P1.5 is complete in code** (D-280 to D-293; 8 slices). Notes: `docs/slices/P1.5/PHASE_P1.5_SLICES.md`; last decision **D-293**. The founder writes "aac" for "approve and commit".
+**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01** (vocabularies, limits, contracts) is committed (D-297). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-297**. The founder writes "aac" for "approve and commit".
 
-- **Next step:** the P1.5 PR (merge `main` into the stack first: it was built on the P1.4 branches before their squash merge); ask before merging; Manual Deploy for P1.4 (`1381d89`) is still to be done by the founder. The local PWA install check fails with "in-incognito" on this computer's Chrome only.
+- **Next step:** P1.6-S02 (migration, visibility policy, publish and IP rules); ask A-4 and A-7 if they apply. Remind the founder on 2026-11-17 about the Render database expiry (2026-11-24) and check `rolcreaterole` on the new database (R-1, D-267). The local PWA install check fails with "in-incognito" on this computer's Chrome only.
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

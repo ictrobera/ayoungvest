@@ -29,4 +29,21 @@ export const limits = deepFreeze({
     entryTitleMax: 150,
     entryDescriptionMax: 1_000,
   },
+  // Projects (PP1.6-S01, PRJ-01, PRJ-04, PRJ-05; D-295 A-2): lengths in characters, counts and
+  // file sizes enforced on the server.
+  project: {
+    titleMax: 120,
+    summaryMax: 160,
+    longTextMax: 2_000, // problem, solution, target users
+    evidenceMax: 3_000,
+    cityMax: 100,
+    links: { max: 10, labelMax: 60, urlMax: 2_048 },
+    extraSectorsMax: 2, // plus the one required primary sector
+    supportNeededMax: 11,
+    impactTagsMax: 5,
+    skillsMax: 20,
+    imagesMax: 10,
+    documentsMax: 3,
+    fileBytesMax: 10 * 1024 * 1024,
+  },
 } as const);

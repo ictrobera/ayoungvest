@@ -154,6 +154,12 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S01 notes (2026-11-10, built as split by D-296):**
+- **Built:** `vocab/projects.ts` (`PROJECT_TYPES` 7, `PROJECT_STAGES` 9 in order, `SUPPORT_NEEDED` 11, `IMPACT_TAGS` 17 SDGs), registered in `VOCABS` with the approved English labels (D-220) in `vocab.json`; `limits.project` (title 120, summary 160, problem/solution/target users 2,000, evidence 3,000, city 100, links 10, 2 extra sectors, support 11, impact 5, skills 20, images 10, documents 3, 10 MB); `schemas/projects.ts`: visibility levels and statuses, the six sections, `createProjectSchema`, one schema per section (extra sectors never repeat the primary one; caps and duplicates refused), `sectionUpdateSchema` (`expectedVersion` + fields), `publishSchema`, and the DTO types (full, summary, private with no fields, meta); `projects.json` with the stage disclaimer.
+- **Tests:** `vocab.test.ts` (labels for every project code, the approved counts and order); `projects.test.ts` (5: creation, sectors, tags caps and duplicates, details/skills/links, section versions, publish levels).
+- **Approved (D-297):** with the stage disclaimer.
+- **Actual LOC:** about 280 production lines (201 in new files without comments or blank lines, 77 in changed files incl. 48 label lines), slightly below 300: the split (D-296) left this half smaller than estimated.
+
 ---
 
 ### PP1.6-S02 — Project authoring API
@@ -827,6 +833,10 @@ No cycles.
 **Gaps:** **G-1** team, invitations, join requests (P1.7); **G-2** updates and feed (P1.8); **G-3** search/browse (P1.9); **G-4** history UI (P2.6); **G-5** presence ("also editing") notice — deferred until realtime exists (your decision); **G-6** real IP guidance and notice texts (PM0.4-S02).
 
 **Unresolved questions:** none block S01–S08. A-1 to A-11 are open for your confirmation.
+
+**Answers (D-295, 2026-11-10):** each slice is re-estimated when it starts and split if over 500 lines; the publish flow is built on the placeholder IP notice (version 0), with owners asked again after counsel's version; A-1, A-2, A-3 and A-8 confirmed as written. A-4 to A-7 and A-9 to A-11 are asked when their slices start. Note: P1.5 did not add a `ProjectVisibilityQuery`; the authoring API slice adds it.
+
+**Split (D-296, 2026-11-10):** the plan's S01 is built as **S01** (vocabularies, limits, shared contracts) and **S02** (migration, policy and rules); the plan's S02–S08 become S03–S09. The sections below keep their original headings.
 
 ---
 
