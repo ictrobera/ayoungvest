@@ -3,6 +3,7 @@ import type {
   ProjectDto,
   ProjectMediaDto,
   ProjectSection,
+  ProjectVisibility,
 } from '@ayoungvest/shared';
 
 import { apiFetch, uploadFile } from '@/shared/api/client';
@@ -67,4 +68,28 @@ export function setCover(id: string, mediaId: string | null): Promise<void> {
     method: 'PUT',
     body: { mediaId },
   });
+}
+
+// Publishing (PP1.6-S13, PRJ-06, PRJ-07).
+
+export type PublishInput = { visibility: ProjectVisibility; ipNoticeAcknowledged?: boolean };
+
+/** A draft goes live at the chosen level; Members and Public summary need the IP notice accepted. */
+export function publishProject(id: string, body: PublishInput): Promise<ProjectDto> {
+  return apiFetch<ProjectDto>(`/projects/${encodeURIComponent(id)}/publish`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export function changeVisibility(id: string, body: PublishInput): Promise<ProjectDto> {
+  return apiFetch<ProjectDto>(`/projects/${encodeURIComponent(id)}/visibility`, {
+    method: 'PUT',
+    body,
+  });
+}
+
+/** Back to a private draft; the chosen level is kept for next time. */
+export function unpublishProject(id: string): Promise<ProjectDto> {
+  return apiFetch<ProjectDto>(`/projects/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
 }

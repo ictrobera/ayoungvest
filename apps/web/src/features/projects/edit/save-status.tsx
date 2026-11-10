@@ -37,6 +37,10 @@ export function SaveStatusProvider({ children }: { children: ReactNode }) {
 
 export const useReportStatus = () => use(ReportContext);
 
+/** True while any section is saving: publishing waits for it (PP1.6-S13). */
+export const useAnySaving = () =>
+  Object.values(use(StatesContext)).some((state) => state.kind === 'saving');
+
 export function SaveStatus() {
   const { t } = useTranslation(['projects']);
   const { formatTime } = useFormat();

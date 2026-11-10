@@ -633,6 +633,8 @@
 
 ### PP1.6-S07 — Publishing and project lifecycle UI
 
+> **Split (D-314, 2026-11-10):** built as S13 (publish dialog, visibility change, unpublish) and S14 (archive, delete, restore, My projects at `/projects/mine`, A-11). The dialog links only to the IP notice; no IP guidance page until counsel's document exists (G-6).
+
 **1. Identity**
 - **Feature:** a publish dialog that requires choosing a visibility level (nothing preselected, one plain-language line per level), shows the IP notice per your rule (none for Private; information for Invited; notice + required checkbox for Members and Public summary) with links to the IP notice and the IP guidance, and blocks unverified users with "Verify your email to publish". The same rules apply when changing visibility later. Owners and admins unpublish, archive and unarchive; owners delete (typing the project name) and restore deleted projects within 30 days from **My projects**, which lists drafts, published, archived and restorable projects.
 - **Value:** PRJ-06, PRJ-07, ACC-03 (SRS scenario), UC-01 publish step, your lifecycle decisions.
@@ -702,6 +704,15 @@
 - **Unresolved:** A-11.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S13 notes (2026-11-11, the publishing half of this section, split by D-314):**
+- **Built:** a publishing bar on the edit page: drafts get "Publish project"; published projects show "Visible to: <level>" with "Change visibility" and "Unpublish" (back to a private draft, the level kept). Members whose email isn't confirmed see "Verify your email to publish" with the resend button instead (`VerifyEmailPrompt` takes a specific line now). One dialog publishes or changes the level: four levels, most private first, one plain line each, nothing preselected when publishing; Private shows nothing more; Invited, Members and Public summary show the IP notice line and a link to `/legal/ip` (opens in a new tab); Members and Public summary need the checkbox when publishing; when changing later the checkbox appears only after the server answers `IP_NOTICE_REQUIRED` (a new notice version, or never accepted at that level). `PROJECT_INCOMPLETE` names the missing fields. The confirm button waits while any section is saving.
+- **Level descriptions:** written to match the visibility rules exactly, including what a visitor's summary contains and that other members with the link see only that an Invited or Private project is private. Inviting people arrives in P1.7, so Invited means the team only until then.
+- **No IP guidance link** (D-314, G-6).
+- **Tests:** web `ProjectPages.test.tsx` (+5, 30 in all): a level is required and nothing is preselected, Private sends no acknowledgement; Invited shows the notice without a checkbox, Members needs it ticked and sends the acknowledgement; missing fields named; the verify line for an unconfirmed email; changing the level asks for the checkbox only after the server does, then unpublish. E2E `projects.spec.ts` (+1, phone and desktop, axe): publish as Invited (a visitor still gets 404), change to Public summary (the server asks for the notice, the checkbox appears, then a visitor gets the summary), unpublish (404 again). The signed-out project page is S15, so the visitor's view is checked through the API. The unverified case is covered by the unit test: an unverified member can't create a project to publish.
+- **Screenshots:** `publish-bar-draft-*`, `publish-dialog-*`, `publish-dialog-ip-*`, `publish-bar-published-*` (desktop light and dark, mobile light).
+- **Approved (D-315).** Counsel review: the IP notice line and the checkbox wording.
+- **Actual LOC:** about 285 production lines (estimate ~380), within the range.
 
 ---
 

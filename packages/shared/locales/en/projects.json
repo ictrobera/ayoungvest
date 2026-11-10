@@ -83,5 +83,42 @@
     "deleteText": "“{{name}}” will be removed from the project. This can’t be undone.",
     "deleteConfirm": "Delete file",
     "deleted": "File deleted."
+  },
+  "visibility": {
+    "label": "Who can see this project",
+    "public_summary": {
+      "label": "Public summary",
+      "hint": "Anyone, even without an account, sees a summary: name, summary, type, stage, sectors, location, support needed, cover image and owner. Signed-in members see everything."
+    },
+    "members": {
+      "label": "Members only",
+      "hint": "Any signed-in AyoungVest member can see full details."
+    },
+    "invited": {
+      "label": "Invited people",
+      "hint": "Only your team and people you invite see the details. Other members with the link see only that it’s private."
+    },
+    "private": {
+      "label": "Private",
+      "hint": "Only your team can see it. Other members with the link see only that it’s private."
+    }
+  },
+  "publish": {
+    "title": "Publish project",
+    "changeTitle": "Change who can see this project",
+    "text": "Choose who can see your project. You can change this later.",
+    "ipNotice": "Sharing details of an invention can affect your ability to patent it. Read the IP notice before you share.",
+    "readIpNotice": "Read the IP notice",
+    "ack": "I understand that public disclosure may affect patent rights",
+    "ackRequired": "Please tick the box to confirm you’ve read the IP notice.",
+    "submit": "Publish project",
+    "changeSubmit": "Change visibility",
+    "published": "Project published.",
+    "changed": "Visibility changed.",
+    "current": "Visible to: {{level}}",
+    "unpublish": "Unpublish",
+    "unpublished": "Project unpublished. It’s a private draft again.",
+    "verify": "Verify your email to publish",
+    "missing": "Missing: {{fields}}."
   }
 }

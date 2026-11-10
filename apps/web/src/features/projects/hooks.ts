@@ -1,4 +1,4 @@
-import type { CreateProjectInput, ProjectSection } from '@ayoungvest/shared';
+import type { CreateProjectInput, ProjectDto, ProjectSection } from '@ayoungvest/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { createProject, getMediaUrl, getProject, saveSection } from './api';
@@ -63,5 +63,14 @@ export function useMediaChange<T>(id: string, run: (input: T) => Promise<unknown
   return useMutation({
     mutationFn: run,
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.projects.detail(id) }),
+  });
+}
+
+/** Publish, change visibility or unpublish; the answer replaces the cached project (S13). */
+export function useProjectChange<T>(id: string, run: (input: T) => Promise<ProjectDto>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (project) => queryClient.setQueryData(keys.projects.detail(id), project),
   });
 }

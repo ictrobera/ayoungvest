@@ -84,7 +84,13 @@ const failure = (status: number, code: string, fieldErrors?: Record<string, stri
 type Handler = (body: Record<string, unknown>) => Response;
 function open(
   path: string,
-  options: { project?: Response; create?: Handler; patch?: Handler; verified?: boolean } = {},
+  options: {
+    project?: Response;
+    create?: Handler;
+    patch?: Handler;
+    publish?: Handler;
+    verified?: boolean;
+  } = {},
 ) {
   const sent: { url: string; body: Record<string, unknown> }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -106,6 +112,15 @@ function open(
     if (init?.method === 'PATCH') {
       sent.push({ url, body });
       return (options.patch ?? (() => json(200, { data: PROJECT })))(body);
+    }
+    if (['/publish', '/unpublish', '/visibility'].some((end) => url.endsWith(end))) {
+      sent.push({ url, body });
+      const live = {
+        ...PROJECT,
+        status: url.endsWith('unpublish') ? 'draft' : 'published',
+        ...body,
+      };
+      return (options.publish ?? (() => json(200, { data: live })))(body);
     }
     if (init?.method === 'PUT' || init?.method === 'DELETE') {
       sent.push({ url, body: { method: init.method, ...body } });
@@ -542,5 +557,122 @@ describe('[PRJ-04] images and documents (S12)', () => {
     const files = within(section('Images and documents'));
     expect(files.getByText('field.jpg')).toBeTruthy();
     expect(files.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('[PRJ-06, PRJ-07] publishing (S13)', () => {
+  const ready = () => screen.findByRole('heading', { level: 1, name: 'Edit project' }, SLOW);
+  const openDialog = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Publish project' }));
+    return within(await screen.findByRole('dialog', { name: 'Publish project' }));
+  };
+
+  it('needs a level, nothing preselected; Private needs no notice', async () => {
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    const dialog = await openDialog();
+    expect(
+      dialog.getAllByRole('radio').every((r) => r.getAttribute('aria-checked') === 'false'),
+    ).toBe(true);
+    fireEvent.click(dialog.getByRole('button', { name: 'Publish project' }));
+    expect(await dialog.findByText('Choose who can see your project.')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('radio', { name: 'Private' }));
+    expect(dialog.queryByText('Read the IP notice')).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: 'Publish project' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ body: { visibility: 'private' } });
+    expect(sent[0]!.body).not.toHaveProperty('ipNoticeAcknowledged');
+  });
+
+  it('Invited shows the notice without a checkbox; Members needs the box ticked', async () => {
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    const dialog = await openDialog();
+    fireEvent.click(dialog.getByRole('radio', { name: 'Invited people' }));
+    expect(dialog.getByRole('link', { name: 'Read the IP notice' }).getAttribute('href')).toBe(
+      '/legal/ip',
+    );
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+    fireEvent.click(dialog.getByRole('radio', { name: 'Members only' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Publish project' }));
+    expect(await dialog.findByText(/tick the box/)).toBeTruthy();
+    expect(sent).toHaveLength(0);
+    fireEvent.click(
+      dialog.getByRole('checkbox', {
+        name: 'I understand that public disclosure may affect patent rights',
+      }),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Publish project' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toEqual({ visibility: 'members', ipNoticeAcknowledged: true });
+    expect(await screen.findByText('Visible to: Members only')).toBeTruthy();
+  });
+
+  it('missing required fields are named', async () => {
+    open(`/projects/${ID}/edit`, {
+      publish: () =>
+        json(422, {
+          error: {
+            code: 'PROJECT_INCOMPLETE',
+            message: 'x',
+            requestId: 'r',
+            details: { missing: ['summary', 'stage'] },
+          },
+        }),
+    });
+    await ready();
+    const dialog = await openDialog();
+    fireEvent.click(dialog.getByRole('radio', { name: 'Private' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Publish project' }));
+    expect(await dialog.findByText(/Missing: One-line summary, Stage./)).toBeTruthy();
+  });
+
+  it('[ACC-03] an unconfirmed email sees "Verify your email to publish"', async () => {
+    open(`/projects/${ID}/edit`, { verified: false });
+    await ready();
+    expect(screen.getByText('Verify your email to publish')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Publish project' })).toBeNull();
+  });
+
+  it('published: change visibility asks for the notice only when the server does; unpublish', async () => {
+    let first = true;
+    const live = { ...PROJECT, status: 'published', visibility: 'invited' };
+    const { sent } = open(`/projects/${ID}/edit`, {
+      project: json(200, { data: live }),
+      publish: (body) => {
+        if (first && !body.ipNoticeAcknowledged && body.visibility === 'public_summary') {
+          first = false;
+          return json(422, {
+            error: {
+              code: 'IP_NOTICE_REQUIRED',
+              message: 'x',
+              requestId: 'r',
+              details: { noticeVersion: '0' },
+            },
+          });
+        }
+        return json(200, { data: { ...live, ...body } });
+      },
+    });
+    await ready();
+    expect(screen.getByText('Visible to: Invited people')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change visibility' }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Change who can see this project' }),
+    );
+    expect(dialog.getByRole('radio', { name: 'Invited people' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    fireEvent.click(dialog.getByRole('radio', { name: 'Public summary' }));
+    expect(dialog.queryByRole('checkbox')).toBeNull(); // not asked up front when changing
+    fireEvent.click(dialog.getByRole('button', { name: 'Change visibility' }));
+    fireEvent.click(await dialog.findByRole('checkbox'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Change visibility' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.body).toEqual({ visibility: 'public_summary', ipNoticeAcknowledged: true });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[2]!.url.endsWith('/unpublish')).toBe(true);
   });
 });

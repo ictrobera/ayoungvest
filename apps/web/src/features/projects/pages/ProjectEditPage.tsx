@@ -2,6 +2,7 @@ import type { ProjectStatus } from '@ayoungvest/shared';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
+import { PublishBar } from '../components/PublishBar';
 import { BasicsSection } from '../edit/BasicsSection';
 import { DetailsSection } from '../edit/DetailsSection';
 import { LinksSection } from '../edit/LinksSection';
@@ -63,6 +64,7 @@ export function ProjectEditPage() {
                   <SaveStatus />
                 </div>
               </div>
+              <PublishBar project={data} />
               {data.status === 'archived' && (
                 <p role="status" className="text-sm text-muted-foreground">
                   {t('errors:PROJECT_ARCHIVED')}

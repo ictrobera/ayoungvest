@@ -188,3 +188,51 @@ test('files: upload, cover, order, delete and the image limit', async ({ page })
   await page.reload();
   await expect(files.getByText('Images (10 of 10)')).toBeVisible();
 });
+
+// Publishing, full stack (PP1.6-S13, PRJ-06, PRJ-07, UC-01 publish step, D-314). The project page
+// arrives in S15, so what a visitor gets is checked through the API.
+test('publish as Invited, change to Public summary with the IP notice, then unpublish', async ({
+  page,
+  playwright,
+}) => {
+  await openAs(page, 'member', '/projects/new');
+  await page.getByLabel('Project name').fill(`Publish ${Date.now()}`);
+  await page.getByLabel('One-line summary').fill('Sensors.');
+  await page.getByLabel('Type of project').selectOption('startup');
+  await page.getByLabel('Stage').selectOption('idea');
+  await page.getByLabel('Main sector').selectOption('agritech');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  const id = new URL(page.url()).pathname.split('/')[2]!;
+  const visitor = await playwright.request.newContext({ baseURL: new URL(page.url()).origin });
+  const asVisitor = () => visitor.get(`/api/v1/projects/${id}`);
+  expect((await asVisitor()).status()).toBe(404);
+
+  await page.getByRole('button', { name: 'Publish project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish project' });
+  await dialog.getByRole('radio', { name: 'Invited people' }).click();
+  await expect(dialog.getByRole('link', { name: 'Read the IP notice' })).toBeVisible();
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Publish project' }).click();
+  await expect(page.getByText('Visible to: Invited people')).toBeVisible();
+  expect((await asVisitor()).status()).toBe(404);
+
+  await page.getByRole('button', { name: 'Change visibility' }).click();
+  const change = page.getByRole('dialog', { name: 'Change who can see this project' });
+  await change.getByRole('radio', { name: 'Public summary' }).click();
+  await change.getByRole('button', { name: 'Change visibility' }).click();
+  // Never accepted at this level: the server asks, and the checkbox appears.
+  await change
+    .getByRole('checkbox', { name: /public disclosure may affect patent rights/ })
+    .click();
+  await change.getByRole('button', { name: 'Change visibility' }).click();
+  await expect(page.getByText('Visible to: Public summary')).toBeVisible();
+  const summary = await asVisitor();
+  expect(summary.status()).toBe(200);
+  expect((await summary.json()).data).toMatchObject({ access: 'summary', id });
+
+  await page.getByRole('button', { name: 'Unpublish' }).click();
+  await expect(page.getByRole('button', { name: 'Publish project' })).toBeVisible();
+  expect((await asVisitor()).status()).toBe(404);
+  await visitor.dispose();
+});
