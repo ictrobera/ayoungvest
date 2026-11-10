@@ -143,6 +143,10 @@ export type ProjectSummaryDto = {
   stage: string;
   primarySector: string;
   extraSectors: string[];
+  countryCode: string | null;
+  city: string | null;
+  supportNeeded: string[];
+  owner: { id: string; displayName: string };
   coverUrl: string | null;
   status: ProjectStatus;
   publishedAt: string | null;
@@ -155,9 +159,6 @@ export type ProjectDto = Omit<ProjectSummaryDto, 'access'> & {
   solution: string | null;
   targetUsers: string | null;
   evidence: string | null;
-  countryCode: string | null;
-  city: string | null;
-  supportNeeded: string[];
   impactTags: string[];
   skills: string[];
   links: { label: string; url: string }[];

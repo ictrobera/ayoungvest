@@ -10,11 +10,12 @@ import * as network from './network/index.js';
 import { registerNetworkNotifications } from './network/notifications.js';
 import * as notifications from './notifications/index.js';
 import * as profiles from './profiles/index.js';
+import * as projects from './projects/index.js';
 
 // Every module exports `register(container, router)` from its index.ts; the router is mounted at
 // /api/v1. Modules register in this order (plan M0.2 "Integration"); identity comes first so its
 // session middleware (PP1.1-S03) runs before every other module; then audit (PP1.2-S01), admin
-// (PP1.2-S02), network (PP1.5), profiles (PP1.3) and notifications (PP1.4).
+// (PP1.2-S02), network (PP1.5), profiles (PP1.3), notifications (PP1.4) and projects (PP1.6).
 export type Module = { register(container: Container, router: Router): void };
 
 export const modules: readonly Module[] = [
@@ -26,5 +27,6 @@ export const modules: readonly Module[] = [
   { register: (container) => registerNetworkNotifications(container) },
   profiles,
   notifications,
+  projects,
   health,
 ];

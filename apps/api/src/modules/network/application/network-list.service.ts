@@ -4,6 +4,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from '../../../shared/
 
 import type { CachedBlockQuery } from './block-query.js';
 import type { Page } from './connection-ports.js';
+import { followTargetCheck } from './follow-targets.js';
 import type { FollowRepository, FollowTargetType, Listed, NetworkReader } from './network-ports.js';
 
 // Connections lists, counts, mutual connections and follows (PP1.5-S04, NET-02, NET-04, your
@@ -77,8 +78,16 @@ export class NetworkListService {
 
   async follow(viewer: Actor, targetType: FollowTargetType, targetId: string) {
     const me = viewer.userId!;
-    if (targetType !== 'user')
-      throw new ValidationError({ targetType: ['NOT_AVAILABLE'] }, 'TARGET_TYPE_NOT_AVAILABLE');
+    if (targetType !== 'user') {
+      // Projects (PP1.6-S03): only ones this member may see; others aren't available yet.
+      const canSee = followTargetCheck(targetType);
+      if (!canSee) {
+        throw new ValidationError({ targetType: ['NOT_AVAILABLE'] }, 'TARGET_TYPE_NOT_AVAILABLE');
+      }
+      if (!(await canSee(viewer, targetId))) throw new NotFoundError('NOT_FOUND');
+      await this.deps.follows.follow(me, targetType, targetId, this.deps.clock.now());
+      return;
+    }
     if (targetId === me) throw new ValidationError({ targetId: ['SELF'] }, 'CANNOT_FOLLOW_SELF');
     await this.viewable(viewer, targetId);
     await this.deps.follows.follow(me, 'user', targetId, this.deps.clock.now());

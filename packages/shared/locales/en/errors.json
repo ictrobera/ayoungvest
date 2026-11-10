@@ -42,6 +42,8 @@
   "CONNECTIONS_LIST_PRIVATE": "This member’s connections are visible to their connections only.",
   "TARGET_TYPE_NOT_AVAILABLE": "This can’t be followed yet.",
   "CANNOT_FOLLOW_SELF": "You can’t follow yourself.",
+  "PROJECT_NOT_FOUND": "We couldn’t find this project.",
+  "PROJECT_PRIVATE": "This project is private.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

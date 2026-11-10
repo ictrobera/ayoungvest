@@ -20,6 +20,7 @@ import { PrismaNetworkReader } from './infrastructure/prisma-network.reader.js';
 // ask `blockQuery(container)` whether two members are blocked (profiles, notifications, later
 // posts, search and messages).
 export { blockCacheKey } from './application/block-query.js';
+export { registerFollowTarget } from './application/follow-targets.js';
 export type { CachedBlockQuery } from './application/block-query.js';
 
 const queries = new WeakMap<Container, CachedBlockQuery>();

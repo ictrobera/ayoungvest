@@ -253,6 +253,13 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S03 notes (2026-11-10, built as split by D-299; this section's heading is the plan's S02):**
+- **Built:** `POST /projects` (verified members; a private draft with the owner on the team, every section at version 0, a first revision), `GET /projects/:id` (always loads and runs the policy: full; summary for visitors of public-summary projects; 403 `PROJECT_PRIVATE` with no fields; one constant 404 `PROJECT_NOT_FOUND` for every other case incl. non-UUID ids; `noindex` unless published public summary; section versions for the owner only), `GET /me/projects` (my projects incl. drafts and deleted ones flagged). `ProjectVisibilityQuery` (`visibleProjectIds`, `canView`). Project follows now work for projects the member may see (404 otherwise), through a follow-target registry the network module offers (`registerFollowTarget`) so neither module imports the other's internals.
+- **Changes from the plan, for review:** the summary answer carries the plan's summary fields (location, support needed, owner name; cover image with media, S06), so the shared types moved them from the full answer into the summary; `followersCount` on projects isn't kept up to date yet (the followers list in S04 counts live); the P1.5 test now expects project follows to work.
+- **Tests:** `projects.read.test.ts` (8): create and read a draft (noindex, revision), refusals (unverified, missing fields, extra fields); a draft is not found for others and visitors get one identical answer for draft, unknown and non-UUID ids; members-only/invited/private views incl. 403 with no title; public summary for visitors (indexable, no detail fields) and full for members (no section versions), with the allow-list; blocked and deleted; My projects; following projects.
+- **Approved (D-300).**
+- **Actual LOC:** about 415 production lines (363 in new files without comments or blank lines, about 53 net in changed files).
+
 ---
 
 ### PP1.6-S03 — Publishing, visibility and lifecycle API
@@ -844,6 +851,8 @@ No cycles.
 **Answers (D-295, 2026-11-10):** each slice is re-estimated when it starts and split if over 500 lines; the publish flow is built on the placeholder IP notice (version 0), with owners asked again after counsel's version; A-1, A-2, A-3 and A-8 confirmed as written. A-4 to A-7 and A-9 to A-11 are asked when their slices start. Note: P1.5 did not add a `ProjectVisibilityQuery`; the authoring API slice adds it.
 
 **Split (D-296, 2026-11-10):** the plan's S01 is built as **S01** (vocabularies, limits, shared contracts) and **S02** (migration, policy and rules); the plan's S02–S08 become S03–S09. The sections below keep their original headings.
+
+**Split and answers (D-299, 2026-11-10):** the plan's S02 is built as **S03** (create, read with views, My projects, visibility query, project follows) and **S04** (section saves with version checks, revisions, project followers); the plan's S03–S08 become S05–S10. A-5 and A-6 confirmed as written.
 
 ---
 

@@ -103,7 +103,9 @@ describe('[NET-04] follows', () => {
     expect((await get(b, '/me/followers').expect(200)).body.data).toMatchObject([
       { displayName: 'Abebe', following: false, connected: false },
     ]);
-    for (const type of ['project', 'organization']) {
+    // Projects can be followed since PP1.6-S03 (an unknown one is not found); organizations later.
+    await follow(a, randomUUID(), 'put', 'project').expect(404);
+    for (const type of ['organization']) {
       expect((await follow(a, randomUUID(), 'put', type).expect(422)).body.error.code).toBe(
         'TARGET_TYPE_NOT_AVAILABLE',
       );
