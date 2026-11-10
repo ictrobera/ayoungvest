@@ -46,6 +46,11 @@
   "PROJECT_PRIVATE": "This project is private.",
   "EDIT_CONFLICT": "Someone else saved this section while you were editing. Review both versions to keep your changes.",
   "PROJECT_ARCHIVED": "This project is archived, so it can’t be changed.",
+  "PROJECT_INCOMPLETE": "Fill in the title, summary, type, stage and main sector before publishing.",
+  "VISIBILITY_REQUIRED": "Choose who can see your project.",
+  "IP_NOTICE_REQUIRED": "Please read and accept the IP notice to publish at this level.",
+  "ALREADY_PUBLISHED": "This project is already published.",
+  "PROJECT_NOT_PUBLISHED": "Publish the project first.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

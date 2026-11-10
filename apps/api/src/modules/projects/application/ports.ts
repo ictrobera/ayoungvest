@@ -88,9 +88,35 @@ export interface ProjectRepository {
       id: string;
       projectId: string;
       editorId: string;
-      section: ProjectSection;
+      /** A section, or a publishing step (PP1.6-S05). */
+      section: ProjectSection | 'publish' | 'visibility' | 'unpublish';
       changedFields: Record<string, { before: unknown; after: unknown }>;
       at: Date;
     },
+  ): Promise<void>;
+
+  // Publishing (PP1.6-S05).
+  ipAcks(tx: Tx, id: string): Promise<{ visibility: ProjectVisibility; noticeVersion: string }[]>;
+  addIpAck(
+    tx: Tx,
+    ack: {
+      id: string;
+      projectId: string;
+      userId: string;
+      visibility: ProjectVisibility;
+      noticeVersion: string;
+      at: Date;
+    },
+  ): Promise<void>;
+  setPublishState(
+    tx: Tx,
+    id: string,
+    state: {
+      status: ProjectStatus;
+      visibility?: ProjectVisibility;
+      publishedAt?: Date;
+      visibilitySetAt?: Date;
+    },
+    at: Date,
   ): Promise<void>;
 }

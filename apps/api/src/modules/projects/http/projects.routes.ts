@@ -2,10 +2,11 @@ import {
   createProjectSchema,
   pageQuerySchema,
   PROJECT_STATUSES,
+  publishSchema,
   sectionUpdateSchema,
   type CreateProjectInput,
 } from '@ayoungvest/shared';
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 
 import { NotFoundError } from '../../../shared/application/errors.js';
@@ -13,6 +14,7 @@ import { requireAuth } from '../../../shared/http/middleware/require-auth.js';
 import { socialAction } from '../../../shared/http/middleware/social-action.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
 import { created, decodeCursor, encodeCursor, ok } from '../../../shared/http/respond.js';
+import type { ProjectPublishingService } from '../application/project-publishing.service.js';
 import type { ProjectSectionsService } from '../application/project-sections.service.js';
 import type { ProjectService } from '../application/project.service.js';
 
@@ -44,10 +46,52 @@ export function projectRoutes(deps: {
   projects: ProjectService;
   sections: ProjectSectionsService;
   followers: ProjectFollowers;
+  publishing: ProjectPublishingService;
   publicUrl: (key: string) => string;
 }): Router {
   const router = Router();
   const { projects } = deps;
+  const projectId = (raw: unknown) => {
+    const id = String(raw);
+    if (!UUID.test(id)) throw new NotFoundError('PROJECT_NOT_FOUND');
+    return id.toLowerCase();
+  };
+  const fresh = async (req: Request, res: Response, id: string) => {
+    const { project } = await projects.get(req.actor, id);
+    res.setHeader('X-Robots-Tag', 'noindex');
+    ok(res, toProjectDto(project, true));
+  };
+
+  // PP1.6-S05: publish with a chosen level (and the IP notice where needed), change it, unpublish.
+  router.post(
+    '/projects/:id/publish',
+    socialAction,
+    validate({ body: publishSchema }),
+    async (req, res) => {
+      const id = projectId(req.params.id);
+      await deps.publishing.publish(req.actor, id, req.valid.body as z.infer<typeof publishSchema>);
+      await fresh(req, res, id);
+    },
+  );
+  router.put(
+    '/projects/:id/visibility',
+    socialAction,
+    validate({ body: publishSchema }),
+    async (req, res) => {
+      const id = projectId(req.params.id);
+      await deps.publishing.changeVisibility(
+        req.actor,
+        id,
+        req.valid.body as z.infer<typeof publishSchema>,
+      );
+      await fresh(req, res, id);
+    },
+  );
+  router.post('/projects/:id/unpublish', socialAction, async (req, res) => {
+    const id = projectId(req.params.id);
+    await deps.publishing.unpublish(req.actor, id);
+    await fresh(req, res, id);
+  });
 
   // PP1.6-S04: save one section with the version it started from (409 on a stale version).
   router.patch(

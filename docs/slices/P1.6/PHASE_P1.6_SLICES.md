@@ -349,6 +349,12 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S05 notes (2026-11-10, built as split by D-302; this section's heading is the plan's S03):**
+- **Built:** `POST /projects/:id/publish` (owner; required fields → 422 `PROJECT_INCOMPLETE` with the missing ones; a level is required; Members and Public summary → 422 `IP_NOTICE_REQUIRED` with the current notice version until `ipNoticeAcknowledged: true`, then an acceptance is recorded with that version; already published → 409; archived → 409; the first publish date is kept), `PUT /projects/:id/visibility` (published only, else 409 `PROJECT_NOT_PUBLISHED`; the same IP rule, so a new notice version asks again at the next change only; `ProjectVisibilityChanged`), `POST /projects/:id/unpublish` (back to draft, the level kept, A-4). Each step adds a history entry and an event (`ProjectPublished`, `ProjectVisibilityChanged`, `ProjectUnpublished`). The current IP notice version comes from the legal documents (`currentLegalVersion`, exported by the identity module; version 0 is the placeholder, D-295).
+- **Tests:** `projects.publish.test.ts` (5): a level is required, Private/Invited need no acceptance, publishing twice 409; Members needs the acceptance (recorded with version 0), a move to Public summary under the same version needs none; a new notice version asks again only at the next change; unpublishing keeps the level, then republishing keeps the first publish date; only the owner, archived read-only.
+- **Approved (D-303).**
+- **Actual LOC:** about 280 production lines (149 in the new service without comments or blank lines, about 131 net in changed files and messages), slightly below 300.
+
 ---
 
 ### PP1.6-S04 — Project media and share previews
@@ -859,6 +865,8 @@ No cycles.
 **Split (D-296, 2026-11-10):** the plan's S01 is built as **S01** (vocabularies, limits, shared contracts) and **S02** (migration, policy and rules); the plan's S02–S08 become S03–S09. The sections below keep their original headings.
 
 **Split and answers (D-299, 2026-11-10):** the plan's S02 is built as **S03** (create, read with views, My projects, visibility query, project follows) and **S04** (section saves with version checks, revisions, project followers); the plan's S03–S08 become S05–S10. A-5 and A-6 confirmed as written.
+
+**Split and answers (D-302, 2026-11-10):** the plan's S03 is built as **S05** (publish, visibility, unpublish) and **S06** (archive, delete, restore, purge, team notifications); the plan's S04–S08 become S07–S11. A-4 and A-7 confirmed as written.
 
 ---
 

@@ -106,3 +106,12 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
   registry.on('PasswordResetRequested', handlers.PasswordResetRequested);
   registry.on('PasswordChanged', handlers.PasswordChanged);
 }
+
+/** The current version of a legal document, e.g. the IP notice for project publishing (PP1.6-S05). */
+export async function currentLegalVersion(
+  container: Container,
+  type: 'terms' | 'privacy' | 'code_of_conduct' | 'ip_notice',
+): Promise<string | null> {
+  const docs = await new PrismaLegalDocumentRepository(container.prisma).current('en');
+  return docs.find((doc) => doc.type === type)?.version ?? null;
+}

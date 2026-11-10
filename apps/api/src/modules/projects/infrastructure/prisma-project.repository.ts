@@ -229,4 +229,35 @@ export class PrismaProjectRepository implements ProjectRepository {
       },
     });
   }
+
+  // Publishing (PP1.6-S05).
+
+  ipAcks(tx: Tx, id: string) {
+    return asPrismaTx(tx).projectIpAck.findMany({
+      where: { projectId: id },
+      select: { visibility: true, noticeVersion: true },
+    });
+  }
+
+  async addIpAck(tx: Tx, a: Parameters<ProjectRepository['addIpAck']>[1]): Promise<void> {
+    await asPrismaTx(tx).projectIpAck.create({
+      data: {
+        id: a.id,
+        projectId: a.projectId,
+        userId: a.userId,
+        visibility: a.visibility,
+        noticeVersion: a.noticeVersion,
+        createdAt: a.at,
+      },
+    });
+  }
+
+  async setPublishState(
+    tx: Tx,
+    id: string,
+    state: Parameters<ProjectRepository['setPublishState']>[2],
+    at: Date,
+  ): Promise<void> {
+    await asPrismaTx(tx).project.update({ where: { id }, data: { ...state, lastActivityAt: at } });
+  }
 }

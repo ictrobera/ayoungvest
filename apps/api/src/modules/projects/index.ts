@@ -3,8 +3,10 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { NotFoundError } from '../../shared/domain/errors.js';
 import { newId } from '../../shared/domain/ids.js';
+import { currentLegalVersion } from '../identity/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 
+import { ProjectPublishingService } from './application/project-publishing.service.js';
 import { ProjectSectionsService } from './application/project-sections.service.js';
 import { ProjectVisibilityQuery } from './application/project-visibility.query.js';
 import { ProjectService } from './application/project.service.js';
@@ -13,7 +15,7 @@ import { projectRoutes } from './http/projects.routes.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
 
 // Projects module (PP1.6): the model and rules (S02), creating and reading projects (S03) and
-// section saves (S04); publishing and lifecycle (S05), media and previews (S06) follow. Other
+// section saves (S04) and publishing (S05); lifecycle (S06), media and previews follow. Other
 // modules use only what is exported here.
 export { can, view, visitorSees, type ProjectView } from './domain/project.policy.js';
 export { forbiddenKeys } from './domain/dto-allow-list.js';
@@ -66,6 +68,14 @@ export function register(container: Container, router: Router): void {
         };
       },
       publicUrl: (key) => container.storage.publicUrl(key),
+      publishing: new ProjectPublishingService({
+        projects: repository,
+        tx: container.tx,
+        events: container.events,
+        clock: container.clock,
+        newId,
+        ipNoticeVersion: () => currentLegalVersion(container, 'ip_notice'),
+      }),
     }),
   );
   // Projects can be followed when the member may see them (NET-04, plan T8).
