@@ -461,6 +461,8 @@
 
 ### PP1.6-S05 — Project create and edit form
 
+> **Split (D-308, 2026-11-10):** built as S09 (create page, edit page shell, Basics with `StageSelect` and `SectorPicker`, API hooks, routes) and S10 (Details, Location, Support and impact tags, Skills, Links). Product inputs read at S09 start (voice and tone, action labels, empty states, design references, project-creation UX).
+
 **1. Identity**
 - **Feature:** `/projects/new` asks for the required fields first (title, one-line summary, type, stage with the "Stage as described by the team" disclaimer, primary sector) and creates a private draft; `/projects/:id/edit` presents the project in sections — Basics (incl. up to 2 extra sectors), Details (problem, solution, target users, evidence), Location, Support needed and impact tags, Skills needed, Links — each validated inline with the shared schemas, keeping entered data on error. The "Post a project" button routes to `/projects/new`.
 - **Value:** PRJ-01–05 entry; UI-05 (inline validation, keep data); USE-01 (fast first project).
@@ -516,6 +518,15 @@
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S09 notes (2026-11-10, the first half of this section, split by D-308):**
+- **Built:** `/projects/new` (signed in; the five required fields with inline errors from the shared schema or the server, typed values kept; members without a confirmed email get the verify prompt instead of "Save draft"; on success → the editor); `/projects/:id/edit` (status badge Draft, Published or Archived; read-only with the archived message when archived; anyone outside the team, a hidden or a private project → "Page not found", like the API) with the Basics section (the required fields plus up to 2 other sectors as toggle chips, never the main sector; saved from its loaded version with a checkpoint; a conflict shows the approved message and keeps the values, S11 adds the review). Native selects for type, stage and main sector (`VocabSelect`, like the country select, D-260); the stage note is linked to the stage field (`aria-describedby`). Closing or reloading with unsaved changes asks first (`beforeunload`) until autosave (S11). "Post a project" now opens the real page.
+- **Strings:** 21 new keys in `projects.json` (the archived message reuses the approved `PROJECT_ARCHIVED` error; "Save draft", "Post a project" and "Edit project" are approved labels, D-216).
+- **Tests:** web `ProjectPages.test.tsx` (10): all five fields required before sending, then the editor opens; the stage note; a server field error at the field with values kept; the verify prompt for an unconfirmed email; Basics sends the loaded version and never the main sector twice, the 3rd other sector is disabled; a conflict message with values kept; archived read-only; outsiders, hidden and private → not found. E2E `projects.spec.ts` (phone and desktop, with axe): "Post a project" → required errors → draft → editor → Basics saved → still there after a reload. The test i18n setup now loads `projects.json`.
+- **Screenshots:** `docs/screenshots/pp1.6/` create page with errors and the editor's Basics, desktop light and dark, mobile light. The pseudo-locale (`en-XA`) overflow check is still to do: the saved language choice did not apply to a signed-in session in the capture script; the check runs in S10's screenshots.
+- **Bundle:** 187.86 kB of 250 kB (the pages are lazy chunks).
+- **Approved (D-309).**
+- **Actual LOC:** about 550 lines added, about 470 without comments and blank lines (estimate ~450), within 500.
 
 ---
 

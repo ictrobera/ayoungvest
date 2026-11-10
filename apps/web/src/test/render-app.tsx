@@ -15,6 +15,7 @@ import network from '../../../../packages/shared/locales/en/network.json';
 import notifications from '../../../../packages/shared/locales/en/notifications.json';
 import onboarding from '../../../../packages/shared/locales/en/onboarding.json';
 import profile from '../../../../packages/shared/locales/en/profile.json';
+import projects from '../../../../packages/shared/locales/en/projects.json';
 import vocab from '../../../../packages/shared/locales/en/vocab.json';
 import { ThemeProvider } from '../shared/theme/ThemeProvider';
 
@@ -52,6 +53,7 @@ export async function setupAppTest(): Promise<void> {
           auth,
           admin,
           profile,
+          projects,
           onboarding,
           notifications,
           network,

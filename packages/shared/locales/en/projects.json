@@ -1,3 +1,34 @@
 {
-  "stageDisclaimer": "Stage as described by the team. AyoungVest doesn’t check it."
+  "stageDisclaimer": "Stage as described by the team. AyoungVest doesn’t check it.",
+  "create": {
+    "title": "Post a project",
+    "intro": "Your idea doesn’t need to be perfect to get started. Fill in these five fields to save a private draft. You can add the rest and publish later.",
+    "submit": "Save draft"
+  },
+  "form": {
+    "title": "Project name",
+    "summary": "One-line summary",
+    "type": "Type of project",
+    "stage": "Stage",
+    "primarySector": "Main sector",
+    "extraSectors": "Other sectors (up to {{count}})",
+    "choose": {
+      "projectTypes": "Choose a type",
+      "projectStages": "Choose a stage",
+      "sectors": "Choose a sector"
+    },
+    "errors": {
+      "DUPLICATE": "Choose each sector only once."
+    }
+  },
+  "edit": {
+    "title": "Edit project",
+    "basics": "Basics",
+    "saved": "Changes saved."
+  },
+  "status": {
+    "draft": "Draft",
+    "published": "Published",
+    "archived": "Archived"
+  }
 }
