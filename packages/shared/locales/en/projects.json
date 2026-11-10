@@ -19,12 +19,25 @@
     },
     "errors": {
       "DUPLICATE": "Choose each sector only once."
-    }
+    },
+    "problem": "Problem",
+    "solution": "Solution",
+    "targetUsers": "Who it’s for",
+    "evidence": "Evidence so far",
+    "count": "{{used}} of {{max}} characters",
+    "supportNeeded": "Support needed",
+    "impactTags": "Impact goals (up to {{count}})",
+    "skills": "Skills needed"
   },
   "edit": {
     "title": "Edit project",
     "basics": "Basics",
-    "saved": "Changes saved."
+    "saved": "Changes saved.",
+    "details": "Details",
+    "location": "Location",
+    "tags": "Support and impact",
+    "skills": "Skills",
+    "links": "Links"
   },
   "status": {
     "draft": "Draft",

@@ -172,7 +172,7 @@ describe('[PRJ-02] the editor: Basics', () => {
     expect(
       (within(others).getByRole('button', { name: 'Education' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]!); // Basics
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.url).toContain(`/projects/${ID}/sections/basics`);
     expect(sent[0]!.body).toMatchObject({
@@ -186,7 +186,7 @@ describe('[PRJ-02] the editor: Basics', () => {
     open(`/projects/${ID}/edit`, { patch: () => failure(409, 'EDIT_CONFLICT') });
     await screen.findByLabelText('Project name', {}, SLOW);
     set('Project name', 'Soil sensors 2');
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]!); // Basics
     expect(await screen.findByText(/Someone else saved this section/)).toBeTruthy();
     expect(field('Project name').value).toBe('Soil sensors 2');
   });
@@ -209,5 +209,100 @@ describe('[PRJ-02] the editor: Basics', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Page not found' }, SLOW),
     ).toBeTruthy();
+  });
+});
+
+describe('[PRJ-04, PRJ-05] the editor: the other sections (S10)', () => {
+  const ready = () => screen.findByRole('heading', { level: 2, name: 'Links' }, SLOW);
+  const section = (name: string) =>
+    screen.getByRole('heading', { level: 2, name }).closest('section') as HTMLElement;
+  const saveIn = (name: string) =>
+    fireEvent.click(within(section(name)).getByRole('button', { name: 'Save changes' }));
+
+  it('shows the six sections in order', async () => {
+    open(`/projects/${ID}/edit`);
+    await ready();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Basics',
+      'Details',
+      'Location',
+      'Support and impact',
+      'Skills',
+      'Links',
+    ]);
+  });
+
+  it('details: counts characters, sends empty text as null, from its own version', async () => {
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    set('Problem', 'Farmers water too much.');
+    expect(screen.getByText('23 of 2000 characters')).toBeTruthy();
+    saveIn('Details');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.url).toContain('/sections/details');
+    expect(sent[0]!.body).toMatchObject({
+      expectedVersion: 0,
+      fields: {
+        problem: 'Farmers water too much.',
+        solution: null,
+        targetUsers: null,
+        evidence: null,
+      },
+    });
+  });
+
+  it('location and support: a country, a city and chosen help', async () => {
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    set('Country', 'ET');
+    set('City or town', 'Hawassa');
+    saveIn('Location');
+    const help = within(section('Support and impact'));
+    fireEvent.click(help.getByRole('button', { name: 'Co-founder' }));
+    saveIn('Support and impact');
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[0]!.body).toMatchObject({ fields: { countryCode: 'ET', city: 'Hawassa' } });
+    expect(sent[1]!.body).toMatchObject({
+      fields: { supportNeeded: ['co_founder'], impactTags: [] },
+    });
+  });
+
+  it('impact goals stop at five', async () => {
+    open(`/projects/${ID}/edit`);
+    await ready();
+    const goals = screen.getByRole('group', { name: 'Impact goals (up to 5)' });
+    const chips = within(goals).getAllByRole('button');
+    for (const chip of chips.slice(0, 5)) fireEvent.click(chip);
+    expect((chips[5] as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('skills are added with Enter and saved', async () => {
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    const input = field('Skills needed');
+    fireEvent.change(input, { target: { value: 'Embedded systems' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    saveIn('Skills');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toMatchObject({ fields: { skills: ['Embedded systems'] } });
+  });
+
+  it('[UI-05] a bad web address is caught at its field; a good one is sent without row keys', async () => {
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    fireEvent.click(screen.getByRole('button', { name: 'Add link' }));
+    set('Link name', 'Prototype');
+    set('Web address', 'example.com');
+    saveIn('Links');
+    expect(
+      await screen.findByText('Enter a web address that starts with http:// or https://.'),
+    ).toBeTruthy();
+    expect(sent).toHaveLength(0);
+    set('Web address', 'https://example.com');
+    saveIn('Links');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toMatchObject({
+      fields: { links: [{ label: 'Prototype', url: 'https://example.com' }] },
+    });
   });
 });

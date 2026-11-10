@@ -3,6 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
 import { BasicsSection } from '../edit/BasicsSection';
+import { DetailsSection } from '../edit/DetailsSection';
+import { LinksSection } from '../edit/LinksSection';
+import { LocationSection } from '../edit/LocationSection';
+import { SkillsSection } from '../edit/SkillsSection';
+import { TagsSection } from '../edit/TagsSection';
 import { useProject } from '../hooks';
 
 import { isApiError } from '@/shared/api/api-error';
@@ -14,9 +19,17 @@ import { Badge } from '@/shared/ui/badge';
 
 // /projects/:id/edit (PP1.6-S09, PRJ-04): the team's editor, one section at a time, with the
 // project's status. Only editors get the section versions; anyone else sees "not found", like
-// the API. Archived projects are read-only. S10 adds the other sections.
+// the API. Archived projects are read-only. Six sections (S09, S10), each saved on its own.
 
 const DETAIL: SkeletonVariant = 'detail';
+const SECTIONS = [
+  ['basics', BasicsSection],
+  ['details', DetailsSection],
+  ['location', LocationSection],
+  ['tags', TagsSection],
+  ['skills', SkillsSection],
+  ['links', LinksSection],
+] as const;
 const BADGE: Record<ProjectStatus, 'secondary' | 'default' | 'outline'> = {
   draft: 'secondary',
   published: 'default',
@@ -48,7 +61,9 @@ export function ProjectEditPage() {
                   {t('errors:PROJECT_ARCHIVED')}
                 </p>
               )}
-              <BasicsSection project={data} readOnly={data.status === 'archived'} />
+              {SECTIONS.map(([name, Section]) => (
+                <Section key={name} project={data} readOnly={data.status === 'archived'} />
+              ))}
             </>
           ) : (
             <NotFoundPage />

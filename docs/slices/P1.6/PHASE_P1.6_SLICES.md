@@ -528,6 +528,16 @@
 - **Approved (D-309).**
 - **Actual LOC:** about 550 lines added, about 470 without comments and blank lines (estimate ~450), within 500.
 
+**S10 notes (2026-11-10, the second half of this section, split by D-308):**
+- **Built:** five more editor sections, each its own form saved from its own version: Details (problem, solution, who it's for, evidence so far, with character counters; empty clears), Location (country and city or town), Support and impact (support needed, all 11 allowed, and up to 5 Sustainable Development Goals as chips; "Interest from investors" is the approved vocabulary label, informational only, PRJ-15), Skills (up to 20, the profile's skill input with suggestions) and Links (up to 10, the profile's links editor; errors at their field). The save, reset, error and unsaved-changes logic moved into one shared section form (`section-form.tsx`), which Basics now uses too.
+- **Reused texts:** "Country" and "City or town" (onboarding and profile), the links editor's labels, "Save changes", "Changes saved." and the error messages are already approved.
+- **Tests:** web `ProjectPages.test.tsx` (+6, 16 in all): the six sections in order; Details counts characters and sends empty text as null from its own version; Location and Support saved; impact goals stop at five; a skill added with Enter; a bad web address caught at its field, a good one sent without row keys. E2E `projects.spec.ts` now fills every section on phone and desktop and checks all values after a reload (axe passes).
+- **Screenshots:** `edit-all-sections-*` desktop light and dark, mobile light and mobile `en-XA`, plus `create-errors-mobile-en-XA` (the S09 check): no horizontal overflow in any view (measured 0 px).
+- **Known detail:** the Links section shows "Links" twice (the section heading and the reused editor's own label). Left as is to keep the profile editor unchanged; a one-line option can hide the editor's label if wanted.
+- **Approved (D-310).** The duplicate "Links" label was not answered; unchanged.
+- **Bundle:** 187.88 kB of 250 kB.
+- **Actual LOC:** about 390 lines added and 50 removed (Basics moved onto the shared form), about 340 net without comments and blank lines (estimate ~400).
+
 ---
 
 ### PP1.6-S06 — Autosave, conflict resolution and media manager
