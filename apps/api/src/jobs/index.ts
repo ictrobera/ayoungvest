@@ -75,13 +75,14 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
-// share-preview cache (PP1.3-S07).
+// share-preview caches (PP1.3-S07, PP1.6-S08).
 export function registerOutboxHandlers(
   registry: OutboxHandlerRegistry,
   container: Container,
 ): void {
   identity.registerOutboxHandlers(registry, container);
   profiles.registerOutboxHandlers(registry, container);
+  projects.registerOutboxHandlers(registry, container); // preview cache (PP1.6-S08)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03
   registerProjectNotifications(container); // PP1.6-S06

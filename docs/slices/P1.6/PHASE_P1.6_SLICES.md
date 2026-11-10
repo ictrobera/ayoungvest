@@ -448,6 +448,15 @@
 - **Approved (D-306).**
 - **Actual LOC:** about 575 lines added, about 490 without comments and blank lines: above the ~330 estimate (the media service carries the upload, order, cover and link rules in one place), still within 500.
 
+**S08 notes (2026-11-10, the previews half of this section, split by D-305):**
+- **Built:** `GET /projects/:id/meta` (public, `noindex`): a published Public summary project that a visitor could open (archived too) → `{indexable: true, title, summary, primarySector, stage, imageUrl}` with English labels from the shared vocabulary (A-9) and `imageUrl` = the stable `<API_ORIGIN>/api/v1/projects/:id/og-image` (A-10); every other case, unknown and malformed ids included → one identical generic body. Cached 5 minutes as `project-meta:<id>`; cleared by outbox handlers on `ProjectUpdated`, `ProjectPublished`, `ProjectVisibilityChanged`, `ProjectUnpublished`, `ProjectArchived`, `ProjectUnarchived`, `ProjectDeleted`, `ProjectRestored`. `GET /projects/:id/og-image` → 302 to a fresh 10-minute cover link, else to `<APP_ORIGIN>/og-default.png` (`Cache-Control: public, max-age=300`, shorter than the link's life).
+- **Edge middleware:** the matcher adds `/projects/:id` for UUID ids only (so `/projects/new`, `/projects/mine` and the edit pages are not matched); profiles and projects now share one tagged-page flow (1 s timeout, escaped values, `noindex` unless previewable). Project tags: title "<title> — AyoungVest", description "<summary> (<sector>, <stage>)", `og:image` the stable link, `twitter:card` `summary_large_image`.
+- **Placeholder:** `apps/web/public/og-default.png`, 1200 × 630, plain brand green (#17643f), no text (D-305); replaced in PM0.4-S08. It is also precached by the PWA (11 kB).
+- **Tests:** `projects.meta.test.ts` (5): identical generic answers (draft, Members, unknown, malformed); the Public summary body with English labels and the stable link; the cache cleared after a level change, unpublishing and deletion (stale until the handler runs); the default image for drafts, bad ids and no cover; a fresh 600-s cover link that serves the WebP. Web `middleware.test.ts` (+3): project tags escaped with the stable image link; generic tags and `noindex` when not previewable or on an API error; the matcher.
+- **Not done here:** the manual check in a link debugger needs a hosted web origin (hosting undecided, D-156, D-200).
+- **Approved (D-307).**
+- **Actual LOC:** about 240 lines added, about 190 without comments and blank lines (below 300: the second half of a split slice, D-305).
+
 ---
 
 ### PP1.6-S05 — Project create and edit form

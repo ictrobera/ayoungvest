@@ -3,24 +3,28 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { NotFoundError } from '../../shared/domain/errors.js';
 import { newId } from '../../shared/domain/ids.js';
+import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import { currentLegalVersion } from '../identity/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 
 import { ProjectLifecycleService } from './application/project-lifecycle.service.js';
 import { ProjectMediaService } from './application/project-media.service.js';
+import { ProjectMetaService } from './application/project-meta.service.js';
 import { ProjectPublishingService } from './application/project-publishing.service.js';
 import { ProjectSectionsService } from './application/project-sections.service.js';
 import { ProjectVisibilityQuery } from './application/project-visibility.query.js';
 import { ProjectService } from './application/project.service.js';
 import { can } from './domain/project.policy.js';
 import { projectMediaRoutes } from './http/project-media.routes.js';
+import { projectMetaRoutes } from './http/project-meta.routes.js';
 import { projectRoutes } from './http/projects.routes.js';
 import { documentInspector } from './infrastructure/document-validator.js';
+import { englishLabels } from './infrastructure/english-labels.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
 import { sharpMediaProcessor } from './infrastructure/sharp-media.processor.js';
 
 // Projects module (PP1.6): the model and rules (S02), creating and reading projects (S03) and
-// section saves (S04), publishing (S05), the lifecycle (S06) and files (S07); previews follow. Other
+// section saves (S04), publishing (S05), the lifecycle (S06), files (S07) and link previews (S08). Other
 // modules use only what is exported here.
 export { can, view, visitorSees, type ProjectView } from './domain/project.policy.js';
 export { forbiddenKeys } from './domain/dto-allow-list.js';
@@ -53,7 +57,36 @@ export function projectVisibilityQuery(container: Container): ProjectVisibilityQ
   });
 }
 
+function metaService(container: Container): ProjectMetaService {
+  const api = new URL(container.config.API_ORIGIN).origin;
+  return new ProjectMetaService({
+    projects: new PrismaProjectRepository(container.prisma, newId),
+    reads: projectService(container),
+    cache: container.cache,
+    storage: container.storage,
+    labels: englishLabels,
+    imageUrl: (id) => `${api}/api/v1/projects/${id}/og-image`,
+    defaultImageUrl: `${container.config.APP_ORIGIN}/og-default.png`,
+  });
+}
+
+/** Previews are cleared whenever what they show, or who may see it, changes (PP1.6-S08). */
+export function registerOutboxHandlers(registry: OutboxHandlerRegistry, container: Container) {
+  const meta = metaService(container);
+  const clear = (event: { payload: { projectId: string } }) =>
+    meta.invalidate(event.payload.projectId);
+  registry.on('ProjectUpdated', clear);
+  registry.on('ProjectPublished', clear);
+  registry.on('ProjectVisibilityChanged', clear);
+  registry.on('ProjectUnpublished', clear);
+  registry.on('ProjectArchived', clear);
+  registry.on('ProjectUnarchived', clear);
+  registry.on('ProjectDeleted', clear);
+  registry.on('ProjectRestored', clear);
+}
+
 export function register(container: Container, router: Router): void {
+  router.use(projectMetaRoutes(metaService(container)));
   const repository = new PrismaProjectRepository(container.prisma, newId);
   const follows = followQuery(container);
   router.use(

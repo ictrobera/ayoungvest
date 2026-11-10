@@ -155,6 +155,9 @@ export interface ProjectRepository {
   setCover(tx: Tx, id: string, mediaId: string | null): Promise<void>;
 }
 
+/** An English label of a vocabulary code (PP1.6-S08, A-9). */
+export type LabelLookup = (group: 'sectors' | 'projectStages', code: string) => string;
+
 /** A file as received, its kind judged by its first bytes (PP1.6-S07). */
 export type MediaUpload = {
   buffer: Buffer;

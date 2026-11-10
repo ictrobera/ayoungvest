@@ -6,8 +6,11 @@ import { rewrite } from '@vercel/functions/middleware';
 // project env vars (never `VITE_*`). Not deployed until the hosting decision (D-156, D-200).
 
 // Profile pages (PP1.3-S07, PRF-06): `/u/:id` documents get link-preview tags for public profiles
-// and `X-Robots-Tag: noindex` for everything else.
-export const config = { matcher: ['/api/:path*', '/u/:path*'] };
+// and `X-Robots-Tag: noindex` for everything else. Project pages (PP1.6-S08, SI-03) the same for
+// published Public summary projects; `/projects/new` and the edit pages are not matched.
+export const config = {
+  matcher: ['/api/:path*', '/u/:path*', '/projects/:id([0-9a-fA-F-]{36})'],
+};
 
 export type MiddlewareEnv = {
   VERCEL_ENV?: string;
@@ -55,6 +58,17 @@ export function proxyToApi(request: Request, env: MiddlewareEnv): Response {
   return rewrite(new URL(`${pathname}${search}`, origin));
 }
 
+type ProjectMeta =
+  | {
+      indexable: true;
+      title: string;
+      summary: string;
+      primarySector: string;
+      stage: string;
+      imageUrl: string;
+    }
+  | { indexable: false };
+
 type ProfileMeta =
   | { indexable: true; name: string; headline: string | null; avatarUrl: string | null }
   | { indexable: false };
@@ -72,16 +86,21 @@ export function escapeHtml(text: string): string {
     .replaceAll("'", '&#39;');
 }
 
-/** The profile's preview data, or null when the API is slow, down or not configured. */
-async function profileMeta(id: string, env: MiddlewareEnv, fetchImpl: typeof fetch) {
+/** The preview data, or null when the API is slow, down or not configured. */
+async function fetchMeta<T>(
+  kind: 'profiles' | 'projects',
+  id: string,
+  env: MiddlewareEnv,
+  fetchImpl: typeof fetch,
+): Promise<T | null> {
   const origin = upstreamOrigin(env);
   if (!origin || !/^[0-9a-fA-F-]{36}$/.test(id)) return null;
   try {
-    const res = await fetchImpl(`${origin}/api/v1/profiles/${id}/meta`, {
+    const res = await fetchImpl(`${origin}/api/v1/${kind}/${id}/meta`, {
       signal: AbortSignal.timeout(META_TIMEOUT_MS),
     });
     if (!res.ok) return null;
-    return ((await res.json()) as { data: ProfileMeta }).data;
+    return ((await res.json()) as { data: T }).data;
   } catch {
     return null;
   }
@@ -113,30 +132,73 @@ function profileTags(meta: ProfileMeta & { indexable: true }, pageUrl: string, f
  * Members-only, hidden, unknown, a slow API (1 s) or any error: the generic tags and `noindex`
  * (the page still opens; indexing fails closed).
  */
-export async function profilePage(
+export function profilePage(
   request: Request,
   env: MiddlewareEnv,
   fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  return taggedPage<ProfileMeta>(request, env, fetchImpl, 'profiles', (meta, pageUrl, fallback) =>
+    meta.indexable ? profileTags(meta, pageUrl, fallback) : null,
+  );
+}
+
+/**
+ * The tags for a published Public summary project (PP1.6-S08, D-305 A-9, A-10): its title, the
+ * summary with the main sector and stage, and the API's stable preview image link.
+ */
+function projectTags(meta: ProjectMeta & { indexable: true }, pageUrl: string) {
+  const title = escapeHtml(`${meta.title} — AyoungVest`);
+  const description = escapeHtml(`${meta.summary} (${meta.primarySector}, ${meta.stage})`);
+  return [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:url" content="${escapeHtml(pageUrl)}" />`,
+    `<meta property="og:image" content="${escapeHtml(meta.imageUrl)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+  ].join('\n    ');
+}
+
+/** `/projects/:id` (PP1.6-S08): the same flow as profiles. */
+export function projectPage(
+  request: Request,
+  env: MiddlewareEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  return taggedPage<ProjectMeta>(request, env, fetchImpl, 'projects', (meta, pageUrl) =>
+    meta.indexable ? projectTags(meta, pageUrl) : null,
+  );
+}
+
+/** index.html with the page's tags, or the generic ones and `noindex` (indexing fails closed). */
+async function taggedPage<T>(
+  request: Request,
+  env: MiddlewareEnv,
+  fetchImpl: typeof fetch,
+  kind: 'profiles' | 'projects',
+  tags: (meta: T, pageUrl: string, fallback: string) => string | null,
 ): Promise<Response> {
   const url = new URL(request.url);
   const id = url.pathname.split('/')[2] ?? '';
   const [page, meta] = await Promise.all([
     fetchImpl(new URL('/index.html', url)),
-    profileMeta(id, env, fetchImpl),
+    fetchMeta<T>(kind, id, env, fetchImpl),
   ]);
   let html = await page.text();
   const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
-  if (meta?.indexable) {
-    const fallback = /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1] ?? '';
-    html = html.replace(BLOCK, profileTags(meta, `${url.origin}${url.pathname}`, fallback));
-  } else {
-    headers.set('X-Robots-Tag', 'noindex');
-  }
+  const fallback = /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1] ?? '';
+  const block = meta ? tags(meta, `${url.origin}${url.pathname}`, fallback) : null;
+  if (block) html = html.replace(BLOCK, block);
+  else headers.set('X-Robots-Tag', 'noindex');
   return new Response(html, { status: page.ok ? 200 : page.status, headers });
 }
 
 export default function middleware(request: Request): Response | Promise<Response> {
   const env = process.env as MiddlewareEnv;
-  if (new URL(request.url).pathname.startsWith('/u/')) return profilePage(request, env);
+  const { pathname } = new URL(request.url);
+  if (pathname.startsWith('/u/')) return profilePage(request, env);
+  if (pathname.startsWith('/projects/')) return projectPage(request, env);
   return proxyToApi(request, env);
 }

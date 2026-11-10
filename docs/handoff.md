@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S07** are committed on stacked branches up to `slice/pp1.6-s07` (D-297 to D-306; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-306**. The founder writes "aac" for "approve and commit".
+**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S08** are committed on stacked branches up to `slice/pp1.6-s08` (D-297 to D-307; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-307**. The founder writes "aac" for "approve and commit".
 
-- **Next step:** P1.6-S08 (link previews: meta, OG-image redirect, cache invalidation, edge tags, placeholder `og-default.png`; D-305). Stop the local demo API before running the full integration suite (it shares the test database). Docker containers stopped with exit 255 four times (2026-11-07 to 11-10); the founder may check Docker Desktop settings. Remind the founder on 2026-11-17 about the Render database expiry (2026-11-24) and check `rolcreaterole` on the new database (R-1, D-267). The local PWA install check fails with "in-incognito" on this computer's Chrome only.
+- **Next step:** P1.6-S09 (create and edit form; the plan's S05 section; first P1.6 UI slice: read `docs/product/*` first, re-estimate).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.
