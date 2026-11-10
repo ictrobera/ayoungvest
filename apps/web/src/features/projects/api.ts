@@ -123,3 +123,9 @@ export function deleteProject(id: string, confirmTitle: string): Promise<void> {
 export function restoreProject(id: string): Promise<ProjectDto> {
   return apiFetch<ProjectDto>(`/projects/${encodeURIComponent(id)}/restore`, { method: 'POST' });
 }
+
+// Following a project (PP1.6-S15, NET-04): the same follow routes as people.
+const projectFollow = (id: string) => `/follows/project/${encodeURIComponent(id)}`;
+export const followProject = (id: string) => apiFetch<void>(projectFollow(id), { method: 'PUT' });
+export const unfollowProject = (id: string) =>
+  apiFetch<void>(projectFollow(id), { method: 'DELETE' });

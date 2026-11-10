@@ -785,6 +785,16 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S15 notes (2026-11-11, built as the plan's S08, renumbered by D-314):**
+- **Built:** `/projects/:id` outside the sign-in guard (the signed-in project pages win by route rank). Visitors: the summary of a published Public summary project (cover, name, summary, type, stage with the note, sectors, location, support needed, owner) with "Sign in to see the full project, its files and links."; one identical "Sign in to view this project" for any other or unknown project, with the link back after sign-in. Members without access: "This project is private" and nothing else. Unknown, deleted or blocked: not found. The full page adds the details, impact goals, skills, links (`rel="noopener noreferrer nofollow ugc"`, new tab), an image gallery with a larger view (Previous and Next) and document downloads, all through 10-minute links fetched again if expired; Follow for signed-in members (the verify prompt if unconfirmed), Edit project for the team; the Archived label. `noindex` unless the project is published at Public summary.
+- **API:** the full answer carries `following` for signed-in viewers (network `followQuery().isFollowing`, one row lookup); tested.
+- **Not shown:** the team (P1.7) and updates (P1.8): no placeholders, so nothing looks like a feature that doesn't work yet.
+- **Reusable:** `ProjectSummaryCard` for P1.7 profile lists and P1.9 browse.
+- **Tests:** web `ProjectPages.test.tsx` (+5, 40 in all): the visitor prompt with the return link and `noindex`; the visitor summary, indexable, no Follow; the private notice with nothing else; not found for members; the full page with details, files, nofollow links, Follow sent, no badge or investment words, Edit for the team. API `projects.read.test.ts`: `following` before and after following. E2E `projects.spec.ts` (+1, phone and desktop): the SRS scenario with the admin account as a second member (private notice, and the API answer doesn't contain the title), the visitor prompt, then Public summary: the visitor sees the summary without the details, the member the full page and follows; the run ends on the owner's project page so the accessibility scan covers it. Full browser run: 144 passed, 2 failed (the known local `in-incognito` PWA checks); an earlier run had one more failure that didn't recur and wasn't identified.
+- **Screenshots:** `project-full-*` (desktop light and dark, mobile), `project-summary-mobile-light`, `project-private-desktop-light`, `project-sign-in-mobile-light`.
+- **Approved (D-317).**
+- **Actual LOC:** about 475 production lines (estimate ~450), close to the 500 limit.
+
 ---
 
 ## 5. Slice dependency graph

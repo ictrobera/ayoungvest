@@ -1,4 +1,9 @@
-import type { CreateProjectInput, ProjectDto, ProjectSection } from '@ayoungvest/shared';
+import type {
+  CreateProjectInput,
+  ProjectDto,
+  ProjectSection,
+  ProjectSummaryDto,
+} from '@ayoungvest/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { createProject, getMediaUrl, getProject, listMyProjects, saveSection } from './api';
@@ -12,6 +17,15 @@ export function useProject(id: string) {
   return useQuery({
     queryKey: keys.projects.detail(id),
     queryFn: () => getProject(id),
+    retry: false,
+  });
+}
+
+/** The project page: the full project, or the summary a visitor of a Public summary project gets. */
+export function useProjectView(id: string) {
+  return useQuery({
+    queryKey: keys.projects.detail(id),
+    queryFn: () => getProject(id) as Promise<ProjectDto | ProjectSummaryDto>,
     retry: false,
   });
 }

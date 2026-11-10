@@ -172,6 +172,8 @@ export type ProjectDto = Omit<ProjectSummaryDto, 'access'> & {
   skills: string[];
   links: { label: string; url: string }[];
   media: ProjectMediaDto[];
+  /** Whether the signed-in viewer follows the project (PP1.6-S15). */
+  following?: boolean;
   /** For editors only: the version of each section (D-295 A-3). */
   sectionVersions?: Record<ProjectSection, number>;
 };

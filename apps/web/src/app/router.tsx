@@ -125,6 +125,14 @@ export const routes: RouteObject[] = [
                 Component: m.ProfilePage,
               })),
           },
+          // Project pages (PP1.6-S15): the same rule; the signed-in project pages above win by rank.
+          {
+            path: ROUTES.project,
+            lazy: () =>
+              import('@/features/projects/pages/ProjectPage').then((m) => ({
+                Component: m.ProjectPage,
+              })),
+          },
           ...['/legal/:doc', '/legal/:doc/:version'].map((path): RouteObject => ({
             path,
             lazy: () =>

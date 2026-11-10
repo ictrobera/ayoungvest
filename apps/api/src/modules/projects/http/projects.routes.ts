@@ -57,6 +57,7 @@ export function projectRoutes(deps: {
   publishing: ProjectPublishingService;
   lifecycle: ProjectLifecycleService;
   restoreDays: number;
+  isFollowing: (userId: string, projectId: string) => Promise<boolean>;
   publicUrl: (key: string) => string;
 }): Router {
   const router = Router();
@@ -193,7 +194,12 @@ export function projectRoutes(deps: {
     const indexable = project.status !== 'draft' && project.visibility === 'public_summary';
     if (!indexable) res.setHeader('X-Robots-Tag', 'noindex');
     const editor = !!req.actor.userId && project.ownerId === req.actor.userId;
-    ok(res, view === 'summary' ? toSummaryDto(project) : toProjectDto(project, editor));
+    if (view === 'summary') return ok(res, toSummaryDto(project));
+    // For signed-in viewers: whether they follow it (PP1.6-S15, NET-04).
+    const following = req.actor.userId
+      ? await deps.isFollowing(req.actor.userId, project.id)
+      : false;
+    ok(res, { ...toProjectDto(project, editor), following });
   });
 
   router.get('/me/projects', requireAuth, validate({ query: mineQuery }), async (req, res) => {

@@ -92,13 +92,14 @@ function open(
     lifecycle?: (url: string, method: string, body: Record<string, unknown>) => Response;
     mine?: unknown[];
     verified?: boolean;
+    visitor?: boolean;
   } = {},
 ) {
   const sent: { url: string; body: Record<string, unknown> }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith('/auth/session')) {
-      const session = sessionFor('member');
+      const session = sessionFor(options.visitor ? 'visitor' : 'member');
       return json(200, {
         data: {
           ...session,
@@ -766,5 +767,123 @@ describe('[PRJ-01, D-i] archive, delete, restore and My projects (S14)', () => {
   it('empty tabs say what will appear', async () => {
     open('/projects/mine?tab=archived');
     expect(await screen.findByText('No archived projects', {}, SLOW)).toBeTruthy();
+  });
+});
+
+describe('[PRJ-06] the project page (S15)', () => {
+  const ME = sessionFor('member').user!.id;
+  const notFound = () => failure(404, 'PROJECT_NOT_FOUND');
+  const SUMMARY = {
+    access: 'summary',
+    id: ID,
+    title: 'Soil sensors',
+    summary: 'Cheap soil moisture sensors.',
+    type: 'startup',
+    stage: 'idea',
+    primarySector: 'agritech',
+    extraSectors: [],
+    countryCode: 'ET',
+    city: 'Hawassa',
+    supportNeeded: ['co_founder'],
+    owner: { id: 'o', displayName: 'Hanna Girma' },
+    coverUrl: null,
+    coverMediaId: null,
+    status: 'published',
+    publishedAt: new Date().toISOString(),
+  };
+  const robots = () => document.head.querySelector('meta[name=robots]');
+
+  it('[SRS] a visitor gets one sign-in prompt for any hidden or unknown project', async () => {
+    open(`/projects/${ID}`, { visitor: true, project: notFound() });
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in to view this project' }, SLOW),
+    ).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Sign in' });
+    expect(link.getAttribute('href')).toContain(encodeURIComponent(`/projects/${ID}`));
+    expect(robots()).not.toBeNull();
+  });
+
+  it('a visitor of a Public summary project sees the summary only, indexable', async () => {
+    open(`/projects/${ID}`, { visitor: true, project: json(200, { data: SUMMARY }) });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Soil sensors' }, SLOW),
+    ).toBeTruthy();
+    expect(screen.getByText('Hawassa, Ethiopia')).toBeTruthy();
+    expect(screen.getByText('Co-founder')).toBeTruthy();
+    expect(screen.getByText('Sign in to see the full project, its files and links.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(robots()).toBeNull();
+  });
+
+  it('[SRS] a member without access sees "This project is private" and nothing else', async () => {
+    open(`/projects/${ID}`, { project: failure(403, 'PROJECT_PRIVATE') });
+    expect(
+      await screen.findByRole('heading', { name: 'This project is private' }, SLOW),
+    ).toBeTruthy();
+    expect(screen.queryByText('Soil sensors')).toBeNull();
+  });
+
+  it('a member on an unknown or deleted project gets the not-found page', async () => {
+    open(`/projects/${ID}`, { project: notFound() });
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Page not found' }, SLOW),
+    ).toBeTruthy();
+  });
+
+  it('the full project: details, files, Follow for members, Edit for the team; no badges', async () => {
+    const full = {
+      ...PROJECT,
+      status: 'archived',
+      visibility: 'members',
+      problem: 'Farmers water by guesswork.',
+      impactTags: ['sdg_02_zero_hunger'],
+      skills: ['Embedded systems'],
+      links: [{ label: 'Prototype', url: 'https://example.com' }],
+      media: [
+        {
+          id: 'm1',
+          kind: 'image',
+          filename: 'field.jpg',
+          mime: 'image/webp',
+          sizeBytes: 1,
+          width: 8,
+          height: 4,
+          position: 0,
+        },
+        {
+          id: 'd1',
+          kind: 'document',
+          filename: 'plan.pdf',
+          mime: 'application/pdf',
+          sizeBytes: 1,
+          width: null,
+          height: null,
+          position: 1,
+        },
+      ],
+      sectionVersions: undefined,
+      following: false,
+    };
+    const { sent } = open(`/projects/${ID}`, { project: json(200, { data: full }) });
+    expect(await screen.findByText('Farmers water by guesswork.', {}, SLOW)).toBeTruthy();
+    expect(screen.getByText('Archived')).toBeTruthy();
+    expect(screen.getByText('Zero hunger')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Prototype' }).getAttribute('rel')).toContain(
+      'nofollow',
+    );
+    expect(screen.getByRole('button', { name: 'Open field.jpg' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Download plan.pdf' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Edit project' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/invest now|valuation|verified|price/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Follow' }));
+    await waitFor(() =>
+      expect(sent.some((r) => r.url.endsWith(`/follows/project/${ID}`))).toBe(true),
+    );
+    cleanup();
+    open(`/projects/${ID}`, {
+      project: json(200, { data: { ...PROJECT, owner: { id: ME, displayName: 'Me' } } }),
+    });
+    expect(await screen.findByRole('link', { name: 'Edit project' }, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
   });
 });

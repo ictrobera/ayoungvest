@@ -274,3 +274,66 @@ test('archive is read-only; delete needs the name; restore from My projects', as
   await page.getByRole('tab', { name: 'Published' }).click();
   await expect(page.getByRole('link', { name: title })).toBeVisible();
 });
+
+// The project page, full stack (PP1.6-S15, PRJ-06, SRS scenario, UC-01 "public page visible
+// logged out"). The admin account plays a second member who isn't on the team.
+test('the project page: private to others, sign-in for visitors, summary when public', async ({
+  page,
+  browser,
+}) => {
+  const title = `Page ${Date.now()}`;
+  await openAs(page, 'member', '/projects/new');
+  await page.getByLabel('Project name').fill(title);
+  await page.getByLabel('One-line summary').fill('Cheap soil sensors.');
+  await page.getByLabel('Type of project').selectOption('startup');
+  await page.getByLabel('Stage').selectOption('idea');
+  await page.getByLabel('Main sector').selectOption('agritech');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await page.getByLabel('Problem').fill('Farmers water by guesswork.');
+  await page.getByLabel('Country').focus();
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  const path = new URL(page.url()).pathname.replace(/\/edit$/, '');
+  await page.getByRole('button', { name: 'Publish project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish project' });
+  await dialog.getByRole('radio', { name: 'Invited people' }).click();
+  await dialog.getByRole('button', { name: 'Publish project' }).click();
+  await expect(page.getByText('Visible to: Invited people')).toBeVisible();
+
+  // Another member: the private notice, and the answer carries nothing about the project.
+  const other = await browser.newContext();
+  const member = await other.newPage();
+  const answer = member.waitForResponse((r) => r.url().endsWith(`/api/v1${path}`));
+  await openAs(member, 'admin', path);
+  expect(await (await answer).text()).not.toContain(title);
+  await expect(member.getByRole('heading', { name: 'This project is private' })).toBeVisible();
+
+  // A visitor: the same sign-in prompt as for a link that doesn't exist.
+  const visitorContext = await browser.newContext();
+  const visitor = await visitorContext.newPage();
+  await visitor.goto(path);
+  await expect(
+    visitor.getByRole('heading', { name: 'Sign in to view this project' }),
+  ).toBeVisible();
+
+  // Public summary: the visitor sees the summary, the other member the full page and Follow.
+  await page.getByRole('button', { name: 'Change visibility' }).click();
+  const change = page.getByRole('dialog', { name: 'Change who can see this project' });
+  await change.getByRole('radio', { name: 'Public summary' }).click();
+  await change.getByRole('button', { name: 'Change visibility' }).click();
+  await change.getByRole('checkbox').click();
+  await change.getByRole('button', { name: 'Change visibility' }).click();
+  await expect(page.getByText('Visible to: Public summary')).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(visitor.getByText('Farmers water by guesswork.')).toHaveCount(0);
+  await member.reload();
+  await expect(member.getByText('Farmers water by guesswork.')).toBeVisible();
+  await member.getByRole('button', { name: 'Follow' }).click();
+  await expect(member.getByRole('button', { name: `Unfollow ${title}` })).toBeVisible();
+  await other.close();
+  await visitorContext.close();
+  // The owner's view of the page, so the accessibility scan covers it.
+  await page.goto(path);
+  await expect(page.getByRole('link', { name: 'Edit project' })).toBeVisible();
+});

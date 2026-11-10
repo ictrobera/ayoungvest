@@ -93,6 +93,8 @@ export function followQuery(container: Container) {
     ) => reader.followers(targetId, [...(await blocks.blockedIdsFor(ownerId))], page, targetType),
     count: async (targetType: FollowTargetType, targetId: string, ownerId: string) =>
       reader.countFollowers(targetId, [...(await blocks.blockedIdsFor(ownerId))], targetType),
+    isFollowing: (followerId: string, targetType: FollowTargetType, targetId: string) =>
+      reader.isFollowing(followerId, targetType, targetId),
   };
 }
 

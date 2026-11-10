@@ -163,5 +163,22 @@
         "text": "Deleted projects can be restored here for 30 days."
       }
     }
+  },
+  "page": {
+    "signInTitle": "Sign in to view this project",
+    "signInText": "Most projects are shared with AyoungVest members only. Sign in to see it if you have access.",
+    "privateTitle": "This project is private",
+    "privateText": "Only its team and the people they invite can see it.",
+    "summaryOnly": "Sign in to see the full project, its files and links.",
+    "sectors": "Sectors",
+    "owner": "Posted by",
+    "impact": "Impact goals",
+    "images": "Images",
+    "documents": "Documents",
+    "openImage": "Open {{name}}",
+    "imageOf": "Image {{number}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next",
+    "download": "Download {{name}}"
   }
 }

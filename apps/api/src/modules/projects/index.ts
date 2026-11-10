@@ -124,6 +124,7 @@ export function register(container: Container, router: Router): void {
         ipNoticeVersion: () => currentLegalVersion(container, 'ip_notice'),
       }),
       restoreDays: container.config.PROJECT_RESTORE_DAYS,
+      isFollowing: (userId, projectId) => follows.isFollowing(userId, 'project', projectId),
       lifecycle: new ProjectLifecycleService({
         projects: repository,
         tx: container.tx,

@@ -153,8 +153,12 @@ describe('My projects and following', () => {
       member.agent.put(`/api/v1/follows/project/${id}`).set('X-CSRF-Token', member.csrf);
     await follow().expect(404); // a draft
     await publish(id, 'members');
+    const following = async () =>
+      (await member.agent.get(`/api/v1/projects/${id}`).expect(200)).body.data.following;
+    expect(await following()).toBe(false);
     await follow().expect(204);
     await follow().expect(204); // idempotent
+    expect(await following()).toBe(true); // PP1.6-S15: the page's Follow button
     expect(await prisma.follow.count({ where: { targetType: 'project', targetId: id } })).toBe(1);
     await publish(id, 'private');
     await member.agent

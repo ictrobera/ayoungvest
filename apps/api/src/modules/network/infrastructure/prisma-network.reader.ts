@@ -171,6 +171,15 @@ export class PrismaNetworkReader implements NetworkReader, FollowRepository {
     });
   }
 
+  /** Whether this member follows the target (PP1.6-S15: the Follow button on project pages). */
+  async isFollowing(followerId: string, targetType: FollowTargetType, targetId: string) {
+    const row = await this.prisma.follow.findUnique({
+      where: { followerId_targetType_targetId: { followerId, targetType, targetId } },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
   async unfollow(followerId: string, targetType: FollowTargetType, targetId: string) {
     const row = await this.prisma.follow.findUnique({
       where: { followerId_targetType_targetId: { followerId, targetType, targetId } },
