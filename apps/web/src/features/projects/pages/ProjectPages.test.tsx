@@ -15,9 +15,22 @@ import { ThemeProvider } from '@/shared/theme/ThemeProvider';
 // Creating and editing projects (PP1.6-S09, PRJ-01–03, UI-05): the five required fields, the stage
 // note, the sector rules, errors in words with the typed values kept, and the editor's status.
 
+// The device copy (PP1.6-S11): an in-memory IndexedDB stand-in for this file.
+const stored = vi.hoisted(() => {
+  (globalThis as { indexedDB?: unknown }).indexedDB ??= {};
+  return new Map<string, unknown>();
+});
+vi.mock('idb-keyval', () => ({
+  get: async (key: string) => stored.get(key),
+  set: async (key: string, value: unknown) => void stored.set(key, value),
+  del: async (key: string) => void stored.delete(key),
+}));
+
 beforeAll(setupAppTest);
 afterEach(() => {
   cleanup();
+  stored.clear();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 vi.setConfig({ testTimeout: 20_000 });
@@ -53,6 +66,14 @@ const PROJECT: ProjectDto = {
   sectionVersions: { basics: 2, details: 0, location: 0, tags: 0, skills: 0, links: 0 },
 };
 
+const basicsOf = (p: ProjectDto) => ({
+  title: p.title,
+  summary: p.summary,
+  type: p.type,
+  stage: p.stage,
+  primarySector: p.primarySector,
+  extraSectors: p.extraSectors,
+});
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const failure = (status: number, code: string, fieldErrors?: Record<string, string[]>) =>
@@ -104,6 +125,8 @@ function open(
   return { sent, router };
 }
 
+const section = (name: string) =>
+  screen.getByRole('heading', { level: 2, name }).closest('section') as HTMLElement;
 const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
 const set = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const fillRequired = () => {
@@ -182,13 +205,59 @@ describe('[PRJ-02] the editor: Basics', () => {
     });
   });
 
-  it('a conflict shows its message and keeps the values', async () => {
-    open(`/projects/${ID}/edit`, { patch: () => failure(409, 'EDIT_CONFLICT') });
+  it('a conflict opens the side-by-side review; "Keep mine" saves over the new version', async () => {
+    let calls = 0;
+    const theirs = { ...PROJECT, title: 'Soil sensors (theirs)' };
+    const { sent } = open(`/projects/${ID}/edit`, {
+      patch: () =>
+        calls++ === 0
+          ? json(409, {
+              error: {
+                code: 'EDIT_CONFLICT',
+                message: 'x',
+                requestId: 'r',
+                details: {
+                  current: { ...basicsOf(theirs) },
+                  currentVersion: 3,
+                },
+              },
+            })
+          : json(200, { data: PROJECT }),
+    });
     await screen.findByLabelText('Project name', {}, SLOW);
-    set('Project name', 'Soil sensors 2');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]!); // Basics
-    expect(await screen.findByText(/Someone else saved this section/)).toBeTruthy();
-    expect(field('Project name').value).toBe('Soil sensors 2');
+    set('Project name', 'Soil sensors (mine)');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Someone else saved this section' });
+    expect(within(dialog).getByText('Soil sensors (mine)')).toBeTruthy();
+    expect(within(dialog).getByText('Soil sensors (theirs)')).toBeTruthy();
+    expect(field('Project name').value).toBe('Soil sensors (mine)');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep mine' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.body).toMatchObject({
+      expectedVersion: 3,
+      fields: { title: 'Soil sensors (mine)' },
+    });
+  });
+
+  it('"Keep saved version" replaces the form with theirs', async () => {
+    const theirs = { ...PROJECT, title: 'Soil sensors (theirs)' };
+    open(`/projects/${ID}/edit`, {
+      patch: () =>
+        json(409, {
+          error: {
+            code: 'EDIT_CONFLICT',
+            message: 'x',
+            requestId: 'r',
+            details: { current: basicsOf(theirs), currentVersion: 3 },
+          },
+        }),
+    });
+    await screen.findByLabelText('Project name', {}, SLOW);
+    set('Project name', 'Soil sensors (mine)');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]!);
+    const dialog = await screen.findByRole('dialog', {}, SLOW);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep saved version' }));
+    await waitFor(() => expect(field('Project name').value).toBe('Soil sensors (theirs)'));
   });
 
   it('archived projects are read-only', async () => {
@@ -304,5 +373,77 @@ describe('[PRJ-04, PRJ-05] the editor: the other sections (S10)', () => {
     expect(sent[0]!.body).toMatchObject({
       fields: { links: [{ label: 'Prototype', url: 'https://example.com' }] },
     });
+  });
+});
+
+describe('[UI-05] autosave (S11)', () => {
+  const ready = () => screen.findByLabelText('Problem', {}, SLOW);
+
+  it('saves changed sections every 30 seconds, without a checkpoint, and shows the time', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    vi.advanceTimersByTime(30_000);
+    expect(sent).toHaveLength(0); // nothing changed
+    set('Problem', 'Farmers water too much.');
+    vi.advanceTimersByTime(30_000);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.url).toContain('/sections/details');
+    expect(sent[0]!.body).toMatchObject({ checkpoint: false });
+    expect(await screen.findByText(/^Saved at /)).toBeTruthy();
+    // Saved, so nothing is left to send at the next tick.
+    vi.advanceTimersByTime(30_000);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(sent).toHaveLength(1);
+  });
+
+  it('saves with a checkpoint when focus leaves the section', async () => {
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    set('Problem', 'Farmers water too much.');
+    fireEvent.blur(field('Problem'), { relatedTarget: field('Country') });
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toMatchObject({ checkpoint: true });
+  });
+
+  it('offline: says so, keeps the copy, and saves when the connection returns', async () => {
+    let offline = true;
+    const { sent } = open(`/projects/${ID}/edit`, {
+      patch: () => {
+        if (offline) throw new TypeError('Failed to fetch');
+        return json(200, { data: PROJECT });
+      },
+    });
+    await ready();
+    set('Problem', 'Farmers water too much.');
+    fireEvent.click(within(section('Details')).getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByText(/You’re offline. Your changes are kept on this device/),
+    ).toBeTruthy();
+    await waitFor(() => expect([...stored.keys()]).toContain(`project:${ID}:details`));
+    offline = false;
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    await waitFor(() => expect(stored.size).toBe(0)); // the server has it now
+  });
+
+  it('offers to restore changes kept on this device', async () => {
+    stored.set(`project:${ID}:details`, {
+      values: {
+        problem: 'Typed before the tab closed.',
+        solution: '',
+        targetUsers: '',
+        evidence: '',
+      },
+      version: 0,
+      at: Date.now(),
+    });
+    const { sent } = open(`/projects/${ID}/edit`);
+    await ready();
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore changes' }));
+    expect(field('Problem').value).toBe('Typed before the tab closed.');
+    fireEvent.click(within(section('Details')).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toMatchObject({ fields: { problem: 'Typed before the tab closed.' } });
   });
 });

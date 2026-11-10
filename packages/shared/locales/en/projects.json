@@ -43,5 +43,26 @@
     "draft": "Draft",
     "published": "Published",
     "archived": "Archived"
+  },
+  "autosave": {
+    "saving": "Saving…",
+    "saved": "Saved at {{time}}",
+    "offline": "You’re offline. Your changes are kept on this device and will save when you’re back online.",
+    "offlineNoCopy": "You’re offline. Keep this page open: your changes will save when you’re back online.",
+    "error": "Some changes couldn’t be saved. Check the highlighted fields.",
+    "conflict": "Someone else saved a section you’re editing. Choose which version to keep.",
+    "restore": "You have changes on this device that weren’t saved. Restore them?",
+    "restoreAction": "Restore changes",
+    "discardAction": "Discard them"
+  },
+  "conflict": {
+    "title": "Someone else saved this section",
+    "text": "Compare the two versions and choose which one to keep. Nothing is lost until you choose.",
+    "mine": "Your version",
+    "theirs": "Saved version",
+    "keepMine": "Keep mine",
+    "keepTheirs": "Keep saved version",
+    "copy": "Copy my version",
+    "copied": "Your version is copied."
   }
 }

@@ -542,6 +542,8 @@
 
 ### PP1.6-S06 — Autosave, conflict resolution and media manager
 
+> **Split (D-311, 2026-11-10):** built as S11 (autosave, save status, on-device backup and restore, offline retry, conflict review) and S12 (media manager). `idb-keyval` 6.3.0 approved and pinned.
+
 **1. Identity**
 - **Feature:** the edit page saves itself: every dirty section autosaves every 30 seconds, on blur and on route leave, with a visible status ("Saving…", "Saved 10:42", "Offline — saved on this device"); a local copy is kept in IndexedDB and restored after a crash or offline period. When the server reports a conflict, autosave stops for that section and a side-by-side review offers "Keep mine", "Keep theirs" and "Copy text". The media manager uploads images and documents with progress, shows counts against the limits, reorders, deletes and sets the cover.
 - **Value:** UI-05 ("autosave project drafts every 30 seconds", keep data), your conflict decision, PRJ-04 media in the UI.
@@ -608,6 +610,16 @@
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S11 notes (2026-11-10, the autosave half of this section, split by D-311):**
+- **Built:** autosave in the shared section form: every 30 seconds while a section has changes (no history checkpoint), when focus leaves the section, when the page is hidden and when leaving the editor (checkpoints, sent with `keepalive`). A copy of the changes is written to this device (`idb-keyval`, key `project:<id>:<section>`) half a second after typing and removed once the server has them; on the next visit the section offers "Restore changes" or "Discard them". Offline saves fail fast, show the offline status and retry when the connection returns. A 409 conflict stops autosave for that section and opens the side-by-side review (only the fields that differ, yours and the saved version; vocabulary codes and countries shown as names): "Keep mine" saves over the new version, "Keep saved version" replaces the form, "Copy my version" copies yours to the clipboard. One status line for the page (`aria-live`), pinned under the top bar with the title so it stays in view: conflict, then error, offline, saving, otherwise "Saved at <time>".
+- **Bugs found while testing, fixed:** (1) the schema turns empty text into null before sending, so "did typing go on during the save?" compared different shapes: the form never reset, the device copy was never removed and autosave kept re-saving; now the form's own values are compared (unit test added: no second save at the next tick). (2) TanStack Query pauses mutations while the browser is offline, so saves hung at "Saving…" instead of showing the offline status; section saves now use `networkMode: 'always'` (found by the full-stack offline test). (3) The status line was out of view below the first section; it is now pinned.
+- **Not in the API, so not shown:** who saved the other version and when (the 409 answer carries only the values and the version).
+- **Tests:** web `ProjectPages.test.tsx` (+5, 21 in all): the review with both versions and "Keep mine" sending the new version; "Keep saved version" replacing the form; the 30-second cadence only with changes and without a checkpoint, then nothing at the next tick; a checkpoint save when focus leaves the section; offline status, the device copy kept, the retry when back online and the copy removed; the restore offer. E2E `projects.spec.ts` (+3, phone and desktop, axe): leaving a field saves and shows the time; two tabs, the second gets the review and "Keep mine" wins; offline typing in a closed tab is offered back. A full browser run had 3 failures: the 2 known local `in-incognito` PWA checks and a network test that timed out under load and passes alone.
+- **Dependency:** `idb-keyval` 6.3.0 (D-311), in the editor's lazy chunk; first load 187.9 kB of 250 kB.
+- **Screenshots:** `autosave-status-*`, `autosave-offline-*`, `autosave-restore-*`, `conflict-review-*` (desktop light and dark, mobile light).
+- **Approved (D-312).**
+- **Actual LOC:** about 490 lines added and 30 removed, about 430 without comments and blank lines (estimate ~400), within 500.
 
 ---
 

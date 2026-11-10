@@ -6,6 +6,7 @@ import { BasicsSection } from '../edit/BasicsSection';
 import { DetailsSection } from '../edit/DetailsSection';
 import { LinksSection } from '../edit/LinksSection';
 import { LocationSection } from '../edit/LocationSection';
+import { SaveStatus, SaveStatusProvider } from '../edit/save-status';
 import { SkillsSection } from '../edit/SkillsSection';
 import { TagsSection } from '../edit/TagsSection';
 import { useProject } from '../hooks';
@@ -49,12 +50,16 @@ export function ProjectEditPage() {
       <QueryBoundary query={project} skeleton={DETAIL}>
         {(data) =>
           data.sectionVersions ? (
-            <>
-              <div className="flex flex-wrap items-center gap-3">
+            <SaveStatusProvider>
+              {/* Pinned under the top bar, so the save status stays in view (S11). */}
+              <div className="sticky top-14 z-30 -mx-4 flex flex-wrap items-center gap-3 border-b bg-background px-4 py-3">
                 <h1 className="text-2xl font-semibold tracking-tight">
                   {t('projects:edit.title')}
                 </h1>
                 <Badge variant={BADGE[data.status]}>{t(`projects:status.${data.status}`)}</Badge>
+                <div className="ms-auto">
+                  <SaveStatus />
+                </div>
               </div>
               {data.status === 'archived' && (
                 <p role="status" className="text-sm text-muted-foreground">
@@ -64,7 +69,7 @@ export function ProjectEditPage() {
               {SECTIONS.map(([name, Section]) => (
                 <Section key={name} project={data} readOnly={data.status === 'archived'} />
               ))}
-            </>
+            </SaveStatusProvider>
           ) : (
             <NotFoundPage />
           )

@@ -71,3 +71,72 @@ test('a member creates a draft from "Post a project" and fills every section', a
   await expect(section('Skills').getByText('Embedded systems')).toBeVisible();
   await expect(page.getByLabel('Web address')).toHaveValue('https://example.com/prototype');
 });
+
+// Autosave, conflicts and the device copy, full stack (PP1.6-S11, UI-05, D-311).
+test.describe('autosave', () => {
+  async function draft(page: import('@playwright/test').Page, title: string) {
+    await openAs(page, 'member', '/projects/new');
+    await page.getByLabel('Project name').fill(title);
+    await page.getByLabel('One-line summary').fill('Sensors.');
+    await page.getByLabel('Type of project').selectOption('startup');
+    await page.getByLabel('Stage').selectOption('idea');
+    await page.getByLabel('Main sector').selectOption('agritech');
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page).toHaveURL(/\/edit$/);
+    return page.url();
+  }
+
+  test('leaving a field saves it and shows the time', async ({ page }) => {
+    await draft(page, `Autosave ${Date.now()}`);
+    await page.getByLabel('Problem').fill('Farmers water by guesswork.');
+    await page.getByLabel('Solution').focus(); // still inside Details: no save yet
+    await page.getByLabel('Country').focus(); // left the section
+    await expect(page.getByText(/^Saved at /)).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('Problem')).toHaveValue('Farmers water by guesswork.');
+  });
+
+  test('two tabs: the second sees the review and keeps its own version', async ({
+    page,
+    browser,
+  }) => {
+    const url = await draft(page, `Conflict ${Date.now()}`);
+    const other = await browser.newContext();
+    const second = await other.newPage();
+    await openAs(second, 'member', new URL(url).pathname);
+    await expect(second.getByLabel('Project name')).not.toHaveValue(''); // loaded before the first saves
+    await page.getByLabel('Project name').fill('Saved first');
+    await page.getByRole('button', { name: 'Save changes' }).first().click();
+    await expect(page.getByText('Changes saved.')).toBeVisible();
+    await second.getByLabel('Project name').fill('Saved second');
+    await second.getByRole('button', { name: 'Save changes' }).first().click();
+    const dialog = second.getByRole('dialog', { name: 'Someone else saved this section' });
+    await expect(dialog.getByText('Saved first')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Keep mine' }).click();
+    await expect(second.getByText('Changes saved.')).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel('Project name')).toHaveValue('Saved second');
+    await other.close();
+  });
+
+  test('offline: the change is kept on this device and offered back', async ({ page, context }) => {
+    const url = await draft(page, `Offline ${Date.now()}`);
+    await page.goto('/home');
+    // A second tab types offline and is closed before the connection returns.
+    const tab = await context.newPage();
+    await tab.goto(url);
+    await expect(tab.getByLabel('Problem')).toBeVisible(); // loaded before going offline
+    await context.setOffline(true);
+    await tab.getByLabel('Problem').fill('Typed while offline.');
+    await tab.getByLabel('Country').focus();
+    await expect(
+      tab.getByText(/You’re offline\. Your changes are kept on this device/),
+    ).toBeVisible();
+    await tab.waitForTimeout(1_000); // the copy is written half a second after typing
+    await tab.close({ runBeforeUnload: false });
+    await context.setOffline(false);
+    await page.goto(url);
+    await page.getByRole('button', { name: 'Restore changes' }).click();
+    await expect(page.getByLabel('Problem')).toHaveValue('Typed while offline.');
+  });
+});

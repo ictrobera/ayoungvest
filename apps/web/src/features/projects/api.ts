@@ -19,9 +19,11 @@ export function saveSection(
   id: string,
   section: ProjectSection,
   body: { expectedVersion: number; fields: Record<string, unknown>; checkpoint?: boolean },
+  keepalive = false,
 ): Promise<ProjectDto> {
   return apiFetch<ProjectDto>(`/projects/${encodeURIComponent(id)}/sections/${section}`, {
     method: 'PATCH',
     body,
+    keepalive,
   });
 }

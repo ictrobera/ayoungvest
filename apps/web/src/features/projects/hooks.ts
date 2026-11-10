@@ -28,8 +28,19 @@ export function useCreateProject() {
 export function useSaveSection(id: string, section: ProjectSection) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { expectedVersion: number; fields: Record<string, unknown> }) =>
-      saveSection(id, section, { ...body, checkpoint: true }),
+    mutationFn: ({
+      keepalive,
+      ...body
+    }: {
+      expectedVersion: number;
+      fields: Record<string, unknown>;
+      /** Manual saves, leaving a section or the page: always in the history (A-6). */
+      checkpoint: boolean;
+      keepalive?: boolean;
+    }) => saveSection(id, section, body, keepalive),
+    // Sent even when the browser says it's offline: the failure shows the offline status and the
+    // editor retries when the connection returns (instead of a silent pause, PP1.6-S11).
+    networkMode: 'always',
     onSuccess: (project) => queryClient.setQueryData(keys.projects.detail(id), project),
   });
 }
