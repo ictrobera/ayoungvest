@@ -140,3 +140,51 @@ test.describe('autosave', () => {
     await expect(page.getByLabel('Problem')).toHaveValue('Typed while offline.');
   });
 });
+
+// Images and documents, full stack (PP1.6-S12, PRJ-04, D-311).
+test('files: upload, cover, order, delete and the image limit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openAs(page, 'member', '/projects/new');
+  await page.getByLabel('Project name').fill(`Files ${Date.now()}`);
+  await page.getByLabel('One-line summary').fill('Sensors.');
+  await page.getByLabel('Type of project').selectOption('startup');
+  await page.getByLabel('Stage').selectOption('idea');
+  await page.getByLabel('Main sector').selectOption('agritech');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  const files = page.locator('section:has(> h2:text-is("Images and documents"))');
+  const input = files.locator('input[type=file]');
+  // A 1×1 PNG and a minimal PDF.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const image = (name: string) => ({ name, mimeType: 'image/png', buffer: png });
+  await input.setInputFiles([
+    image('field.png'),
+    image('sensor.png'),
+    { name: 'plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n%%EOF\n') },
+  ]);
+  // Uploads are re-encoded on the server; allow for a busy test machine.
+  await expect(page.getByText('3 files added.')).toBeVisible({ timeout: 20_000 });
+  await expect(files.getByText('Images (2 of 10)')).toBeVisible();
+  await expect(files.getByText('Documents (1 of 3)')).toBeVisible();
+
+  await files.getByRole('button', { name: 'Set as cover' }).first().click();
+  await expect(files.getByText('Cover', { exact: true })).toBeVisible();
+  await files.getByRole('button', { name: 'Move sensor.png up' }).click();
+  await expect(files.locator('li').first()).toContainText('sensor.png');
+  await files.getByRole('button', { name: 'Delete plan.pdf' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete file' }).click();
+  await expect(files.getByText('Documents (0 of 3)')).toBeVisible();
+
+  // Eight more images reach the limit; the next one is stopped before uploading.
+  await input.setInputFiles(Array.from({ length: 8 }, (_, i) => image(`more-${i}.png`)));
+  await expect(files.getByText('Images (10 of 10)')).toBeVisible({ timeout: 30_000 });
+  await input.setInputFiles([image('eleventh.png')]);
+  await expect(
+    page.getByText('This project already has the most files allowed: 10 images and 3 documents.'),
+  ).toBeVisible();
+  await page.reload();
+  await expect(files.getByText('Images (10 of 10)')).toBeVisible();
+});

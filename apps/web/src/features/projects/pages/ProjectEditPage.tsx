@@ -6,6 +6,7 @@ import { BasicsSection } from '../edit/BasicsSection';
 import { DetailsSection } from '../edit/DetailsSection';
 import { LinksSection } from '../edit/LinksSection';
 import { LocationSection } from '../edit/LocationSection';
+import { MediaSection } from '../edit/MediaSection';
 import { SaveStatus, SaveStatusProvider } from '../edit/save-status';
 import { SkillsSection } from '../edit/SkillsSection';
 import { TagsSection } from '../edit/TagsSection';
@@ -30,6 +31,7 @@ const SECTIONS = [
   ['tags', TagsSection],
   ['skills', SkillsSection],
   ['links', LinksSection],
+  ['media', MediaSection],
 ] as const;
 const BADGE: Record<ProjectStatus, 'secondary' | 'default' | 'outline'> = {
   draft: 'secondary',

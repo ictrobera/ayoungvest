@@ -621,6 +621,14 @@
 - **Approved (D-312).**
 - **Actual LOC:** about 490 lines added and 30 removed, about 430 without comments and blank lines (estimate ~400), within 500.
 
+**S12 notes (2026-11-10, the media half of this section, split by D-311):**
+- **Built:** the "Images and documents" section of the editor: images and documents listed separately with their counts ("Images (2 of 10)"), thumbnails from 10-minute links (fetched again every 5 minutes, outside the project's cache key so a change doesn't fetch every link again), the cover marked; "Add images or documents" takes several files and uploads them one after another with a progress bar; type, size and count are checked before uploading (the server checks again); Move up and Move down (the approved entry labels, with the file name; the new position is announced); "Set as cover" for images; delete after a confirmation that names the file. After each change the project is fetched again. Archived projects show the files without any controls.
+- **Message:** the shared `FILE_TOO_LARGE` text says "under 5 MB" (written for profile photos), so files over 10 MB here get their own message.
+- **Tests:** web `ProjectPages.test.tsx` (+4, 25 in all): counts and the cover; Move up sends the full new order, Set as cover, delete after the confirmation; wrong type, over 10 MB and the document limit are stopped before uploading; archived without controls. E2E `projects.spec.ts` (+1, phone and desktop, axe): three files uploaded, cover set, an image moved, the PDF deleted, ten images reached and the eleventh stopped, all still there after a reload. In repeated runs the upload allowance (60 an hour per member) ran out after 66 uploads; one normal run uses 22 and the seed resets the limits each run.
+- **Screenshots:** `media-manager-*` and `media-delete-*` (desktop light and dark, mobile light); on phones the buttons move under the file name so names aren't cut short.
+- **Approved (D-313).**
+- **Actual LOC:** about 340 production lines (estimate ~280), within 500.
+
 ---
 
 ### PP1.6-S07 — Publishing and project lifecycle UI

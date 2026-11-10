@@ -64,5 +64,24 @@
     "keepTheirs": "Keep saved version",
     "copy": "Copy my version",
     "copied": "Your version is copied."
+  },
+  "media": {
+    "title": "Images and documents",
+    "hint": "Images: JPEG, PNG or WebP. Documents: PDF, Word, Excel or PowerPoint. Up to 10 MB each.",
+    "images": "Images ({{used}} of {{max}})",
+    "documents": "Documents ({{used}} of {{max}})",
+    "add": "Add images or documents",
+    "uploading": "Uploading {{name}}: {{percent}}%",
+    "added_one": "{{count}} file added.",
+    "added_other": "{{count}} files added.",
+    "wrongType": "{{name}} can’t be added. Choose a JPEG, PNG or WebP image, or a PDF, Word, Excel or PowerPoint file.",
+    "tooLarge": "This file is too large. Choose one under 10 MB.",
+    "cover": "Cover",
+    "setCover": "Set as cover",
+    "coverSet": "Cover image set.",
+    "deleteTitle": "Delete this file?",
+    "deleteText": "“{{name}}” will be removed from the project. This can’t be undone.",
+    "deleteConfirm": "Delete file",
+    "deleted": "File deleted."
   }
 }

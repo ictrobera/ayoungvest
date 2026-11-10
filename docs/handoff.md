@@ -6,9 +6,9 @@
 
 ## Current slice
 
-**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S11** are committed on stacked branches up to `slice/pp1.6-s11` (D-297 to D-312; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-312**. The founder writes "aac" for "approve and commit".
+**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S12** are committed on stacked branches up to `slice/pp1.6-s12` (D-297 to D-313; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-313**. The founder writes "aac" for "approve and commit".
 
-- **Next step:** P1.6-S12 (media manager; D-311). Open: the duplicate "Links" label in the project editor (D-310).
+- **Next step:** P1.6-S13 (publishing and lifecycle UI; the plan's S07 section; ask A-11; re-estimate first). Open: the duplicate "Links" label in the project editor (D-310).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
 - **Working copies:** `D:/ayoung_wt/` (the session scratchpad is gone). Ask before merging every PR; no force-push.
 - **Machine (rebuilt 2026-10-31):** tools live in `D:\DevTools` (Git, node, gh, npm-cache, Docker); Docker data in `D:\DockerData\DockerDesktopWSL`, with the old `D:\DockerData\docker_data.vhdx` kept untouched. Docker needs `UseContainerdSnapshotter: true` to see its images. `core.autocrlf` is false in this repo because the repo uses LF.

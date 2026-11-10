@@ -107,6 +107,15 @@ function open(
       sent.push({ url, body });
       return (options.patch ?? (() => json(200, { data: PROJECT })))(body);
     }
+    if (init?.method === 'PUT' || init?.method === 'DELETE') {
+      sent.push({ url, body: { method: init.method, ...body } });
+      return new Response(null, { status: 204 });
+    }
+    if (url.includes('/media/') && url.endsWith('/url')) {
+      return json(200, {
+        data: { url: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', expiresAt: '' },
+      });
+    }
     if (url.endsWith(`/projects/${ID}`)) return options.project ?? json(200, { data: PROJECT });
     return failure(404, 'ROUTE_NOT_FOUND');
   });
@@ -288,7 +297,7 @@ describe('[PRJ-04, PRJ-05] the editor: the other sections (S10)', () => {
   const saveIn = (name: string) =>
     fireEvent.click(within(section(name)).getByRole('button', { name: 'Save changes' }));
 
-  it('shows the six sections in order', async () => {
+  it('shows the seven sections in order', async () => {
     open(`/projects/${ID}/edit`);
     await ready();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
@@ -298,6 +307,7 @@ describe('[PRJ-04, PRJ-05] the editor: the other sections (S10)', () => {
       'Support and impact',
       'Skills',
       'Links',
+      'Images and documents',
     ]);
   });
 
@@ -445,5 +455,92 @@ describe('[UI-05] autosave (S11)', () => {
     fireEvent.click(within(section('Details')).getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.body).toMatchObject({ fields: { problem: 'Typed before the tab closed.' } });
+  });
+});
+
+describe('[PRJ-04] images and documents (S12)', () => {
+  const media = (id: string, kind: 'image' | 'document', filename: string, position: number) => ({
+    id,
+    kind,
+    filename,
+    mime: kind === 'image' ? 'image/webp' : 'application/pdf',
+    sizeBytes: 1000,
+    width: kind === 'image' ? 800 : null,
+    height: kind === 'image' ? 400 : null,
+    position,
+  });
+  const WITH_FILES = {
+    ...PROJECT,
+    coverMediaId: 'm1',
+    media: [
+      media('m1', 'image', 'field.jpg', 0),
+      media('m2', 'image', 'sensor.jpg', 1),
+      media('d1', 'document', 'plan.pdf', 2),
+    ],
+  };
+  const ready = () =>
+    screen.findByRole('heading', { level: 2, name: 'Images and documents' }, SLOW);
+  const choose = (file: File) => {
+    const input = section('Images and documents').querySelector('input[type=file]')!;
+    fireEvent.change(input, { target: { files: [file] } });
+  };
+
+  it('lists files with counts and the cover', async () => {
+    open(`/projects/${ID}/edit`, { project: json(200, { data: WITH_FILES }) });
+    await ready();
+    const files = within(section('Images and documents'));
+    expect(files.getByText('Images (2 of 10)')).toBeTruthy();
+    expect(files.getByText('Documents (1 of 3)')).toBeTruthy();
+    expect(files.getByText('Cover')).toBeTruthy();
+    expect(files.getAllByRole('button', { name: 'Set as cover' })).toHaveLength(1); // sensor.jpg only
+  });
+
+  it('moves, sets the cover and deletes after a confirmation', async () => {
+    const { sent } = open(`/projects/${ID}/edit`, { project: json(200, { data: WITH_FILES }) });
+    await ready();
+    const files = within(section('Images and documents'));
+    fireEvent.click(files.getByRole('button', { name: 'Move sensor.jpg up' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ body: { method: 'PUT', mediaIds: ['m2', 'm1', 'd1'] } });
+    fireEvent.click(files.getByRole('button', { name: 'Set as cover' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toMatchObject({ body: { method: 'PUT', mediaId: 'm2' } });
+    fireEvent.click(files.getByRole('button', { name: 'Delete plan.pdf' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete this file?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete file' }));
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(sent[2]!.url).toContain('/media/d1');
+    expect(sent[2]!.body).toMatchObject({ method: 'DELETE' });
+  });
+
+  it('checks the type, the size and the limits before uploading', async () => {
+    const full = {
+      ...WITH_FILES,
+      media: [0, 1, 2].map((i) => media(`d${i}`, 'document', `d${i}.pdf`, i)),
+    };
+    open(`/projects/${ID}/edit`, { project: json(200, { data: full }) });
+    await ready();
+    choose(new File(['x'], 'setup.exe', { type: 'application/x-msdownload' }));
+    expect(await screen.findByText(/setup.exe can’t be added/)).toBeTruthy();
+    const big = new File(['x'], 'big.png', { type: 'image/png' });
+    Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
+    choose(big);
+    expect(await screen.findByText('This file is too large. Choose one under 10 MB.')).toBeTruthy();
+    choose(new File(['%PDF'], 'four.pdf', { type: 'application/pdf' }));
+    expect(
+      await screen.findByText(
+        'This project already has the most files allowed: 10 images and 3 documents.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('archived: files are shown but cannot be changed', async () => {
+    open(`/projects/${ID}/edit`, {
+      project: json(200, { data: { ...WITH_FILES, status: 'archived' } }),
+    });
+    await ready();
+    const files = within(section('Images and documents'));
+    expect(files.getByText('field.jpg')).toBeTruthy();
+    expect(files.queryByRole('button')).toBeNull();
   });
 });

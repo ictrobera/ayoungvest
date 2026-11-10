@@ -1,6 +1,11 @@
-import type { CreateProjectInput, ProjectDto, ProjectSection } from '@ayoungvest/shared';
+import type {
+  CreateProjectInput,
+  ProjectDto,
+  ProjectMediaDto,
+  ProjectSection,
+} from '@ayoungvest/shared';
 
-import { apiFetch } from '@/shared/api/client';
+import { apiFetch, uploadFile } from '@/shared/api/client';
 
 // Project calls (PP1.6-S09). Type-only imports from the shared package (D-200).
 
@@ -25,5 +30,41 @@ export function saveSection(
     method: 'PATCH',
     body,
     keepalive,
+  });
+}
+
+// Files (PP1.6-S12, PRJ-04).
+
+/** A link to one file, valid for 10 minutes. */
+export function getMediaUrl(
+  id: string,
+  mediaId: string,
+): Promise<{ url: string; expiresAt: string }> {
+  return apiFetch(`/projects/${encodeURIComponent(id)}/media/${encodeURIComponent(mediaId)}/url`);
+}
+
+export function uploadMedia(id: string, file: File, onProgress: (fraction: number) => void) {
+  return uploadFile<ProjectMediaDto>(`/projects/${encodeURIComponent(id)}/media`, file, onProgress);
+}
+
+export function deleteMedia(id: string, mediaId: string): Promise<void> {
+  return apiFetch<void>(
+    `/projects/${encodeURIComponent(id)}/media/${encodeURIComponent(mediaId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+/** Every file of the project, in the new order. */
+export function orderMedia(id: string, mediaIds: string[]): Promise<void> {
+  return apiFetch<void>(`/projects/${encodeURIComponent(id)}/media/order`, {
+    method: 'PUT',
+    body: { mediaIds },
+  });
+}
+
+export function setCover(id: string, mediaId: string | null): Promise<void> {
+  return apiFetch<void>(`/projects/${encodeURIComponent(id)}/cover`, {
+    method: 'PUT',
+    body: { mediaId },
   });
 }
