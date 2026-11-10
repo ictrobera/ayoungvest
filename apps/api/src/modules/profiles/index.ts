@@ -3,10 +3,10 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
+import { blockQuery } from '../network/index.js';
 
 import { AvatarService } from './application/avatar.service.js';
 import { ProfileMetaService } from './application/meta.service.js';
-import { noBlocks } from './application/ports.js';
 import { ProfileEntriesService } from './application/profile-entries.service.js';
 import { ProfileService } from './application/profile.service.js';
 import { avatarRoutes } from './http/avatar.routes.js';
@@ -30,7 +30,7 @@ export { noBlocks, type BlockQuery } from './application/ports.js';
 export function register(container: Container, router: Router): void {
   const profiles = new ProfileService({
     profiles: new PrismaProfileRepository(container.prisma, newId),
-    blocks: noBlocks, // until P1.5
+    blocks: blockQuery(container), // PP1.5-S01
     clock: container.clock,
     tx: container.tx,
     events: container.events,

@@ -21,6 +21,10 @@ export const E2E_EMAIL = {
   preferences: 'e2e-preferences@example.com',
   editProfile: 'e2e-edit-profile@example.com',
   notifications: 'e2e-notifications@example.com',
+  connectA: 'e2e-connect-a@example.com',
+  connectB: 'e2e-connect-b@example.com',
+  networkA: 'e2e-network-a@example.com',
+  networkB: 'e2e-network-b@example.com',
   onboarding: 'e2e-onboarding@example.com',
   onboardingSkip: 'e2e-onboarding-skip@example.com',
 } as const;

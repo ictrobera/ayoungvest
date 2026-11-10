@@ -29,4 +29,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     descriptionKey: 'common:settings.onboardingDescription',
     path: '/onboarding',
   },
+  {
+    // People I blocked, with Unblock (PP1.5-S08, TRS-02).
+    id: 'blocked',
+    labelKey: 'common:settings.blockedSection',
+    descriptionKey: 'common:settings.blockedDescription',
+    path: '/settings/blocked',
+  },
 ];

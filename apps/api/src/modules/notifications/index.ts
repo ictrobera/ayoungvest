@@ -3,12 +3,11 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
-import { noBlocks } from '../profiles/index.js';
+import { blockQuery } from '../network/index.js';
 
 import { notificationEventHandlers } from './application/handlers.js';
 import { NotificationQueryService } from './application/notification-query.service.js';
 import { NotificationService } from './application/notification.service.js';
-import { noBlockList } from './application/query-ports.js';
 import { notificationRoutes } from './http/notifications.routes.js';
 import { PrismaActorLookup } from './infrastructure/prisma-actor.lookup.js';
 import { PrismaNotificationReader } from './infrastructure/prisma-notification.reader.js';
@@ -32,7 +31,7 @@ export function notificationRepository(container: Container) {
 export function notificationService(container: Container): NotificationService {
   return new NotificationService({
     notifications: notificationRepository(container),
-    blocks: noBlocks, // until P1.5
+    blocks: blockQuery(container), // PP1.5-S01
     cache: container.cache,
     clock: container.clock,
     newId,
@@ -43,7 +42,7 @@ export function notificationQueryService(container: Container): NotificationQuer
   return new NotificationQueryService({
     reader: new PrismaNotificationReader(container.prisma),
     actors: new PrismaActorLookup(container.prisma, (key) => container.storage.publicUrl(key)),
-    blocks: noBlockList, // until P1.5
+    blocks: blockQuery(container), // PP1.5-S01
     cache: container.cache,
     clock: container.clock,
     newId,

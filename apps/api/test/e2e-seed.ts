@@ -39,6 +39,12 @@ export const E2E_ACCOUNTS = {
   editProfile: { email: 'e2e-edit-profile@example.com', verified: true, roles: ['member'] },
   // Gets three notifications below and reads them in the notifications spec (PP1.4-S03) only.
   notifications: { email: 'e2e-notifications@example.com', verified: true, roles: ['member'] },
+  // Connect with each other from their profiles in the network-profile spec (PP1.5-S05) only.
+  connectA: { email: 'e2e-connect-a@example.com', verified: true, roles: ['member'] },
+  connectB: { email: 'e2e-connect-b@example.com', verified: true, roles: ['member'] },
+  // Request and accept through the bell and the Network page in the network spec (PP1.5-S07) only.
+  networkA: { email: 'e2e-network-a@example.com', verified: true, roles: ['member'] },
+  networkB: { email: 'e2e-network-b@example.com', verified: true, roles: ['member'] },
   // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
   // their specs expect. Each is used by one onboarding test only.
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },

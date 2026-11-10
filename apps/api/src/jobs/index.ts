@@ -1,6 +1,7 @@
 import type { Container } from '../container.js';
 import * as audit from '../modules/audit/index.js';
 import * as identity from '../modules/identity/index.js';
+import { registerNetworkNotifications } from '../modules/network/notifications.js';
 import * as notifications from '../modules/notifications/index.js';
 import * as profiles from '../modules/profiles/index.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
@@ -64,5 +65,6 @@ export function registerOutboxHandlers(
   identity.registerOutboxHandlers(registry, container);
   profiles.registerOutboxHandlers(registry, container);
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
+  registerNetworkNotifications(container); // PP1.5-S03
   notifications.registerOutboxHandlers(registry, container);
 }

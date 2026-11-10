@@ -13,6 +13,8 @@ import { profilePath, resolveProfileParam } from '../resolve-param';
 import { ROUTES } from '@/app/routes';
 import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
+import { NetworkSummary } from '@/features/network/components/NetworkSummary';
+import { ProfileNetworkActions } from '@/features/network/components/ProfileNetworkActions';
 import { isApiError } from '@/shared/api/api-error';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PageMeta } from '@/shared/components/PageMeta';
@@ -81,6 +83,7 @@ export function ProfilePage() {
             <PageMeta title={data.displayName} />
             <ProfileHeader
               profile={data}
+              details={<NetworkSummary userId={data.userId} own={own} />}
               actions={
                 own ? (
                   <>
@@ -89,7 +92,10 @@ export function ProfilePage() {
                     </Link>
                     <CopyProfileLink userId={data.userId} />
                   </>
-                ) : undefined
+                ) : (
+                  // Connect and Follow for everyone else (PP1.5-S05).
+                  <ProfileNetworkActions userId={data.userId} name={data.displayName} />
+                )
               }
             />
             <Tabs defaultValue={TAB.profile}>

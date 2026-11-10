@@ -56,10 +56,13 @@
 | Slice ID | Feature | Dependencies | Estimated production LOC | Main deliverable |
 |---|---|---|---|---|
 | PP1.5-S01 | Blocking and the shared block query | P1.3, P1.4 | ~320 | Migration `p1_5_network`, block/unblock with cascade, cached `BlockQuery` wired into profiles and notifications, shared `socialAction` guard. |
-| PP1.5-S02 | Connection requests | S01 | ~450 | Request, accept, decline, withdraw; limits; derived expiry; silent decline cooldown (held requests); auto-accept; mutual auto-follow; notifications and resolver. |
-| PP1.5-S03 | Connections, follows and relationship status | S01, S02 | ~385 | Remove connection, connections list (privacy), counts, mutuals, `connection-status`, follow/unfollow, followers list with remove, `ConnectionQuery`/`FollowQuery`. |
-| PP1.5-S04 | Profile network actions | S01–S03 | ~360 | Connect / Pending / Accept request / Connected button, connect dialog, follow button, block and remove confirmations, counts and mutuals on profiles, verify prompt. |
-| PP1.5-S05 | Network page and blocked members | S01–S04 | ~420 | `/network` tabs (Connections, Requests, Following, Followers) and `/settings/blocked`. |
+| PP1.5-S02 | Connection request writes | S01 | ~480 | Send (with auto-accept), accept, decline, withdraw; limits; derived expiry; silent hold after a decline; mutual auto-follow (D-282). |
+| PP1.5-S03 | Request lists, notifications, remove and status | S01, S02 | ~350 | `GET /connections/requests`, request notifications and resolver, remove connection, `connection-status` (D-282). |
+| PP1.5-S04 | Connections, follows and counts | S01–S03 | ~350 | Connections list (privacy), counts, mutuals, follow/unfollow, followers list with remove, `ConnectionQuery`/`FollowQuery` (D-282). |
+| PP1.5-S05 | Profile connect and follow actions | S01–S04 | ~450 | Connect button in every state, connect dialog with limit messages, remove connection, follow button, shared verify-email prompt (D-288). |
+| PP1.5-S06 | Profile More menu, counts and mutuals | S01–S05 | ~300 | More menu with Block and its confirmation; network counts and mutual connections on profiles (D-288). |
+| PP1.5-S07 | Network page: connections and requests | S01–S06 | ~400 | `/network` with Connections and Requests tabs; request cards with accept, decline, withdraw, send again; remove; the bell-to-connected E2E (D-291). |
+| PP1.5-S08 | Following, followers and blocked members | S01–S07 | ~350 | Following and Followers tabs (follow back, remove follower, block); Settings → Blocked members with Unblock (D-291). |
 | | **Total** | | **~1,935** | All five in range. |
 
 ---
@@ -145,6 +148,16 @@
 - **Unresolved:** A-1, A-2.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S01 notes (2026-11-08):**
+- **Built:** migration `0005_p1_5_network` (`connections`, `connection_request_log`, `follows`, `blocks`); `PUT` and `DELETE /blocks/:userId` (204, idempotent) and `GET /me/blocks` (people I blocked, newest first, 20 per page); blocking deletes the pair's connection row and follows both ways in one transaction, publishes `UserBlocked`/`UserUnblocked`, notifies nobody; `blockQuery(container)` (`blockedEither`, `blockedIdsFor`) now used by profiles and notifications in place of the stubs; `socialAction` (signed in with a confirmed email) for every social write.
+- **Changes from the plan, for review:**
+  - **Cache:** each member's block list is cached for **60 seconds** (not longer) and dropped for both people on every change: a read that overlaps a block could otherwise re-cache the old list. The cache fails open, so a Redis outage reads the database (A-2).
+  - **Self-block** answers 422 `VALIDATION_FAILED` (field `userId`: `SELF`); an unknown account 404 `PROFILE_NOT_FOUND` (no new strings).
+  - The block check is one shared object per container exported from the network module, rather than set up in `container.ts`.
+- **Tests:** `network.blocks.test.ts` (6): profiles 404 both ways, connection and follows deleted, no notification created, unblock restores the profile only; two blocks; a hidden (banned) account can be blocked, an unknown one cannot; Redis down still blocks; my blocks only; [SEC-01] visitor 401, unverified 403, self 422, CSRF.
+- **Approved (D-281).**
+- **Actual LOC:** about 375 production lines (262 in new files without comments or blank lines, 114 in changed files including the schema).
 
 ---
 
@@ -242,6 +255,16 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S02 notes (2026-11-08, built as split by D-282):**
+- **Built:** `POST /connections/requests` (note up to 300, rate-limited by `connectionRequest`), `POST …/:id/accept`, `POST …/:id/decline`, `DELETE …/:id` (withdraw). Rules in `domain/connection.ts`: the requester sees pending until 30 days after sending, declined or not; the recipient sees only unheld, undeclined, unexpired requests (A-8); a re-send by the same person within 90 days of a decline is held; crossing requests auto-accept (a held one too) without counting toward limits; 50 live outgoing (declined and held included, A-3) and 20 per rolling 24 hours (withdrawn included), with `retryAt`. Accepting makes both follow each other (`source: connection`) unless a follow exists or they opted out. Events `ConnectionRequested` (with `held`), `ConnectionAccepted` (with `autoAccepted`), `ConnectionDeclined`, `ConnectionWithdrawn`; the notifications for them come in S03. Five settings with the decided defaults. Six error codes and messages.
+- **Changes from the plan, for review:**
+  - **Visibility of the recipient:** the network module can't use the profiles module's `canViewProfile` (profiles depends on network for blocks, so that would be a cycle). Requesters are active verified members, for whom the rule reduces to "the other account is active and its profile isn't deleted", which is checked directly.
+  - **Crossing requests at the same moment:** the pair row is inserted with skip-duplicates; the second request re-reads the row and accepts it.
+  - The pending-limit message doesn't name the number, since the limit is a setting.
+- **Tests:** `connection.test.ts` (5: what each side sees, the hold, limits at 49/50 and 19/20); `network.requests.test.ts` (11): note over 300 → 422; accept connects and follows both ways, only the recipient may answer, already connected → 409; decline looks like no answer; expiry (recipient can't accept, requester may resend); hold within 90 days and normal after; crossing requests incl. a held one; 51st live request → 429; 21st in 24 h → 429 with `retryAt`, allowed 1 s after; five parallel requests at 49 → exactly one passes; withdrawn requests count; unverified 403, blocked or unknown 404, self 422.
+- **Approved (D-283):** with its six error messages.
+- **Actual LOC:** about 520 production lines (447 in new files without comments or blank lines, 77 in changed files and strings), slightly over 500.
+
 ---
 
 ### PP1.5-S03 — Connections, follows and relationship status
@@ -321,6 +344,22 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S03 notes (2026-11-08, built as split by D-282; this section's heading is the old S03):**
+- **Built:** `GET /connections/requests?direction=incoming|outgoing` (incoming: not held, not declined, not expired, A-8; outgoing: the sender's own requests as "pending" until 30 days after sending, then "expired", declined or not), `GET /me/connection-status/:userId` (`none`, `pending_outgoing`, `pending_incoming` (never for a held request), `connected`, `expired_outgoing`, plus `following` and `followsYou`; blocked → `none`), `DELETE /connections/:userId` (silent; connection-created follows go, follows people added stay; 404 `NOT_CONNECTED`). Request notifications: `connection.requested` (not for held requests), `connection.accepted` (to the requester; to both for crossing requests), the recipient's request notification marked read on accept or decline, retracted on withdraw. Link resolvers: `connection_request` → `/network?tab=requests`, `user` → `/u/<id>`.
+- **Changes from the plan, for review:**
+  - **Wiring:** the notification mappers and link resolvers live in `modules/network/notifications.ts`, outside the network index, because the notifications module already uses the network's block check (the two indexes can't import each other). The module list and the job list call it; the mappers are registered once even when the worker runs in the API process.
+  - "Remove connection" publishes no event (nothing listens yet; no notification by design).
+- **Tests:** `network.read.test.ts` (7): lists and status on both sides incl. a silent decline and expiry; a held request never shows; a block removes the request from both lists (A-4); remove connection (manual follow kept, 404 when not connected, new request allowed); notifications for request and accept with their links, crossing requests notify both while held and declined notify nobody, withdraw takes the notification back.
+- **Approved (D-285).**
+- **Actual LOC:** about 400 production lines (230 in new files without comments or blank lines, 169 in changed files).
+
+**S04 notes (2026-11-08, built as split by D-282; the scope is the rest of the section above):**
+- **Built:** `GET /users/:id/network-counts` (anyone who can see the profile; counts leave out the owner's block relationships only, A-7), `GET /users/:id/connections` (the member and their connections; others 403 `CONNECTIONS_LIST_PRIVATE`, A-5; blocked people of the viewer and the owner left out), `GET /users/:id/mutual-connections` (up to 20 and a total), `PUT`/`DELETE /follows/:targetType/:targetId` (idempotent; projects and organizations 422 `TARGET_TYPE_NOT_AVAILABLE` until P1.6/P2.8; self 422; hidden or blocked 404), `GET /me/following`, `GET /me/followers` (with `following` and `connected` per row), `DELETE /me/followers/:userId` (silent). Unfollowing a connection's follow, or removing that follower, sets the opt-out so it is never re-created. Lists rate-limited by the new `connectionsList` policy (60 per hour, A-6). `connectionQuery(container)` exported.
+- **Changes from the plan, for review:** the profile visibility rule (PRF-06) is repeated in the network module, because the profiles module depends on network for blocks; follow opt-outs now stay with the person when a request row is reused with the roles swapped (a bug the tests found); `FollowQuery` waits for its first user (P1.8).
+- **Tests:** `network.lists.test.ts` (6): lists for self and connections, 403 for others, mutuals, counts; blocks leave lists and mutuals, counts the same for every viewer; visitors see counts on public profiles only; follows idempotent, refused types and self, following and followers lists; unfollowed connection follow not re-created after reconnecting, remove follower silent; blocked, hidden or unverified can't follow.
+- **Approved (D-287).**
+- **Actual LOC:** about 475 production lines (411 in new files without comments or blank lines, 64 in changed files).
+
 ---
 
 ### PP1.5-S04 — Profile network actions
@@ -394,6 +433,22 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S05 notes (2026-11-08, built as split by D-288; this section's heading is the old S04):**
+- **Built:** on someone else's profile (signed-in members), `ConnectButton`: Connect (dialog with an optional note and an "x of 300 characters" counter; the daily limit shows the time more requests are possible in the member's calendar and time; the pending limit links to the Requests tab), Pending (menu: Withdraw request), Accept and Decline when they asked first, Connected (menu: Remove connection, after "Remove Hana from your connections?"). Follow / Following (accessible name "Unfollow Hana"). `VerifyEmailPrompt` (in `features/auth`): until the email is confirmed, "Verify your email to continue." and the resend button replace the social buttons; later phases reuse it. The status refetches on focus.
+- **Changes from the plan, for review:**
+  - **API:** `GET /me/connection-status/:userId` now also returns `requestId` while a request is pending either way, so the buttons can withdraw, accept or decline it.
+  - Approved labels used as written ("Accept", not "Accept request").
+  - The verify prompt's text is in `common` (always loaded); the prompt lives in `features/auth` next to the resend button.
+- **Tests:** `network.test.tsx` (5: Connect sends the note, the daily limit in local time, Accept, Pending and Connected with Unfollow, the verify prompt); `e2e/network-profile.spec.ts` (connect with a note, pending, accept on the other profile, connected, unfollow, remove) with two new seeded accounts; the S03 status test checks `requestId`.
+- **Approved (D-289):** with its 11 strings.
+- **Actual LOC:** about 365 production lines (324 in new files without comments or blank lines, 22 in changed files, 19 lines of strings).
+
+**S06 notes (2026-11-08, split by D-288):**
+- **Built:** a "More actions for Hana" menu next to Follow with **Block** → "Block Hana?" with what it does ("…won't be able to see your profile or contact you…; your connection, requests and follows between you will be removed; …won't be notified") → "Block Hana" → a toast and Home (the profile is no longer theirs to see). No Report item (D-288). Under the profile details: "1 connection · 12 followers" for anyone who can see the profile, and for signed-in members on someone else's profile "Dawit and 2 other mutual connections", which opens a list of up to 20 linking to their profiles; whatever the API refuses is left out. `ProfileHeader` gained a `details` slot.
+- **Tests:** `network.test.tsx` adds counts and mutuals (6 in all); `e2e/network-profile.spec.ts` adds [TRS-02]: after blocking, the blocker goes Home and the other member gets "Page not found" on the blocker's profile.
+- **Approved (D-290):** with its 11 strings; kept as its own slice.
+- **Actual LOC:** about 230 production lines (167 in new files without comments or blank lines, 46 in changed files, 14 lines of strings), below the 300 minimum: the split (D-288) left this part small.
+
 ---
 
 ### PP1.5-S05 — Network page and blocked members
@@ -464,6 +519,19 @@
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S07 notes (2026-11-09, split by D-291; this section's heading is the old S05):**
+- **Built:** `/network` replaces "Coming soon": tabs Connections and Requests in the URL (`?tab=requests`, so the request notification opens it). Connections: people with a profile link and "Remove connection" (the S05 confirmation). Requests: **Received** (note, Accept, Decline) and **Sent** ("Pending · expires {{date}}" with Withdraw request; "Expired" with Send again). "Show more" pages; the approved empty states (no "Find people" action until search, P1.9). `PersonRow` is shared by the lists.
+- **Tests:** `network.test.tsx` adds request cards (7 in all); `e2e/network.spec.ts` is the plan's E2E: A requests from B's profile and sees it as pending, B's bell shows "1 new", the notification opens the Requests tab, B accepts, both see each other under Connections, A removes the connection; two new seeded accounts.
+- **Approved (D-292).**
+- **Actual LOC:** about 365 production lines (292 in new files without comments or blank lines, 51 in changed files and strings).
+
+**S08 notes (2026-11-09, split by D-291):**
+- **Built:** Network page tabs **Following** (people I follow, "Following" button to unfollow) and **Followers** (newest first; "Connect" if not connected, "Follow back" if I don't follow them, and the "More actions" menu with "Remove follower" and "Block", staying on the page). **Settings → Blocked members** (`/settings/blocked`, a new settings section): the people I blocked with Unblock after "Unblock Hana?" ("…will be able to see your profile and contact you again. Your previous connection won't be restored, and Hana won't be notified."). Empty states for the three lists. Paging and "Show more" moved to shared network files.
+- **Changes from the plan, for review:** "Remove follower" acts at once, without a confirmation (it is silent and the person can follow again); the Following tab lists people only (no "Projects" filter until P1.6, no dead controls); the More menu takes extra items and can stay on the page after blocking.
+- **Tests:** `e2e/network.spec.ts` adds following and Following, Follow back, blocking from a Followers row, and unblocking in Settings.
+- **Approved (D-293).**
+- **Actual LOC:** about 300 production lines (230 in new files without comments or blank lines, about 56 net in changed files, plus strings).
 
 ---
 
@@ -586,6 +654,18 @@ Linear: S01 → S02 → S03 → S04 → S05. No cycles.
 - **A-6:** new rate-limit policy `connectionsList`: 60 requests per hour per user for connections, followers and mutual-connections lists.
 - **A-7:** connection and follower counts exclude users in a block relationship with the profile owner; because the exclusion depends only on the owner's relationships, a viewer cannot infer blocks between other people.
 - **A-8:** expired requests are not shown in the addressee's incoming list and can no longer be accepted.
+
+**Answers (D-280, 2026-11-08):** A-1 and A-2 confirmed as written. A-3 to A-8 are asked when their slices start.
+
+**Answers (D-282, 2026-11-08):** A-3 and A-8 confirmed as written. **Split:** S02 = request writes (send incl. auto-accept, accept, decline, withdraw, limits, expiry, silent hold); new S03 = request lists, request notifications and resolver, remove connection, relationship status; S04 = connections lists, counts, mutuals, follows; web slices renumbered S05 (profile actions) and S06 (Network page, blocked members). The sections below keep their original headings.
+
+**Answer (D-284, 2026-11-08):** A-4 confirmed as written.
+
+**Answers (D-286, 2026-11-08):** A-5, A-6 and A-7 confirmed as written.
+
+**Split (D-288, 2026-11-08):** web profile actions as **S05** (connect button and dialog, remove connection, follow, verify-email prompt) and **S06** (More menu with Block, counts and mutual connections); the Network page becomes **S07**. No disabled "Report" item: it comes with P1.11.
+
+**Split (D-291, 2026-11-08):** the Network page as **S07** (Connections and Requests tabs, the plan's E2E) and **S08** (Following and Followers tabs, Settings → Blocked members).
 
 **Risks:**
 - **R-1:** the silent-decline rules (expiry, held re-sends, identical counting) are subtle; mitigated by unit tests on the derived views and byte-comparison integration tests.

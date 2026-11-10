@@ -1,0 +1,75 @@
+{
+  "connect": "Connect",
+  "sendRequest": "Send request",
+  "withdraw": "Withdraw request",
+  "accept": "Accept",
+  "decline": "Decline",
+  "follow": "Follow",
+  "following": "Following",
+  "unfollow": "Unfollow {{name}}",
+  "pending": "Pending",
+  "connected": "Connected",
+  "removeConnection": "Remove connection",
+  "removeTitle": "Remove {{name}} from your connections?",
+  "removeText": "{{name}} won’t be notified. Follows that came with the connection are removed; you can send a new request later.",
+  "connectWith": "Connect with {{name}}",
+  "note": "Add a note (optional)",
+  "noteCount": "{{used}} of {{max}} characters",
+  "seeRequests": "See your requests",
+  "connectionsCount_one": "{{count}} connection",
+  "connectionsCount_other": "{{count}} connections",
+  "followersCount_one": "{{count}} follower",
+  "followersCount_other": "{{count}} followers",
+  "mutualOne": "{{name}} is a mutual connection",
+  "mutualMore_one": "{{name}} and {{count}} other mutual connection",
+  "mutualMore_other": "{{name}} and {{count}} other mutual connections",
+  "mutualTitle": "Mutual connections",
+  "more": "More actions for {{name}}",
+  "block": "Block",
+  "blockTitle": "Block {{name}}?",
+  "blockText": "{{name}} won’t be able to see your profile or contact you, and you won’t see theirs. Your connection, requests and follows between you will be removed. {{name}} won’t be notified.",
+  "blockConfirm": "Block {{name}}",
+  "blocked": "You blocked {{name}}.",
+  "tabs": {
+    "connections": "Connections",
+    "requests": "Requests",
+    "following": "Following",
+    "followers": "Followers"
+  },
+  "requests": {
+    "incoming": "Received",
+    "outgoing": "Sent"
+  },
+  "pendingUntil": "Pending · expires {{date}}",
+  "expired": "Expired",
+  "sendAgain": "Send again",
+  "empty": {
+    "connections": {
+      "title": "No connections yet",
+      "text": "Connect with people who share your interests or can help with your work."
+    },
+    "requests": {
+      "title": "No pending requests",
+      "incoming": "Requests people send you will appear here.",
+      "outgoing": "Requests you send will appear here until they’re answered or expire."
+    },
+    "following": {
+      "title": "Not following anyone yet",
+      "text": "People you follow will appear here."
+    },
+    "followers": {
+      "title": "No followers yet",
+      "text": "People who follow you will appear here."
+    },
+    "blocked": {
+      "title": "No blocked members",
+      "text": "People you block will appear here, and you can unblock them."
+    }
+  },
+  "followBack": "Follow back",
+  "removeFollower": "Remove follower",
+  "unblock": "Unblock",
+  "unblockTitle": "Unblock {{name}}?",
+  "unblockText": "{{name}} will be able to see your profile and contact you again. Your previous connection won’t be restored, and {{name}} won’t be notified.",
+  "unblockConfirm": "Unblock {{name}}"
+}
