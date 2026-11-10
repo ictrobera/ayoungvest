@@ -160,6 +160,13 @@
 - **Approved (D-297):** with the stage disclaimer.
 - **Actual LOC:** about 280 production lines (201 in new files without comments or blank lines, 77 in changed files incl. 48 label lines), slightly below 300: the split (D-296) left this half smaller than estimated.
 
+**S02 notes (2026-11-10, built as split by D-296):**
+- **Built:** migration `0006_p1_6_projects` (`projects`, `project_tags`, `project_skills`, `project_links`, `project_media`, `project_members`, `project_ip_acks`, `project_revisions`; enums for status, visibility, moderation status, tag kind, media kind, permission). Domain: `project.policy.ts` (`view` → full / summary / private / none per the plan's table; `visitorSees` gives visitors one answer for everything but a public summary; `can` = the team matrix), `publish-rules.ts` (required fields, chosen level, the IP rule, `needsAck` per notice version), `project-media-rules.ts` (types, 10 MB, counts, macro extensions refused, download disposition), `dto-allow-list.ts` (`forbiddenKeys`). The module has no routes yet (S03).
+- **Changes from the plan, for review:** eight tables (the plan's list counts seven, but names eight); `project_skills` keeps a position like profile skills; documents accepted are PDF and the Office Open XML formats (Word, Excel, PowerPoint); the module is not yet in the HTTP module list (no routes).
+- **Tests:** `project.test.ts` (14: the full who-sees-what table for four levels × five viewers, drafts/hidden/deleted, archived, the single visitor answer, the team matrix, publish checks, the IP rule and versions, files incl. macros and the download name, the allow-list); `projects.schema.test.ts` (3: defaults, purge cascade, account deletion). No drift on the test database.
+- **Approved (D-298).**
+- **Actual LOC:** about 310 production lines (124 in new domain files without comments or blank lines, 188 in the schema).
+
 ---
 
 ### PP1.6-S02 — Project authoring API
