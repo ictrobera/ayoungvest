@@ -63,4 +63,34 @@ export interface ProjectRepository {
   listMine(userId: string, status?: ProjectStatus): Promise<MyProject[]>;
   /** For the visibility check in bulk: the facts the policy needs. */
   facts(ids: readonly string[]): Promise<ProjectRecord[]>;
+
+  // Section saves (PP1.6-S04).
+  /** Takes the project's row lock, then reads it (sections and versions read whole, A-3). */
+  lockAndRead(tx: Tx, id: string): Promise<ProjectRecord | null>;
+  /** Writes one section's values, the new versions map and the activity time. */
+  saveSection(
+    tx: Tx,
+    id: string,
+    section: ProjectSection,
+    values: Record<string, unknown>,
+    versions: Record<string, number>,
+    at: Date,
+  ): Promise<void>;
+  lastRevisionAt(
+    tx: Tx,
+    id: string,
+    editorId: string,
+    section: ProjectSection,
+  ): Promise<Date | null>;
+  appendRevision(
+    tx: Tx,
+    revision: {
+      id: string;
+      projectId: string;
+      editorId: string;
+      section: ProjectSection;
+      changedFields: Record<string, { before: unknown; after: unknown }>;
+      at: Date;
+    },
+  ): Promise<void>;
 }

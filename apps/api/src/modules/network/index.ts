@@ -7,6 +7,7 @@ import { CachedBlockQuery } from './application/block-query.js';
 import { BlockService } from './application/block.service.js';
 import { ConnectionService } from './application/connection.service.js';
 import { NetworkListService } from './application/network-list.service.js';
+import type { FollowTargetType } from './application/network-ports.js';
 import { NetworkQueryService } from './application/network-query.service.js';
 import { blockRoutes } from './http/blocks.routes.js';
 import { connectionRoutes } from './http/connections.routes.js';
@@ -77,6 +78,22 @@ export function networkListService(container: Container): NetworkListService {
     blocks: blockQuery(container),
     clock: container.clock,
   });
+}
+
+/** Followers of a person or project, without anyone in a block with `ownerId` (PP1.6-S04). */
+export function followQuery(container: Container) {
+  const reader = new PrismaNetworkReader(container.prisma, newId);
+  const blocks = blockQuery(container);
+  return {
+    followers: async (
+      targetType: FollowTargetType,
+      targetId: string,
+      ownerId: string,
+      page: { after: { at: Date; id: string } | null; limit: number },
+    ) => reader.followers(targetId, [...(await blocks.blockedIdsFor(ownerId))], page, targetType),
+    count: async (targetType: FollowTargetType, targetId: string, ownerId: string) =>
+      reader.countFollowers(targetId, [...(await blocks.blockedIdsFor(ownerId))], targetType),
+  };
 }
 
 /** For later phases (feed, messages, mentions): block-aware connection and follow questions. */

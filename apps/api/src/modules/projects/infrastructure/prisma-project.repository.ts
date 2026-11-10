@@ -1,7 +1,8 @@
-import { PROJECT_SECTIONS, type ProjectStatus } from '@ayoungvest/shared';
+import { PROJECT_SECTIONS, type ProjectSection, type ProjectStatus } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
+import { normalizeSkillName } from '../../profiles/index.js';
 import type {
   MyProject,
   NewProject,
@@ -10,8 +11,9 @@ import type {
 } from '../application/ports.js';
 import type { Permission } from '../domain/project.policy.js';
 
-// Projects in Prisma (PP1.6-S03). A new project is a private draft with its owner on the team,
-// every section at version 0, and a first revision.
+// Projects in Prisma (PP1.6-S03, S04). A new project is a private draft with its owner on the
+// team, every section at version 0, and a first revision. Saving a section replaces its lists
+// (tags, skills, links) and writes the versions map whole, under the row lock (A-3).
 
 const INCLUDE = {
   owner: { select: { profile: { select: { displayName: true } } } },
@@ -59,7 +61,10 @@ const toRecord = (r: Row): ProjectRecord => {
 };
 
 export class PrismaProjectRepository implements ProjectRepository {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly newId: () => string,
+  ) {}
 
   async create(tx: Tx, p: NewProject): Promise<void> {
     await asPrismaTx(tx).project.create({
@@ -128,6 +133,100 @@ export class PrismaProjectRepository implements ProjectRepository {
         deletedAt: true,
       },
       take: 100,
+    });
+  }
+
+  // Section saves (PP1.6-S04).
+
+  async lockAndRead(tx: Tx, id: string): Promise<ProjectRecord | null> {
+    const db = asPrismaTx(tx);
+    // An update takes the row lock in PostgreSQL and InnoDB alike (no raw SQL); then read.
+    const { count } = await db.project.updateMany({
+      where: { id },
+      data: { followersCount: { increment: 0 } },
+    });
+    if (count === 0) return null;
+    const row = await db.project.findUnique({ where: { id }, include: INCLUDE });
+    return row ? toRecord(row as Row) : null;
+  }
+
+  async saveSection(
+    tx: Tx,
+    id: string,
+    _section: ProjectSection,
+    values: Record<string, unknown>,
+    versions: Record<string, number>,
+    at: Date,
+  ): Promise<void> {
+    const db = asPrismaTx(tx);
+    const { extraSectors, supportNeeded, impactTags, skills, links, ...columns } = values as {
+      extraSectors?: string[];
+      supportNeeded?: string[];
+      impactTags?: string[];
+      skills?: string[];
+      links?: { label: string; url: string }[];
+    } & Record<string, unknown>;
+    await db.project.update({
+      where: { id },
+      data: { ...columns, sectionVersions: versions, lastActivityAt: at },
+    });
+    const replaceTags = async (kind: 'sector' | 'support_needed' | 'impact', codes?: string[]) => {
+      if (!codes) return;
+      await db.projectTag.deleteMany({ where: { projectId: id, kind } });
+      await db.projectTag.createMany({
+        data: codes.map((code) => ({ projectId: id, kind, code })),
+      });
+    };
+    await replaceTags('sector', extraSectors);
+    await replaceTags('support_needed', supportNeeded);
+    await replaceTags('impact', impactTags);
+    if (skills) {
+      const ids: string[] = [];
+      for (const name of skills) {
+        const normalized = normalizeSkillName(name);
+        const skill = await db.skill.upsert({
+          where: { nameNormalized: normalized },
+          create: { id: this.newId(), name, nameNormalized: normalized },
+          update: {},
+          select: { id: true },
+        });
+        if (!ids.includes(skill.id)) ids.push(skill.id);
+      }
+      await db.projectSkill.deleteMany({ where: { projectId: id } });
+      await db.projectSkill.createMany({
+        data: ids.map((skillId, position) => ({ projectId: id, skillId, position })),
+      });
+    }
+    if (links) {
+      await db.projectLink.deleteMany({ where: { projectId: id } });
+      await db.projectLink.createMany({
+        data: links.map((l, position) => ({ id: this.newId(), projectId: id, ...l, position })),
+      });
+    }
+  }
+
+  async lastRevisionAt(tx: Tx, id: string, editorId: string, section: ProjectSection) {
+    const row = await asPrismaTx(tx).projectRevision.findFirst({
+      where: { projectId: id, editorId, section },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    return row?.createdAt ?? null;
+  }
+
+  async appendRevision(
+    tx: Tx,
+    r: Parameters<ProjectRepository['appendRevision']>[1],
+  ): Promise<void> {
+    await asPrismaTx(tx).projectRevision.create({
+      data: {
+        id: r.id,
+        projectId: r.projectId,
+        editorId: r.editorId,
+        section: r.section,
+        changedFields: r.changedFields as object,
+        createdAt: r.at,
+      },
     });
   }
 }

@@ -15,9 +15,18 @@ export interface NetworkReader {
   /** Connections of `ownerId`, newest connection first, without `exclude`. */
   connections(ownerId: string, exclude: readonly string[], page: Page): Promise<Listed[]>;
   countConnections(ownerId: string, exclude: readonly string[]): Promise<number>;
-  countFollowers(userId: string, exclude: readonly string[]): Promise<number>;
+  countFollowers(
+    targetId: string,
+    exclude: readonly string[],
+    targetType?: FollowTargetType,
+  ): Promise<number>;
   /** People following the user, newest first, without `exclude`. */
-  followers(userId: string, exclude: readonly string[], page: Page): Promise<Listed[]>;
+  followers(
+    targetId: string,
+    exclude: readonly string[],
+    page: Page,
+    targetType?: FollowTargetType,
+  ): Promise<Listed[]>;
   /** People the user follows, newest first. */
   following(userId: string, page: Page): Promise<Listed[]>;
   members(ids: readonly string[]): Promise<Map<string, MemberSummary>>;

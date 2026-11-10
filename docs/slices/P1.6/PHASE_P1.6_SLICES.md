@@ -260,6 +260,12 @@
 - **Approved (D-300).**
 - **Actual LOC:** about 415 production lines (363 in new files without comments or blank lines, about 53 net in changed files).
 
+**S04 notes (2026-11-10, split by D-299):**
+- **Built:** `PATCH /projects/:id/sections/:section` with `{ expectedVersion, fields, checkpoint? }`: under the row lock, team permission (others 404), archived → 409 `PROJECT_ARCHIVED`, deleted → 404, a stale version → 409 `EDIT_CONFLICT` with the current values and version; only changed fields are written; a save that changes nothing keeps the version; lists (extra sectors, support, impact, skills, links) are replaced whole; skills share the skills table with profiles (same normalised names). History (A-6): an entry with before/after per changed field on a checkpoint, or when that editor's last entry for that section is over 10 minutes old. `ProjectUpdated` is published. `GET /projects/:id/followers` for the owner (project admins in P1.7): live total and a page, people in a block with the owner left out; others 404. The network module's followers query takes a target type and is exported as `followQuery`.
+- **Tests:** `projects.sections.test.ts` (7): save and version bump with history and the event; a stale version → 409 with the current values; no change → same version; the 10-minute history rule and checkpoints; basics, tags, skills (duplicates by name merged) and links; unknown section 422; team only, archived 409, deleted 404; the followers list.
+- **Approved (D-301).**
+- **Actual LOC:** about 390 production lines (99 in the new service without comments or blank lines, about 290 net in changed files: repository, routes, network follower query, contracts and messages).
+
 ---
 
 ### PP1.6-S03 — Publishing, visibility and lifecycle API

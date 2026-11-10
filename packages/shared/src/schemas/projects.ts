@@ -120,7 +120,14 @@ export const projectSectionSchemas = {
 } as const satisfies Record<ProjectSection, z.ZodType>;
 
 /** `PATCH /projects/:id/sections/:section` body: the fields and the version the edit began from. */
-export const sectionUpdateSchema = z.object({ expectedVersion, fields: z.unknown() }).strict();
+export const sectionUpdateSchema = z
+  .object({
+    expectedVersion,
+    fields: z.unknown(),
+    /** Manual save, leaving a section or the page: always recorded in the history (A-6). */
+    checkpoint: z.boolean().optional(),
+  })
+  .strict();
 
 /** PRJ-06, PRJ-07: publishing needs a chosen level; Members and Public summary need the IP ack. */
 export const publishSchema = z

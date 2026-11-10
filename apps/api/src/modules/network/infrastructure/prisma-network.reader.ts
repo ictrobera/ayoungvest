@@ -84,22 +84,37 @@ export class PrismaNetworkReader implements NetworkReader, FollowRepository {
     return this.prisma.connection.count({ where: this.connectionsWhere(ownerId, exclude) });
   }
 
-  private followersWhere(userId: string, exclude: readonly string[]) {
+  private followersWhere(
+    targetId: string,
+    exclude: readonly string[],
+    targetType: FollowTargetType = 'user',
+  ) {
     return {
-      targetType: 'user' as const,
-      targetId: userId,
+      targetType,
+      targetId,
       followerId: { notIn: [...exclude] },
       follower: live,
     };
   }
 
-  countFollowers(userId: string, exclude: readonly string[]) {
-    return this.prisma.follow.count({ where: this.followersWhere(userId, exclude) });
+  countFollowers(
+    targetId: string,
+    exclude: readonly string[],
+    targetType: FollowTargetType = 'user',
+  ) {
+    return this.prisma.follow.count({ where: this.followersWhere(targetId, exclude, targetType) });
   }
 
-  async followers(userId: string, exclude: readonly string[], page: Page): Promise<Listed[]> {
+  async followers(
+    targetId: string,
+    exclude: readonly string[],
+    page: Page,
+    targetType: FollowTargetType = 'user',
+  ): Promise<Listed[]> {
     const rows = await this.prisma.follow.findMany({
-      where: { AND: [this.followersWhere(userId, exclude), keyset('createdAt', page)] },
+      where: {
+        AND: [this.followersWhere(targetId, exclude, targetType), keyset('createdAt', page)],
+      },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: page.limit,
       select: { id: true, followerId: true, createdAt: true },

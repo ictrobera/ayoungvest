@@ -1,4 +1,10 @@
-import { createProjectSchema, PROJECT_STATUSES, type CreateProjectInput } from '@ayoungvest/shared';
+import {
+  createProjectSchema,
+  pageQuerySchema,
+  PROJECT_STATUSES,
+  sectionUpdateSchema,
+  type CreateProjectInput,
+} from '@ayoungvest/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -6,20 +12,90 @@ import { NotFoundError } from '../../../shared/application/errors.js';
 import { requireAuth } from '../../../shared/http/middleware/require-auth.js';
 import { socialAction } from '../../../shared/http/middleware/social-action.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
-import { created, ok } from '../../../shared/http/respond.js';
+import { created, decodeCursor, encodeCursor, ok } from '../../../shared/http/respond.js';
+import type { ProjectSectionsService } from '../application/project-sections.service.js';
 import type { ProjectService } from '../application/project.service.js';
 
 import { toProjectDto, toSummaryDto } from './project.mapper.js';
 
-// Project routes (PP1.6-S03, PRJ-01, PRJ-06, D-b): create a draft, read one, list mine. Only a
+// Project routes (PP1.6-S03, S04; PRJ-01, PRJ-04, PRJ-06, D-b): create a draft, read one, list
+// mine, save a section, and the project's followers. Only a
 // published public-summary project may be indexed; everything else is `noindex`. An id that
 // isn't a UUID is simply "not found", the same answer as any hidden project.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const mineQuery = z.object({ status: z.enum(PROJECT_STATUSES).optional() });
+const PAGE = 20;
 
-export function projectRoutes(projects: ProjectService): Router {
+type Follower = {
+  id: string;
+  displayName: string;
+  avatarKey: string | null;
+  at: Date;
+  cursorId: string;
+};
+export type ProjectFollowers = (
+  viewer: { userId: string | null },
+  id: string,
+  page: { after: { at: Date; id: string } | null; limit: number },
+) => Promise<{ rows: Follower[]; total: number }>;
+
+export function projectRoutes(deps: {
+  projects: ProjectService;
+  sections: ProjectSectionsService;
+  followers: ProjectFollowers;
+  publicUrl: (key: string) => string;
+}): Router {
   const router = Router();
+  const { projects } = deps;
+
+  // PP1.6-S04: save one section with the version it started from (409 on a stale version).
+  router.patch(
+    '/projects/:id/sections/:section',
+    socialAction,
+    validate({ body: sectionUpdateSchema }),
+    async (req, res) => {
+      const id = String(req.params.id);
+      if (!UUID.test(id)) throw new NotFoundError('PROJECT_NOT_FOUND');
+      const body = req.valid.body as z.infer<typeof sectionUpdateSchema>;
+      const project = await deps.sections.save(
+        req.actor,
+        id.toLowerCase(),
+        String(req.params.section),
+        body,
+      );
+      res.setHeader('X-Robots-Tag', 'noindex');
+      ok(res, toProjectDto(project, true));
+    },
+  );
+
+  // PP1.6-S04: the project's followers, for the owner (and project admins in P1.7).
+  router.get(
+    '/projects/:id/followers',
+    requireAuth,
+    validate({ query: pageQuerySchema }),
+    async (req, res) => {
+      const id = String(req.params.id);
+      if (!UUID.test(id)) throw new NotFoundError('PROJECT_NOT_FOUND');
+      const { cursor } = req.valid.query as z.infer<typeof pageQuerySchema>;
+      const after = cursor ? decodeCursor(cursor) : null;
+      const { rows, total } = await deps.followers(req.actor, id.toLowerCase(), {
+        after: after && { at: after.createdAt, id: after.id },
+        limit: PAGE + 1,
+      });
+      const items = rows.slice(0, PAGE).map((m) => ({
+        id: m.id,
+        displayName: m.displayName,
+        avatarUrl: m.avatarKey ? deps.publicUrl(m.avatarKey) : null,
+      }));
+      const last = rows.length > PAGE ? rows[PAGE - 1] : undefined;
+      res.status(200).json({
+        data: items,
+        total,
+        nextCursor: last ? encodeCursor({ createdAt: last.at, id: last.cursorId }) : null,
+      });
+    },
+  );
 
   router.post(
     '/projects',
