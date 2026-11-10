@@ -4,6 +4,7 @@ import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import { normalizeSkillName } from '../../profiles/index.js';
 import type {
+  MediaRecord,
   MyProject,
   NewProject,
   ProjectRecord,
@@ -20,6 +21,7 @@ const INCLUDE = {
   tags: { select: { kind: true, code: true } },
   skills: { select: { skill: { select: { name: true } } }, orderBy: { position: 'asc' as const } },
   links: { select: { label: true, url: true }, orderBy: { position: 'asc' as const } },
+  media: { orderBy: { position: 'asc' as const } },
 } as const;
 
 type Row = NonNullable<Awaited<ReturnType<PrismaClient['project']['findUnique']>>> & {
@@ -27,6 +29,7 @@ type Row = NonNullable<Awaited<ReturnType<PrismaClient['project']['findUnique']>
   tags: { kind: string; code: string }[];
   skills: { skill: { name: string } }[];
   links: { label: string; url: string }[];
+  media: MediaRecord[];
 };
 
 const toRecord = (r: Row): ProjectRecord => {
@@ -57,6 +60,18 @@ const toRecord = (r: Row): ProjectRecord => {
     deletedAt: r.deletedAt,
     moderationStatus: r.moderationStatus,
     sectionVersions: (r.sectionVersions ?? {}) as ProjectRecord['sectionVersions'],
+    coverMediaId: r.coverMediaId,
+    media: r.media.map((m) => ({
+      id: m.id,
+      kind: m.kind,
+      storageKey: m.storageKey,
+      filename: m.filename,
+      mime: m.mime,
+      sizeBytes: m.sizeBytes,
+      width: m.width,
+      height: m.height,
+      position: m.position,
+    })),
   };
 };
 
@@ -287,5 +302,25 @@ export class PrismaProjectRepository implements ProjectRepository {
 
   async purge(id: string): Promise<void> {
     await this.prisma.project.deleteMany({ where: { id } });
+  }
+
+  async addMedia(tx: Tx, m: MediaRecord & { projectId: string; uploadedBy: string; at: Date }) {
+    const { at, ...data } = m;
+    await asPrismaTx(tx).projectMedia.create({ data: { ...data, createdAt: at } });
+  }
+
+  async deleteMedia(tx: Tx, mediaId: string): Promise<void> {
+    await asPrismaTx(tx).projectMedia.deleteMany({ where: { id: mediaId } });
+  }
+
+  async orderMedia(tx: Tx, mediaIds: readonly string[]): Promise<void> {
+    const t = asPrismaTx(tx);
+    for (const [position, id] of mediaIds.entries()) {
+      await t.projectMedia.update({ where: { id }, data: { position } });
+    }
+  }
+
+  async setCover(tx: Tx, id: string, mediaId: string | null): Promise<void> {
+    await asPrismaTx(tx).project.update({ where: { id }, data: { coverMediaId: mediaId } });
   }
 }

@@ -155,6 +155,8 @@ export type ProjectSummaryDto = {
   supportNeeded: string[];
   owner: { id: string; displayName: string };
   coverUrl: string | null;
+  /** Its 10-minute link: `GET /projects/:id/media/:mediaId/url` (PP1.6-S07). */
+  coverMediaId: string | null;
   status: ProjectStatus;
   publishedAt: string | null;
 };
@@ -169,8 +171,21 @@ export type ProjectDto = Omit<ProjectSummaryDto, 'access'> & {
   impactTags: string[];
   skills: string[];
   links: { label: string; url: string }[];
+  media: ProjectMediaDto[];
   /** For editors only: the version of each section (D-295 A-3). */
   sectionVersions?: Record<ProjectSection, number>;
+};
+
+/** A project file, without its link (PP1.6-S07). */
+export type ProjectMediaDto = {
+  id: string;
+  kind: 'image' | 'document';
+  filename: string;
+  mime: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  position: number;
 };
 
 /** A signed-in member without access: nothing about the project, not even its title. */

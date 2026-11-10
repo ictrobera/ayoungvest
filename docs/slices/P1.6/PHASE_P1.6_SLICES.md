@@ -368,6 +368,8 @@
 
 ### PP1.6-S04 — Project media and share previews
 
+> **Split (D-305, 2026-11-10):** built as S07 (media API: upload, checks, re-encode, delete, order, cover, signed URLs) and S08 (previews: meta, OG image, invalidation, edge middleware, `og-default.png` as a plain brand-colour placeholder). A-9 and A-10 confirmed.
+
 **1. Identity**
 - **Feature:** editors upload up to 10 images (JPEG/PNG/WebP, ≤ 10 MB, re-encoded to WebP ≤ 1600 px with metadata stripped) and 3 documents (PDF, DOCX, PPTX, XLSX, ≤ 10 MB, checked by magic bytes and OOXML content types) into the private bucket; reorder, delete and choose a cover; viewers get 10-minute signed URLs after a policy check (`full`, or `summary` for the cover). Published `public_summary` projects get link previews: a meta endpoint (title, summary, primary sector, stage, cover) with identical generic responses otherwise, an OG-image redirect that serves the cover or a default image, and edge injection on `/projects/:id`.
 - **Value:** PRJ-04 media, SI-03, PRJ-06 (signed URLs enforce visibility), your preview decision.
@@ -437,6 +439,14 @@
 - **Unresolved:** A-8, A-9, A-10.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S07 notes (2026-11-10, the media half of this section, split by D-305):**
+- **Built:** `POST /projects/:id/media` (team with edit rights; one file, 10 MB, the upload rate limit; JPEG, PNG or WebP re-encoded to WebP within 1600 px, EXIF dropped; PDF by its header; Word, Excel and PowerPoint by the main part named in the zip's `[Content_Types].xml`, read with Node's zlib, no new dependency; macro-enabled files and macro file names → 415; counts checked under the row lock → 409 `MEDIA_LIMIT`), `DELETE /projects/:id/media/:mediaId` (clears the cover; the object is deleted after the commit), `PUT /projects/:id/media/order` (every file, once), `PUT /projects/:id/cover` (an image, or null), `GET /projects/:id/media/:mediaId/url` (`{url, expiresAt}`, 10 minutes, after the project's own check; visitors of a public summary get the cover only; documents always download). Each change adds a `media` history entry (IDs only) and `ProjectUpdated { sections: ['media'] }`. Full project answers list `media` (no links); both answers carry `coverMediaId`.
+- **Shared changes:** the upload middleware also accepts PDF and zip containers, passes the file name, and reads names as UTF-8 (busboy's default Latin-1 turned "é" into two characters; found by the tests). `Storage.getSignedUrl` takes an optional download name.
+- **Keys:** `projects/<projectId>-<uuid>.<ext>` (the storage key format allows one folder level).
+- **Tests:** unit `project-media.test.ts` (5): PDF and the three Office types, stored entries, macro content types, plain and broken zips; 1600-px fit keeping the shape, WebP without EXIF, no enlarging, undecodable → 415. Integration `projects.media.test.ts` (7): 11th image and 4th document → 409; 11 MB → 413; EXE as `.pdf`, macro content, macro name and HEIC → 415; stored WebP without EXIF, history and event; order, cover (images only), delete clearing the cover and removing the object; links of 600 s, downloads with the name, visitors the cover only after publishing, members the rest; invited-only → 403 like the project; outsiders 404, visitors refused, archived 409.
+- **Approved (D-306).**
+- **Actual LOC:** about 575 lines added, about 490 without comments and blank lines: above the ~330 estimate (the media service carries the upload, order, cover and link rules in one place), still within 500.
 
 ---
 

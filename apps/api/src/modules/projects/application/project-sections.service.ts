@@ -22,7 +22,8 @@ import type { ProjectRecord, ProjectRepository } from './ports.js';
 declare module '../../../shared/application/events.js' {
   interface DomainEventMap {
     /** Search indexing (P1.9) and the preview cache (S06) listen. */
-    ProjectUpdated: { projectId: string; sections: ProjectSection[] };
+    /** `media`: files, their order or the cover changed (PP1.6-S07). */
+    ProjectUpdated: { projectId: string; sections: (ProjectSection | 'media')[] };
   }
 }
 

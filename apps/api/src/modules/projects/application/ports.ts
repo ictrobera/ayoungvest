@@ -31,6 +31,21 @@ export type ProjectRecord = {
   deletedAt: Date | null;
   moderationStatus: 'visible' | 'hidden' | 'removed';
   sectionVersions: Partial<Record<ProjectSection, number>>;
+  coverMediaId: string | null;
+  /** In display order (PP1.6-S07). */
+  media: MediaRecord[];
+};
+
+export type MediaRecord = {
+  id: string;
+  kind: 'image' | 'document';
+  storageKey: string;
+  filename: string;
+  mime: string;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  position: number;
 };
 
 export type NewProject = {
@@ -89,7 +104,7 @@ export interface ProjectRepository {
       projectId: string;
       editorId: string;
       /** A section, or a publishing step (PP1.6-S05). */
-      section: ProjectSection | 'publish' | 'visibility' | 'unpublish';
+      section: ProjectSection | 'publish' | 'visibility' | 'unpublish' | 'media';
       changedFields: Record<string, { before: unknown; after: unknown }>;
       at: Date;
     },
@@ -128,6 +143,33 @@ export interface ProjectRepository {
   purgeCandidates(before: Date, limit: number): Promise<{ id: string; mediaKeys: string[] }[]>;
   /** Removes the project and everything attached (cascade). */
   purge(id: string): Promise<void>;
+
+  // Media (PP1.6-S07).
+  addMedia(
+    tx: Tx,
+    media: MediaRecord & { projectId: string; uploadedBy: string; at: Date },
+  ): Promise<void>;
+  deleteMedia(tx: Tx, mediaId: string): Promise<void>;
+  /** Positions 0, 1, 2… in the order given. */
+  orderMedia(tx: Tx, mediaIds: readonly string[]): Promise<void>;
+  setCover(tx: Tx, id: string, mediaId: string | null): Promise<void>;
+}
+
+/** A file as received, its kind judged by its first bytes (PP1.6-S07). */
+export type MediaUpload = {
+  buffer: Buffer;
+  kind: 'jpeg' | 'png' | 'webp' | 'pdf' | 'zip';
+  filename: string;
+};
+
+/** Re-encodes a project image (PP1.6-S07). */
+export interface ProjectImageProcessor {
+  processImage(input: Buffer): Promise<{ body: Buffer; width: number; height: number }>;
+}
+
+/** The MIME type of an allowed document, judged by its bytes; null when refused (A-8). */
+export interface DocumentInspector {
+  documentType(bytes: Buffer, kind: 'pdf' | 'zip'): string | null;
 }
 
 /** A project under an open report or moderation case is never purged (P1.11 fills it in). */

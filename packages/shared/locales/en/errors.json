@@ -52,6 +52,8 @@
   "ALREADY_PUBLISHED": "This project is already published.",
   "PROJECT_NOT_PUBLISHED": "Publish the project first.",
   "CONFIRMATION_MISMATCH": "Type the project title exactly as shown to confirm.",
+  "MEDIA_LIMIT": "This project already has the most files allowed: 10 images and 3 documents.",
+  "MEDIA_NOT_FOUND": "We couldn’t find this file.",
   "RESTORE_EXPIRED": "This project was deleted more than 30 days ago and can’t be restored.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",

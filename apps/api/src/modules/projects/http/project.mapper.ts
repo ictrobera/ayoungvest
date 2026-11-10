@@ -1,10 +1,22 @@
-import type { ProjectDto, ProjectSummaryDto } from '@ayoungvest/shared';
+import type { ProjectDto, ProjectMediaDto, ProjectSummaryDto } from '@ayoungvest/shared';
 
-import type { ProjectRecord } from '../application/ports.js';
+import type { MediaRecord, ProjectRecord } from '../application/ports.js';
 
 // Project answers (PP1.6-S03, PRJ-06, PRJ-14, PRJ-15): a summary for visitors of public-summary
 // projects, everything for the rest. Only fields named here leave the API; the allow-list test
-// runs every answer through `forbiddenKeys`. Cover images come with media (S05).
+// runs every answer through `forbiddenKeys`. Files are listed without links; each link is asked
+// for separately and lasts 10 minutes (S07).
+
+export const toMediaDto = (m: MediaRecord): ProjectMediaDto => ({
+  id: m.id,
+  kind: m.kind,
+  filename: m.filename,
+  mime: m.mime,
+  sizeBytes: m.sizeBytes,
+  width: m.width,
+  height: m.height,
+  position: m.position,
+});
 
 export function toSummaryDto(p: ProjectRecord): ProjectSummaryDto {
   return {
@@ -21,6 +33,7 @@ export function toSummaryDto(p: ProjectRecord): ProjectSummaryDto {
     supportNeeded: p.supportNeeded,
     owner: { id: p.ownerId, displayName: p.ownerName },
     coverUrl: null,
+    coverMediaId: p.coverMediaId,
     status: p.status,
     publishedAt: p.publishedAt?.toISOString() ?? null,
   };
@@ -38,6 +51,7 @@ export function toProjectDto(p: ProjectRecord, editor: boolean): ProjectDto {
     impactTags: p.impactTags,
     skills: p.skills,
     links: p.links,
+    media: p.media.map(toMediaDto),
     ...(editor
       ? { sectionVersions: p.sectionVersions as NonNullable<ProjectDto['sectionVersions']> }
       : {}),
