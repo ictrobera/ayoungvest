@@ -196,6 +196,7 @@ export function register(container: Container, router: Router): void {
         rules: teamRules(container),
         defaultCap: container.config.TEAM_CAP,
       }),
+      publicUrl: (key) => container.storage.publicUrl(key),
     }),
   );
   // Projects can be followed when the member may see them (NET-04, plan T8).

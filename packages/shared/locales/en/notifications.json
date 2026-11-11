@@ -32,6 +32,7 @@
     "moderation.warning": "You received a warning from the moderators.",
     "project.archived": "{{actor}} archived {{target}}.",
     "project.deleted": "{{actor}} deleted a project you’re on. It can be restored for 30 days.",
-    "project.restored": "{{actor}} restored {{target}}."
+    "project.restored": "{{actor}} restored {{target}}.",
+    "project.join_declined": "Your request to join {{target}} wasn’t accepted this time."
   }
 }

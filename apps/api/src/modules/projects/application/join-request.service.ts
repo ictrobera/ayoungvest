@@ -1,21 +1,28 @@
-import type { JoinStatusDto } from '@ayoungvest/shared';
+import type { JoinRequestDto, JoinStatusDto } from '@ayoungvest/shared';
 
 import type { EventPublisher, Tx, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
-import { ConflictError, NotFoundError } from '../../../shared/domain/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../../shared/domain/errors.js';
 import type { CachedBlockQuery } from '../../network/index.js';
-import { activeKey, cooldownUntil, isOpen, type TeamItemRules } from '../domain/team-items.js';
-import { capReached, joinState, teamCap, type JoinState } from '../domain/team.policy.js';
+import {
+  activeKey,
+  cooldownUntil,
+  expiresAt,
+  isOpen,
+  shownStatus,
+  type TeamItemRules,
+} from '../domain/team-items.js';
+import { capReached, joinState, team, teamCap, type JoinState } from '../domain/team.policy.js';
 
 import type { ProjectRecord, ProjectRepository } from './ports.js';
 import type { ProjectService } from './project.service.js';
 import type { JoinRequestRow, TeamRepository } from './team-ports.js';
 
-// Join requests (PP1.7-S02, PRJ-10, D-b, D-h, D-323 A-3, D-324). A member asks to join a project
-// they can see, or withdraws; the owner and admins hear of it (S03 adds their answers). An admin in
-// a block with the requester neither sees nor hears about the request; only a block with the owner
-// hides the project from the requester.
+// Join requests (PP1.7-S02, S03; PRJ-10, PRJ-11, D-b, D-h, D-323 A-3, D-324). A member asks to join a project
+// they can see; the owner and admins accept within the team cap or decline. The decline is neutral:
+// the requester never learns who answered. An admin in a block with the requester neither sees nor
+// hears about the request; only a block with the owner hides the project from the requester.
 
 /** `deciderIds`: the owner and admins who may see the request (A-3), at the time of the event. */
 export type JoinEventPayload = {
@@ -28,6 +35,8 @@ export type JoinEventPayload = {
 declare module '../../../shared/application/events.js' {
   interface DomainEventMap {
     ProjectJoinRequested: JoinEventPayload;
+    ProjectJoinAccepted: JoinEventPayload;
+    ProjectJoinDeclined: JoinEventPayload;
     ProjectJoinWithdrawn: JoinEventPayload;
   }
 }
@@ -151,6 +160,109 @@ export class JoinRequestService {
     return ids.filter((id) => !blocked.has(id));
   }
 
+  /** Owners and admins only: other teammates get 403, outsiders "not found" (like archive). */
+  private async decider(t: Tx | null, actor: Actor, id: string) {
+    const permission = (await this.deps.projects.memberships(actor.userId!, [id])).get(id) ?? null;
+    if (!permission) throw new NotFoundError('PROJECT_NOT_FOUND');
+    if (!team.viewJoinRequests(permission)) throw new ForbiddenError();
+  }
+
+  async list(
+    actor: Actor,
+    id: string,
+    kind: 'pending' | 'history',
+    publicUrl: (key: string) => string,
+  ) {
+    const { team: repo, blocks, clock, rules } = this.deps;
+    await this.load(actor, id);
+    await this.decider(null, actor, id);
+    const blocked = await blocks.blockedIdsFor(actor.userId!);
+    const since = this.ago(rules.joinExpiryDays);
+    const historyFrom = this.ago(rules.historyDays);
+    const rows = await repo.listRequests(id, kind, {
+      since,
+      historyFrom,
+      expiredSince: new Date(historyFrom.getTime() - rules.joinExpiryDays * DAY_MS),
+    });
+    return rows
+      .filter((r) => !blocked.has(r.userId))
+      .map((r): JoinRequestDto => ({
+        id: r.id,
+        member: {
+          id: r.member.id,
+          displayName: r.member.displayName,
+          avatarUrl: r.member.avatarKey ? publicUrl(r.member.avatarKey) : null,
+        },
+        roleTitle: r.roleTitle,
+        message: r.message,
+        status: shownStatus('join', r, clock.now(), rules) as JoinRequestDto['status'],
+        createdAt: r.createdAt.toISOString(),
+        expiresAt: expiresAt('join', r, rules).toISOString(),
+        respondedAt: r.respondedAt?.toISOString() ?? null,
+      }));
+  }
+
+  /** An open request on this project that this decider may answer (A-3), read under the lock. */
+  private async answerable(t: Tx, actor: Actor, id: string, requestId: string) {
+    const project = await this.deps.projects.lockAndRead(t, id);
+    if (!project || project.deletedAt) throw new NotFoundError('PROJECT_NOT_FOUND');
+    await this.decider(t, actor, id);
+    const row = await this.deps.team.findRequest(t, requestId);
+    const blocked = row ? await this.deps.blocks.blockedEither(actor.userId!, row.userId) : true;
+    if (
+      !row ||
+      row.projectId !== id ||
+      blocked ||
+      !isOpen('join', row, this.deps.clock.now(), this.deps.rules)
+    ) {
+      throw new NotFoundError('JOIN_REQUEST_NOT_FOUND');
+    }
+    return { project, row };
+  }
+
+  /** PRJ-11: the requester joins as a member with the role they asked for, within the cap (D-h). */
+  async accept(actor: Actor, id: string, requestId: string) {
+    const { team: repo, projects, tx, clock, rules, defaultCap } = this.deps;
+    await tx.run(async (t) => {
+      const { project, row } = await this.answerable(t, actor, id, requestId);
+      const already = (await projects.memberships(row.userId, [id])).has(id);
+      if (!already) {
+        const cap = teamCap(project, defaultCap);
+        if (capReached(await repo.usage(t, id, this.ago(rules.invitationExpiryDays)), cap)) {
+          throw new ConflictError('TEAM_FULL', { cap });
+        }
+        await repo.addMember(t, {
+          projectId: id,
+          userId: row.userId,
+          permission: 'member',
+          roleTitle: row.roleTitle,
+          at: clock.now(),
+        });
+      }
+      await repo.answerRequest(t, row.id, {
+        status: 'accepted',
+        at: clock.now(),
+        by: actor.userId,
+      });
+      await this.publish(t, 'ProjectJoinAccepted', row);
+    });
+  }
+
+  /** D-b, A-1: neutral; the optional note is shown to the requester, never who declined. */
+  async decline(actor: Actor, id: string, requestId: string, note: string | null) {
+    const { team: repo, tx, clock } = this.deps;
+    await tx.run(async (t) => {
+      const { row } = await this.answerable(t, actor, id, requestId);
+      await repo.answerRequest(t, row.id, {
+        status: 'declined',
+        at: clock.now(),
+        by: actor.userId,
+        declineNote: note,
+      });
+      await this.publish(t, 'ProjectJoinDeclined', row);
+    });
+  }
+
   async withdraw(actor: Actor, id: string, requestId: string) {
     const { team: repo, tx, clock, rules } = this.deps;
     await tx.run(async (t) => {
@@ -172,7 +284,11 @@ export class JoinRequestService {
     });
   }
 
-  private async publish(t: Tx, type: 'ProjectJoinWithdrawn', row: JoinRequestRow) {
+  private async publish(
+    t: Tx,
+    type: 'ProjectJoinAccepted' | 'ProjectJoinDeclined' | 'ProjectJoinWithdrawn',
+    row: JoinRequestRow,
+  ) {
     await this.deps.events.publish(t, {
       type,
       payload: {

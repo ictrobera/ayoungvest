@@ -6,9 +6,12 @@ import {
   type NotificationCommand,
 } from '../notifications/index.js';
 
+import type { JoinEventPayload } from './application/join-request.service.js';
 import type { ProjectTeamEvent } from './application/project-lifecycle.service.js';
 
 import { projectVisibilityQuery } from './index.js';
+
+type JoinEvent = { payload: JoinEventPayload };
 
 // Project notifications (PP1.6-S06, D-302 A-7): archive, delete and restore tell everyone on the
 // team except whoever did it. Join requests (PP1.7-S02). A project notification links to the
@@ -63,9 +66,15 @@ export function registerProjectNotifications(container: Container): void {
   registerNotificationHandler('ProjectDeleted', toTeam('project.deleted'));
   registerNotificationHandler('ProjectRestored', toTeam('project.restored'));
 
-  // Join requests (PP1.7-S02, PRJ-10, A-3): the deciders hear of a request (not those in a block
-  // with the requester); a withdrawal takes the notice back.
+  // Join requests (PP1.7-S02, PRJ-10, D-b, A-3): the deciders hear of a request (not those in a
+  // block with the requester); the answer goes to the requester without naming who gave it.
   const request = (id: string) => ({ type: 'join_request', id });
+  const done = ({ payload: p }: JoinEvent): NotificationCommand[] =>
+    p.deciderIds.map((userId) => ({
+      kind: 'mark-read-by-target',
+      userId,
+      target: request(p.requestId),
+    }));
   registerNotificationHandler('ProjectJoinRequested', ({ payload: p }) =>
     p.deciderIds.map((recipientId) => ({
       kind: 'notify',
@@ -75,6 +84,18 @@ export function registerProjectNotifications(container: Container): void {
       target: request(p.requestId),
     })),
   );
+  const answer =
+    (type: 'project.join_accepted' | 'project.join_declined') => (event: JoinEvent) => [
+      {
+        kind: 'notify' as const,
+        type,
+        recipientId: event.payload.userId,
+        target: { type: 'project', id: event.payload.projectId },
+      },
+      ...done(event),
+    ];
+  registerNotificationHandler('ProjectJoinAccepted', answer('project.join_accepted'));
+  registerNotificationHandler('ProjectJoinDeclined', answer('project.join_declined'));
   registerNotificationHandler('ProjectJoinWithdrawn', ({ payload: p }) =>
     p.deciderIds.map((recipientId) => ({
       kind: 'retract',

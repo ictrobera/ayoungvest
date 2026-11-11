@@ -17,6 +17,8 @@ export const NOTIFICATION_TYPES = [
   'project.archived',
   'project.deleted',
   'project.restored',
+  // Join requests (PP1.7-S02, D-b): the decline is neutral and names nobody.
+  'project.join_declined',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

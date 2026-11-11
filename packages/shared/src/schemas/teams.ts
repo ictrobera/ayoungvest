@@ -98,3 +98,19 @@ export type JoinStatusDto = {
   /** While cooling down: the team's optional note with the decline (A-1); never who declined. */
   declineNote: string | null;
 };
+
+export const joinRequestsQuerySchema = z.object({
+  status: z.enum(['pending', 'history']).default('pending'),
+});
+
+/** One join request as the owner and admins see it (PP1.7-S02). */
+export type JoinRequestDto = {
+  id: string;
+  member: { id: string; displayName: string; avatarUrl: string | null };
+  roleTitle: string;
+  message: string | null;
+  status: JoinRequestStatus | 'expired';
+  createdAt: string;
+  expiresAt: string;
+  respondedAt: string | null;
+};

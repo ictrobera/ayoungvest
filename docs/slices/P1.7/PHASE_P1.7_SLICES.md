@@ -241,6 +241,13 @@
 - `PrismaTeamRepository` and `TeamRepository`; `ProjectRecord` gains `acceptingJoinRequests` and `teamCapOverride`.
 - Tests (`projects.join.test.ts`, 9): notified deciders and link, duplicate and member 409s, hidden/draft/blocked 404s, not accepting and team full, [SEC-01] (visitor, unverified, bad id, empty role), withdraw and retraction, expiry never blocks (A-2), A-3, the 30-day wait with the note and `retryAt`.
 
+
+**Approved (D-326, "aac").** **Built as S03 (2026-11-11, branch `slice/pp1.7-s03`, D-324):** about 255 production lines, below 300 (the smaller half of the D-324 split).
+- `GET /projects/:id/join-requests?status=pending|history`: pending (open, newest first, with `expiresAt`) or the 90-day history (accepted, declined, withdrawn, closed, and expired shown as "expired"). Requests from people in a block with the viewing admin are left out (A-3). Other teammates → 403, outsiders → 404.
+- `POST …/:rid/accept`: under the project lock; the cap counts members and pending invitations → 409 `TEAM_FULL` with `cap`; the requester joins as `member` with their role title. An admin in a block with the requester → 404.
+- `POST …/:rid/decline` `{ note? }` (up to 200): neutral; the note is stored for the requester (shown with the Join button state, S02), who declined is never shown.
+- Notifications: `project.join_accepted` and the new `project.join_declined` to the requester, with no actor; the deciders' "asked to join" notices are marked read.
+- Tests (`projects.join.test.ts` now 14): accept with member row, notice and marked-read; [SEC-01] editors 403 and outsiders 404 for list, accept and decline; the cap with a pending invitation; decline with the note, no decider ID, `retryAt`, the wait ending after 30 days; the 200-character note limit; the 90-day history; expired requests listed as expired and not answerable; A-3 for the list and accept.
 ---
 
 ### PP1.7-S03 — Invitations and team membership

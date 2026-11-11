@@ -1,4 +1,4 @@
-import { joinRequestSchema } from '@ayoungvest/shared';
+import { declineJoinSchema, joinRequestSchema, joinRequestsQuerySchema } from '@ayoungvest/shared';
 import { Router } from 'express';
 import type { z } from 'zod';
 
@@ -21,7 +21,10 @@ const uuid = (raw: unknown, code: string) => {
 const project = (raw: unknown) => uuid(raw, 'PROJECT_NOT_FOUND');
 const request = (raw: unknown) => uuid(raw, 'JOIN_REQUEST_NOT_FOUND');
 
-export function joinRequestRoutes(deps: { joins: JoinRequestService }): Router {
+export function joinRequestRoutes(deps: {
+  joins: JoinRequestService;
+  publicUrl: (key: string) => string;
+}): Router {
   const router = Router();
   const { joins } = deps;
 
@@ -35,6 +38,29 @@ export function joinRequestRoutes(deps: { joins: JoinRequestService }): Router {
     async (req, res) => {
       const body = req.valid.body as z.output<typeof joinRequestSchema>;
       created(res, await joins.request(req.actor, project(req.params.id), body));
+    },
+  );
+  router.get(
+    '/projects/:id/join-requests',
+    requireAuth,
+    validate({ query: joinRequestsQuerySchema }),
+    async (req, res) => {
+      const { status } = req.valid.query as z.output<typeof joinRequestsQuerySchema>;
+      ok(res, await joins.list(req.actor, project(req.params.id), status, deps.publicUrl));
+    },
+  );
+  router.post('/projects/:id/join-requests/:rid/accept', socialAction, async (req, res) => {
+    await joins.accept(req.actor, project(req.params.id), request(req.params.rid));
+    noContent(res);
+  });
+  router.post(
+    '/projects/:id/join-requests/:rid/decline',
+    socialAction,
+    validate({ body: declineJoinSchema }),
+    async (req, res) => {
+      const { note } = req.valid.body as z.output<typeof declineJoinSchema>;
+      await joins.decline(req.actor, project(req.params.id), request(req.params.rid), note);
+      noContent(res);
     },
   );
   router.delete('/projects/:id/join-requests/:rid', socialAction, async (req, res) => {

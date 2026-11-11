@@ -1,6 +1,7 @@
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { JoinRequestRow, TeamRepository } from '../application/team-ports.js';
+import type { Permission } from '../domain/project.policy.js';
 
 // Team storage (PP1.7-S02). Requests keep `activeKey` only while pending; any answer clears it.
 
@@ -70,6 +71,45 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
+  async listRequests(
+    projectId: string,
+    kind: 'pending' | 'history',
+    window: { since: Date; historyFrom: Date; expiredSince: Date },
+  ) {
+    const open = { status: 'pending' as const, createdAt: { gt: window.since } };
+    const where =
+      kind === 'pending'
+        ? { projectId, ...open }
+        : {
+            projectId,
+            OR: [
+              // Expired: still pending past its time, and it ended within the history window.
+              {
+                status: 'pending' as const,
+                createdAt: { lte: window.since, gt: window.expiredSince },
+              },
+              { status: { not: 'pending' as const }, respondedAt: { gt: window.historyFrom } },
+            ],
+          };
+    const rows = await this.prisma.projectJoinRequest.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: LIST_MAX,
+      select: {
+        ...REQUEST,
+        user: { select: { id: true, profile: { select: { displayName: true, avatarKey: true } } } },
+      },
+    });
+    return rows.map(({ user, ...r }) => ({
+      ...r,
+      member: {
+        id: user.id,
+        displayName: user.profile?.displayName ?? '',
+        avatarKey: user.profile?.avatarKey ?? null,
+      },
+    }));
+  }
+
   async usage(tx: Tx | null, projectId: string, invitationsSince: Date) {
     const db = this.db(tx);
     const members = await db.projectMember.count({ where: { projectId } });
@@ -77,6 +117,27 @@ export class PrismaTeamRepository implements TeamRepository {
       where: { projectId, status: 'pending', createdAt: { gt: invitationsSince } },
     });
     return { members, pendingInvitations };
+  }
+
+  async addMember(
+    tx: Tx,
+    m: {
+      projectId: string;
+      userId: string;
+      permission: Permission;
+      roleTitle: string | null;
+      at: Date;
+    },
+  ) {
+    await this.db(tx).projectMember.create({
+      data: {
+        projectId: m.projectId,
+        userId: m.userId,
+        permission: m.permission,
+        roleTitle: m.roleTitle,
+        joinedAt: m.at,
+      },
+    });
   }
 
   async deciders(tx: Tx | null, projectId: string) {

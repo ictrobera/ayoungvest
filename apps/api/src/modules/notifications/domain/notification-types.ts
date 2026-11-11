@@ -46,6 +46,7 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'project.archived': plain,
   'project.deleted': plain,
   'project.restored': plain,
+  'project.join_declined': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */
