@@ -16,7 +16,12 @@ describe('AccountMenu (D-318)', () => {
       fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     });
     const items = await screen.findAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['My projects', 'Settings', 'Sign out']);
+    expect(items.map((item) => item.textContent)).toEqual([
+      'My projects',
+      'Invitations',
+      'Settings',
+      'Sign out',
+    ]);
     expect(screen.getByRole('menuitem', { name: 'My projects' }).getAttribute('href')).toBe(
       '/projects/mine',
     );

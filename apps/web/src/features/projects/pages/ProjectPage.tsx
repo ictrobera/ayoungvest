@@ -10,6 +10,7 @@ import { DocumentList, MediaGallery } from '../components/ProjectMedia';
 import { ProjectSummaryCard } from '../components/ProjectSummaryCard';
 import { useProjectView } from '../hooks';
 import { JoinButton } from '../team/JoinButton';
+import { TeamSection } from '../team/TeamSection';
 
 import { projectEditPath, projectTeamPath } from '@/app/routes';
 import { VerifyEmailPrompt } from '@/features/auth/components/VerifyEmailPrompt';
@@ -28,7 +29,7 @@ import { Button, buttonVariants } from '@/shared/ui/button';
 // identical "Sign in to view this project" for everything else, unknown links included; a member
 // without access sees "This project is private" with nothing about it; unknown or deleted → not
 // found. Only a published Public summary project may be indexed. P1.7: "Request to join" for
-// members, the team page link for owners and admins; updates (P1.8) arrive with their feature.
+// members, the team section and the team page link; updates (P1.8) arrive with their feature.
 
 const DETAIL: SkeletonVariant = 'detail';
 const NOTICE = 'notice';
@@ -165,6 +166,7 @@ function FullProject({ project }: { project: ProjectDto }) {
           </ul>
         </section>
       )}
+      <TeamSection projectId={project.id} />
       <MediaGallery projectId={project.id} images={media.filter((m) => m.kind === 'image')} />
       <DocumentList projectId={project.id} documents={media.filter((m) => m.kind === 'document')} />
     </>

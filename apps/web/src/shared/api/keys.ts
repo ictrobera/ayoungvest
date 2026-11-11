@@ -43,6 +43,11 @@ export const keys = {
     invitations: (id: string, status: 'pending' | 'history') =>
       ['projects', 'invitations', id, status] as const,
     ownershipOffer: (id: string) => ['projects', 'ownership-offer', id] as const,
+    // The invitee's side and profiles (PP1.7-S11).
+    inbox: () => ['projects', 'inbox'] as const,
+    inboxInvitations: () => ['projects', 'inbox', 'invitations'] as const,
+    inboxOffers: () => ['projects', 'inbox', 'offers'] as const,
+    ofProfile: (userId: string) => ['projects', 'of-profile', userId] as const,
     joinRequestsAll: (id: string) => ['projects', 'join-requests', id] as const,
     joinRequests: (id: string, status: 'pending' | 'history') =>
       ['projects', 'join-requests', id, status] as const,

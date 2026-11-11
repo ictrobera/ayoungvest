@@ -9,9 +9,12 @@ import { E2E_EMAIL, E2E_PASSWORD, openAs } from './support/accounts';
 // Two browser windows and many steps: allow 90 s on a busy machine (30 s was hit under load).
 test.describe.configure({ timeout: 90_000 });
 
+const titles = new Map<string, string>();
+
 async function publishedProject(page: Page, label: string) {
+  const title = `${label} ${Date.now()}`;
   await openAs(page, 'member', '/projects/new');
-  await page.getByLabel('Project name').fill(`${label} ${Date.now()}`);
+  await page.getByLabel('Project name').fill(title);
   await page.getByLabel('One-line summary').fill('Cheap soil sensors.');
   await page.getByLabel('Type of project').selectOption('startup');
   await page.getByLabel('Stage').selectOption('idea');
@@ -25,7 +28,22 @@ async function publishedProject(page: Page, label: string) {
   await dialog.getByRole('checkbox').click();
   await dialog.getByRole('button', { name: 'Publish project' }).click();
   await expect(page.getByText('Visible to: Members only')).toBeVisible();
+  titles.set(path, title);
   return path;
+}
+
+/**
+ * The password prompt appears only when the session hasn't confirmed it in the last minutes; the
+ * saved test sessions are shared, so a test may or may not be asked (SEC-03).
+ */
+async function confirmIfAsked(page: Page, done: ReturnType<Page['getByText']>) {
+  const check = page.getByRole('dialog', { name: "Confirm it's you" });
+  await expect(check.or(done).first()).toBeVisible();
+  if (await check.isVisible()) {
+    await check.getByLabel('Current password').fill(E2E_PASSWORD);
+    await check.getByRole('button', { name: 'Continue' }).click();
+  }
+  await expect(done).toBeVisible();
 }
 
 async function asker(browser: Browser, path: string) {
@@ -167,11 +185,64 @@ test('invite by email and revoke; offer ownership with the password, then cancel
     .getByRole('dialog', { name: /^Offer ownership to / })
     .getByRole('button', { name: 'Offer ownership' })
     .click();
-  const reauth = page.getByRole('dialog', { name: "Confirm it's you" });
-  await reauth.getByLabel('Current password').fill(E2E_PASSWORD);
-  await reauth.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText(/^You offered ownership to /)).toBeVisible();
+  await confirmIfAsked(page, page.getByText(/^You offered ownership to /));
   await page.getByRole('button', { name: 'Cancel offer' }).click();
   await expect(page.getByText(/^You offered ownership to /)).toHaveCount(0);
   await member.context().close();
+});
+
+// The invitee's side (PP1.7-S11, PRJ-11, PRJ-12, PRF-03, D-c, UC-03 "invite → accept"): the
+// invitation in the inbox, the project with its team, the project on the profile; then an
+// ownership offer accepted with the password.
+test('accept an invitation from the inbox; the project shows on the profile; accept ownership', async ({
+  page,
+  browser,
+}) => {
+  const path = await publishedProject(page, 'Inbox');
+  const title = titles.get(path)!;
+  await page.goto(`${path}/team?tab=invitations`);
+  await page.getByRole('button', { name: 'Invite member' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite member' });
+  await invite.getByLabel('Email address or name').fill(E2E_EMAIL.admin);
+  await invite.getByRole('button', { name: 'Find' }).click();
+  await invite.getByRole('button', { name: 'Choose' }).click();
+  await invite.getByRole('radio', { name: /^Editor/ }).click();
+  await invite.getByLabel('Role (optional)').fill('Hardware lead');
+  await invite.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByRole('button', { name: 'Revoke invitation' })).toBeVisible();
+
+  const context = await browser.newContext();
+  const member = await context.newPage();
+  await openAs(member, 'admin', '/invitations');
+  const item = member.getByRole('listitem').filter({ hasText: title });
+  await item.getByRole('button', { name: 'Accept' }).click();
+  await expect(member).toHaveURL(new RegExp(`${path}$`));
+  const team = member.locator('section:has(> h2:text-is("Team"))');
+  await expect(team.getByText('Editor · Hardware lead')).toBeVisible();
+
+  await member.goto('/profile');
+  await expect(member.getByRole('link', { name: title })).toBeVisible();
+
+  // The owner offers ownership; the new teammate accepts with the password.
+  await page.goto(`${path}/team`);
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Hardware lead' })
+    .getByRole('button', { name: 'Offer ownership' })
+    .click();
+  await page
+    .getByRole('dialog', { name: /^Offer ownership to / })
+    .getByRole('button', { name: 'Offer ownership' })
+    .click();
+  await confirmIfAsked(page, page.getByText(/^You offered ownership to /));
+
+  await member.goto('/invitations');
+  await member.getByRole('button', { name: 'Accept ownership' }).click();
+  await confirmIfAsked(member, member.getByRole('link', { name: 'Edit project' }));
+  await expect(member).toHaveURL(new RegExp(`${path}$`));
+  await page.reload();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: '(you)' }).getByText('Admin', { exact: true }),
+  ).toBeVisible();
+  await context.close();
 });

@@ -2,6 +2,7 @@ import type {
   InviteCandidateDto,
   JoinRequestDto,
   JoinStatusDto,
+  MyInvitationDto,
   OwnershipOfferDto,
   ProjectDto,
   TeamInvitationDto,
@@ -88,6 +89,8 @@ function open(
     candidates?: InviteCandidateDto[];
     invitations?: TeamInvitationDto[];
     offer?: OwnershipOfferDto | null;
+    mine?: MyInvitationDto[];
+    offers?: OwnershipOfferDto[];
     ask?: () => Response;
   } = {},
 ) {
@@ -116,6 +119,14 @@ function open(
     if (url.includes('/join-requests?status=history')) return json(200, { data: [] });
     if (url.includes('/join-requests/') && method === 'POST') {
       return (options.answer ?? (() => new Response(null, { status: 204 })))();
+    }
+    if (url.endsWith('/me/invitations')) return json(200, { data: options.mine ?? [] });
+    if (url.endsWith('/me/ownership-offers')) return json(200, { data: options.offers ?? [] });
+    if (/\/(invitations|ownership-offers)\/[^/]+\/accept$/.test(url)) {
+      return json(200, { data: { projectId: ID } });
+    }
+    if (/\/(invitations|ownership-offers)\/[^/]+\/decline$/.test(url)) {
+      return new Response(null, { status: 204 });
     }
     if (url.includes('/invite-lookup')) return json(200, { data: options.candidates ?? [] });
     if (url.includes('/invitations?status=pending'))
@@ -466,5 +477,66 @@ describe('[D-c] the ownership offer', () => {
     });
     expect(await screen.findByText('Hana', {}, SLOW)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Offer ownership' })).toBeNull();
+  });
+});
+
+// PP1.7-S11 (PRJ-11, PRJ-12, PRF-03, D-c, D-d, D-i): the invitee's side, the team on the project
+// page and profile projects.
+describe('[PRJ-12, D-c] the Invitations page', () => {
+  const INVITE: MyInvitationDto = {
+    id: 'i1',
+    project: { id: ID, title: 'Soil sensors' },
+    permission: 'editor',
+    roleTitle: 'Hardware lead',
+    status: 'pending',
+    createdAt: '2026-11-01T00:00:00.000Z',
+    expiresAt: '2026-12-01T00:00:00.000Z',
+  };
+  const OFFER: OwnershipOfferDto = {
+    id: 'o1',
+    project: { id: ID, title: 'Soil sensors' },
+    from: person('u-owner', 'Abebe'),
+    to: person(ME, 'Me'),
+    createdAt: '2026-11-01T00:00:00.000Z',
+    expiresAt: '2026-11-15T00:00:00.000Z',
+  };
+
+  it('accepting an invitation opens the project; declining sends a decline', async () => {
+    const { sent, router } = open('/invitations', { mine: [INVITE] });
+    expect(
+      await screen.findByText('You’re invited to join Soil sensors as Editor.', {}, SLOW),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(sent.at(-1)!.url).toContain('/invitations/i1/decline'));
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${ID}`), SLOW);
+  });
+
+  it('an ownership offer: accept it (the password is asked for by the server when needed)', async () => {
+    const { sent } = open('/invitations', { offers: [OFFER] });
+    expect(
+      await screen.findByText('Abebe offered you ownership of Soil sensors.', {}, SLOW),
+    ).toBeTruthy();
+    expect(screen.getByText('No invitations right now.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept ownership' }));
+    await waitFor(() => expect(sent.at(-1)!.url).toContain('/ownership-offers/o1/accept'));
+  });
+});
+
+describe('[PRJ-11, D-d] the team on the project page', () => {
+  it('lists each teammate with permission and role; a blocked one has no name or link', async () => {
+    open(`/projects/${ID}`, {
+      members: [
+        member('u-owner', 'Abebe', 'owner'),
+        {
+          ...member('x', 'x', 'editor', { roleTitle: 'Designer' }),
+          person: null,
+          shownAs: 'a_team_member',
+        },
+      ],
+    });
+    expect(await screen.findByText('A team member', {}, SLOW)).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Abebe' }).length).toBeGreaterThan(0);
+    expect(screen.getByText('Editor · Designer')).toBeTruthy();
   });
 });

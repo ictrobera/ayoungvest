@@ -628,7 +628,14 @@
 - **Parallel:** with S06.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-337, "aac"; "Invitations" added to the account menu).** **Built as S11 (2026-11-11, branch `slice/pp1.7-s11`, D-334):** about 349 production lines (web only).
+- **Team on the project page:** a "Team" section for everyone with the full view: avatar, name (profile link), permission and role ("Editor · Hardware lead"); a teammate in a block either way as "A team member" or "The project owner", no link.
+- **`/invitations`** (signed in; the target of the invitation and ownership notifications): "Ownership offers" (who offers which project, what changes, expiry; "Accept ownership" asks for the password, Decline tells the owner) and "Invitations to join a team" (project, permission, role, expiry; Accept opens the project; Decline tells nobody, A-4; View project). In the account menu after My projects (D-337).
+- **Profile projects** (PRF-03, D-i): the "Projects" section of a profile (it said "coming soon") lists the projects the viewer may see with permission, summary, role, contribution and "Archived"; on your own profile, projects you hid are marked "Hidden from your profile" and each has a "Show on my profile" switch.
+- Tests: web `Team.test.tsx` now 19 (inbox accept, decline and ownership; team section with a blocked teammate), `ProfilePage.test.tsx` +1 (others vs own view and the switch); E2E `join-project.spec.ts` now 5 × phone and desktop: invite → accept from the inbox → the team section → the profile; then an ownership offer accepted with the password (both password prompts are answered only when asked, since the saved test sessions are shared). Screenshots: `docs/screenshots/pp1.7/{inbox,project-team-section,profile-projects}-*`.
+
 
 ---
 

@@ -9,6 +9,7 @@ export const ROUTES = {
   newProject: '/projects/new',
   editProject: '/projects/:id/edit',
   projectTeam: '/projects/:id/team',
+  invitations: '/invitations',
   myProjects: '/projects/mine',
   project: '/projects/:id',
   opportunities: '/opportunities',

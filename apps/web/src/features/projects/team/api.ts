@@ -3,7 +3,9 @@ import type {
   InviteCandidateDto,
   JoinRequestDto,
   JoinStatusDto,
+  MyInvitationDto,
   OwnershipOfferDto,
+  ProfileProjectDto,
   TeamInvitationDto,
   TeamMemberDto,
 } from '@ayoungvest/shared';
@@ -94,4 +96,31 @@ export const offerOwnership = (id: string, toUserId: string) =>
 export const cancelOwnershipOffer = (id: string, offerId: string) =>
   apiFetch<void>(`${base(id)}/ownership-offers/${encodeURIComponent(offerId)}`, {
     method: 'DELETE',
+  });
+
+// The invitee's side and profile projects (PP1.7-S11, PRF-03, D-c, D-i).
+
+export const myInvitations = () => apiFetch<MyInvitationDto[]>('/me/invitations');
+
+export const answerInvitation = (invitationId: string, answer: 'accept' | 'decline') =>
+  apiFetch<{ projectId: string } | undefined>(
+    `/invitations/${encodeURIComponent(invitationId)}/${answer}`,
+    { method: 'POST', body: {} },
+  );
+
+export const myOwnershipOffers = () => apiFetch<OwnershipOfferDto[]>('/me/ownership-offers');
+
+export const answerOwnershipOffer = (offerId: string, answer: 'accept' | 'decline') =>
+  apiFetch<{ projectId: string } | undefined>(
+    `/ownership-offers/${encodeURIComponent(offerId)}/${answer}`,
+    { method: 'POST', body: {} },
+  );
+
+export const profileProjects = (userId: string) =>
+  apiFetch<ProfileProjectDto[]>(`/profiles/${encodeURIComponent(userId)}/projects`);
+
+export const setHiddenOnProfile = (projectId: string, hiddenOnProfile: boolean) =>
+  apiFetch<void>(`/me/projects/${encodeURIComponent(projectId)}/profile-visibility`, {
+    method: 'PUT',
+    body: { hiddenOnProfile },
   });
