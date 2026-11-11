@@ -81,6 +81,7 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     'teams.join-requests-maintenance',
     teamsJoinMaintenanceProcessor({
       service: projects.joinMaintenanceService(container),
+      ownership: projects.ownershipService(container),
       logger: container.logger,
     }),
   );

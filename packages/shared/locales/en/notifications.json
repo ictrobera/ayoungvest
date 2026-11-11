@@ -39,6 +39,10 @@
     "project.join_request_expired": "Your request to join {{target}} expired with no response.",
     "project.member_removed": "{{actor}} removed you from the team of {{target}}.",
     "project.role_changed": "{{actor}} changed your permission on {{target}}.",
-    "project.invitation_expired": "Your invitation to join {{target}} expired."
+    "project.invitation_expired": "Your invitation to join {{target}} expired.",
+    "project.ownership_offered": "{{actor}} offered you ownership of {{target}}.",
+    "project.ownership_accepted": "{{actor}} accepted ownership of {{target}}. You’re now an admin.",
+    "project.ownership_declined": "{{actor}} declined ownership of {{target}}.",
+    "project.ownership_offer_expired": "The ownership offer for {{target}} expired without an answer."
   }
 }

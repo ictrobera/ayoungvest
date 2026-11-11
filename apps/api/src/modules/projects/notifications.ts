@@ -7,6 +7,7 @@ import {
 } from '../notifications/index.js';
 
 import type { JoinEventPayload } from './application/join-request.service.js';
+import type { OfferEvent } from './application/ownership.service.js';
 import type { ProjectTeamEvent } from './application/project-lifecycle.service.js';
 
 import { projectVisibilityQuery } from './index.js';
@@ -44,6 +45,15 @@ export function registerProjectNotifications(container: Container): void {
   registerTargetResolver('invitation', async (ids, viewerId) => {
     const rows = await container.prisma.projectInvitation.findMany({
       where: { id: { in: [...ids] }, inviteeId: viewerId, project: { deletedAt: null } },
+      select: { id: true },
+    });
+    const found = new Set(rows.map((r) => r.id));
+    return new Map(ids.map((id) => [id, found.has(id) ? { href: '/invitations' } : null]));
+  });
+  // An ownership offer opens the recipient's invitations page while it is theirs (PP1.7-S06).
+  registerTargetResolver('ownership_offer', async (ids, viewerId) => {
+    const rows = await container.prisma.projectOwnershipOffer.findMany({
+      where: { id: { in: [...ids] }, toUserId: viewerId, project: { deletedAt: null } },
       select: { id: true },
     });
     const found = new Set(rows.map((r) => r.id));
@@ -196,6 +206,49 @@ export function registerProjectNotifications(container: Container): void {
           },
         ],
   );
+  // Ownership offers (PP1.7-S06, D-c).
+  const offer = (id: string) => ({ type: 'ownership_offer', id });
+  registerNotificationHandler('ProjectOwnershipOffered', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'project.ownership_offered',
+      recipientId: p.toUserId,
+      actorId: p.fromUserId,
+      target: offer(p.offerId),
+    },
+  ]);
+  registerNotificationHandler('ProjectOwnershipOfferCancelled', ({ payload: p }) => [
+    {
+      kind: 'retract',
+      type: 'project.ownership_offered',
+      recipientId: p.toUserId,
+      actorId: p.fromUserId,
+      target: offer(p.offerId),
+    },
+  ]);
+  const toOwner =
+    (type: 'project.ownership_accepted' | 'project.ownership_declined') =>
+    ({ payload: p }: { payload: OfferEvent }): NotificationCommand[] => [
+      {
+        kind: 'notify',
+        type,
+        recipientId: p.fromUserId,
+        actorId: p.toUserId,
+        target: project(p.projectId),
+      },
+      { kind: 'mark-read-by-target', userId: p.toUserId, target: offer(p.offerId) },
+    ];
+  registerNotificationHandler('ProjectOwnershipAccepted', toOwner('project.ownership_accepted'));
+  registerNotificationHandler('ProjectOwnershipDeclined', toOwner('project.ownership_declined'));
+  registerNotificationHandler('ProjectOwnershipOfferExpired', ({ payload: p }) => [
+    ...[p.fromUserId, p.toUserId].map((recipientId) => ({
+      kind: 'notify' as const,
+      type: 'project.ownership_offer_expired' as const,
+      recipientId,
+      target: project(p.projectId),
+    })),
+    { kind: 'mark-read-by-target', userId: p.toUserId, target: offer(p.offerId) },
+  ]);
   registerNotificationHandler('ProjectJoinWithdrawn', ({ payload: p }) =>
     p.deciderIds.map((recipientId) => ({
       kind: 'retract',

@@ -10,6 +10,7 @@ import { blockQuery, followQuery, registerFollowTarget } from '../network/index.
 
 import { JoinMaintenanceService } from './application/join-maintenance.service.js';
 import { JoinRequestService } from './application/join-request.service.js';
+import { OwnershipService } from './application/ownership.service.js';
 import { ProjectLifecycleService } from './application/project-lifecycle.service.js';
 import { ProjectMediaService } from './application/project-media.service.js';
 import { ProjectMembershipQuery } from './application/project-membership.query.js';
@@ -22,12 +23,14 @@ import { TeamService } from './application/team.service.js';
 import { can } from './domain/project.policy.js';
 import type { TeamItemRules } from './domain/team-items.js';
 import { joinRequestRoutes } from './http/join-requests.routes.js';
+import { ownershipRoutes } from './http/ownership.routes.js';
 import { projectMediaRoutes } from './http/project-media.routes.js';
 import { projectMetaRoutes } from './http/project-meta.routes.js';
 import { projectRoutes } from './http/projects.routes.js';
 import { teamRoutes } from './http/team.routes.js';
 import { documentInspector } from './infrastructure/document-validator.js';
 import { englishLabels } from './infrastructure/english-labels.js';
+import { PrismaOwnershipRepository } from './infrastructure/prisma-ownership.repository.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
 import { PrismaTeamMembersRepository } from './infrastructure/prisma-team-members.repository.js';
 import { PrismaTeamRepository } from './infrastructure/prisma-team.repository.js';
@@ -40,6 +43,7 @@ export { can, view, visitorSees, type ProjectView } from './domain/project.polic
 export { forbiddenKeys } from './domain/dto-allow-list.js';
 export type { ProjectVisibilityQuery } from './application/project-visibility.query.js';
 export type { JoinMaintenanceService } from './application/join-maintenance.service.js';
+export type { OwnershipService } from './application/ownership.service.js';
 export type {
   ProfileProject,
   ProjectMembershipQuery,
@@ -114,6 +118,11 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
     joins.closeAll(event.payload.projectId);
   registry.on('ProjectArchived', close);
   registry.on('ProjectDeleted', close);
+  // A teammate who leaves or is removed loses any ownership offer, silently (PP1.7-S06, D-c).
+  const ownership = ownershipService(container);
+  registry.on('ProjectMemberRemoved', (event) =>
+    ownership.cancelSilently(event.payload.projectId, event.payload.userId),
+  );
 }
 
 /** Join requests (PP1.7-S02–S04): routes, the closures on archive and delete, the daily job. */
@@ -146,6 +155,22 @@ export function teamService(container: Container): TeamService {
     newId,
     rules: teamRules(container),
     defaultCap: container.config.TEAM_CAP,
+  });
+}
+
+/** Ownership offers and the account-deletion handover (PP1.7-S06; P1.12 calls the system path). */
+export function ownershipService(container: Container): OwnershipService {
+  return new OwnershipService({
+    offers: new PrismaOwnershipRepository(container.prisma),
+    members: new PrismaTeamMembersRepository(container.prisma),
+    projects: new PrismaProjectRepository(container.prisma, newId),
+    blocks: blockQuery(container),
+    audit: auditService(container),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    newId,
+    rules: teamRules(container),
   });
 }
 
@@ -250,6 +275,13 @@ export function register(container: Container, router: Router): void {
       team: teamService(container),
       publicUrl: (key) => container.storage.publicUrl(key),
       lookupLimit: container.rateLimit('inviteLookup'),
+    }),
+  );
+  router.use(
+    ownershipRoutes({
+      ownership: ownershipService(container),
+      clock: container.clock,
+      publicUrl: (key) => container.storage.publicUrl(key),
     }),
   );
   // Projects can be followed when the member may see them (NET-04, plan T8).

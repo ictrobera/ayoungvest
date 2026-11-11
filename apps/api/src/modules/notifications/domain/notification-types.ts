@@ -53,6 +53,10 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'project.member_removed': plain,
   'project.role_changed': { ...plain, dataKeys: ['role'] },
   'project.invitation_expired': plain,
+  'project.ownership_offered': plain,
+  'project.ownership_accepted': plain,
+  'project.ownership_declined': plain,
+  'project.ownership_offer_expired': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

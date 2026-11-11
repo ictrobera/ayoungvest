@@ -406,7 +406,17 @@
 - **Parallel:** no.
 - **Unresolved:** A-7, A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-331, "aac").** **Built as S06 (2026-11-11, branch `slice/pp1.7-s06`, D-330):** about 572 production lines, over the ~350 estimate and over 500.
+- `POST /projects/:id/ownership-offers` (owner, re-authenticated): to a teammate (else 404 `MEMBER_NOT_FOUND`, also for a block either way) who is verified and active (else 409 `NOT_ELIGIBLE_FOR_OWNERSHIP`); one open offer (409 `OFFER_PENDING`; an expired one gives its key up). `GET /projects/:id/ownership-offer` (owner), `DELETE /projects/:id/ownership-offers/:oid` (owner cancels), `GET /me/ownership-offers`.
+- `POST /ownership-offers/:oid/accept` (recipient, re-authenticated, A-7): still on the team and the sender still the owner, else 404; moves `projects.owner_id`, the recipient becomes `owner` and the old owner `admin`; audited `project.ownership.transferred` (role `member`) and a `team` revision. `POST …/decline` → `cancelled`, the owner told.
+- A teammate who leaves or is removed loses any open offer silently (outbox handler on `ProjectMemberRemoved`).
+- Daily job: offers past 14 days → `expired`, both told once.
+- `systemTransferOnAccountDeletion(projectId, ownerId)` for P1.12: the longest-serving admin becomes the owner (audited as `system`, reason `account_deletion`); with no admin a published project is archived and the team told; a draft with no admin is left unchanged (decided in P1.12, D-331); open offers end.
+- Notifications: `project.ownership_offered` (link target `ownership_offer` → `/invitations`), retracted on cancel; `project.ownership_accepted`, `project.ownership_declined` to the owner; `project.ownership_offer_expired` to both.
+- Tests (`projects.ownership.test.ts`, 8).
+
 
 ---
 
@@ -740,6 +750,8 @@ No cycles.
 **Split again (D-324, 2026-11-11):** S02 came out at about 647 lines. **S02** = ask to join, withdraw, the Join button state and the "asked to join" notice; **S03** = the requests list and history, accept, decline and their notices; **S04** = the switch, closures and daily job (D-323's S03). The plan's S03–S07 become S05–S09.
 
 **S05 (D-328, 2026-11-11):** the plan's S03 (invitations and team membership) is built as one slice of about 800 lines (founder's choice, over 500). **A-4** and **A-6** confirmed as written.
+
+**Split (D-330, 2026-11-11):** the plan's S04 is built as **S06** (ownership offers and the system handover) and **S07** (block handling, the admin team cap, profile projects and the hide switch); the web slices become S08–S10. **A-7** and **A-8** confirmed as written.
 
 ---
 

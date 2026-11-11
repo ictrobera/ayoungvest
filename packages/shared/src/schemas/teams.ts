@@ -170,3 +170,13 @@ export type TeamMemberDto = {
 };
 /** A-10, D-321: who an inviter may invite. */
 export type InviteCandidateDto = Person & { onTeam: boolean; invited: boolean };
+
+/** An open ownership offer (PP1.7-S06, D-c): for the owner's team page and the recipient's inbox. */
+export type OwnershipOfferDto = {
+  id: string;
+  project: { id: string; title: string };
+  from: Person;
+  to: Person;
+  createdAt: string;
+  expiresAt: string;
+};
