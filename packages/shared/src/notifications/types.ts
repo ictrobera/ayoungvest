@@ -23,6 +23,10 @@ export const NOTIFICATION_TYPES = [
   'project.join_request_closed',
   'project.join_request_expiring',
   'project.join_request_expired',
+  // Invitations and members (PP1.7-S05, D-f).
+  'project.member_removed',
+  'project.role_changed',
+  'project.invitation_expired',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

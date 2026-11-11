@@ -36,6 +36,9 @@
     "project.join_declined": "Your request to join {{target}} wasn’t accepted this time.",
     "project.join_request_closed": "{{target}} is no longer accepting join requests, so your request was closed.",
     "project.join_request_expiring": "{{actor}}’s request to join {{target}} expires in 3 days.",
-    "project.join_request_expired": "Your request to join {{target}} expired with no response."
+    "project.join_request_expired": "Your request to join {{target}} expired with no response.",
+    "project.member_removed": "{{actor}} removed you from the team of {{target}}.",
+    "project.role_changed": "{{actor}} changed your permission on {{target}}.",
+    "project.invitation_expired": "Your invitation to join {{target}} expired."
   }
 }

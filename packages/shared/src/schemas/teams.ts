@@ -114,3 +114,59 @@ export type JoinRequestDto = {
   expiresAt: string;
   respondedAt: string | null;
 };
+
+// Invitations and members (PP1.7-S05).
+export const teamInvitationsQuerySchema = joinRequestsQuerySchema;
+/** Left out: unchanged. Empty text: cleared. */
+const edit = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, 'TOO_LONG')
+    .transform((value) => value || null)
+    .nullable()
+    .optional();
+export const memberUpdateSchema = z
+  .object({
+    permission: z.enum(GRANTABLE_PERMISSIONS).optional(),
+    roleTitle: edit(t.roleTitleMax),
+    contribution: edit(t.contributionMax),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'EMPTY');
+
+type Person = { id: string; displayName: string; avatarUrl: string | null };
+
+/** An invitation as the team sees it (pending, or answered within 90 days). */
+export type TeamInvitationDto = {
+  id: string;
+  invitee: Person;
+  permission: GrantablePermission;
+  roleTitle: string | null;
+  status: InvitationStatus | 'expired';
+  createdAt: string;
+  expiresAt: string;
+};
+/** An invitation as the invitee sees it under "Invitations". */
+export type MyInvitationDto = {
+  id: string;
+  project: { id: string; title: string };
+  permission: GrantablePermission;
+  roleTitle: string | null;
+  status: InvitationStatus | 'expired';
+  createdAt: string;
+  expiresAt: string;
+};
+/**
+ * One teammate (D-d): with a block either way, `person` is null and `shownAs` says how to name
+ * them ("A team member", "the project owner"), with no profile link.
+ */
+export type TeamMemberDto = {
+  person: Person | null;
+  shownAs: 'person' | 'a_team_member' | 'the_project_owner';
+  permission: TeamPermission;
+  roleTitle: string | null;
+  contribution: string | null;
+  joinedAt: string;
+};
+/** A-10, D-321: who an inviter may invite. */
+export type InviteCandidateDto = Person & { onTeam: boolean; invited: boolean };

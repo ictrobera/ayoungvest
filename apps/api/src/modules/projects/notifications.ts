@@ -40,6 +40,15 @@ export function registerProjectNotifications(container: Container): void {
     const visible = await visibility.visibleProjectIds(reader, ids);
     return new Map(ids.map((id) => [id, visible.has(id) ? { href: `/projects/${id}` } : null]));
   });
+  // An invitation opens the invitee's invitations page while it is theirs (PP1.7-S05).
+  registerTargetResolver('invitation', async (ids, viewerId) => {
+    const rows = await container.prisma.projectInvitation.findMany({
+      where: { id: { in: [...ids] }, inviteeId: viewerId, project: { deletedAt: null } },
+      select: { id: true },
+    });
+    const found = new Set(rows.map((r) => r.id));
+    return new Map(ids.map((id) => [id, found.has(id) ? { href: '/invitations' } : null]));
+  });
   // A join request opens the team's requests panel (PP1.7); gone or no longer deciding → null.
   registerTargetResolver('join_request', async (ids, viewerId) => {
     const rows = await container.prisma.projectJoinRequest.findMany({
@@ -130,6 +139,63 @@ export function registerProjectNotifications(container: Container): void {
     },
     ...done(event),
   ]);
+  // Invitations and members (PP1.7-S05; A-4: declining tells nobody).
+  const invitation = (id: string) => ({ type: 'invitation', id });
+  const project = (id: string) => ({ type: 'project', id });
+  registerNotificationHandler('ProjectInvitationCreated', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'project.invited',
+      recipientId: p.inviteeId,
+      actorId: p.inviterId,
+      target: invitation(p.invitationId),
+      data: { role: p.permission },
+    },
+  ]);
+  registerNotificationHandler('ProjectInvitationRevoked', ({ payload: p }) => [
+    {
+      kind: 'retract',
+      type: 'project.invited',
+      recipientId: p.inviteeId,
+      actorId: p.inviterId,
+      target: invitation(p.invitationId),
+    },
+  ]);
+  registerNotificationHandler('ProjectInvitationAnswered', ({ payload: p }) => [
+    { kind: 'mark-read-by-target', userId: p.inviteeId, target: invitation(p.invitationId) },
+  ]);
+  registerNotificationHandler('ProjectInvitationExpired', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'project.invitation_expired',
+      recipientId: p.inviteeId,
+      target: project(p.projectId),
+    },
+    { kind: 'mark-read-by-target', userId: p.inviteeId, target: invitation(p.invitationId) },
+  ]);
+  registerNotificationHandler('ProjectMemberRoleChanged', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'project.role_changed',
+      recipientId: p.userId,
+      actorId: p.actorId,
+      target: project(p.projectId),
+      data: { role: p.permission },
+    },
+  ]);
+  registerNotificationHandler('ProjectMemberRemoved', ({ payload: p }) =>
+    p.left
+      ? []
+      : [
+          {
+            kind: 'notify',
+            type: 'project.member_removed',
+            recipientId: p.userId,
+            actorId: p.actorId,
+            target: project(p.projectId),
+          },
+        ],
+  );
   registerNotificationHandler('ProjectJoinWithdrawn', ({ payload: p }) =>
     p.deciderIds.map((recipientId) => ({
       kind: 'retract',

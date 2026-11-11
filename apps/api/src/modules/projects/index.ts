@@ -4,6 +4,7 @@ import type { Container } from '../../container.js';
 import { NotFoundError } from '../../shared/domain/errors.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
+import { auditService } from '../audit/index.js';
 import { currentLegalVersion } from '../identity/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 
@@ -17,15 +18,18 @@ import { ProjectPublishingService } from './application/project-publishing.servi
 import { ProjectSectionsService } from './application/project-sections.service.js';
 import { ProjectVisibilityQuery } from './application/project-visibility.query.js';
 import { ProjectService } from './application/project.service.js';
+import { TeamService } from './application/team.service.js';
 import { can } from './domain/project.policy.js';
 import type { TeamItemRules } from './domain/team-items.js';
 import { joinRequestRoutes } from './http/join-requests.routes.js';
 import { projectMediaRoutes } from './http/project-media.routes.js';
 import { projectMetaRoutes } from './http/project-meta.routes.js';
 import { projectRoutes } from './http/projects.routes.js';
+import { teamRoutes } from './http/team.routes.js';
 import { documentInspector } from './infrastructure/document-validator.js';
 import { englishLabels } from './infrastructure/english-labels.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
+import { PrismaTeamMembersRepository } from './infrastructure/prisma-team-members.repository.js';
 import { PrismaTeamRepository } from './infrastructure/prisma-team.repository.js';
 import { sharpMediaProcessor } from './infrastructure/sharp-media.processor.js';
 
@@ -128,9 +132,27 @@ export function joinRequestService(container: Container): JoinRequestService {
   });
 }
 
+export function teamService(container: Container): TeamService {
+  return new TeamService({
+    members: new PrismaTeamMembersRepository(container.prisma),
+    requests: new PrismaTeamRepository(container.prisma),
+    projects: new PrismaProjectRepository(container.prisma, newId),
+    reads: projectService(container),
+    blocks: blockQuery(container),
+    audit: auditService(container),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    newId,
+    rules: teamRules(container),
+    defaultCap: container.config.TEAM_CAP,
+  });
+}
+
 export function joinMaintenanceService(container: Container): JoinMaintenanceService {
   return new JoinMaintenanceService({
     team: new PrismaTeamRepository(container.prisma),
+    invitations: new PrismaTeamMembersRepository(container.prisma),
     blocks: blockQuery(container),
     tx: container.tx,
     events: container.events,
@@ -221,6 +243,13 @@ export function register(container: Container, router: Router): void {
     joinRequestRoutes({
       joins: joinRequestService(container),
       publicUrl: (key) => container.storage.publicUrl(key),
+    }),
+  );
+  router.use(
+    teamRoutes({
+      team: teamService(container),
+      publicUrl: (key) => container.storage.publicUrl(key),
+      lookupLimit: container.rateLimit('inviteLookup'),
     }),
   );
   // Projects can be followed when the member may see them (NET-04, plan T8).

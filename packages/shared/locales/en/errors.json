@@ -61,6 +61,12 @@
   "JOIN_COOLDOWN": "You can ask to join this project again after {{date}}.",
   "TEAM_FULL": "This team has reached the maximum of {{cap}} members.",
   "JOIN_REQUEST_NOT_FOUND": "We couldn’t find this join request.",
+  "INVITATION_PENDING": "This person already has an invitation to this project.",
+  "ALREADY_ON_TEAM": "This person is already on the team.",
+  "INVITATION_NOT_FOUND": "We couldn’t find this invitation.",
+  "HAS_JOIN_REQUEST": "This person already asked to join. Accept their request instead.",
+  "MEMBER_NOT_FOUND": "We couldn’t find this team member.",
+  "OWNER_MUST_TRANSFER": "As the owner, you need to hand over ownership before you can leave.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

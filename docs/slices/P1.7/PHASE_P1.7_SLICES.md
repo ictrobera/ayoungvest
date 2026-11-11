@@ -327,7 +327,16 @@
 - **Parallel:** with S02.
 - **Unresolved:** A-4, A-5, A-6.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-329, "aac").** **Built as S05 (2026-11-11, branch `slice/pp1.7-s05`, D-328):** about 972 production lines, well over the ~800 re-estimate the founder accepted as one slice.
+- Invitations: `POST /projects/:id/invitations` (owner and admins; admin invitations by the owner only; unknown, unverified, blocked-either-way or self → 404 `PROFILE_NOT_FOUND`; on the team → 409 `ALREADY_ON_TEAM`; open invitation → 409 `INVITATION_PENDING`; open join request → 409 `HAS_JOIN_REQUEST` (A-6); cap → 409 `TEAM_FULL`; archived → 409 `PROJECT_ARCHIVED`), `GET /projects/:id/invitations?status=pending|history`, `DELETE /projects/:id/invitations/:iid` (admins can't revoke admin invitations), `GET /me/invitations`, `POST /invitations/:iid/accept` (cap re-checked without counting itself), `POST /invitations/:iid/decline` (nobody told, A-4).
+- `GET /projects/:id/invite-lookup?email=…|name=…` (D-321): a full email finds any verified, active member; a name matches only the inviter's connections (matched in code, up to 500 connections read, so it works the same on PostgreSQL and MySQL); people in a block with the inviter never show; flags `onTeam`, `invited`. Rate limit `inviteLookup`: 30 per hour per member (new value).
+- Members: `GET /projects/:id/members` (same 404/403 as the project; owner first; a teammate in a block either way shows as "A team member" or "the project owner" with no ID), `PATCH /projects/:id/members/:userId` (permission by the owner, or admins for editors and members; an admin steps down to editor or member; role title by the member or whoever manages them; contribution by the member only), `DELETE /projects/:id/members/:userId` (remove within powers; self = leave; the owner → 409 `OWNER_MUST_TRANSFER`).
+- Audit (A-5): `project.member.joined`, `.permission_changed`, `.removed`, `.left` with role `member` for non-staff (new `memberAction` flag; the staff-only check stays for everything else), target `project_member` `<projectId>:<userId>`, IDs and permission codes only; each also a `team` revision.
+- Notifications: `project.invited` (with the permission code), retracted on revoke and marked read on answer; new `project.role_changed`, `project.member_removed` (not on leaving), `project.invitation_expired` (daily job, once; key released; 90-day cleanup). Link target `invitation` → `/invitations` (page in a web slice).
+- Tests (`projects.team.test.ts`, 14), including the plan's "invite as editor → accept → can edit content, not visibility", "remove → loses access to an invited project", "an admin cannot remove the owner".
+
 
 ---
 
@@ -729,6 +738,8 @@ No cycles.
 **Split and answer (D-323, 2026-11-11):** the plan's S02 is built as **S02** (ask, list, accept within the cap, decline, withdraw, and three notifications) and **S03** (the accepting switch, closures on archive and delete, the daily job and three notifications); the plan's S03–S07 become S04–S08. The sections below keep their original headings. **A-3 confirmed** as written.
 
 **Split again (D-324, 2026-11-11):** S02 came out at about 647 lines. **S02** = ask to join, withdraw, the Join button state and the "asked to join" notice; **S03** = the requests list and history, accept, decline and their notices; **S04** = the switch, closures and daily job (D-323's S03). The plan's S03–S07 become S05–S09.
+
+**S05 (D-328, 2026-11-11):** the plan's S03 (invitations and team membership) is built as one slice of about 800 lines (founder's choice, over 500). **A-4** and **A-6** confirmed as written.
 
 ---
 
