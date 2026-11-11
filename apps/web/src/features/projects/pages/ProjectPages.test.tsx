@@ -63,6 +63,8 @@ const PROJECT: ProjectDto = {
   skills: [],
   links: [],
   media: [],
+  acceptingJoinRequests: true,
+  myPermission: 'owner',
   sectionVersions: { basics: 2, details: 0, location: 0, tags: 0, skills: 0, links: 0 },
 };
 
@@ -872,6 +874,7 @@ describe('[PRJ-06] the project page (S15)', () => {
         },
       ],
       sectionVersions: undefined,
+      myPermission: undefined,
       following: false,
     };
     const { sent } = open(`/projects/${ID}`, { project: json(200, { data: full }) });

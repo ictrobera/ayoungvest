@@ -176,6 +176,10 @@ export type ProjectDto = Omit<ProjectSummaryDto, 'access'> & {
   following?: boolean;
   /** For editors only: the version of each section (D-295 A-3). */
   sectionVersions?: Record<ProjectSection, number>;
+  /** D-g: whether the team takes join requests now (PP1.7-S08). */
+  acceptingJoinRequests: boolean;
+  /** The viewer's team permission, for teammates only (PP1.7-S08). */
+  myPermission?: 'owner' | 'admin' | 'editor' | 'member';
 };
 
 /** A row of My projects (`GET /me/projects`, PP1.6-S03, S14). */

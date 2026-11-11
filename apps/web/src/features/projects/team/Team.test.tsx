@@ -1,0 +1,234 @@
+import type { JoinRequestDto, JoinStatusDto, ProjectDto } from '@ayoungvest/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import i18next from 'i18next';
+import { I18nextProvider } from 'react-i18next';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { setupAppTest } from '../../../test/render-app';
+import { sessionFor } from '../../../test/session';
+
+import { routes } from '@/app/router';
+import { ThemeProvider } from '@/shared/theme/ThemeProvider';
+
+// PP1.7-S08 (PRJ-10, PRJ-11, A-9, D-b, D-g): "Request to join", the team page's requests panel and
+// the accepting switch.
+
+beforeAll(setupAppTest);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+vi.setConfig({ testTimeout: 20_000 });
+const SLOW = { timeout: 15_000 };
+const ID = '0190a000-0000-7000-8000-000000000001';
+
+const PROJECT = {
+  access: 'full',
+  id: ID,
+  title: 'Soil sensors',
+  summary: 'Sensors.',
+  type: 'startup',
+  stage: 'idea',
+  primarySector: 'agritech',
+  extraSectors: [],
+  countryCode: null,
+  city: null,
+  supportNeeded: [],
+  owner: { id: 'u-owner', displayName: 'Abebe' },
+  coverUrl: null,
+  status: 'published',
+  visibility: 'members',
+  publishedAt: '2026-11-01T00:00:00.000Z',
+  problem: null,
+  solution: null,
+  targetUsers: null,
+  evidence: null,
+  impactTags: [],
+  skills: [],
+  links: [],
+  media: [],
+  following: false,
+  acceptingJoinRequests: true,
+} as unknown as ProjectDto;
+
+const REQUEST: JoinRequestDto = {
+  id: 'r1',
+  member: { id: 'u-hana', displayName: 'Hana', avatarUrl: null },
+  roleTitle: 'Hardware engineer',
+  message: 'I build sensors.',
+  status: 'pending',
+  createdAt: '2026-11-01T00:00:00.000Z',
+  expiresAt: '2026-12-01T00:00:00.000Z',
+  respondedAt: null,
+};
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const failure = (status: number, code: string, details?: Record<string, unknown>) =>
+  json(status, { error: { code, message: code, requestId: 'r', ...(details ? { details } : {}) } });
+
+function open(
+  path: string,
+  options: {
+    project?: Partial<ProjectDto>;
+    status?: JoinStatusDto;
+    requests?: JoinRequestDto[];
+    answer?: () => Response;
+    ask?: () => Response;
+  } = {},
+) {
+  const sent: { url: string; method: string; body: Record<string, unknown> }[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+    if (url.endsWith('/auth/session')) return json(200, { data: sessionFor('member') });
+    if (method !== 'GET') sent.push({ url, method, body });
+    if (url.endsWith('/my-join-status')) {
+      return json(200, {
+        data: options.status ?? {
+          state: 'can_request',
+          requestId: null,
+          until: null,
+          declineNote: null,
+        },
+      });
+    }
+    if (url.endsWith('/join-requests') && method === 'POST') {
+      return (options.ask ?? (() => json(201, { data: { id: 'r9' } })))();
+    }
+    if (url.includes('/join-requests?status=pending'))
+      return json(200, { data: options.requests ?? [] });
+    if (url.includes('/join-requests?status=history')) return json(200, { data: [] });
+    if (url.includes('/join-requests/') && method === 'POST') {
+      return (options.answer ?? (() => new Response(null, { status: 204 })))();
+    }
+    if (url.endsWith('/accepting-join-requests'))
+      return json(200, { data: { accepting: body.accepting } });
+    if (method === 'DELETE') return new Response(null, { status: 204 });
+    if (url.endsWith(`/projects/${ID}`))
+      return json(200, { data: { ...PROJECT, ...options.project } });
+    return failure(404, 'ROUTE_NOT_FOUND');
+  });
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ThemeProvider>
+        <I18nextProvider i18n={i18next}>
+          <RouterProvider router={router} />
+        </I18nextProvider>
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  return { sent, router };
+}
+
+describe('[PRJ-10, A-9] Request to join', () => {
+  it('asks for a role, then sends the request with the optional message', async () => {
+    const { sent } = open(`/projects/${ID}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Request to join' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Request to join Soil sensors' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+    expect(await within(dialog).findByText('Fill in this field.')).toBeTruthy();
+    expect(sent).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText('Your role'), { target: { value: 'Designer' } });
+    fireEvent.change(within(dialog).getByLabelText('Message (optional)'), {
+      target: { value: 'Hi' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.body).toEqual({ roleTitle: 'Designer', message: 'Hi' });
+  });
+
+  it('pending: withdraw; after a decline: the reopening date and the note; switched off: the notice', async () => {
+    open(`/projects/${ID}`, {
+      status: { state: 'pending', requestId: 'r1', until: null, declineNote: null },
+    });
+    expect(await screen.findByRole('button', { name: 'Withdraw request' }, SLOW)).toBeTruthy();
+    cleanup();
+    open(`/projects/${ID}`, {
+      status: {
+        state: 'cooldown',
+        requestId: null,
+        until: '2026-12-11T09:00:00.000Z',
+        declineNote: 'We need a lead first.',
+      },
+    });
+    expect(await screen.findByText(/You can ask to join again after/, {}, SLOW)).toBeTruthy();
+    expect(screen.getByText('Note from the team: We need a lead first.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
+    cleanup();
+    open(`/projects/${ID}`, {
+      status: { state: 'not_accepting', requestId: null, until: null, declineNote: null },
+    });
+    expect(await screen.findByText('Not accepting requests right now', {}, SLOW)).toBeTruthy();
+  });
+
+  it('teammates see Edit and, for owners and admins, Team instead', async () => {
+    open(`/projects/${ID}`, {
+      project: {
+        myPermission: 'admin',
+        sectionVersions: {} as NonNullable<ProjectDto['sectionVersions']>,
+      },
+    });
+    expect(await screen.findByRole('link', { name: 'Team' }, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
+  });
+});
+
+describe('[PRJ-10, PRJ-11, D-b] the requests panel', () => {
+  const asOwner = { project: { myPermission: 'owner' as const }, requests: [REQUEST] };
+
+  it('accept, and the cap message when the team is full', async () => {
+    const { sent } = open(`/projects/${ID}/team`, {
+      ...asOwner,
+      answer: () => failure(409, 'TEAM_FULL', { cap: 50 }),
+    });
+    expect(await screen.findByText('Hardware engineer', {}, SLOW)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(
+      await screen.findByText('This team has reached the maximum of 50 members.'),
+    ).toBeTruthy();
+    expect(sent.at(-1)!.url).toContain('/join-requests/r1/accept');
+  });
+
+  it('decline with an optional, short note', async () => {
+    const { sent } = open(`/projects/${ID}/team?tab=requests`, asOwner);
+    fireEvent.click(await screen.findByRole('button', { name: 'Decline' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Decline Hana’s request?' });
+    expect(within(dialog).getByText(/Keep it short and polite/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Note (optional)'), {
+      target: { value: 'Not now' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(sent.at(-1)!.url).toContain('/join-requests/r1/decline'));
+    expect(sent.at(-1)!.body).toEqual({ note: 'Not now' });
+  });
+
+  it('[D-g] switching off asks keep or close (keep by default)', async () => {
+    const { sent } = open(`/projects/${ID}/team`, asOwner);
+    fireEvent.click(await screen.findByRole('switch', { name: 'Accepting join requests' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Stop accepting join requests?' });
+    expect(
+      within(dialog)
+        .getByRole('radio', { name: 'Keep reviewing them' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Close them' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Stop accepting' }));
+    await waitFor(() =>
+      expect(sent.at(-1)!.body).toEqual({ accepting: false, closePending: true }),
+    );
+  });
+
+  it('members who are not owner or admin get "not found"', async () => {
+    open(`/projects/${ID}/team`, { project: { myPermission: 'editor' } });
+    expect(
+      await screen.findByRole('heading', { name: /couldn’t find this page|Page not found/i }, SLOW),
+    ).toBeTruthy();
+  });
+});

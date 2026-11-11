@@ -58,6 +58,11 @@ export function projectRoutes(deps: {
   lifecycle: ProjectLifecycleService;
   restoreDays: number;
   isFollowing: (userId: string, projectId: string) => Promise<boolean>;
+  /** The viewer's team permission, and whether it lets them edit (PP1.7-S08). */
+  teamAccess: (
+    userId: string,
+    projectId: string,
+  ) => Promise<{ permission: 'owner' | 'admin' | 'editor' | 'member' | null; editor: boolean }>;
   publicUrl: (key: string) => string;
 }): Router {
   const router = Router();
@@ -193,13 +198,20 @@ export function projectRoutes(deps: {
     const { view, project } = await projects.get(req.actor, id.toLowerCase());
     const indexable = project.status !== 'draft' && project.visibility === 'public_summary';
     if (!indexable) res.setHeader('X-Robots-Tag', 'noindex');
-    const editor = !!req.actor.userId && project.ownerId === req.actor.userId;
     if (view === 'summary') return ok(res, toSummaryDto(project));
+    // Teammates who may edit get the section versions; every teammate sees their permission (P1.7).
+    const { permission, editor } = req.actor.userId
+      ? await deps.teamAccess(req.actor.userId, project.id)
+      : { permission: null, editor: false };
     // For signed-in viewers: whether they follow it (PP1.6-S15, NET-04).
     const following = req.actor.userId
       ? await deps.isFollowing(req.actor.userId, project.id)
       : false;
-    ok(res, { ...toProjectDto(project, editor), following });
+    ok(res, {
+      ...toProjectDto(project, editor),
+      following,
+      ...(permission ? { myPermission: permission } : {}),
+    });
   });
 
   router.get('/me/projects', requireAuth, validate({ query: mineQuery }), async (req, res) => {

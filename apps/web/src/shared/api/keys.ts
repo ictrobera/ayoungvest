@@ -36,6 +36,11 @@ export const keys = {
     all: () => ['projects'] as const,
     detail: (id: string) => ['projects', 'detail', id] as const,
     mine: () => ['projects', 'mine'] as const,
+    // Teams (PP1.7-S08).
+    joinStatus: (id: string) => ['projects', 'join-status', id] as const,
+    joinRequestsAll: (id: string) => ['projects', 'join-requests', id] as const,
+    joinRequests: (id: string, status: 'pending' | 'history') =>
+      ['projects', 'join-requests', id, status] as const,
   },
   notifications: {
     all: () => ['notifications'] as const,

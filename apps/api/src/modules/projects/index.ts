@@ -255,6 +255,11 @@ export function register(container: Container, router: Router): void {
       }),
       restoreDays: container.config.PROJECT_RESTORE_DAYS,
       isFollowing: (userId, projectId) => follows.isFollowing(userId, 'project', projectId),
+      teamAccess: async (userId, projectId) => {
+        const permission =
+          (await repository.memberships(userId, [projectId])).get(projectId) ?? null;
+        return { permission, editor: can.edit(permission) };
+      },
       lifecycle: new ProjectLifecycleService({
         projects: repository,
         tx: container.tx,

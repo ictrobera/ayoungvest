@@ -180,5 +180,52 @@
     "previous": "Previous",
     "next": "Next",
     "download": "Download {{name}}"
+  },
+  "join": {
+    "request": "Request to join",
+    "dialogTitle": "Request to join {{name}}",
+    "role": "Your role",
+    "roleHint": "For example: hardware engineer, designer or marketing lead.",
+    "message": "Message (optional)",
+    "pending": "Your request is waiting for an answer.",
+    "cooldown": "You can ask to join again after {{date}}.",
+    "note": "Note from the team: {{note}}",
+    "notAccepting": "Not accepting requests right now",
+    "teamFull": "This team is full right now."
+  },
+  "requests": {
+    "pending": "Waiting for an answer",
+    "history": "Answered and expired",
+    "empty": "No requests are waiting for an answer.",
+    "historyEmpty": "Nothing here from the last 90 days.",
+    "expires": "Expires {{date}}",
+    "status": {
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "closed": "Closed",
+      "expired": "Expired"
+    },
+    "declineTitle": "Decline {{name}}’s request?",
+    "declineText": "{{name}} gets a neutral notice and won’t see who declined.",
+    "note": "Note (optional)",
+    "noteHint": "Keep it short and polite."
+  },
+  "accepting": {
+    "label": "Accepting join requests",
+    "offTitle": "Stop accepting join requests?",
+    "offText": "Invitations still work. What should happen to the requests waiting for an answer?",
+    "keep": "Keep reviewing them",
+    "close": "Close them",
+    "support": "You may also want to update the support your project needs.",
+    "editSupport": "Edit project",
+    "confirm": "Stop accepting"
+  },
+  "team": {
+    "heading": "Team",
+    "title": "Team: {{name}}",
+    "tabs": {
+      "requests": "Join requests"
+    }
   }
 }

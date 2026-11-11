@@ -481,7 +481,16 @@
 - **Parallel:** with S06/S07 after S03/S04.
 - **Unresolved:** A-9.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-333, "aac"):** Follow became an outline button; the wait, note, "not accepting" and "full" moved to a box below the summary; the join E2E allows 90 s per test. **Built as S08 (2026-11-11, branch `slice/pp1.7-s08`, D-330):** about 645 production lines (about 60 of them strings), over 500 and the ~400 estimate.
+- Project page: "Request to join" next to Follow for members who aren't on the team (published projects); its states come from `my-join-status`: the dialog (role required, up to 80; message optional, up to 500 with a counter; the reopen date in the member's calendar on `JOIN_COOLDOWN`), "Your request is waiting for an answer." with Withdraw request, the reopen date with the team's note, "Not accepting requests right now", "This team is full right now." Teammates see Edit project (if they may edit) and, for owners and admins, Team.
+- `/projects/:id/team` (owners and admins; others "not found"): the Join requests tab with the "Accepting join requests" switch (turning it off asks keep or close, keep by default, with a link to edit the project's support needed) and the requests panel (waiting, with the expiry date; accept; decline with an optional note up to 200 and "Keep it short and polite."; the 90-day history with each status). S09 adds members and invitations here.
+- API: the project answer now has `acceptingJoinRequests` for everyone with the full view and `myPermission` for teammates; **every teammate who may edit gets `sectionVersions`** (P1.6 gave it to the owner only, so editors who joined couldn't use the editor).
+- Web errors: numeric details fill the message (e.g. TEAM_FULL's `{{cap}}`).
+- **Accessibility fix in the P1.4 bell:** with unread notifications on desktop, the visible text ("2" + "Notifications", no space) wasn't part of the name "Notifications, 2 new" (axe `label-content-name-mismatch`, WCAG 2.5.3). The word now comes first in the markup (second on screen) with a space. Above 9 the badge shows "9+" while the name gives the number; that case may still be flagged.
+- Tests: web `Team.test.tsx` (7); API 1 (teammate fields); E2E `join-project.spec.ts` (2 × phone and desktop): request → accept from the team page; switched off, then a neutral decline with a note. Full browser suite: 146 passed, 4 failed (the known local PWA check twice; sign-up on phone and the network flow on desktop timed out and passed on rerun, 8/8). First load 188.54 kB of 250 kB. Screenshots: `docs/screenshots/pp1.7/`.
+
 
 ---
 

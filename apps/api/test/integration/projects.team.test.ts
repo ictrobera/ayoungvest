@@ -236,6 +236,19 @@ describe('[PRJ-12] invitations', () => {
   });
 });
 
+describe('[PP1.7-S08] the project answer for teammates', () => {
+  it('an editor gets the section versions and their permission; outsiders get neither', async () => {
+    await accept(guest);
+    const mine = (await guest.agent.get(`/api/v1/projects/${id}`).expect(200)).body.data;
+    expect(mine).toMatchObject({ myPermission: 'editor', acceptingJoinRequests: true });
+    expect(mine.sectionVersions).toBeDefined();
+    await prisma.project.update({ where: { id }, data: { visibility: 'members' } });
+    const theirs = (await other.agent.get(`/api/v1/projects/${id}`).expect(200)).body.data;
+    expect(theirs.myPermission).toBeUndefined();
+    expect(theirs.sectionVersions).toBeUndefined();
+  });
+});
+
 describe('[PRJ-11, D-d] the members list', () => {
   it('owner first, with roles; a blocked teammate is anonymous with no ID', async () => {
     await accept(guest);
