@@ -39,7 +39,9 @@ export function LinksEditor({
 
   return (
     <fieldset className="flex flex-col gap-4">
-      <legend className={hideLegend ? 'sr-only' : 'mb-2 text-sm font-medium'}>{t('profile:page.links')}</legend>
+      <legend className={hideLegend ? 'sr-only' : 'mb-2 text-sm font-medium'}>
+        {t('profile:page.links')}
+      </legend>
       {value.map((link, index) => {
         const id = `link-${index}`;
         const labels = { label: t('profile:edit.linkLabel'), url: t('profile:edit.linkUrl') };

@@ -6,7 +6,7 @@
 
 ## Current slice
 
-**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S15** (all of P1.6) are committed on stacked branches up to `slice/pp1.6-s15` (D-297 to D-317; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-318**. The founder writes "aac" for "approve and commit".
+**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S15** (all of P1.6) are committed on stacked branches up to `slice/pp1.6-s15` (D-297 to D-317; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-319**. The founder writes "aac" for "approve and commit".
 
 - **Next step:** the P1.6 pull request is open from `slice/pp1.6-s15` (D-318; includes the follow-up commit: My projects in the account menu, one visible "Links" label). Wait for CI, then **ask before merging**; after the merge the founder deploys by hand (D-271; migration `0006_p1_6_projects` and the new `PROJECT_RESTORE_DAYS=30` default). Actions minutes still unchecked (gh lacks the `user` scope). Counsel review list holds the publish dialog's IP notice line and checkbox (D-315). After P1.6: P1.7.
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).
