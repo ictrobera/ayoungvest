@@ -392,6 +392,15 @@ describe('[PRJ-04, PRJ-05] the editor: the other sections (S10)', () => {
     expect(sent[0]!.body).toMatchObject({ fields: { skills: ['Embedded systems'] } });
   });
 
+  it('links: one visible "Links" label; the group keeps its name for screen readers (D-318)', async () => {
+    open(`/projects/${ID}/edit`);
+    await ready();
+    const links = section('Links');
+    expect(within(links).getAllByText('Links', { exact: true })).toHaveLength(2);
+    expect(within(links).getByText('Links', { selector: 'legend' }).className).toBe('sr-only');
+    expect(within(links).getByRole('group', { name: 'Links' })).toBeTruthy();
+  });
+
   it('[UI-05] a bad web address is caught at its field; a good one is sent without row keys', async () => {
     const { sent } = open(`/projects/${ID}/edit`);
     await ready();

@@ -6,7 +6,7 @@
 
 ## Current slice
 
-**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S15** (all of P1.6) are committed on stacked branches up to `slice/pp1.6-s15` (D-297 to D-317; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-317**. The founder writes "aac" for "approve and commit".
+**Merged and live:** M0.4, P1.1, P1.2, P1.3, P1.4 (#67), P1.5 (#68, `9cefaa9`; live, health checked 2026-11-10). **P1.6 (projects)** is starting on `slice/pp1.6-s01` (D-295, D-296: S01 split in two; 9 slices so far). **S01**–**S15** (all of P1.6) are committed on stacked branches up to `slice/pp1.6-s15` (D-297 to D-317; 11 slices so far, D-296, D-299, D-302). Notes: `docs/slices/P1.6/PHASE_P1.6_SLICES.md`; last decision **D-318**. The founder writes "aac" for "approve and commit".
 
 - **Next step:** the P1.6 pull request (ask before opening and before merging; then the founder deploys by hand, D-271). Before it: check the Actions minutes (needs the gh `user` scope or the founder's look). Open: a menu entry for My projects (D-316), the duplicate Links label (D-310). Counsel review list now also holds the publish dialog's IP notice line and checkbox (D-315). Open: the duplicate "Links" label in the project editor (D-310).
 - **CI:** #58 merged (D-242); runs take about 11 job-minutes. Later: the `allowScripts` warning (D-242).

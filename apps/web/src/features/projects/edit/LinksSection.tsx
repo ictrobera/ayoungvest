@@ -53,6 +53,7 @@ export function LinksSection({ project, readOnly }: { project: ProjectDto; readO
         value={field.value}
         onChange={field.onChange}
         errors={rowErrors(state.form.formState.errors, message)}
+        hideLegend
       />
       {limit && <p className="text-sm text-destructive">{message(limit)}</p>}
     </SectionShell>

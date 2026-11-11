@@ -535,6 +535,7 @@
 - **Screenshots:** `edit-all-sections-*` desktop light and dark, mobile light and mobile `en-XA`, plus `create-errors-mobile-en-XA` (the S09 check): no horizontal overflow in any view (measured 0 px).
 - **Known detail:** the Links section shows "Links" twice (the section heading and the reused editor's own label). Left as is to keep the profile editor unchanged; a one-line option can hide the editor's label if wanted.
 - **Approved (D-310).** The duplicate "Links" label was not answered; unchanged.
+- **Answer (D-318, 2026-11-11):** hide the shared links editor's own "Links" label in the project editor (an option on that editor); profiles unchanged.
 - **Bundle:** 187.88 kB of 250 kB.
 - **Actual LOC:** about 390 lines added and 50 removed (Basics moved onto the shared form), about 340 net without comments and blank lines (estimate ~400).
 
@@ -721,6 +722,7 @@
 - **Tests:** API `projects.lifecycle.test.ts` checks `restoreUntil`. Web `ProjectPages.test.tsx` (+5, 35 in all): only the owner sees the actions, archive sent; delete needs the exact name and opens the Deleted tab; tabs by status, days left and Restore; an expired restore shows the reason; empty tabs. E2E `projects.spec.ts` (+1, phone and desktop, axe): archive makes the editor read-only, unarchive; a wrong name keeps the button disabled; delete, "30 days left to restore", Restore, back under Published.
 - **Screenshots:** `delete-project-*`, `my-projects-deleted-*`, `my-projects-drafts-*` (desktop light and dark, mobile light).
 - **Approved (D-316).** No menu entry for My projects (question not answered).
+- **Answer (D-318, 2026-11-11):** My projects gets an entry in the account menu, next to Profile and Settings.
 - **Actual LOC:** about 345 production lines (estimate ~330), within the range.
 
 ---

@@ -7,7 +7,8 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 
 // Profile links (PP1.3-S13, PRF-01): up to 10 rows of name and web address. `errors` holds a
-// message per field key (`3.url`), checked with the shared schema before saving.
+// message per field key (`3.url`), checked with the shared schema before saving. `hideLegend`
+// keeps the group name for screen readers only, where a heading already says "Links" (D-318).
 
 export type ProfileLink = { label: string; url: string };
 /** A row being edited; `key` keeps React rows stable while rows are removed. */
@@ -24,10 +25,12 @@ export function LinksEditor({
   value,
   onChange,
   errors,
+  hideLegend = false,
 }: {
   value: LinkRow[];
   onChange: (links: LinkRow[]) => void;
   errors: Record<string, string>;
+  hideLegend?: boolean;
 }) {
   const { t } = useTranslation(['profile']);
   const set = (index: number, patch: Partial<ProfileLink>) =>
@@ -36,7 +39,7 @@ export function LinksEditor({
 
   return (
     <fieldset className="flex flex-col gap-4">
-      <legend className="mb-2 text-sm font-medium">{t('profile:page.links')}</legend>
+      <legend className={hideLegend ? 'sr-only' : 'mb-2 text-sm font-medium'}>{t('profile:page.links')}</legend>
       {value.map((link, index) => {
         const id = `link-${index}`;
         const labels = { label: t('profile:edit.linkLabel'), url: t('profile:edit.linkUrl') };
