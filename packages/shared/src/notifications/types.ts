@@ -19,6 +19,10 @@ export const NOTIFICATION_TYPES = [
   'project.restored',
   // Join requests (PP1.7-S02, D-b): the decline is neutral and names nobody.
   'project.join_declined',
+  // PP1.7-S04 (D-b, D-e, D-g): closed requests, the owner's reminder, the expiry notice.
+  'project.join_request_closed',
+  'project.join_request_expiring',
+  'project.join_request_expired',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

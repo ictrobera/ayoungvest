@@ -7,6 +7,7 @@ import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.j
 import { currentLegalVersion } from '../identity/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 
+import { JoinMaintenanceService } from './application/join-maintenance.service.js';
 import { JoinRequestService } from './application/join-request.service.js';
 import { ProjectLifecycleService } from './application/project-lifecycle.service.js';
 import { ProjectMediaService } from './application/project-media.service.js';
@@ -34,6 +35,7 @@ import { sharpMediaProcessor } from './infrastructure/sharp-media.processor.js';
 export { can, view, visitorSees, type ProjectView } from './domain/project.policy.js';
 export { forbiddenKeys } from './domain/dto-allow-list.js';
 export type { ProjectVisibilityQuery } from './application/project-visibility.query.js';
+export type { JoinMaintenanceService } from './application/join-maintenance.service.js';
 export type {
   ProfileProject,
   ProjectMembershipQuery,
@@ -102,6 +104,39 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
   registry.on('ProjectUnarchived', clear);
   registry.on('ProjectDeleted', clear);
   registry.on('ProjectRestored', clear);
+  // Archived or deleted: pending join requests close with the neutral notice (PP1.7-S04, D-b).
+  const joins = joinRequestService(container);
+  const close = (event: { payload: { projectId: string } }) =>
+    joins.closeAll(event.payload.projectId);
+  registry.on('ProjectArchived', close);
+  registry.on('ProjectDeleted', close);
+}
+
+/** Join requests (PP1.7-S02–S04): routes, the closures on archive and delete, the daily job. */
+export function joinRequestService(container: Container): JoinRequestService {
+  return new JoinRequestService({
+    team: new PrismaTeamRepository(container.prisma),
+    projects: new PrismaProjectRepository(container.prisma, newId),
+    reads: projectService(container),
+    blocks: blockQuery(container),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    newId,
+    rules: teamRules(container),
+    defaultCap: container.config.TEAM_CAP,
+  });
+}
+
+export function joinMaintenanceService(container: Container): JoinMaintenanceService {
+  return new JoinMaintenanceService({
+    team: new PrismaTeamRepository(container.prisma),
+    blocks: blockQuery(container),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    rules: teamRules(container),
+  });
 }
 
 /** The team time rules from config (PP1.7). */
@@ -184,18 +219,7 @@ export function register(container: Container, router: Router): void {
   );
   router.use(
     joinRequestRoutes({
-      joins: new JoinRequestService({
-        team: new PrismaTeamRepository(container.prisma),
-        projects: repository,
-        reads: projectService(container),
-        blocks: blockQuery(container),
-        tx: container.tx,
-        events: container.events,
-        clock: container.clock,
-        newId,
-        rules: teamRules(container),
-        defaultCap: container.config.TEAM_CAP,
-      }),
+      joins: joinRequestService(container),
       publicUrl: (key) => container.storage.publicUrl(key),
     }),
   );

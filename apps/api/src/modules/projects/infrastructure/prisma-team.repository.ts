@@ -140,6 +140,83 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
+  openRequests(tx: Tx, projectId: string, since: Date) {
+    return this.db(tx).projectJoinRequest.findMany({
+      where: { projectId, status: 'pending', createdAt: { gt: since } },
+      select: REQUEST,
+    });
+  }
+
+  async closeRequests(tx: Tx, ids: readonly string[], at: Date) {
+    await this.db(tx).projectJoinRequest.updateMany({
+      where: { id: { in: [...ids] }, status: 'pending' },
+      data: {
+        status: 'closed',
+        closeReason: 'no_longer_accepting',
+        respondedAt: at,
+        activeKey: null,
+      },
+    });
+  }
+
+  async setAccepting(tx: Tx, projectId: string, accepting: boolean) {
+    await this.db(tx).project.update({
+      where: { id: projectId },
+      data: { acceptingJoinRequests: accepting },
+    });
+  }
+
+  reminderDue(from: Date, to: Date, limit: number) {
+    return this.prisma.projectJoinRequest.findMany({
+      where: { status: 'pending', reminderSentAt: null, createdAt: { gt: from, lte: to } },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: REQUEST,
+    });
+  }
+
+  async markReminded(tx: Tx, id: string, at: Date) {
+    const { count } = await this.db(tx).projectJoinRequest.updateMany({
+      where: { id, status: 'pending', reminderSentAt: null },
+      data: { reminderSentAt: at },
+    });
+    return count === 1;
+  }
+
+  expiredUnnotified(before: Date, limit: number) {
+    return this.prisma.projectJoinRequest.findMany({
+      where: { status: 'pending', expiryNotifiedAt: null, createdAt: { lte: before } },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      select: REQUEST,
+    });
+  }
+
+  async markExpired(tx: Tx, id: string, at: Date) {
+    const { count } = await this.db(tx).projectJoinRequest.updateMany({
+      where: { id, status: 'pending', expiryNotifiedAt: null },
+      data: { expiryNotifiedAt: at, activeKey: null },
+    });
+    return count === 1;
+  }
+
+  async deleteHistory(answeredBefore: Date, sentBefore: Date, limit: number) {
+    const rows = await this.prisma.projectJoinRequest.findMany({
+      where: {
+        OR: [
+          { status: { not: 'pending' }, respondedAt: { lt: answeredBefore } },
+          { status: 'pending', createdAt: { lt: sentBefore } },
+        ],
+      },
+      take: limit,
+      select: { id: true },
+    });
+    const { count } = await this.prisma.projectJoinRequest.deleteMany({
+      where: { id: { in: rows.map((r) => r.id) } },
+    });
+    return count;
+  }
+
   async deciders(tx: Tx | null, projectId: string) {
     const rows = await this.db(tx).projectMember.findMany({
       where: { projectId, permission: { in: ['owner', 'admin'] } },

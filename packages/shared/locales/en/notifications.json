@@ -33,6 +33,9 @@
     "project.archived": "{{actor}} archived {{target}}.",
     "project.deleted": "{{actor}} deleted a project you’re on. It can be restored for 30 days.",
     "project.restored": "{{actor}} restored {{target}}.",
-    "project.join_declined": "Your request to join {{target}} wasn’t accepted this time."
+    "project.join_declined": "Your request to join {{target}} wasn’t accepted this time.",
+    "project.join_request_closed": "{{target}} is no longer accepting join requests, so your request was closed.",
+    "project.join_request_expiring": "{{actor}}’s request to join {{target}} expires in 3 days.",
+    "project.join_request_expired": "Your request to join {{target}} expired with no response."
   }
 }

@@ -123,7 +123,7 @@ export interface ProjectRepository {
       projectId: string;
       editorId: string;
       /** A section, or a publishing step (PP1.6-S05). */
-      section: ProjectSection | 'publish' | 'visibility' | 'unpublish' | 'media';
+      section: ProjectSection | 'publish' | 'visibility' | 'unpublish' | 'media' | 'team_settings';
       changedFields: Record<string, { before: unknown; after: unknown }>;
       at: Date;
     },

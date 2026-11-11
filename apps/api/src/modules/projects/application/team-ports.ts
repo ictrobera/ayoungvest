@@ -64,6 +64,21 @@ export interface TeamRepository {
       at: Date;
     },
   ): Promise<void>;
+  // PP1.7-S04: the accepting switch, closures and the daily job.
+  /** Open requests on a project: pending and sent after `since`. */
+  openRequests(tx: Tx, projectId: string, since: Date): Promise<JoinRequestRow[]>;
+  /** D-g: closed with the neutral "no longer accepting" reason; keys released. */
+  closeRequests(tx: Tx, ids: readonly string[], at: Date): Promise<void>;
+  setAccepting(tx: Tx, projectId: string, accepting: boolean): Promise<void>;
+  /** Open requests sent within [from, to) that haven't had the owner's reminder yet. */
+  reminderDue(from: Date, to: Date, limit: number): Promise<JoinRequestRow[]>;
+  markReminded(tx: Tx, id: string, at: Date): Promise<boolean>;
+  /** Pending requests sent at or before `before` whose requester wasn't told yet. */
+  expiredUnnotified(before: Date, limit: number): Promise<JoinRequestRow[]>;
+  /** Marks the expiry notice sent and releases the key (A-2); false if someone got there first. */
+  markExpired(tx: Tx, id: string, at: Date): Promise<boolean>;
+  /** D-e: answered before `answeredBefore`, or pending and sent before `sentBefore`. */
+  deleteHistory(answeredBefore: Date, sentBefore: Date, limit: number): Promise<number>;
   /** The owner and admins: who decides join requests. */
   deciders(tx: Tx | null, projectId: string): Promise<string[]>;
 }

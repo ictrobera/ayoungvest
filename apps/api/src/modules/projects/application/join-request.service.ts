@@ -38,6 +38,14 @@ declare module '../../../shared/application/events.js' {
     ProjectJoinAccepted: JoinEventPayload;
     ProjectJoinDeclined: JoinEventPayload;
     ProjectJoinWithdrawn: JoinEventPayload;
+    /** PP1.7-S04: closed because the team stopped accepting, or archived or deleted the project. */
+    ProjectJoinRequestsClosed: {
+      projectId: string;
+      requests: { requestId: string; userId: string }[];
+      deciderIds: string[];
+    };
+    ProjectJoinRequestExpiring: JoinEventPayload;
+    ProjectJoinRequestExpired: JoinEventPayload;
   }
 }
 
@@ -260,6 +268,65 @@ export class JoinRequestService {
         declineNote: note,
       });
       await this.publish(t, 'ProjectJoinDeclined', row);
+    });
+  }
+
+  /**
+   * D-g: the "Accepting join requests" switch. Turning it off keeps pending requests unless the
+   * team asks to close them (neutral notice); invitations work either way. Recorded as a revision.
+   */
+  async setAccepting(
+    actor: Actor,
+    id: string,
+    input: { accepting: boolean; closePending: boolean },
+  ) {
+    const { team: repo, projects, tx, clock, newId } = this.deps;
+    return tx.run(async (t) => {
+      const project = await projects.lockAndRead(t, id);
+      if (!project || project.deletedAt) throw new NotFoundError('PROJECT_NOT_FOUND');
+      await this.decider(t, actor, id);
+      if (project.acceptingJoinRequests !== input.accepting) {
+        await repo.setAccepting(t, id, input.accepting);
+        await projects.appendRevision(t, {
+          id: newId(),
+          projectId: id,
+          editorId: actor.userId!,
+          section: 'team_settings',
+          changedFields: {
+            acceptingJoinRequests: {
+              before: project.acceptingJoinRequests,
+              after: input.accepting,
+            },
+          },
+          at: clock.now(),
+        });
+      }
+      if (!input.accepting && input.closePending) await this.closeIn(t, id);
+      return { accepting: input.accepting };
+    });
+  }
+
+  /** Archive and delete close every pending request with the same neutral notice (D-b). */
+  async closeAll(projectId: string) {
+    await this.deps.tx.run((t) => this.closeIn(t, projectId));
+  }
+
+  private async closeIn(t: Tx, projectId: string) {
+    const { team: repo, events, clock, rules } = this.deps;
+    const open = await repo.openRequests(t, projectId, this.ago(rules.joinExpiryDays));
+    if (open.length === 0) return;
+    await repo.closeRequests(
+      t,
+      open.map((r) => r.id),
+      clock.now(),
+    );
+    await events.publish(t, {
+      type: 'ProjectJoinRequestsClosed',
+      payload: {
+        projectId,
+        requests: open.map((r) => ({ requestId: r.id, userId: r.userId })),
+        deciderIds: await repo.deciders(t, projectId),
+      },
     });
   }
 

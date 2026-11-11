@@ -1,4 +1,9 @@
-import { declineJoinSchema, joinRequestSchema, joinRequestsQuerySchema } from '@ayoungvest/shared';
+import {
+  acceptingJoinSchema,
+  declineJoinSchema,
+  joinRequestSchema,
+  joinRequestsQuerySchema,
+} from '@ayoungvest/shared';
 import { Router } from 'express';
 import type { z } from 'zod';
 
@@ -61,6 +66,16 @@ export function joinRequestRoutes(deps: {
       const { note } = req.valid.body as z.output<typeof declineJoinSchema>;
       await joins.decline(req.actor, project(req.params.id), request(req.params.rid), note);
       noContent(res);
+    },
+  );
+  // D-g (PP1.7-S04): the "Accepting join requests" switch; `closePending` defaults to keep.
+  router.put(
+    '/projects/:id/accepting-join-requests',
+    socialAction,
+    validate({ body: acceptingJoinSchema }),
+    async (req, res) => {
+      const body = req.valid.body as z.output<typeof acceptingJoinSchema>;
+      ok(res, await joins.setAccepting(req.actor, project(req.params.id), body));
     },
   );
   router.delete('/projects/:id/join-requests/:rid', socialAction, async (req, res) => {

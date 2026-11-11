@@ -248,6 +248,14 @@
 - `POST …/:rid/decline` `{ note? }` (up to 200): neutral; the note is stored for the requester (shown with the Join button state, S02), who declined is never shown.
 - Notifications: `project.join_accepted` and the new `project.join_declined` to the requester, with no actor; the deciders' "asked to join" notices are marked read.
 - Tests (`projects.join.test.ts` now 14): accept with member row, notice and marked-read; [SEC-01] editors 403 and outsiders 404 for list, accept and decline; the cap with a pending invitation; decline with the note, no decider ID, `retryAt`, the wait ending after 30 days; the 200-character note limit; the 90-day history; expired requests listed as expired and not answerable; A-3 for the list and accept.
+
+**Approved (D-327, "aac").** **Built as S04 (2026-11-11, branch `slice/pp1.7-s04`, D-323, D-324):** about 324 production lines.
+- `PUT /projects/:id/accepting-join-requests` `{ accepting, closePending }` (owner and admins; other teammates 403, outsiders 404): `closePending` defaults to keep. A change is recorded as a revision (`team_settings`, before and after); setting the same value again records nothing. Closing marks pending requests `closed` (`no_longer_accepting`) and releases their keys.
+- Archive and delete (outbox handlers on `ProjectArchived`, `ProjectDeleted`) close pending requests the same way.
+- Daily job `teams.join-requests-maintenance` (06:15 UTC): the owner and admins (A-3 applies) are reminded once, from 3 days before expiry; the requester is told once when the request expired, and its key is released (A-2); answered requests leave after 90 days, expired ones 90 days after they expired. Each row is marked before its event in one transaction, so a rerun never notifies twice.
+- Notifications: `project.join_request_closed` and `project.join_request_expired` to the requester (no actor), `project.join_request_expiring` to the deciders; closing and expiry mark the deciders' "asked to join" notices read.
+- Tests (`projects.join-settings.test.ts`, 6): keep and close, the revision, no revision on no change, [SEC-01]; archive and delete closures; reminder on day 27 and only once, expiry notice after day 30 and only once, a new request right after; the 90-day cleanup for both kinds.
+- The account-deletion and block closures stay with the plan's S04 (now S05).
 ---
 
 ### PP1.7-S03 — Invitations and team membership

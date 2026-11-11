@@ -96,6 +96,40 @@ export function registerProjectNotifications(container: Container): void {
     ];
   registerNotificationHandler('ProjectJoinAccepted', answer('project.join_accepted'));
   registerNotificationHandler('ProjectJoinDeclined', answer('project.join_declined'));
+  // PP1.7-S04: closures, the owner's reminder and the expiry notice (D-b, D-e, D-g).
+  registerNotificationHandler('ProjectJoinRequestsClosed', ({ payload: p }) =>
+    p.requests.flatMap((r): NotificationCommand[] => [
+      {
+        kind: 'notify',
+        type: 'project.join_request_closed',
+        recipientId: r.userId,
+        target: { type: 'project', id: p.projectId },
+      },
+      ...p.deciderIds.map((userId) => ({
+        kind: 'mark-read-by-target' as const,
+        userId,
+        target: request(r.requestId),
+      })),
+    ]),
+  );
+  registerNotificationHandler('ProjectJoinRequestExpiring', ({ payload: p }) =>
+    p.deciderIds.map((recipientId) => ({
+      kind: 'notify',
+      type: 'project.join_request_expiring',
+      recipientId,
+      actorId: p.userId,
+      target: request(p.requestId),
+    })),
+  );
+  registerNotificationHandler('ProjectJoinRequestExpired', (event) => [
+    {
+      kind: 'notify',
+      type: 'project.join_request_expired',
+      recipientId: event.payload.userId,
+      target: { type: 'project', id: event.payload.projectId },
+    },
+    ...done(event),
+  ]);
   registerNotificationHandler('ProjectJoinWithdrawn', ({ payload: p }) =>
     p.deciderIds.map((recipientId) => ({
       kind: 'retract',
