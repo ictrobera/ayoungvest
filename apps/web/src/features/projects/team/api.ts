@@ -1,4 +1,9 @@
-import type { JoinRequestDto, JoinStatusDto } from '@ayoungvest/shared';
+import type {
+  GrantablePermission,
+  JoinRequestDto,
+  JoinStatusDto,
+  TeamMemberDto,
+} from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -38,3 +43,21 @@ export const setAcceptingJoinRequests = (
     method: 'PUT',
     body,
   });
+
+// Members (PP1.7-S09, PRJ-11, PRJ-12, D-f).
+
+export const listMembers = (id: string) => apiFetch<TeamMemberDto[]>(`${base(id)}/members`);
+
+export const updateMember = (
+  id: string,
+  userId: string,
+  patch: { permission?: GrantablePermission; roleTitle?: string; contribution?: string },
+) =>
+  apiFetch<void>(`${base(id)}/members/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    body: patch,
+  });
+
+/** Removing someone, or leaving when `userId` is the caller. */
+export const removeMember = (id: string, userId: string) =>
+  apiFetch<void>(`${base(id)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });

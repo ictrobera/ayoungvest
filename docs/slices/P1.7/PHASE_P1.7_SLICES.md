@@ -551,7 +551,14 @@
 - **Parallel:** with S07.
 - **Unresolved:** A-10.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-335, "aac").** **Built as S09 (2026-11-11, branch `slice/pp1.7-s09`, D-334):** about 479 production lines (web only; no API change).
+- `/projects/:id/team` now opens to every teammate, on the **Members** tab; **Join requests** stays for owners and admins (a member asking for it gets Members). The project page shows "Team" to every teammate.
+- Members tab: each person with avatar, name (profile link), permission badge (Owner, Admin, Editor, Member), role, contribution and joining date; "(you)" on your own row; a teammate in a block either way shows as "A team member" or "The project owner" with no link.
+- Actions follow the server's rules: the owner may "Change role" (Admin, Editor or Member, each with a one-line description, plus the role title) and "Remove from team" for everyone else; admins for editors and members only; on your own row "Edit my role" (role title and what you contribute, up to 300, with a counter), "Step down as admin" (Editor or Member) and "Leave team" (leaving goes to the project page; the owner gets "As the owner, you need to hand over ownership before you can leave." with Close only). Removal asks first and names the person.
+- Tests: web `Team.test.tsx` now 11 (4 new: owner change and remove, admin limits and step down, member's own role and leaving, owner leave message and the blocked teammate); the S08 ones open the Join requests tab directly. E2E `join-project.spec.ts` now 3 × phone and desktop: the new one changes a role, edits the contribution and leaves. Screenshots: `docs/screenshots/pp1.7/members-*`.
+
 
 ---
 
@@ -769,6 +776,8 @@ No cycles.
 **S05 (D-328, 2026-11-11):** the plan's S03 (invitations and team membership) is built as one slice of about 800 lines (founder's choice, over 500). **A-4** and **A-6** confirmed as written.
 
 **Split (D-330, 2026-11-11):** the plan's S04 is built as **S06** (ownership offers and the system handover) and **S07** (block handling, the admin team cap, profile projects and the hide switch); the web slices become S08–S10. **A-7** and **A-8** confirmed as written.
+
+**Web split (D-334, 2026-11-11):** S08 = the plan's S05 (built); the plan's S06 is built as **S09** (Members tab) and **S10** (invite dialog, pending invitations, ownership offer); the plan's S07 is **S11** (team on the project page, the Invitations inbox, profile projects). The NDA tip links to the IP notice until counsel's guidance exists.
 
 ---
 

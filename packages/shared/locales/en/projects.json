@@ -225,7 +225,39 @@
     "heading": "Team",
     "title": "Team: {{name}}",
     "tabs": {
-      "requests": "Join requests"
+      "requests": "Join requests",
+      "members": "Members"
     }
+  },
+  "permissions": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "adminHint": "Manages the project and its team, except other admins and the owner.",
+    "editor": "Editor",
+    "editorHint": "Edits the project’s content and files.",
+    "member": "Member",
+    "memberHint": "Sees the full project and is listed on the team."
+  },
+  "members": {
+    "you": "(you)",
+    "a_team_member": "A team member",
+    "the_project_owner": "The project owner",
+    "joined": "Joined {{date}}",
+    "permission": "Permission",
+    "roleTitle": "Role",
+    "contribution": "What you contribute",
+    "change": "Change role",
+    "changeTitle": "Change {{name}}’s role",
+    "stepDown": "Step down as admin",
+    "stepDownTitle": "Step down as admin",
+    "editMine": "Edit my role",
+    "mineTitle": "Your role on this team",
+    "mineText": "Shown on the team list and on your profile.",
+    "remove": "Remove from team",
+    "removeTitle": "Remove {{name}} from the team?",
+    "removeText": "{{name}} will be told and will lose access the team gives them.",
+    "leave": "Leave team",
+    "leaveTitle": "Leave {{name}}?",
+    "leaveText": "You’ll lose access the team gives you. You can ask to join again later."
   }
 }

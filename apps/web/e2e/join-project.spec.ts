@@ -68,7 +68,7 @@ test('a member asks to join with a role; the owner accepts from the team page', 
 
 test('switched off, then a neutral decline with a note', async ({ page, browser }) => {
   const path = await publishedProject(page, 'Decline');
-  await page.goto(`${path}/team`);
+  await page.goto(`${path}/team?tab=requests`);
   await page.getByRole('switch', { name: 'Accepting join requests' }).click();
   const off = page.getByRole('dialog', { name: 'Stop accepting join requests?' });
   await off.getByRole('button', { name: 'Stop accepting' }).click();
@@ -93,5 +93,44 @@ test('switched off, then a neutral decline with a note', async ({ page, browser 
     member.getByText('Note from the team: We need a hardware lead first.'),
   ).toBeVisible();
   await expect(member.getByText(/You can ask to join again after/)).toBeVisible();
+  await member.context().close();
+});
+
+// The Members tab (PP1.7-S09, PRJ-12, D-f): the owner changes the new member's role; the member
+// writes their contribution and leaves.
+test('members: the owner changes a role; the member edits their part and leaves', async ({
+  page,
+  browser,
+}) => {
+  const path = await publishedProject(page, 'Members');
+  const member = await asker(browser, path);
+  await ask(member, 'Tester');
+  await page.goto(`${path}/team?tab=requests`);
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText('No requests are waiting for an answer.')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Members' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'Tester' });
+  await row.getByRole('button', { name: 'Change role' }).click();
+  const change = page.getByRole('dialog', { name: /^Change .+’s role$/ });
+  await change.getByRole('radio', { name: /^Editor/ }).click();
+  await change.getByRole('button', { name: 'Save changes' }).click();
+  await expect(row.getByText('Editor', { exact: true })).toBeVisible();
+
+  await member.goto(`${path}/team`);
+  const mine = member.getByRole('listitem').filter({ hasText: '(you)' });
+  await mine.getByRole('button', { name: 'Edit my role' }).click();
+  const edit = member.getByRole('dialog', { name: 'Your role on this team' });
+  await edit.getByLabel('What you contribute').fill('Field tests in Hawassa');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(mine.getByText('Field tests in Hawassa')).toBeVisible();
+  await mine.getByRole('button', { name: 'Leave team' }).click();
+  await member
+    .getByRole('dialog', { name: /^Leave / })
+    .getByRole('button', { name: 'Leave team' })
+    .click();
+  await expect(member).toHaveURL(new RegExp(`${path}$`));
+  await page.reload();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Tester' })).toHaveCount(0);
   await member.context().close();
 });

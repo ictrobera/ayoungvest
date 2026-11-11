@@ -90,7 +90,6 @@ function FollowButton({ project }: { project: ProjectDto }) {
 function FullProject({ project }: { project: ProjectDto }) {
   const { t } = useTranslation(['projects', 'vocab', 'profile']);
   const team = project.myPermission !== undefined;
-  const manager = project.myPermission === 'owner' || project.myPermission === 'admin';
   const media = [...project.media].sort((a, b) => a.position - b.position);
   return (
     <>
@@ -107,7 +106,7 @@ function FullProject({ project }: { project: ProjectDto }) {
                   {t('projects:edit.title')}
                 </Link>
               )}
-              {manager && (
+              {team && (
                 <Link
                   to={projectTeamPath(project.id)}
                   className={buttonVariants({ variant: 'outline' })}

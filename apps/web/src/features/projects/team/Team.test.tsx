@@ -1,4 +1,4 @@
-import type { JoinRequestDto, JoinStatusDto, ProjectDto } from '@ayoungvest/shared';
+import type { JoinRequestDto, JoinStatusDto, ProjectDto, TeamMemberDto } from '@ayoungvest/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
@@ -76,6 +76,7 @@ function open(
     status?: JoinStatusDto;
     requests?: JoinRequestDto[];
     answer?: () => Response;
+    members?: TeamMemberDto[];
     ask?: () => Response;
   } = {},
 ) {
@@ -105,6 +106,8 @@ function open(
     if (url.includes('/join-requests/') && method === 'POST') {
       return (options.answer ?? (() => new Response(null, { status: 204 })))();
     }
+    if (url.endsWith('/members')) return json(200, { data: options.members ?? [] });
+    if (url.includes('/members/')) return new Response(null, { status: 204 });
     if (url.endsWith('/accepting-join-requests'))
       return json(200, { data: { accepting: body.accepting } });
     if (method === 'DELETE') return new Response(null, { status: 204 });
@@ -184,7 +187,7 @@ describe('[PRJ-10, PRJ-11, D-b] the requests panel', () => {
   const asOwner = { project: { myPermission: 'owner' as const }, requests: [REQUEST] };
 
   it('accept, and the cap message when the team is full', async () => {
-    const { sent } = open(`/projects/${ID}/team`, {
+    const { sent } = open(`/projects/${ID}/team?tab=requests`, {
       ...asOwner,
       answer: () => failure(409, 'TEAM_FULL', { cap: 50 }),
     });
@@ -210,7 +213,7 @@ describe('[PRJ-10, PRJ-11, D-b] the requests panel', () => {
   });
 
   it('[D-g] switching off asks keep or close (keep by default)', async () => {
-    const { sent } = open(`/projects/${ID}/team`, asOwner);
+    const { sent } = open(`/projects/${ID}/team?tab=requests`, asOwner);
     fireEvent.click(await screen.findByRole('switch', { name: 'Accepting join requests' }, SLOW));
     const dialog = await screen.findByRole('dialog', { name: 'Stop accepting join requests?' });
     expect(
@@ -225,10 +228,111 @@ describe('[PRJ-10, PRJ-11, D-b] the requests panel', () => {
     );
   });
 
-  it('members who are not owner or admin get "not found"', async () => {
-    open(`/projects/${ID}/team`, { project: { myPermission: 'editor' } });
+  it('people who are not on the team get "not found"', async () => {
+    open(`/projects/${ID}/team`); // the base project has no myPermission
     expect(
       await screen.findByRole('heading', { name: /couldn’t find this page|Page not found/i }, SLOW),
     ).toBeTruthy();
+  });
+});
+
+// PP1.7-S09 (PRJ-11, PRJ-12, D-d, D-f): the Members tab.
+const person = (id: string, displayName: string) => ({ id, displayName, avatarUrl: null });
+const member = (
+  id: string,
+  name: string,
+  permission: TeamMemberDto['permission'],
+  extra: Partial<TeamMemberDto> = {},
+): TeamMemberDto => ({
+  person: person(id, name),
+  shownAs: 'person',
+  permission,
+  roleTitle: null,
+  contribution: null,
+  joinedAt: '2026-11-01T00:00:00.000Z',
+  ...extra,
+});
+// sessionFor('member') is the signed-in viewer in these tests.
+const ME = sessionFor('member').user!.id;
+const TEAM = [
+  member('u-owner', 'Abebe', 'owner'),
+  member('u-sara', 'Sara', 'admin'),
+  member('u-hana', 'Hana', 'editor', { roleTitle: 'Hardware lead' }),
+];
+const row = (name: string) =>
+  within(screen.getByText(name, { selector: 'a, span' }).closest('li') as HTMLElement);
+
+describe('[PRJ-12, D-f] the Members tab', () => {
+  it('the owner changes a role (Admin offered) and removes someone', async () => {
+    const team = [member(ME, 'Me', 'owner'), ...TEAM.slice(1)];
+    const { sent } = open(`/projects/${ID}/team`, {
+      project: { myPermission: 'owner' },
+      members: team,
+    });
+    expect(await screen.findByText('Hardware lead', {}, SLOW)).toBeTruthy();
+    fireEvent.click(row('Hana').getByRole('button', { name: 'Change role' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change Hana’s role' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Admin/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sent.at(-1)!.body).toEqual({ permission: 'admin' }));
+    fireEvent.click(row('Sara').getByRole('button', { name: 'Remove from team' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Remove Sara from the team?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Remove from team' }));
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ method: 'DELETE' }));
+    expect(sent.at(-1)!.url).toContain('/members/u-sara');
+  });
+
+  it('an admin manages editors, not admins or the owner, and may step down', async () => {
+    const team = [...TEAM, member(ME, 'Me', 'admin')];
+    const { sent } = open(`/projects/${ID}/team`, {
+      project: { myPermission: 'admin' },
+      members: team,
+    });
+    expect(await screen.findByText('Hardware lead', {}, SLOW)).toBeTruthy();
+    expect(row('Sara').queryByRole('button')).toBeNull();
+    expect(row('Abebe').queryByRole('button')).toBeNull();
+    expect(row('Hana').getByRole('button', { name: 'Change role' })).toBeTruthy();
+    fireEvent.click(row('Me').getByRole('button', { name: 'Step down as admin' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Step down as admin' });
+    expect(within(dialog).queryByRole('radio', { name: /^Admin/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sent.at(-1)!.body).toEqual({ permission: 'editor' }));
+  });
+
+  it('a member edits their own role and contribution, and may leave', async () => {
+    const team = [...TEAM, member(ME, 'Me', 'member')];
+    const { sent, router } = open(`/projects/${ID}/team`, {
+      project: { myPermission: 'member' },
+      members: team,
+    });
+    expect(await screen.findByText('Hardware lead', {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Join requests' })).toBeNull();
+    fireEvent.click(row('Me').getByRole('button', { name: 'Edit my role' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Your role on this team' });
+    fireEvent.change(within(dialog).getByLabelText('Role'), { target: { value: 'Tester' } });
+    fireEvent.change(within(dialog).getByLabelText('What you contribute'), {
+      target: { value: 'Field tests' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(sent.at(-1)!.body).toEqual({ roleTitle: 'Tester', contribution: 'Field tests' }),
+    );
+    fireEvent.click(row('Me').getByRole('button', { name: 'Leave team' }));
+    const leave = await screen.findByRole('dialog', { name: 'Leave Soil sensors?' });
+    fireEvent.click(within(leave).getByRole('button', { name: 'Leave team' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${ID}`), SLOW);
+  });
+
+  it('the owner is told to hand over ownership first; a blocked teammate has no name or link', async () => {
+    const team = [
+      member(ME, 'Me', 'owner'),
+      { ...member('x', 'x', 'editor'), person: null, shownAs: 'a_team_member' as const },
+    ];
+    open(`/projects/${ID}/team`, { project: { myPermission: 'owner' }, members: team });
+    expect(await screen.findByText('A team member', {}, SLOW)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave team' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Leave Soil sensors?' });
+    expect(within(dialog).getByText(/hand over ownership/)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Leave team' })).toBeNull();
   });
 });
