@@ -69,11 +69,27 @@ export type MyProject = {
   deletedAt: Date | null;
 };
 
+/** One team membership of a user (PP1.7-S01, PRF-03). */
+export type TeamMembership = {
+  projectId: string;
+  permission: Permission;
+  roleTitle: string | null;
+  contribution: string | null;
+  hiddenOnProfile: boolean;
+  joinedAt: Date;
+};
+
 export interface ProjectRepository {
   create(tx: Tx, project: NewProject): Promise<void>;
   find(id: string): Promise<ProjectRecord | null>;
   /** The viewer's team permission on each of these projects. */
   memberships(userId: string, projectIds: readonly string[]): Promise<Map<string, Permission>>;
+  /** Projects among these with a pending invitation for the user sent after `since` (PP1.7). */
+  openInvitations(userId: string, projectIds: readonly string[], since: Date): Promise<Set<string>>;
+  /** The team of a project, oldest member first. */
+  members(projectId: string): Promise<{ userId: string; permission: Permission }[]>;
+  /** The user's memberships on projects that aren't deleted, newest first. */
+  teamOf(userId: string): Promise<TeamMembership[]>;
   /** Projects the user is on the team of, newest activity first. */
   listMine(userId: string, status?: ProjectStatus): Promise<MyProject[]>;
   /** For the visibility check in bulk: the facts the policy needs. */

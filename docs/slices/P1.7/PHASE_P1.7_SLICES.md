@@ -141,7 +141,25 @@
 - **Parallel:** no; first slice.
 - **Unresolved:** A-1, A-2.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 454 production lines (re-estimated at ~465 at the start, D-321; no split).
+
+**Approved (D-322, "aac").** **Built (2026-11-11, branch `slice/pp1.7-s01`):**
+- Migration `0007_p1_7_project_teams`: `project_join_requests`, `project_invitations`, `project_ownership_offers` (each with a unique nullable `active_key`), `projects.accepting_join_requests` (default true) and `team_cap_override`, `project_members.hidden_on_profile` (default false). No schema drift; the app role gets the tables through the existing default privileges.
+- Config: `TEAM_CAP`, `JOIN_REQUEST_EXPIRY_DAYS`, `INVITATION_EXPIRY_DAYS`, `JOIN_DECLINE_COOLDOWN_DAYS`, `JOIN_EXPIRY_REMINDER_DAYS`, `OWNERSHIP_OFFER_EXPIRY_DAYS`, `TEAM_HISTORY_RETENTION_DAYS` with the decided defaults (nothing to set on Render).
+- `domain/team.policy.ts` (the matrix, `canReceiveOwnership`, the cap, `joinState`, `teammateDisplay`) and `domain/team-items.ts` (expiry, shown status, active keys, cooldown, owner reminder, 90-day history).
+- Who sees what: a pending, unexpired invitation now opens an "Invited people" project to the invitee (`hasInvite`; P1.6 had it fixed to false).
+- `ProjectMembershipQuery` (`membership`, `memberIds`, `projectsOf`), exported with `teammateDisplay`.
+- Shared: `schemas/teams.ts` (inputs for every later slice, `JoinStatusDto`) and `limits.team`.
+
+**Changes from the plan:**
+- The three state files (`join-request.ts`, `invitation.ts`, `ownership-offer.ts`) are one `team-items.ts`: the rules are the same for all three apart from the expiry period.
+- Who invited, who answered and who made an offer are plain ID columns without a foreign key; only the person concerned (requester, invitee, offer recipient) is a foreign key. They are never shown to the requester (D-b); account deletion (P1.12) handles them.
+- `joinState` adds `unavailable` (a project the member can't see, or whose owner they block): the API will answer it like a missing project. A full team blocks new requests (the `team_full` button state, A-9).
+- `projectsOf` leaves drafts out, even on the member's own view (approved, D-322).
+- Contribution text: up to 300 characters (`limits.team.contributionMax`; the plan gave no limit; approved, D-322).
+- `stepDown` is allowed for admins; what permission they step down to is decided in S03.
+
+**Tests:** unit: team matrix (owner, admin, editor, member, outsider × every action; every permission change pair), cap, join states, blocked-teammate display, expiry, cooldown, reminder, history, the P1.6 visibility table re-run with all team roles and invitees (API 404 unit tests). Shared: 4 contract tests. Integration (`projects.teams.test.ts`, 6): one pending item per key for all three tables, the new column defaults, invitee access while pending and not expired (and never to a private project), revoked invitations, the membership query and profile lists (visibility, hidden, archived, deleted). All 338 integration tests pass.
 
 ---
 
@@ -682,6 +700,8 @@ No cycles.
 **Gaps:** **G-1** admin UI for team caps (A-8); **G-2** reporting (P1.11) — link only; **G-3** comment collapsing and mention blocking for teammates are implemented in P1.8 using the rules decided here.
 
 **Unresolved questions:** none block S01–S07. A-1 to A-10 are open for your confirmation.
+
+**Answers (D-321, 2026-11-11):** sizing as P1.6: each slice is re-estimated when it starts and split if over 500 lines. A-1, A-2, A-5 and A-9 confirmed as written. **A-10 changed:** the invite lookup finds any verified member only by exact email address, or by name among the inviter's own connections (no prefix search across all members); rate-limited and block-aware. A-3, A-4, A-6, A-7 and A-8 are asked when their slices start.
 
 ---
 

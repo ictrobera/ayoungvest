@@ -9,6 +9,7 @@ import { blockQuery, followQuery, registerFollowTarget } from '../network/index.
 
 import { ProjectLifecycleService } from './application/project-lifecycle.service.js';
 import { ProjectMediaService } from './application/project-media.service.js';
+import { ProjectMembershipQuery } from './application/project-membership.query.js';
 import { ProjectMetaService } from './application/project-meta.service.js';
 import { ProjectPublishingService } from './application/project-publishing.service.js';
 import { ProjectSectionsService } from './application/project-sections.service.js';
@@ -24,11 +25,16 @@ import { PrismaProjectRepository } from './infrastructure/prisma-project.reposit
 import { sharpMediaProcessor } from './infrastructure/sharp-media.processor.js';
 
 // Projects module (PP1.6): the model and rules (S02), creating and reading projects (S03) and
-// section saves (S04), publishing (S05), the lifecycle (S06), files (S07) and link previews (S08). Other
-// modules use only what is exported here.
+// section saves (S04), publishing (S05), the lifecycle (S06), files (S07) and link previews (S08);
+// teams (PP1.7). Other modules use only what is exported here.
 export { can, view, visitorSees, type ProjectView } from './domain/project.policy.js';
 export { forbiddenKeys } from './domain/dto-allow-list.js';
 export type { ProjectVisibilityQuery } from './application/project-visibility.query.js';
+export type {
+  ProfileProject,
+  ProjectMembershipQuery,
+} from './application/project-membership.query.js';
+export { teammateDisplay, type TeammateDisplay } from './domain/team.policy.js';
 export {
   noModerationHolds,
   type ModerationHoldQuery,
@@ -46,12 +52,21 @@ export function projectService(container: Container): ProjectService {
     tx: container.tx,
     clock: container.clock,
     newId,
+    invitationExpiryDays: container.config.INVITATION_EXPIRY_DAYS,
   });
 }
 
 /** Which projects a viewer may see (follows now; feed, search and AI later). */
 export function projectVisibilityQuery(container: Container): ProjectVisibilityQuery {
   return new ProjectVisibilityQuery({
+    projects: new PrismaProjectRepository(container.prisma, newId),
+    service: projectService(container),
+  });
+}
+
+/** Who is on which team (P1.8 updates, P3.2 Lab, P3.12 AI context; profiles in S04). */
+export function projectMembershipQuery(container: Container): ProjectMembershipQuery {
+  return new ProjectMembershipQuery({
     projects: new PrismaProjectRepository(container.prisma, newId),
     service: projectService(container),
   });

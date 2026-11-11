@@ -1,0 +1,98 @@
+import { z } from 'zod';
+
+import { limits } from '../constants/limits.js';
+
+// Project team contracts (PP1.7-S01, PRJ-10–12, PRF-03, your P1.7 decisions D-b–D-i, D-321).
+// Join requests, invitations and ownership offers; who is on the team and with which permission.
+
+const t = limits.team;
+const id = z.string().min(1).max(64);
+const required = (max: number) => z.string().trim().min(1, 'REQUIRED').max(max, 'TOO_LONG');
+/** Optional text: trimmed; empty means none (null). */
+const optional = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, 'TOO_LONG')
+    .transform((value) => value || null)
+    .nullable()
+    .default(null);
+
+/** What a teammate may do (D-f). The owner is one person; ownership moves only by an offer (D-c). */
+export const TEAM_PERMISSIONS = ['owner', 'admin', 'editor', 'member'] as const;
+export type TeamPermission = (typeof TEAM_PERMISSIONS)[number];
+/** The permissions an invitation or a permission change can give. */
+export const GRANTABLE_PERMISSIONS = ['admin', 'editor', 'member'] as const;
+export type GrantablePermission = (typeof GRANTABLE_PERMISSIONS)[number];
+
+export const JOIN_REQUEST_STATUSES = [
+  'pending',
+  'accepted',
+  'declined',
+  'withdrawn',
+  'closed',
+] as const;
+export type JoinRequestStatus = (typeof JOIN_REQUEST_STATUSES)[number];
+export const INVITATION_STATUSES = ['pending', 'accepted', 'declined', 'revoked'] as const;
+export type InvitationStatus = (typeof INVITATION_STATUSES)[number];
+export const OWNERSHIP_OFFER_STATUSES = ['pending', 'accepted', 'cancelled', 'expired'] as const;
+export type OwnershipOfferStatus = (typeof OWNERSHIP_OFFER_STATUSES)[number];
+
+/** PRJ-10: ask to join with the role you'd take, and an optional message. */
+export const joinRequestSchema = z.object({
+  roleTitle: required(t.roleTitleMax),
+  message: optional(t.joinMessageMax),
+});
+export type JoinRequestInput = z.input<typeof joinRequestSchema>;
+
+/** D-b, A-1: the decline is neutral; the team may add a short, polite note. */
+export const declineJoinSchema = z.object({ note: optional(t.declineNoteMax) });
+
+/** D-g: switching requests off can close the pending ones (neutral notice) or keep them. */
+export const acceptingJoinSchema = z.object({
+  accepting: z.boolean(),
+  closePending: z.boolean().default(false),
+});
+
+/** PRJ-12: invite a member as admin (owner only, D-f), editor or member. */
+export const invitationSchema = z.object({
+  inviteeId: id,
+  permission: z.enum(GRANTABLE_PERMISSIONS),
+  roleTitle: optional(t.roleTitleMax),
+});
+export type InvitationInput = z.input<typeof invitationSchema>;
+
+/**
+ * Finding someone to invite until people search arrives in P1.9 (D-321, A-10): a full email
+ * address finds any verified member; a name searches only the inviter's own connections.
+ */
+export const inviteLookupSchema = z.union([
+  z.object({
+    email: z.string().trim().toLowerCase().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
+  }),
+  z.object({ name: z.string().trim().min(2).max(80) }),
+]);
+
+export const changePermissionSchema = z.object({ permission: z.enum(GRANTABLE_PERMISSIONS) });
+/** Each member writes their own role title and contribution (PRF-03). */
+export const contributionSchema = z.object({
+  roleTitle: optional(t.roleTitleMax),
+  contribution: optional(t.contributionMax),
+});
+/** D-i: the member hides the project from their own profile. */
+export const profileVisibilitySchema = z.object({ hiddenOnProfile: z.boolean() });
+/** D-c: only verified, active teammates can be offered ownership. */
+export const ownershipOfferSchema = z.object({ toUserId: id });
+/** D-h, A-8: a platform admin's team cap for one project; null goes back to the default. */
+export const teamCapSchema = z.object({ cap: z.number().int().min(1).max(1000).nullable() });
+
+export const projectMemberParamsSchema = z.object({ id, userId: id });
+export const teamItemParamsSchema = z.object({ id, itemId: id });
+
+/** A-9: what the Join button shows for this member. */
+export type JoinStatusDto = {
+  state: 'can_request' | 'pending' | 'cooldown' | 'not_accepting' | 'team_full' | 'member';
+  requestId: string | null;
+  /** While cooling down: when a new request is possible. */
+  until: string | null;
+};
