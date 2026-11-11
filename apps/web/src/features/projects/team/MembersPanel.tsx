@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
 import { listMembers, removeMember, updateMember } from './api';
+import { OfferOwnershipDialog, OwnershipBanner } from './OwnershipOffer';
 
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
@@ -40,7 +41,13 @@ const LIST: SkeletonVariant = 'list';
 const GRANTABLE: readonly GrantablePermission[] = ['admin', 'editor', 'member'];
 const STEP_DOWN: readonly GrantablePermission[] = ['editor', 'member'];
 const t7 = limits.team;
-const D = { permission: 'permission', remove: 'remove', mine: 'mine', leave: 'leave' } as const;
+const D = {
+  permission: 'permission',
+  remove: 'remove',
+  mine: 'mine',
+  leave: 'leave',
+  offer: 'offer',
+} as const;
 type Dialogs = (typeof D)[keyof typeof D] | null;
 
 const manages = (me: TeamPermission, target: TeamPermission) =>
@@ -328,6 +335,11 @@ function MemberRow({
               <Button variant="outline" onClick={() => setOpen(D.remove)}>
                 {t('projects:members.remove')}
               </Button>
+              {me === 'owner' && (
+                <Button variant="outline" onClick={() => setOpen(D.offer)}>
+                  {t('projects:ownership.offer')}
+                </Button>
+              )}
             </>
           )}
           {self && (
@@ -355,6 +367,9 @@ function MemberRow({
           self={self}
           onClose={close}
         />
+      )}
+      {person && open === 'offer' && (
+        <OfferOwnershipDialog projectId={projectId} person={person} onClose={close} />
       )}
       {person && open === 'mine' && (
         <MineDialog projectId={projectId} member={{ ...member, person }} onClose={close} />
@@ -413,18 +428,21 @@ export function MembersPanel({
   return (
     <QueryBoundary query={query} skeleton={LIST}>
       {(members) => (
-        <ul className="flex flex-col gap-2">
-          {members.map((m, index) => (
-            <MemberRow
-              key={m.person?.id ?? `hidden-${index}`}
-              projectId={projectId}
-              projectTitle={projectTitle}
-              member={m}
-              me={me}
-              myId={myId}
-            />
-          ))}
-        </ul>
+        <div className="flex flex-col gap-4">
+          {me === 'owner' && <OwnershipBanner projectId={projectId} />}
+          <ul className="flex flex-col gap-2">
+            {members.map((m, index) => (
+              <MemberRow
+                key={m.person?.id ?? `hidden-${index}`}
+                projectId={projectId}
+                projectTitle={projectTitle}
+                member={m}
+                me={me}
+                myId={myId}
+              />
+            ))}
+          </ul>
+        </div>
       )}
     </QueryBoundary>
   );

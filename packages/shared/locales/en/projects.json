@@ -226,7 +226,8 @@
     "title": "Team: {{name}}",
     "tabs": {
       "requests": "Join requests",
-      "members": "Members"
+      "members": "Members",
+      "invitations": "Invitations"
     }
   },
   "permissions": {
@@ -259,5 +260,40 @@
     "leave": "Leave team",
     "leaveTitle": "Leave {{name}}?",
     "leaveText": "You’ll lose access the team gives you. You can ask to join again later."
+  },
+  "invite": {
+    "open": "Invite member",
+    "title": "Invite member",
+    "search": "Email address or name",
+    "searchHint": "Use their full email address, or a name to search your connections.",
+    "find": "Find",
+    "tooShort": "Type at least 2 characters.",
+    "nobody": "No one found. Check the email address, or connect with them first.",
+    "onTeam": "Already on the team",
+    "invited": "Already invited",
+    "choose": "Choose",
+    "chosen": "Inviting {{name}}.",
+    "change": "Choose someone else",
+    "role": "Role (optional)",
+    "send": "Send invitation",
+    "ndaTip": "Share only with people you trust. For inventions, consider a non-disclosure agreement (NDA).",
+    "ndaLink": "Read the IP notice",
+    "pending": "Waiting for an answer",
+    "history": "Answered and expired",
+    "empty": "No invitations are waiting for an answer.",
+    "revoke": "Revoke invitation",
+    "status": {
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    }
+  },
+  "ownership": {
+    "offer": "Offer ownership",
+    "offerTitle": "Offer ownership to {{name}}?",
+    "offerText": "{{name}} becomes the owner only after accepting, within 14 days. You then become an admin. You’ll be asked for your password.",
+    "pending": "You offered ownership to {{name}}. The offer expires {{date}}.",
+    "cancel": "Cancel offer"
   }
 }

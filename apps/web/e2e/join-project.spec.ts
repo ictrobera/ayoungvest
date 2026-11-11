@@ -1,7 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
-import { openAs } from './support/accounts';
+import { E2E_EMAIL, E2E_PASSWORD, openAs } from './support/accounts';
 
 // Joining a project, full stack (PP1.7-S08, PRJ-10, PRJ-11, UC-03 "request to join with a role,
 // owner accepts"; D-b, D-g). The member account owns the project; the admin account plays the
@@ -132,5 +132,46 @@ test('members: the owner changes a role; the member edits their part and leaves'
   await expect(member).toHaveURL(new RegExp(`${path}$`));
   await page.reload();
   await expect(page.getByRole('listitem').filter({ hasText: 'Tester' })).toHaveCount(0);
+  await member.context().close();
+});
+
+// Invitations and the ownership offer (PP1.7-S10, PRJ-12, D-c, D-321): the owner invites by email
+// and revokes; then offers ownership to a teammate, confirming the password, and cancels.
+test('invite by email and revoke; offer ownership with the password, then cancel', async ({
+  page,
+  browser,
+}) => {
+  const path = await publishedProject(page, 'Invite');
+  await page.goto(`${path}/team?tab=invitations`);
+  await page.getByRole('button', { name: 'Invite member' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite member' });
+  await invite.getByLabel('Email address or name').fill(E2E_EMAIL.admin);
+  await invite.getByRole('button', { name: 'Find' }).click();
+  await invite.getByRole('button', { name: 'Choose' }).click();
+  await invite.getByRole('radio', { name: /^Editor/ }).click();
+  await invite.getByRole('button', { name: 'Send invitation' }).click();
+  const pending = page.getByRole('listitem').filter({ hasText: 'Editor' });
+  await pending.getByRole('button', { name: 'Revoke invitation' }).click();
+  await expect(page.getByText('Revoked')).toBeVisible();
+
+  // A teammate through a join request, then the offer.
+  const member = await asker(browser, path);
+  await ask(member, 'Engineer');
+  await page.goto(`${path}/team?tab=requests`);
+  await page.getByRole('button', { name: 'Accept' }).click();
+  await expect(page.getByText('No requests are waiting for an answer.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Members' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'Engineer' });
+  await row.getByRole('button', { name: 'Offer ownership' }).click();
+  await page
+    .getByRole('dialog', { name: /^Offer ownership to / })
+    .getByRole('button', { name: 'Offer ownership' })
+    .click();
+  const reauth = page.getByRole('dialog', { name: "Confirm it's you" });
+  await reauth.getByLabel('Current password').fill(E2E_PASSWORD);
+  await reauth.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText(/^You offered ownership to /)).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel offer' }).click();
+  await expect(page.getByText(/^You offered ownership to /)).toHaveCount(0);
   await member.context().close();
 });

@@ -1,4 +1,12 @@
-import type { JoinRequestDto, JoinStatusDto, ProjectDto, TeamMemberDto } from '@ayoungvest/shared';
+import type {
+  InviteCandidateDto,
+  JoinRequestDto,
+  JoinStatusDto,
+  OwnershipOfferDto,
+  ProjectDto,
+  TeamInvitationDto,
+  TeamMemberDto,
+} from '@ayoungvest/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
@@ -77,6 +85,9 @@ function open(
     requests?: JoinRequestDto[];
     answer?: () => Response;
     members?: TeamMemberDto[];
+    candidates?: InviteCandidateDto[];
+    invitations?: TeamInvitationDto[];
+    offer?: OwnershipOfferDto | null;
     ask?: () => Response;
   } = {},
 ) {
@@ -106,6 +117,16 @@ function open(
     if (url.includes('/join-requests/') && method === 'POST') {
       return (options.answer ?? (() => new Response(null, { status: 204 })))();
     }
+    if (url.includes('/invite-lookup')) return json(200, { data: options.candidates ?? [] });
+    if (url.includes('/invitations?status=pending'))
+      return json(200, { data: options.invitations ?? [] });
+    if (url.includes('/invitations?status=history')) return json(200, { data: [] });
+    if (url.endsWith('/invitations') && method === 'POST') return json(201, { data: { id: 'i9' } });
+    if (url.endsWith('/ownership-offer')) return json(200, { data: options.offer ?? null });
+    if (url.endsWith('/ownership-offers') && method === 'POST')
+      return json(201, { data: { id: 'o9' } });
+    if (url.includes('/ownership-offers/')) return new Response(null, { status: 204 });
+    if (url.includes('/invitations/')) return new Response(null, { status: 204 });
     if (url.endsWith('/members')) return json(200, { data: options.members ?? [] });
     if (url.includes('/members/')) return new Response(null, { status: 204 });
     if (url.endsWith('/accepting-join-requests'))
@@ -334,5 +355,116 @@ describe('[PRJ-12, D-f] the Members tab', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Leave Soil sensors?' });
     expect(within(dialog).getByText(/hand over ownership/)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Leave team' })).toBeNull();
+  });
+});
+
+// PP1.7-S10 (PRJ-12, D-c, D-f, D-321, D-334): invitations and the ownership offer.
+const INVITATION: TeamInvitationDto = {
+  id: 'i1',
+  invitee: person('u-dawit', 'Dawit'),
+  permission: 'admin',
+  roleTitle: null,
+  status: 'pending',
+  createdAt: '2026-11-01T00:00:00.000Z',
+  expiresAt: '2026-12-01T00:00:00.000Z',
+};
+
+describe('[PRJ-12, D-321] invitations', () => {
+  it('find by email, choose, pick a permission (Admin for the owner) and send', async () => {
+    const { sent } = open(`/projects/${ID}/team?tab=invitations`, {
+      project: { myPermission: 'owner', visibility: 'invited' },
+      candidates: [{ ...person('u-dawit', 'Dawit'), onTeam: false, invited: false }],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Invite member' });
+    expect(within(dialog).getByRole('link', { name: 'Read the IP notice' })).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Email address or name'), {
+      target: { value: 'dawit@example.com' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Choose' }));
+    fireEvent.click(within(dialog).getByRole('radio', { name: /^Admin/ }));
+    fireEvent.change(within(dialog).getByLabelText('Role (optional)'), {
+      target: { value: 'CTO' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    await waitFor(() =>
+      expect(sent.at(-1)!.body).toEqual({
+        inviteeId: 'u-dawit',
+        permission: 'admin',
+        roleTitle: 'CTO',
+      }),
+    );
+  });
+
+  it('admins: no Admin choice, no NDA tip on other levels, and no revoke for admin invitations', async () => {
+    open(`/projects/${ID}/team?tab=invitations`, {
+      project: { myPermission: 'admin' },
+      invitations: [INVITATION],
+      candidates: [{ ...person('u-x', 'Xena'), onTeam: false, invited: false }],
+    });
+    expect(await screen.findByText('Dawit', {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Revoke invitation' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Invite member' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Invite member' });
+    expect(within(dialog).queryByRole('link', { name: 'Read the IP notice' })).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Email address or name'), {
+      target: { value: 'Xe' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Choose' }));
+    expect(within(dialog).queryByRole('radio', { name: /^Admin/ })).toBeNull();
+  });
+
+  it('the owner revokes a pending invitation', async () => {
+    const { sent } = open(`/projects/${ID}/team?tab=invitations`, {
+      project: { myPermission: 'owner' },
+      invitations: [INVITATION],
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke invitation' }, SLOW));
+    await waitFor(() => expect(sent.at(-1)).toMatchObject({ method: 'DELETE' }));
+    expect(sent.at(-1)!.url).toContain('/invitations/i1');
+  });
+});
+
+describe('[D-c] the ownership offer', () => {
+  it('the owner offers ownership to a teammate', async () => {
+    const team = [member(ME, 'Me', 'owner'), member('u-hana', 'Hana', 'editor')];
+    const { sent } = open(`/projects/${ID}/team`, {
+      project: { myPermission: 'owner' },
+      members: team,
+    });
+    expect(await screen.findByText('Hana', {}, SLOW)).toBeTruthy();
+    fireEvent.click(row('Hana').getByRole('button', { name: 'Offer ownership' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Offer ownership to Hana?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Offer ownership' }));
+    await waitFor(() => expect(sent.at(-1)!.body).toEqual({ toUserId: 'u-hana' }));
+  });
+
+  it('an open offer shows a banner with Cancel offer; admins never see Offer ownership', async () => {
+    const offer: OwnershipOfferDto = {
+      id: 'o1',
+      project: { id: ID, title: 'Soil sensors' },
+      from: person(ME, 'Me'),
+      to: person('u-hana', 'Hana'),
+      createdAt: '2026-11-01T00:00:00.000Z',
+      expiresAt: '2026-11-15T00:00:00.000Z',
+    };
+    const team = [member(ME, 'Me', 'owner'), member('u-hana', 'Hana', 'editor')];
+    const { sent } = open(`/projects/${ID}/team`, {
+      project: { myPermission: 'owner' },
+      members: team,
+      offer,
+    });
+    expect(await screen.findByText(/You offered ownership to Hana/, {}, SLOW)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel offer' }));
+    await waitFor(() => expect(sent.at(-1)!.url).toContain('/ownership-offers/o1'));
+    cleanup();
+    open(`/projects/${ID}/team`, {
+      project: { myPermission: 'admin' },
+      members: [member(ME, 'Me', 'admin'), member('u-hana', 'Hana', 'editor')],
+    });
+    expect(await screen.findByText('Hana', {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Offer ownership' })).toBeNull();
   });
 });

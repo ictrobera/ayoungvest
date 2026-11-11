@@ -1,7 +1,10 @@
 import type {
   GrantablePermission,
+  InviteCandidateDto,
   JoinRequestDto,
   JoinStatusDto,
+  OwnershipOfferDto,
+  TeamInvitationDto,
   TeamMemberDto,
 } from '@ayoungvest/shared';
 
@@ -61,3 +64,34 @@ export const updateMember = (
 /** Removing someone, or leaving when `userId` is the caller. */
 export const removeMember = (id: string, userId: string) =>
   apiFetch<void>(`${base(id)}/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+
+// Invitations and ownership offers (PP1.7-S10, PRJ-12, D-c, D-321).
+
+export const lookupInvitees = (id: string, query: { email: string } | { name: string }) =>
+  apiFetch<InviteCandidateDto[]>(
+    `${base(id)}/invite-lookup?${new URLSearchParams(query).toString()}`,
+  );
+
+export const invite = (
+  id: string,
+  body: { inviteeId: string; permission: GrantablePermission; roleTitle: string },
+) => apiFetch<{ id: string }>(`${base(id)}/invitations`, { method: 'POST', body });
+
+export const listTeamInvitations = (id: string, status: 'pending' | 'history') =>
+  apiFetch<TeamInvitationDto[]>(`${base(id)}/invitations?status=${status}`);
+
+export const revokeInvitation = (id: string, invitationId: string) =>
+  apiFetch<void>(`${base(id)}/invitations/${encodeURIComponent(invitationId)}`, {
+    method: 'DELETE',
+  });
+
+export const getOwnershipOffer = (id: string) =>
+  apiFetch<OwnershipOfferDto | null>(`${base(id)}/ownership-offer`);
+
+export const offerOwnership = (id: string, toUserId: string) =>
+  apiFetch<{ id: string }>(`${base(id)}/ownership-offers`, { method: 'POST', body: { toUserId } });
+
+export const cancelOwnershipOffer = (id: string, offerId: string) =>
+  apiFetch<void>(`${base(id)}/ownership-offers/${encodeURIComponent(offerId)}`, {
+    method: 'DELETE',
+  });

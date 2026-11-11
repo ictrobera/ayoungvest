@@ -560,6 +560,11 @@
 - Tests: web `Team.test.tsx` now 11 (4 new: owner change and remove, admin limits and step down, member's own role and leaving, owner leave message and the blocked teammate); the S08 ones open the Join requests tab directly. E2E `join-project.spec.ts` now 3 × phone and desktop: the new one changes a role, edits the contribution and leaves. Screenshots: `docs/screenshots/pp1.7/members-*`.
 
 
+
+**Approved (D-336, "aac"; NDA tip added to the counsel review list).** **Built as S10 (2026-11-11, branch `slice/pp1.7-s10`, D-334):** about 511 production lines (web only), slightly over 500.
+- **Invitations** tab (owners and admins): "Invite member" opens a dialog: one field for a full email address or a name (a name searches your connections only, D-321; at least 2 characters); people already on the team or invited are marked; choose one, pick the permission (Admin only for the owner, each with its description) and an optional role; "Send invitation". On "Invited people" projects the dialog starts with the NDA tip and "Read the IP notice" (`/legal/ip`, D-334). Below: invitations waiting for an answer (with expiry and "Revoke invitation"; admins can't revoke admin invitations) and the 90-day history (Accepted, Declined, Revoked, Expired).
+- **Ownership offer** (owner, Members tab): "Offer ownership" on every other teammate's row opens a confirmation, then the password prompt ("Confirm it's you"); while the offer is open a banner says to whom and until when, with "Cancel offer". The recipient's side is S11.
+- Tests: web `Team.test.tsx` now 16 (5 new: invite with Admin and the NDA tip, the admin's limits, revoke, offer, banner and cancel); E2E `join-project.spec.ts` now 4 × phone and desktop (the new one: invite by email and revoke; offer with the real password prompt, then cancel). Screenshots: `docs/screenshots/pp1.7/invit*`.
 ---
 
 ### PP1.7-S07 — Web team display, invitations inbox and profile projects
