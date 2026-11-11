@@ -95,4 +95,6 @@ export type JoinStatusDto = {
   requestId: string | null;
   /** While cooling down: when a new request is possible. */
   until: string | null;
+  /** While cooling down: the team's optional note with the decline (A-1); never who declined. */
+  declineNote: string | null;
 };

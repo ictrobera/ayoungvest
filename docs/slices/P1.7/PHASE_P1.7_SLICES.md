@@ -231,7 +231,15 @@
 - **Parallel:** with S03.
 - **Unresolved:** A-1, A-3.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see the built slices below.
+
+**Approved (D-325, "aac").** **Built as S02 (2026-11-11, branch `slice/pp1.7-s02`, D-324):** about 399 production lines.
+- `POST /projects/:id/join-requests` (`socialAction`; role up to 80, message up to 500): under the project row lock, in the order the Join button explains it: not visible, a draft or archived, deleted, or a block with the owner → 404 `PROJECT_NOT_FOUND`; already on the team → 409 `ALREADY_MEMBER`; pending → 409 `JOIN_REQUEST_PENDING`; within 30 days of a decline → 409 `JOIN_COOLDOWN` with `retryAt`; switched off → 409 `NOT_ACCEPTING_REQUESTS`; team full (members and pending invitations) → 409 `TEAM_FULL` with `cap`. An expired pending row gives its key up first (A-2). `ProjectJoinRequested`.
+- `GET /projects/:id/my-join-status` (A-9): `can_request`, `pending` (with `requestId`), `cooldown` (with `until` and the team's optional note, never who declined), `not_accepting`, `team_full`, `member`; a project the member can't see is 404.
+- `DELETE /projects/:id/join-requests/:rid`: the requester withdraws an open request (no wait after it); anyone else → 404.
+- Notifications: `project.join_requested` to the owner and admins, except an admin in a block with the requester (A-3); withdrawing retracts it. Link target `join_request` → `/projects/:id/team?tab=requests` while the reader is still owner or admin (the page arrives with the web slices).
+- `PrismaTeamRepository` and `TeamRepository`; `ProjectRecord` gains `acceptingJoinRequests` and `teamCapOverride`.
+- Tests (`projects.join.test.ts`, 9): notified deciders and link, duplicate and member 409s, hidden/draft/blocked 404s, not accepting and team full, [SEC-01] (visitor, unverified, bad id, empty role), withdraw and retraction, expiry never blocks (A-2), A-3, the 30-day wait with the note and `retryAt`.
 
 ---
 
@@ -702,6 +710,10 @@ No cycles.
 **Unresolved questions:** none block S01–S07. A-1 to A-10 are open for your confirmation.
 
 **Answers (D-321, 2026-11-11):** sizing as P1.6: each slice is re-estimated when it starts and split if over 500 lines. A-1, A-2, A-5 and A-9 confirmed as written. **A-10 changed:** the invite lookup finds any verified member only by exact email address, or by name among the inviter's own connections (no prefix search across all members); rate-limited and block-aware. A-3, A-4, A-6, A-7 and A-8 are asked when their slices start.
+
+**Split and answer (D-323, 2026-11-11):** the plan's S02 is built as **S02** (ask, list, accept within the cap, decline, withdraw, and three notifications) and **S03** (the accepting switch, closures on archive and delete, the daily job and three notifications); the plan's S03–S07 become S04–S08. The sections below keep their original headings. **A-3 confirmed** as written.
+
+**Split again (D-324, 2026-11-11):** S02 came out at about 647 lines. **S02** = ask to join, withdraw, the Join button state and the "asked to join" notice; **S03** = the requests list and history, accept, decline and their notices; **S04** = the switch, closures and daily job (D-323's S03). The plan's S03–S07 become S05–S09.
 
 ---
 

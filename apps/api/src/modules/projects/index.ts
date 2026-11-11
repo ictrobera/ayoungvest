@@ -7,6 +7,7 @@ import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.j
 import { currentLegalVersion } from '../identity/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 
+import { JoinRequestService } from './application/join-request.service.js';
 import { ProjectLifecycleService } from './application/project-lifecycle.service.js';
 import { ProjectMediaService } from './application/project-media.service.js';
 import { ProjectMembershipQuery } from './application/project-membership.query.js';
@@ -16,12 +17,15 @@ import { ProjectSectionsService } from './application/project-sections.service.j
 import { ProjectVisibilityQuery } from './application/project-visibility.query.js';
 import { ProjectService } from './application/project.service.js';
 import { can } from './domain/project.policy.js';
+import type { TeamItemRules } from './domain/team-items.js';
+import { joinRequestRoutes } from './http/join-requests.routes.js';
 import { projectMediaRoutes } from './http/project-media.routes.js';
 import { projectMetaRoutes } from './http/project-meta.routes.js';
 import { projectRoutes } from './http/projects.routes.js';
 import { documentInspector } from './infrastructure/document-validator.js';
 import { englishLabels } from './infrastructure/english-labels.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
+import { PrismaTeamRepository } from './infrastructure/prisma-team.repository.js';
 import { sharpMediaProcessor } from './infrastructure/sharp-media.processor.js';
 
 // Projects module (PP1.6): the model and rules (S02), creating and reading projects (S03) and
@@ -100,6 +104,19 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
   registry.on('ProjectRestored', clear);
 }
 
+/** The team time rules from config (PP1.7). */
+export function teamRules(container: Container): TeamItemRules {
+  const c = container.config;
+  return {
+    joinExpiryDays: c.JOIN_REQUEST_EXPIRY_DAYS,
+    invitationExpiryDays: c.INVITATION_EXPIRY_DAYS,
+    offerExpiryDays: c.OWNERSHIP_OFFER_EXPIRY_DAYS,
+    declineCooldownDays: c.JOIN_DECLINE_COOLDOWN_DAYS,
+    reminderDays: c.JOIN_EXPIRY_REMINDER_DAYS,
+    historyDays: c.TEAM_HISTORY_RETENTION_DAYS,
+  };
+}
+
 export function register(container: Container, router: Router): void {
   router.use(projectMetaRoutes(metaService(container)));
   const repository = new PrismaProjectRepository(container.prisma, newId);
@@ -163,6 +180,22 @@ export function register(container: Container, router: Router): void {
         newId,
       }),
       uploadLimit: container.rateLimit('upload'),
+    }),
+  );
+  router.use(
+    joinRequestRoutes({
+      joins: new JoinRequestService({
+        team: new PrismaTeamRepository(container.prisma),
+        projects: repository,
+        reads: projectService(container),
+        blocks: blockQuery(container),
+        tx: container.tx,
+        events: container.events,
+        clock: container.clock,
+        newId,
+        rules: teamRules(container),
+        defaultCap: container.config.TEAM_CAP,
+      }),
     }),
   );
   // Projects can be followed when the member may see them (NET-04, plan T8).

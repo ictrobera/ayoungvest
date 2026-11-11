@@ -11,8 +11,8 @@ import type { ProjectTeamEvent } from './application/project-lifecycle.service.j
 import { projectVisibilityQuery } from './index.js';
 
 // Project notifications (PP1.6-S06, D-302 A-7): archive, delete and restore tell everyone on the
-// team except whoever did it (the owner only until P1.7 adds members). A project notification
-// links to the project while the reader may see it.
+// team except whoever did it. Join requests (PP1.7-S02). A project notification links to the
+// project while the reader may see it.
 
 let mappersRegistered = false;
 
@@ -37,9 +37,51 @@ export function registerProjectNotifications(container: Container): void {
     const visible = await visibility.visibleProjectIds(reader, ids);
     return new Map(ids.map((id) => [id, visible.has(id) ? { href: `/projects/${id}` } : null]));
   });
+  // A join request opens the team's requests panel (PP1.7); gone or no longer deciding → null.
+  registerTargetResolver('join_request', async (ids, viewerId) => {
+    const rows = await container.prisma.projectJoinRequest.findMany({
+      where: {
+        id: { in: [...ids] },
+        project: {
+          deletedAt: null,
+          members: { some: { userId: viewerId, permission: { in: ['owner', 'admin'] } } },
+        },
+      },
+      select: { id: true, projectId: true },
+    });
+    const found = new Map(rows.map((r) => [r.id, r.projectId]));
+    return new Map(
+      ids.map((id) => {
+        const projectId = found.get(id);
+        return [id, projectId ? { href: `/projects/${projectId}/team?tab=requests` } : null];
+      }),
+    );
+  });
   if (mappersRegistered) return;
   mappersRegistered = true;
   registerNotificationHandler('ProjectArchived', toTeam('project.archived'));
   registerNotificationHandler('ProjectDeleted', toTeam('project.deleted'));
   registerNotificationHandler('ProjectRestored', toTeam('project.restored'));
+
+  // Join requests (PP1.7-S02, PRJ-10, A-3): the deciders hear of a request (not those in a block
+  // with the requester); a withdrawal takes the notice back.
+  const request = (id: string) => ({ type: 'join_request', id });
+  registerNotificationHandler('ProjectJoinRequested', ({ payload: p }) =>
+    p.deciderIds.map((recipientId) => ({
+      kind: 'notify',
+      type: 'project.join_requested',
+      recipientId,
+      actorId: p.userId,
+      target: request(p.requestId),
+    })),
+  );
+  registerNotificationHandler('ProjectJoinWithdrawn', ({ payload: p }) =>
+    p.deciderIds.map((recipientId) => ({
+      kind: 'retract',
+      type: 'project.join_requested',
+      recipientId,
+      actorId: p.userId,
+      target: request(p.requestId),
+    })),
+  );
 }

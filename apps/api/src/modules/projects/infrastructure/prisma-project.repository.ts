@@ -62,6 +62,8 @@ const toRecord = (r: Row): ProjectRecord => {
     moderationStatus: r.moderationStatus,
     sectionVersions: (r.sectionVersions ?? {}) as ProjectRecord['sectionVersions'],
     coverMediaId: r.coverMediaId,
+    acceptingJoinRequests: r.acceptingJoinRequests,
+    teamCapOverride: r.teamCapOverride,
     media: r.media.map((m) => ({
       id: m.id,
       kind: m.kind,

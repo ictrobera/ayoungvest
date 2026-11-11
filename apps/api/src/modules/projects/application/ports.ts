@@ -32,6 +32,9 @@ export type ProjectRecord = {
   moderationStatus: 'visible' | 'hidden' | 'removed';
   sectionVersions: Partial<Record<ProjectSection, number>>;
   coverMediaId: string | null;
+  /** Team settings (PP1.7): the "Accepting join requests" switch and an admin's cap override. */
+  acceptingJoinRequests: boolean;
+  teamCapOverride: number | null;
   /** In display order (PP1.6-S07). */
   media: MediaRecord[];
 };
