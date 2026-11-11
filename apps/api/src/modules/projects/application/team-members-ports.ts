@@ -67,6 +67,10 @@ export interface TeamMembersRepository {
     patch: Partial<Pick<MemberRow, 'permission' | 'roleTitle' | 'contribution'>>,
   ): Promise<void>;
   removeMember(tx: Tx, projectId: string, userId: string): Promise<void>;
+  /** PP1.7-S07: pending invitations where one of the two invited the other. */
+  pendingInvitationsBetween(tx: Tx, a: string, b: string): Promise<InvitationRow[]>;
+  /** D-i: the member's own "hide from my profile"; false when they aren't on the team. */
+  setHiddenOnProfile(projectId: string, userId: string, hidden: boolean): Promise<boolean>;
   /** Verified, active members only (A-10). */
   verifiedByEmail(emailNormalized: string): Promise<Person | null>;
   connectionsNamed(userId: string, name: string, limit: number): Promise<Person[]>;

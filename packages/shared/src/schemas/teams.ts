@@ -84,7 +84,10 @@ export const profileVisibilitySchema = z.object({ hiddenOnProfile: z.boolean() }
 /** D-c: only verified, active teammates can be offered ownership. */
 export const ownershipOfferSchema = z.object({ toUserId: id });
 /** D-h, A-8: a platform admin's team cap for one project; null goes back to the default. */
-export const teamCapSchema = z.object({ cap: z.number().int().min(1).max(1000).nullable() });
+export const teamCapSchema = z.object({
+  cap: z.number().int().min(1).max(1000).nullable(),
+  reason: z.string().trim().min(5).max(500),
+});
 
 export const projectMemberParamsSchema = z.object({ id, userId: id });
 export const teamItemParamsSchema = z.object({ id, itemId: id });
@@ -179,4 +182,14 @@ export type OwnershipOfferDto = {
   to: Person;
   createdAt: string;
   expiresAt: string;
+};
+
+/** PRF-03 (PP1.7-S07): a project on a member's profile. `hiddenOnProfile` only on their own view. */
+export type ProfileProjectDto = {
+  project: { id: string; title: string; summary: string };
+  permission: TeamPermission;
+  roleTitle: string | null;
+  contribution: string | null;
+  archived: boolean;
+  hiddenOnProfile?: boolean;
 };

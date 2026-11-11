@@ -68,7 +68,14 @@ export interface TeamRepository {
   /** Open requests on a project: pending and sent after `since`. */
   openRequests(tx: Tx, projectId: string, since: Date): Promise<JoinRequestRow[]>;
   /** D-g: closed with the neutral "no longer accepting" reason; keys released. */
-  closeRequests(tx: Tx, ids: readonly string[], at: Date): Promise<void>;
+  closeRequests(
+    tx: Tx,
+    ids: readonly string[],
+    at: Date,
+    reason?: 'no_longer_accepting' | 'blocked',
+  ): Promise<void>;
+  /** PP1.7-S07: `userId`'s pending requests on projects `ownerId` owns. */
+  pendingRequestsToOwner(tx: Tx, ownerId: string, userId: string): Promise<JoinRequestRow[]>;
   setAccepting(tx: Tx, projectId: string, accepting: boolean): Promise<void>;
   /** Open requests sent within [from, to) that haven't had the owner's reminder yet. */
   reminderDue(from: Date, to: Date, limit: number): Promise<JoinRequestRow[]>;

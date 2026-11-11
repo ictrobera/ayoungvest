@@ -147,12 +147,24 @@ export class PrismaTeamRepository implements TeamRepository {
     });
   }
 
-  async closeRequests(tx: Tx, ids: readonly string[], at: Date) {
+  pendingRequestsToOwner(tx: Tx, ownerId: string, userId: string) {
+    return this.db(tx).projectJoinRequest.findMany({
+      where: { userId, status: 'pending', project: { ownerId } },
+      select: REQUEST,
+    });
+  }
+
+  async closeRequests(
+    tx: Tx,
+    ids: readonly string[],
+    at: Date,
+    reason: 'no_longer_accepting' | 'blocked' = 'no_longer_accepting',
+  ) {
     await this.db(tx).projectJoinRequest.updateMany({
       where: { id: { in: [...ids] }, status: 'pending' },
       data: {
         status: 'closed',
-        closeReason: 'no_longer_accepting',
+        closeReason: reason,
         respondedAt: at,
         activeKey: null,
       },

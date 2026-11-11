@@ -104,6 +104,19 @@ export class PrismaOwnershipRepository implements OwnershipRepository {
     });
   }
 
+  pendingOffersBetween(tx: Tx, a: string, b: string) {
+    return this.db(tx).projectOwnershipOffer.findMany({
+      where: {
+        status: 'pending',
+        OR: [
+          { fromUserId: a, toUserId: b },
+          { fromUserId: b, toUserId: a },
+        ],
+      },
+      select: OFFER,
+    });
+  }
+
   async transfer(tx: Tx, projectId: string, from: string, to: string) {
     const db = this.db(tx);
     await db.project.update({ where: { id: projectId }, data: { ownerId: to } });

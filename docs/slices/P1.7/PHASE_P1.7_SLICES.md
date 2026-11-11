@@ -418,6 +418,14 @@
 - Tests (`projects.ownership.test.ts`, 8).
 
 
+
+**Approved (D-332, "aac").** **Built as S07 (2026-11-11, branch `slice/pp1.7-s07`, D-330):** about 301 production lines.
+- Blocks inside teams (outbox handler on `UserBlocked`, TRS-02, D-d): the blocked person's pending join requests on projects the blocker owns close with `blocked`, silently (the owner's notices marked read); invitations either one sent the other are revoked and ownership offers between them cancelled, their notices taken back; nobody is told; membership never changes.
+- `PUT /admin/projects/:id/team-cap` `{ cap | null, reason }` (platform admins; reason 5–500 characters): sets `teamCapOverride`, audited `project.team_cap.set` with the reason and before/after. API only (A-8).
+- Profile projects: `GET /profiles/:userId/projects` (a separate endpoint instead of a field in the profile answer: profiles can't depend on projects, which already depends on profiles). It runs the profile's own check first (blocks, visibility: 404 like the profile), then `projectsOf`: projects the viewer may see, published or archived, hidden ones only on the member's own view (with `hiddenOnProfile`). Each: id, title, summary, permission, role title, contribution, archived.
+- `PUT /me/projects/:id/profile-visibility` `{ hiddenOnProfile }`: the member's own row only; anyone else → 404.
+- Tests (`projects.team-extras.test.ts`, 6), including the plan's "a private project is not listed for third parties but is listed for the member themself".
+- Also: the P1.6 web test "needs all five fields…" waited 1 s for the lazy editor and failed twice under full-suite load; it now waits up to 15 s like the rest of the file (test only).
 ---
 
 ### PP1.7-S05 — Web join flow and requests panel

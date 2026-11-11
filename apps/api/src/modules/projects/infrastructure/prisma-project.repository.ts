@@ -319,6 +319,10 @@ export class PrismaProjectRepository implements ProjectRepository {
 
   // Archive, delete, restore and purge (PP1.6-S06).
 
+  async setTeamCap(tx: Tx, id: string, cap: number | null): Promise<void> {
+    await asPrismaTx(tx).project.update({ where: { id }, data: { teamCapOverride: cap } });
+  }
+
   async setDeleted(tx: Tx, id: string, deletedAt: Date | null): Promise<void> {
     await asPrismaTx(tx).project.update({ where: { id }, data: { deletedAt } });
   }

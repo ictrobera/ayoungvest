@@ -43,6 +43,8 @@ export interface OwnershipRepository {
   expiredOffers(before: Date, limit: number): Promise<OfferRow[]>;
   /** Pending offers between a project's owner and one member, either way (blocks, leaving). */
   pendingOffersTo(tx: Tx, projectId: string, toUserId: string): Promise<OfferRow[]>;
+  /** PP1.7-S07: pending offers from one of the two to the other. */
+  pendingOffersBetween(tx: Tx, a: string, b: string): Promise<OfferRow[]>;
   /** Moves `projects.owner_id` and swaps the two permissions: new owner, old owner admin. */
   transfer(tx: Tx, projectId: string, from: string, to: string): Promise<void>;
   /** The admin who joined first (D-c's account-deletion path). */

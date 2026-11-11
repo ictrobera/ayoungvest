@@ -43,6 +43,8 @@ declare module '../../../shared/application/events.js' {
       projectId: string;
       requests: { requestId: string; userId: string }[];
       deciderIds: string[];
+      /** PP1.7-S07: closed because the owner blocked the requester; the requester isn't told. */
+      silent?: boolean;
     };
     ProjectJoinRequestExpiring: JoinEventPayload;
     ProjectJoinRequestExpired: JoinEventPayload;

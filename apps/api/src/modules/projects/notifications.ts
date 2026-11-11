@@ -118,12 +118,16 @@ export function registerProjectNotifications(container: Container): void {
   // PP1.7-S04: closures, the owner's reminder and the expiry notice (D-b, D-e, D-g).
   registerNotificationHandler('ProjectJoinRequestsClosed', ({ payload: p }) =>
     p.requests.flatMap((r): NotificationCommand[] => [
-      {
-        kind: 'notify',
-        type: 'project.join_request_closed',
-        recipientId: r.userId,
-        target: { type: 'project', id: p.projectId },
-      },
+      ...(p.silent
+        ? []
+        : [
+            {
+              kind: 'notify' as const,
+              type: 'project.join_request_closed' as const,
+              recipientId: r.userId,
+              target: { type: 'project', id: p.projectId },
+            },
+          ]),
       ...p.deciderIds.map((userId) => ({
         kind: 'mark-read-by-target' as const,
         userId,

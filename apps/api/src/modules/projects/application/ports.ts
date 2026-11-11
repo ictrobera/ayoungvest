@@ -163,6 +163,8 @@ export interface ProjectRepository {
 
   // Archive, delete, restore and purge (PP1.6-S06).
   setDeleted(tx: Tx, id: string, deletedAt: Date | null): Promise<void>;
+  /** D-h, A-8: a platform admin's cap override (null: back to TEAM_CAP). */
+  setTeamCap(tx: Tx, id: string, cap: number | null): Promise<void>;
   /** Everyone on the team (owner only until P1.7). */
   teamIds(tx: Tx, id: string): Promise<string[]>;
   /** Projects deleted before `before`, with their media keys, oldest first. */

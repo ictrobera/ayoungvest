@@ -1,6 +1,7 @@
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
+import type { Actor } from '../../shared/domain/actor.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import { blockQuery } from '../network/index.js';
@@ -26,6 +27,23 @@ import { SharpImageProcessor } from './infrastructure/sharp-image.processor.js';
 export { canViewProfile, type ViewableProfile } from './domain/profile.policy.js';
 export { isYearMonth, normalizeSkillName } from './domain/profile.js';
 export { noBlocks, type BlockQuery } from './application/ports.js';
+
+/**
+ * Throws "not found" unless the viewer may see this member's profile (blocks, visibility). Other
+ * modules use it for lists shown on a profile, such as its projects (PP1.7-S07).
+ */
+export function profileGuard(container: Container) {
+  const profiles = new ProfileService({
+    profiles: new PrismaProfileRepository(container.prisma, newId),
+    blocks: blockQuery(container),
+    clock: container.clock,
+    tx: container.tx,
+    events: container.events,
+  });
+  return async (viewer: Actor, userId: string): Promise<void> => {
+    await profiles.getProfile(viewer, userId);
+  };
+}
 
 export function register(container: Container, router: Router): void {
   const profiles = new ProfileService({

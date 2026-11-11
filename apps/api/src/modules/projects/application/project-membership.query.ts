@@ -7,7 +7,7 @@ import type { ProjectService } from './project.service.js';
 // Team membership for other modules (PP1.7-S01, PRF-03): project updates (P1.8), the Lab (P3.2)
 // and the AI context (P3.12) ask here rather than reading the team tables.
 
-export type ProfileProject = TeamMembership & { title: string; archived: boolean };
+export type ProfileProject = TeamMembership & { title: string; summary: string; archived: boolean };
 
 export class ProjectMembershipQuery {
   constructor(private readonly deps: { projects: ProjectRepository; service: ProjectService }) {}
@@ -38,7 +38,14 @@ export class ProjectMembershipQuery {
       if (!project || (seen !== 'full' && seen !== 'summary')) return [];
       // A draft is "full" for its team, but a profile lists published work only (D-i).
       if (project.status === 'draft') return [];
-      return [{ ...r, title: project.title, archived: project.status === 'archived' }];
+      return [
+        {
+          ...r,
+          title: project.title,
+          summary: project.summary,
+          archived: project.status === 'archived',
+        },
+      ];
     });
   }
 }

@@ -7,6 +7,7 @@ import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.j
 import { auditService } from '../audit/index.js';
 import { currentLegalVersion } from '../identity/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
+import { profileGuard } from '../profiles/index.js';
 
 import { JoinMaintenanceService } from './application/join-maintenance.service.js';
 import { JoinRequestService } from './application/join-request.service.js';
@@ -19,6 +20,8 @@ import { ProjectPublishingService } from './application/project-publishing.servi
 import { ProjectSectionsService } from './application/project-sections.service.js';
 import { ProjectVisibilityQuery } from './application/project-visibility.query.js';
 import { ProjectService } from './application/project.service.js';
+import { TeamBlocksService } from './application/team-blocks.service.js';
+import { TeamSettingsService } from './application/team-settings.service.js';
 import { TeamService } from './application/team.service.js';
 import { can } from './domain/project.policy.js';
 import type { TeamItemRules } from './domain/team-items.js';
@@ -27,6 +30,7 @@ import { ownershipRoutes } from './http/ownership.routes.js';
 import { projectMediaRoutes } from './http/project-media.routes.js';
 import { projectMetaRoutes } from './http/project-meta.routes.js';
 import { projectRoutes } from './http/projects.routes.js';
+import { teamSettingsRoutes } from './http/team-settings.routes.js';
 import { teamRoutes } from './http/team.routes.js';
 import { documentInspector } from './infrastructure/document-validator.js';
 import { englishLabels } from './infrastructure/english-labels.js';
@@ -122,6 +126,18 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
   const ownership = ownershipService(container);
   registry.on('ProjectMemberRemoved', (event) =>
     ownership.cancelSilently(event.payload.projectId, event.payload.userId),
+  );
+  // Blocks inside teams: silent closures, membership untouched (PP1.7-S07, TRS-02, D-d).
+  const blocks = new TeamBlocksService({
+    requests: new PrismaTeamRepository(container.prisma),
+    invitations: new PrismaTeamMembersRepository(container.prisma),
+    offers: new PrismaOwnershipRepository(container.prisma),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+  });
+  registry.on('UserBlocked', (event) =>
+    blocks.onBlocked(event.payload.blockerId, event.payload.blockedId),
   );
 }
 
@@ -282,6 +298,18 @@ export function register(container: Container, router: Router): void {
       ownership: ownershipService(container),
       clock: container.clock,
       publicUrl: (key) => container.storage.publicUrl(key),
+    }),
+  );
+  router.use(
+    teamSettingsRoutes({
+      settings: new TeamSettingsService({
+        membership: projectMembershipQuery(container),
+        members: new PrismaTeamMembersRepository(container.prisma),
+        projects: repository,
+        profileGuard: profileGuard(container),
+        audit: auditService(container),
+        tx: container.tx,
+      }),
     }),
   );
   // Projects can be followed when the member may see them (NET-04, plan T8).

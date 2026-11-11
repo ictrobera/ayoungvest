@@ -196,6 +196,28 @@ export class PrismaTeamMembersRepository implements TeamMembersRepository {
     await this.db(tx).projectMember.delete({ where: { projectId_userId: { projectId, userId } } });
   }
 
+  async pendingInvitationsBetween(tx: Tx, a: string, b: string) {
+    const rows = await this.db(tx).projectInvitation.findMany({
+      where: {
+        status: 'pending',
+        OR: [
+          { invitedBy: a, inviteeId: b },
+          { invitedBy: b, inviteeId: a },
+        ],
+      },
+      select: INVITATION,
+    });
+    return rows.map(invitation);
+  }
+
+  async setHiddenOnProfile(projectId: string, userId: string, hidden: boolean) {
+    const { count } = await this.prisma.projectMember.updateMany({
+      where: { projectId, userId, project: { deletedAt: null } },
+      data: { hiddenOnProfile: hidden },
+    });
+    return count === 1;
+  }
+
   async verifiedByEmail(emailNormalized: string) {
     const row = await this.prisma.user.findFirst({
       where: { emailNormalized, status: 'active', emailVerifiedAt: { not: null } },
