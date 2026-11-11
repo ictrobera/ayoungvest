@@ -722,7 +722,7 @@
 - **Tests:** API `projects.lifecycle.test.ts` checks `restoreUntil`. Web `ProjectPages.test.tsx` (+5, 35 in all): only the owner sees the actions, archive sent; delete needs the exact name and opens the Deleted tab; tabs by status, days left and Restore; an expired restore shows the reason; empty tabs. E2E `projects.spec.ts` (+1, phone and desktop, axe): archive makes the editor read-only, unarchive; a wrong name keeps the button disabled; delete, "30 days left to restore", Restore, back under Published.
 - **Screenshots:** `delete-project-*`, `my-projects-deleted-*`, `my-projects-drafts-*` (desktop light and dark, mobile light).
 - **Approved (D-316).** No menu entry for My projects (question not answered).
-- **Answer (D-318, 2026-11-11):** My projects gets an entry in the account menu, next to Profile and Settings.
+- **Answer (D-318, 2026-11-11):** My projects gets an entry in the account menu, above Settings (the account menu has no Profile item).
 - **Actual LOC:** about 345 production lines (estimate ~330), within the range.
 
 ---
