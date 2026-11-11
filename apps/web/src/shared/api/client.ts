@@ -14,6 +14,8 @@ export type ApiFetchOptions<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
+  /** Lets the request finish after the page is closed (autosave on leaving, PP1.6-S11). */
+  keepalive?: boolean;
   /** Validates the response in dev and test builds only (e.g. a Zod schema). */
   schema?: { parse: (value: unknown) => T };
 };
@@ -91,7 +93,7 @@ const unwrap = (payload: unknown) =>
 
 /** Calls the API; resolves with `data` (or the whole list response) and throws `ApiError`. */
 export async function apiFetch<T>(path: string, options: ApiFetchOptions<T> = {}): Promise<T> {
-  const { method = 'GET', body, signal, schema } = options;
+  const { method = 'GET', body, signal, schema, keepalive } = options;
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const csrf = MUTATING.has(method) ? csrfToken() : null;
@@ -105,6 +107,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions<T> = {}
       credentials: 'include',
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       ...(signal ? { signal } : {}),
+      ...(keepalive ? { keepalive } : {}),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;

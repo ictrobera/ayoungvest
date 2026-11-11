@@ -29,6 +29,9 @@
     "project.invited": "{{actor}} invited you to join {{target}}.",
     "moderation.content_removed": "Some of your content was removed because it broke the Code of Conduct.",
     "moderation.account_restricted": "Your account has been restricted.",
-    "moderation.warning": "You received a warning from the moderators."
+    "moderation.warning": "You received a warning from the moderators.",
+    "project.archived": "{{actor}} archived {{target}}.",
+    "project.deleted": "{{actor}} deleted a project you’re on. It can be restored for 30 days.",
+    "project.restored": "{{actor}} restored {{target}}."
   }
 }

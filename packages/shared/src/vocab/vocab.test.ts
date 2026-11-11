@@ -9,10 +9,14 @@ import {
   COMMON_LANGUAGES,
   COUNTRIES,
   FIRST_COUNTRY,
+  IMPACT_TAGS,
   LANGUAGE_PROFICIENCY,
   LOOKING_FOR,
+  PROJECT_STAGES,
+  PROJECT_TYPES,
   ROLES,
   SECTORS,
+  SUPPORT_NEEDED,
   VOCAB_KINDS,
   countryName,
   isValidCode,
@@ -29,13 +33,26 @@ describe('controlled vocabularies', () => {
     ['lookingFor', LOOKING_FOR],
     ['canHelpWith', CAN_HELP_WITH],
     ['proficiency', LANGUAGE_PROFICIENCY],
+    ['projectTypes', PROJECT_TYPES],
+    ['projectStages', PROJECT_STAGES],
+    ['supportNeeded', SUPPORT_NEEDED],
+    ['impactTags', IMPACT_TAGS],
   ] as const)('every %s code has an English label (T1)', (kind, codes) => {
     expect(codes.filter((code) => !labels[kind]?.[code])).toEqual([]);
     expect(Object.keys(labels[kind] ?? {}).sort()).toEqual([...codes].sort());
   });
 
   it('codes are unique, lowercase snake_case', () => {
-    for (const codes of [ROLES, SECTORS, LOOKING_FOR, CAN_HELP_WITH]) {
+    for (const codes of [
+      ROLES,
+      SECTORS,
+      LOOKING_FOR,
+      CAN_HELP_WITH,
+      PROJECT_TYPES,
+      PROJECT_STAGES,
+      SUPPORT_NEEDED,
+      IMPACT_TAGS,
+    ]) {
       expect(new Set(codes).size).toBe(codes.length);
       for (const code of codes) expect(code).toMatch(/^[a-z][a-z0-9_]*$/);
     }
@@ -46,6 +63,15 @@ describe('controlled vocabularies', () => {
     expect(LOOKING_FOR).toContain('job_internship');
     expect(labels.sectors?.mobility).toBe('Transport and mobility');
     expect(labels.sectors?.logistics).toBe('Logistics and supply chain');
+  });
+
+  it('has the approved project lists (PP1.6-S01, D-220)', () => {
+    expect([PROJECT_TYPES.length, PROJECT_STAGES.length, SUPPORT_NEEDED.length]).toEqual([
+      7, 9, 11,
+    ]);
+    expect(IMPACT_TAGS).toHaveLength(17);
+    expect(PROJECT_STAGES[0]).toBe('exploring_problem');
+    expect(labels.supportNeeded?.investment_interest).toBe('Interest from investors');
   });
 });
 
@@ -112,6 +138,10 @@ describe('isValidCode', () => {
       'proficiency',
       'languages',
       'countries',
+      'projectTypes',
+      'projectStages',
+      'supportNeeded',
+      'impactTags',
     ]);
   });
 });

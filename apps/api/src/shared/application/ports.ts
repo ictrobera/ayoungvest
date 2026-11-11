@@ -86,8 +86,8 @@ export interface Storage {
   }): Promise<void>;
   /** Deleting a missing key succeeds (S3 semantics). */
   delete(input: { bucket: BucketKind; key: string }): Promise<void>;
-  /** A GET URL for a private object, valid for 1–3,600 seconds. */
-  getSignedUrl(key: string, ttlSeconds: number): Promise<string>;
+  /** A GET URL for a private object, valid for 1–3,600 seconds; `downloadAs` makes it a download. */
+  getSignedUrl(key: string, ttlSeconds: number, options?: { downloadAs?: string }): Promise<string>;
   /** The stable URL of a public object. */
   publicUrl(key: string): string;
 }

@@ -103,13 +103,21 @@ export class S3Storage implements Storage {
     );
   }
 
-  async getSignedUrl(key: string, ttlSeconds: number): Promise<string> {
+  async getSignedUrl(
+    key: string,
+    ttlSeconds: number,
+    options: { downloadAs?: string } = {},
+  ): Promise<string> {
     assertValidKey(key);
     assertValidTtl(ttlSeconds);
     this.assertConfigured();
     return getSignedUrl(
       this.client,
-      new GetObjectCommand({ Bucket: this.config.S3_BUCKET_PRIVATE, Key: key }),
+      new GetObjectCommand({
+        Bucket: this.config.S3_BUCKET_PRIVATE,
+        Key: key,
+        ...(options.downloadAs ? { ResponseContentDisposition: options.downloadAs } : {}),
+      }),
       { expiresIn: ttlSeconds },
     );
   }

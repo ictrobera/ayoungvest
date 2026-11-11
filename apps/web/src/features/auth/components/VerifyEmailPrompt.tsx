@@ -9,14 +9,15 @@ import { ResendVerificationButton } from './ResendVerificationButton';
 // your P1.5 decision): instead of the buttons, "Verify your email to continue" and a resend
 // button. Later phases wrap post, comment, like, message and publish the same way.
 
-export function VerifyEmailPrompt({ children }: { children: ReactNode }) {
+/** `text`: a more specific line, e.g. "Verify your email to publish" (PP1.6-S13). */
+export function VerifyEmailPrompt({ children, text }: { children: ReactNode; text?: string }) {
   // Common strings: always loaded, so the prompt reads right on the first render.
   const { t } = useTranslation(['common']);
   const user = useSession().data?.user;
   if (!user || user.emailVerified) return <>{children}</>;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">{t('common:verifyToContinue')}</p>
+      <p className="text-sm text-muted-foreground">{text ?? t('common:verifyToContinue')}</p>
       <ResendVerificationButton email={user.email} />
     </div>
   );

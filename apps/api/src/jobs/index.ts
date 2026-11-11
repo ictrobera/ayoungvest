@@ -1,9 +1,12 @@
 import type { Container } from '../container.js';
 import * as audit from '../modules/audit/index.js';
 import * as identity from '../modules/identity/index.js';
+import * as network from '../modules/network/index.js';
 import { registerNetworkNotifications } from '../modules/network/notifications.js';
 import * as notifications from '../modules/notifications/index.js';
 import * as profiles from '../modules/profiles/index.js';
+import * as projects from '../modules/projects/index.js';
+import { registerProjectNotifications } from '../modules/projects/notifications.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
 import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
@@ -12,6 +15,7 @@ import {
   NOTIFICATIONS_PURGE_SCHEDULE,
   notificationsPurgeProcessor,
 } from './notifications-purge.js';
+import { PROJECTS_PURGE_SCHEDULE, projectsPurgeProcessor } from './projects-purge.js';
 import type { JobRegistry } from './registry.js';
 
 // The single list of job registrations (PM0.2-S06).
@@ -54,17 +58,33 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('notifications.purge', NOTIFICATIONS_PURGE_SCHEDULE, {});
+  // Nightly purge of projects deleted more than 30 days ago (PP1.6-S06, D-i).
+  registry.process(
+    'projects.purge',
+    projectsPurgeProcessor({
+      projects: projects.projectRepository(container),
+      holds: projects.noModerationHolds, // until P1.11
+      storage: container.storage,
+      deleteFollows: (id) => network.deleteFollowsOf(container, 'project', id),
+      restoreDays: container.config.PROJECT_RESTORE_DAYS,
+      logger: container.logger,
+      clock: container.clock,
+    }),
+  );
+  registry.schedule('projects.purge', PROJECTS_PURGE_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
-// share-preview cache (PP1.3-S07).
+// share-preview caches (PP1.3-S07, PP1.6-S08).
 export function registerOutboxHandlers(
   registry: OutboxHandlerRegistry,
   container: Container,
 ): void {
   identity.registerOutboxHandlers(registry, container);
   profiles.registerOutboxHandlers(registry, container);
+  projects.registerOutboxHandlers(registry, container); // preview cache (PP1.6-S08)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03
+  registerProjectNotifications(container); // PP1.6-S06
   notifications.registerOutboxHandlers(registry, container);
 }

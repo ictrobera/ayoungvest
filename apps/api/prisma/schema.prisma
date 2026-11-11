@@ -99,6 +99,9 @@ model User {
   follows             Follow[]
   blocksMade          Block[]                @relation("Blocker")
   blocksReceived      Block[]                @relation("Blocked")
+  // Projects (PP1.6).
+  projectsOwned       Project[]
+  projectMemberships  ProjectMember[]
 
   @@map("users")
 }
@@ -274,6 +277,7 @@ model Skill {
   name           String
   nameNormalized String         @unique @map("name_normalized")
   profiles       ProfileSkill[]
+  projects       ProjectSkill[]
 
   @@map("skills")
 }
@@ -534,4 +538,188 @@ model Block {
   @@id([blockerId, blockedId])
   @@index([blockedId])
   @@map("blocks")
+}
+
+enum ProjectStatus {
+  draft
+  published
+  archived
+}
+
+enum ProjectVisibility {
+  public_summary
+  members
+  invited
+  private
+}
+
+/// Set by moderation (P1.11); hidden or removed projects are seen by the team only.
+enum ModerationStatus {
+  visible
+  hidden
+  removed
+}
+
+enum ProjectTagKind {
+  support_needed
+  impact
+  sector
+}
+
+enum ProjectMediaKind {
+  image
+  document
+}
+
+enum ProjectPermission {
+  owner
+  admin
+  editor
+  member
+}
+
+/// A project (PP1.6, PRJ-01–07). Drafts are always private; `visibility` is the level chosen at
+/// publishing (kept as the default after unpublishing). `sectionVersions` maps each section to
+/// its version, read and written whole under a row lock (D-295 A-3). Deleted projects can be
+/// restored by the owner until `deletedAt` + 30 days, then they are purged with their media.
+model Project {
+  id               String            @id
+  ownerId          String            @map("owner_id")
+  title            String
+  summary          String
+  type             String
+  stage            String
+  primarySector    String            @map("primary_sector")
+  status           ProjectStatus     @default(draft)
+  visibility       ProjectVisibility @default(private)
+  visibilitySetAt  DateTime?         @map("visibility_set_at")
+  problem          String?
+  solution         String?
+  targetUsers      String?           @map("target_users")
+  evidence         String?
+  countryCode      String?           @map("country_code")
+  city             String?
+  coverMediaId     String?           @map("cover_media_id")
+  publishedAt      DateTime?         @map("published_at")
+  lastActivityAt   DateTime          @map("last_activity_at")
+  followersCount   Int               @default(0) @map("followers_count")
+  moderationStatus ModerationStatus  @default(visible) @map("moderation_status")
+  sectionVersions  Json              @default("{}") @map("section_versions")
+  createdAt        DateTime          @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  deletedAt        DateTime?         @map("deleted_at")
+  owner            User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  tags      ProjectTag[]
+  skills    ProjectSkill[]
+  links     ProjectLink[]
+  media     ProjectMedia[]
+  members   ProjectMember[]
+  ipAcks    ProjectIpAck[]
+  revisions ProjectRevision[]
+
+  @@index([status, visibility, publishedAt])
+  @@index([ownerId])
+  @@index([deletedAt])
+  @@map("projects")
+}
+
+/// Support needed, impact tags and the extra sectors (up to 2; the primary is on the project).
+model ProjectTag {
+  projectId String         @map("project_id")
+  kind      ProjectTagKind
+  code      String
+  project   Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, kind, code])
+  @@index([kind, code])
+  @@map("project_tags")
+}
+
+model ProjectSkill {
+  projectId String  @map("project_id")
+  skillId   String  @map("skill_id")
+  position  Int
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  skill     Skill   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, skillId])
+  @@map("project_skills")
+}
+
+model ProjectLink {
+  id        String  @id
+  projectId String  @map("project_id")
+  label     String
+  url       String
+  position  Int
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_links")
+}
+
+/// Images and documents in the private bucket, served by signed URLs (SI-03, PRJ-04).
+model ProjectMedia {
+  id         String           @id
+  projectId  String           @map("project_id")
+  kind       ProjectMediaKind
+  storageKey String           @map("storage_key")
+  filename   String
+  mime       String
+  sizeBytes  Int              @map("size_bytes")
+  width      Int?
+  height     Int?
+  position   Int
+  uploadedBy String           @map("uploaded_by")
+  createdAt  DateTime         @map("created_at")
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, kind, position])
+  @@map("project_media")
+}
+
+/// The team: only the owner in P1.6; P1.7 adds admins, editors and members.
+model ProjectMember {
+  projectId    String            @map("project_id")
+  userId       String            @map("user_id")
+  permission   ProjectPermission
+  roleTitle    String?           @map("role_title")
+  contribution String?
+  joinedAt     DateTime          @map("joined_at")
+  project      Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId])
+  @@map("project_members")
+}
+
+/// A recorded acceptance of the IP notice when publishing to Members or Public (PRJ-07, D-d).
+model ProjectIpAck {
+  id            String            @id
+  projectId     String            @map("project_id")
+  userId        String            @map("user_id")
+  visibility    ProjectVisibility
+  noticeVersion String            @map("notice_version")
+  createdAt     DateTime          @map("created_at")
+  project       Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("project_ip_acks")
+}
+
+/// Append-only edit history (PRJ-13 data, D-h): text fields as before/after, media as IDs.
+/// No application path edits or deletes it; it goes when the project is purged.
+model ProjectRevision {
+  id            String   @id
+  projectId     String   @map("project_id")
+  editorId      String   @map("editor_id")
+  section       String
+  changedFields Json     @map("changed_fields")
+  createdAt     DateTime @map("created_at")
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("project_revisions")
 }

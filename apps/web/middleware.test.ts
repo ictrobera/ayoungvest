@@ -1,7 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import { config, escapeHtml, profilePage, proxyToApi, upstreamOrigin } from './middleware';
+import {
+  config,
+  escapeHtml,
+  profilePage,
+  projectPage,
+  proxyToApi,
+  upstreamOrigin,
+} from './middleware';
 
 // Vercel Routing Middleware (PM0.3-S07): origin selection, rewrite target and the 502 fallback.
 
@@ -154,8 +161,59 @@ describe('profilePage', () => {
     }
   });
 
-  it('the matcher covers /u/ pages as well as /api', () => {
-    expect(config.matcher).toEqual(['/api/:path*', '/u/:path*']);
+  it('the matcher covers /u/ and project pages as well as /api', () => {
+    expect(config.matcher).toEqual(['/api/:path*', '/u/:path*', '/projects/:id([0-9a-fA-F-]{36})']);
+  });
+});
+
+describe('projectPage (PP1.6-S08)', () => {
+  const ID = '01234567-89ab-7def-8123-456789abcdef';
+  const INDEX =
+    '<html><head><!--av:meta:start--><title>AyoungVest</title>' +
+    '<meta name="description" content="Default description." /><!--av:meta:end--></head></html>';
+  const request = () => new Request(`https://app.example.com/projects/${ID}`);
+  function fakeFetch(meta: () => Response | Promise<Response>) {
+    const calls: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      return url.endsWith('/index.html') ? new Response(INDEX) : meta();
+    }) as typeof fetch;
+    return { impl, calls };
+  }
+  const json = (body: unknown) => new Response(JSON.stringify({ data: body }));
+
+  it('a previewable project gets its escaped tags and the stable image link', async () => {
+    const image = `https://api.example.com/api/v1/projects/${ID}/og-image`;
+    const { impl, calls } = fakeFetch(() =>
+      json({
+        indexable: true,
+        title: 'Soil <sensors>',
+        summary: 'Cheap & simple',
+        primarySector: 'Agriculture and food',
+        stage: 'Idea',
+        imageUrl: image,
+      }),
+    );
+    const res = await projectPage(request(), PROD, impl);
+    const html = await res.text();
+    expect(calls).toContain(`${PROD.API_ORIGIN}/api/v1/projects/${ID}/meta`);
+    expect(res.headers.get('x-robots-tag')).toBeNull();
+    expect(html).toContain('<title>Soil &lt;sensors&gt; — AyoungVest</title>');
+    expect(html).toContain(
+      '<meta property="og:description" content="Cheap &amp; simple (Agriculture and food, Idea)" />',
+    );
+    expect(html).toContain(`<meta property="og:image" content="${image}" />`);
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
+  });
+
+  it.each([
+    ['not previewable', () => json({ indexable: false })],
+    ['an API error', () => new Response('nope', { status: 500 })],
+  ])('%s: the generic tags and noindex', async (_case, meta) => {
+    const res = await projectPage(request(), PROD, fakeFetch(meta).impl);
+    expect(res.headers.get('x-robots-tag')).toBe('noindex');
+    expect(await res.text()).toBe(INDEX);
   });
 });
 

@@ -76,5 +76,57 @@
     "conversational": "Conversational",
     "fluent": "Fluent",
     "native": "Native"
+  },
+  "projectTypes": {
+    "startup": "Startup",
+    "business_idea": "Business idea",
+    "invention": "Invention",
+    "research": "Research",
+    "prototype": "Prototype",
+    "open_source": "Open-source product",
+    "social_innovation": "Social innovation"
+  },
+  "projectStages": {
+    "exploring_problem": "Exploring the problem",
+    "idea": "Idea",
+    "concept": "Concept",
+    "prototype": "Prototype",
+    "mvp": "MVP",
+    "pilot": "Pilot",
+    "early_users": "Early users",
+    "revenue": "Revenue",
+    "growth": "Growth"
+  },
+  "supportNeeded": {
+    "co_founder": "Co-founder",
+    "developer": "Developer",
+    "designer": "Designer",
+    "domain_expert": "Domain expert",
+    "mentor": "Mentor",
+    "pilot_customer": "Pilot customer",
+    "supplier": "Supplier",
+    "equipment_workspace": "Equipment or workspace",
+    "partnership": "Partnership",
+    "grant_information": "Grant information",
+    "investment_interest": "Interest from investors"
+  },
+  "impactTags": {
+    "sdg_01_no_poverty": "No poverty",
+    "sdg_02_zero_hunger": "Zero hunger",
+    "sdg_03_good_health": "Good health and well-being",
+    "sdg_04_quality_education": "Quality education",
+    "sdg_05_gender_equality": "Gender equality",
+    "sdg_06_clean_water": "Clean water and sanitation",
+    "sdg_07_clean_energy": "Affordable and clean energy",
+    "sdg_08_decent_work": "Decent work and economic growth",
+    "sdg_09_industry_innovation": "Industry, innovation and infrastructure",
+    "sdg_10_reduced_inequalities": "Reduced inequalities",
+    "sdg_11_sustainable_cities": "Sustainable cities and communities",
+    "sdg_12_responsible_consumption": "Responsible consumption and production",
+    "sdg_13_climate_action": "Climate action",
+    "sdg_14_life_below_water": "Life below water",
+    "sdg_15_life_on_land": "Life on land",
+    "sdg_16_peace_justice": "Peace, justice and strong institutions",
+    "sdg_17_partnerships": "Partnerships for the goals"
   }
 }

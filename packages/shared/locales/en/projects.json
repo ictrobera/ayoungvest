@@ -1,0 +1,184 @@
+{
+  "stageDisclaimer": "Stage as described by the team. AyoungVest doesn’t check it.",
+  "create": {
+    "title": "Post a project",
+    "intro": "Your idea doesn’t need to be perfect to get started. Fill in these five fields to save a private draft. You can add the rest and publish later.",
+    "submit": "Save draft"
+  },
+  "form": {
+    "title": "Project name",
+    "summary": "One-line summary",
+    "type": "Type of project",
+    "stage": "Stage",
+    "primarySector": "Main sector",
+    "extraSectors": "Other sectors (up to {{count}})",
+    "choose": {
+      "projectTypes": "Choose a type",
+      "projectStages": "Choose a stage",
+      "sectors": "Choose a sector"
+    },
+    "errors": {
+      "DUPLICATE": "Choose each sector only once."
+    },
+    "problem": "Problem",
+    "solution": "Solution",
+    "targetUsers": "Who it’s for",
+    "evidence": "Evidence so far",
+    "count": "{{used}} of {{max}} characters",
+    "supportNeeded": "Support needed",
+    "impactTags": "Impact goals (up to {{count}})",
+    "skills": "Skills needed"
+  },
+  "edit": {
+    "title": "Edit project",
+    "basics": "Basics",
+    "saved": "Changes saved.",
+    "details": "Details",
+    "location": "Location",
+    "tags": "Support and impact",
+    "skills": "Skills",
+    "links": "Links"
+  },
+  "status": {
+    "draft": "Draft",
+    "published": "Published",
+    "archived": "Archived"
+  },
+  "autosave": {
+    "saving": "Saving…",
+    "saved": "Saved at {{time}}",
+    "offline": "You’re offline. Your changes are kept on this device and will save when you’re back online.",
+    "offlineNoCopy": "You’re offline. Keep this page open: your changes will save when you’re back online.",
+    "error": "Some changes couldn’t be saved. Check the highlighted fields.",
+    "conflict": "Someone else saved a section you’re editing. Choose which version to keep.",
+    "restore": "You have changes on this device that weren’t saved. Restore them?",
+    "restoreAction": "Restore changes",
+    "discardAction": "Discard them"
+  },
+  "conflict": {
+    "title": "Someone else saved this section",
+    "text": "Compare the two versions and choose which one to keep. Nothing is lost until you choose.",
+    "mine": "Your version",
+    "theirs": "Saved version",
+    "keepMine": "Keep mine",
+    "keepTheirs": "Keep saved version",
+    "copy": "Copy my version",
+    "copied": "Your version is copied."
+  },
+  "media": {
+    "title": "Images and documents",
+    "hint": "Images: JPEG, PNG or WebP. Documents: PDF, Word, Excel or PowerPoint. Up to 10 MB each.",
+    "images": "Images ({{used}} of {{max}})",
+    "documents": "Documents ({{used}} of {{max}})",
+    "add": "Add images or documents",
+    "uploading": "Uploading {{name}}: {{percent}}%",
+    "added_one": "{{count}} file added.",
+    "added_other": "{{count}} files added.",
+    "wrongType": "{{name}} can’t be added. Choose a JPEG, PNG or WebP image, or a PDF, Word, Excel or PowerPoint file.",
+    "tooLarge": "This file is too large. Choose one under 10 MB.",
+    "cover": "Cover",
+    "setCover": "Set as cover",
+    "coverSet": "Cover image set.",
+    "deleteTitle": "Delete this file?",
+    "deleteText": "“{{name}}” will be removed from the project. This can’t be undone.",
+    "deleteConfirm": "Delete file",
+    "deleted": "File deleted."
+  },
+  "visibility": {
+    "label": "Who can see this project",
+    "public_summary": {
+      "label": "Public summary",
+      "hint": "Anyone, even without an account, sees a summary: name, summary, type, stage, sectors, location, support needed, cover image and owner. Signed-in members see everything."
+    },
+    "members": {
+      "label": "Members only",
+      "hint": "Any signed-in AyoungVest member can see full details."
+    },
+    "invited": {
+      "label": "Invited people",
+      "hint": "Only your team and people you invite see the details. Other members with the link see only that it’s private."
+    },
+    "private": {
+      "label": "Private",
+      "hint": "Only your team can see it. Other members with the link see only that it’s private."
+    }
+  },
+  "publish": {
+    "title": "Publish project",
+    "changeTitle": "Change who can see this project",
+    "text": "Choose who can see your project. You can change this later.",
+    "ipNotice": "Sharing details of an invention can affect your ability to patent it. Read the IP notice before you share.",
+    "readIpNotice": "Read the IP notice",
+    "ack": "I understand that public disclosure may affect patent rights",
+    "ackRequired": "Please tick the box to confirm you’ve read the IP notice.",
+    "submit": "Publish project",
+    "changeSubmit": "Change visibility",
+    "published": "Project published.",
+    "changed": "Visibility changed.",
+    "current": "Visible to: {{level}}",
+    "unpublish": "Unpublish",
+    "unpublished": "Project unpublished. It’s a private draft again.",
+    "verify": "Verify your email to publish",
+    "missing": "Missing: {{fields}}."
+  },
+  "lifecycle": {
+    "archive": "Archive",
+    "unarchive": "Unarchive",
+    "archived": "Project archived. It can’t be changed until you unarchive it.",
+    "unarchived": "Project unarchived.",
+    "delete": "Delete project",
+    "deleteTitle": "Delete this project?",
+    "deleteText": "It disappears for everyone at once. You can restore it from My projects for 30 days; after that it’s gone for good.",
+    "typeName": "Type the project name to confirm: {{title}}",
+    "deleted": "Project deleted. You can restore it for 30 days.",
+    "restore": "Restore",
+    "restored": "Project restored."
+  },
+  "mine": {
+    "title": "My projects",
+    "tabs": {
+      "drafts": "Drafts",
+      "published": "Published",
+      "archived": "Archived",
+      "deleted": "Deleted"
+    },
+    "updated": "Updated {{when}}",
+    "daysLeft_one": "{{count}} day left to restore",
+    "daysLeft_other": "{{count}} days left to restore",
+    "empty": {
+      "drafts": {
+        "title": "No drafts",
+        "text": "Projects you start appear here until you publish them."
+      },
+      "published": {
+        "title": "No published projects",
+        "text": "Projects you publish appear here."
+      },
+      "archived": {
+        "title": "No archived projects",
+        "text": "Archived projects stay visible but can’t be changed."
+      },
+      "deleted": {
+        "title": "No deleted projects",
+        "text": "Deleted projects can be restored here for 30 days."
+      }
+    }
+  },
+  "page": {
+    "signInTitle": "Sign in to view this project",
+    "signInText": "Most projects are shared with AyoungVest members only. Sign in to see it if you have access.",
+    "privateTitle": "This project is private",
+    "privateText": "Only its team and the people they invite can see it.",
+    "summaryOnly": "Sign in to see the full project, its files and links.",
+    "sectors": "Sectors",
+    "owner": "Posted by",
+    "impact": "Impact goals",
+    "images": "Images",
+    "documents": "Documents",
+    "openImage": "Open {{name}}",
+    "imageOf": "Image {{number}} of {{total}}",
+    "previous": "Previous",
+    "next": "Next",
+    "download": "Download {{name}}"
+  }
+}

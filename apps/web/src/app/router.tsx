@@ -125,6 +125,14 @@ export const routes: RouteObject[] = [
                 Component: m.ProfilePage,
               })),
           },
+          // Project pages (PP1.6-S15): the same rule; the signed-in project pages above win by rank.
+          {
+            path: ROUTES.project,
+            lazy: () =>
+              import('@/features/projects/pages/ProjectPage').then((m) => ({
+                Component: m.ProjectPage,
+              })),
+          },
           ...['/legal/:doc', '/legal/:doc/:version'].map((path): RouteObject => ({
             path,
             lazy: () =>
@@ -206,7 +214,28 @@ export const routes: RouteObject[] = [
                         Component: m.PreferencesPage,
                       })),
                   },
-                  comingSoon(ROUTES.newProject, 'common:nav.postProject'),
+                  // Projects (PP1.6-S09): create a draft, then edit it.
+                  {
+                    path: ROUTES.newProject,
+                    lazy: () =>
+                      import('@/features/projects/pages/ProjectCreatePage').then((m) => ({
+                        Component: m.ProjectCreatePage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.myProjects,
+                    lazy: () =>
+                      import('@/features/projects/pages/MyProjectsPage').then((m) => ({
+                        Component: m.MyProjectsPage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.editProject,
+                    lazy: () =>
+                      import('@/features/projects/pages/ProjectEditPage').then((m) => ({
+                        Component: m.ProjectEditPage,
+                      })),
+                  },
                   {
                     path: ROUTES.onboarding,
                     lazy: () =>

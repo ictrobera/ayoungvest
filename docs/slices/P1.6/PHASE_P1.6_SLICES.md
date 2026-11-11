@@ -154,6 +154,19 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S01 notes (2026-11-10, built as split by D-296):**
+- **Built:** `vocab/projects.ts` (`PROJECT_TYPES` 7, `PROJECT_STAGES` 9 in order, `SUPPORT_NEEDED` 11, `IMPACT_TAGS` 17 SDGs), registered in `VOCABS` with the approved English labels (D-220) in `vocab.json`; `limits.project` (title 120, summary 160, problem/solution/target users 2,000, evidence 3,000, city 100, links 10, 2 extra sectors, support 11, impact 5, skills 20, images 10, documents 3, 10 MB); `schemas/projects.ts`: visibility levels and statuses, the six sections, `createProjectSchema`, one schema per section (extra sectors never repeat the primary one; caps and duplicates refused), `sectionUpdateSchema` (`expectedVersion` + fields), `publishSchema`, and the DTO types (full, summary, private with no fields, meta); `projects.json` with the stage disclaimer.
+- **Tests:** `vocab.test.ts` (labels for every project code, the approved counts and order); `projects.test.ts` (5: creation, sectors, tags caps and duplicates, details/skills/links, section versions, publish levels).
+- **Approved (D-297):** with the stage disclaimer.
+- **Actual LOC:** about 280 production lines (201 in new files without comments or blank lines, 77 in changed files incl. 48 label lines), slightly below 300: the split (D-296) left this half smaller than estimated.
+
+**S02 notes (2026-11-10, built as split by D-296):**
+- **Built:** migration `0006_p1_6_projects` (`projects`, `project_tags`, `project_skills`, `project_links`, `project_media`, `project_members`, `project_ip_acks`, `project_revisions`; enums for status, visibility, moderation status, tag kind, media kind, permission). Domain: `project.policy.ts` (`view` → full / summary / private / none per the plan's table; `visitorSees` gives visitors one answer for everything but a public summary; `can` = the team matrix), `publish-rules.ts` (required fields, chosen level, the IP rule, `needsAck` per notice version), `project-media-rules.ts` (types, 10 MB, counts, macro extensions refused, download disposition), `dto-allow-list.ts` (`forbiddenKeys`). The module has no routes yet (S03).
+- **Changes from the plan, for review:** eight tables (the plan's list counts seven, but names eight); `project_skills` keeps a position like profile skills; documents accepted are PDF and the Office Open XML formats (Word, Excel, PowerPoint); the module is not yet in the HTTP module list (no routes).
+- **Tests:** `project.test.ts` (14: the full who-sees-what table for four levels × five viewers, drafts/hidden/deleted, archived, the single visitor answer, the team matrix, publish checks, the IP rule and versions, files incl. macros and the download name, the allow-list); `projects.schema.test.ts` (3: defaults, purge cascade, account deletion). No drift on the test database.
+- **Approved (D-298).**
+- **Actual LOC:** about 310 production lines (124 in new domain files without comments or blank lines, 188 in the schema).
+
 ---
 
 ### PP1.6-S02 — Project authoring API
@@ -240,6 +253,19 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S03 notes (2026-11-10, built as split by D-299; this section's heading is the plan's S02):**
+- **Built:** `POST /projects` (verified members; a private draft with the owner on the team, every section at version 0, a first revision), `GET /projects/:id` (always loads and runs the policy: full; summary for visitors of public-summary projects; 403 `PROJECT_PRIVATE` with no fields; one constant 404 `PROJECT_NOT_FOUND` for every other case incl. non-UUID ids; `noindex` unless published public summary; section versions for the owner only), `GET /me/projects` (my projects incl. drafts and deleted ones flagged). `ProjectVisibilityQuery` (`visibleProjectIds`, `canView`). Project follows now work for projects the member may see (404 otherwise), through a follow-target registry the network module offers (`registerFollowTarget`) so neither module imports the other's internals.
+- **Changes from the plan, for review:** the summary answer carries the plan's summary fields (location, support needed, owner name; cover image with media, S06), so the shared types moved them from the full answer into the summary; `followersCount` on projects isn't kept up to date yet (the followers list in S04 counts live); the P1.5 test now expects project follows to work.
+- **Tests:** `projects.read.test.ts` (8): create and read a draft (noindex, revision), refusals (unverified, missing fields, extra fields); a draft is not found for others and visitors get one identical answer for draft, unknown and non-UUID ids; members-only/invited/private views incl. 403 with no title; public summary for visitors (indexable, no detail fields) and full for members (no section versions), with the allow-list; blocked and deleted; My projects; following projects.
+- **Approved (D-300).**
+- **Actual LOC:** about 415 production lines (363 in new files without comments or blank lines, about 53 net in changed files).
+
+**S04 notes (2026-11-10, split by D-299):**
+- **Built:** `PATCH /projects/:id/sections/:section` with `{ expectedVersion, fields, checkpoint? }`: under the row lock, team permission (others 404), archived → 409 `PROJECT_ARCHIVED`, deleted → 404, a stale version → 409 `EDIT_CONFLICT` with the current values and version; only changed fields are written; a save that changes nothing keeps the version; lists (extra sectors, support, impact, skills, links) are replaced whole; skills share the skills table with profiles (same normalised names). History (A-6): an entry with before/after per changed field on a checkpoint, or when that editor's last entry for that section is over 10 minutes old. `ProjectUpdated` is published. `GET /projects/:id/followers` for the owner (project admins in P1.7): live total and a page, people in a block with the owner left out; others 404. The network module's followers query takes a target type and is exported as `followQuery`.
+- **Tests:** `projects.sections.test.ts` (7): save and version bump with history and the event; a stale version → 409 with the current values; no change → same version; the 10-minute history rule and checkpoints; basics, tags, skills (duplicates by name merged) and links; unknown section 422; team only, archived 409, deleted 404; the followers list.
+- **Approved (D-301).**
+- **Actual LOC:** about 390 production lines (99 in the new service without comments or blank lines, about 290 net in changed files: repository, routes, network follower query, contracts and messages).
+
 ---
 
 ### PP1.6-S03 — Publishing, visibility and lifecycle API
@@ -323,9 +349,26 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S05 notes (2026-11-10, built as split by D-302; this section's heading is the plan's S03):**
+- **Built:** `POST /projects/:id/publish` (owner; required fields → 422 `PROJECT_INCOMPLETE` with the missing ones; a level is required; Members and Public summary → 422 `IP_NOTICE_REQUIRED` with the current notice version until `ipNoticeAcknowledged: true`, then an acceptance is recorded with that version; already published → 409; archived → 409; the first publish date is kept), `PUT /projects/:id/visibility` (published only, else 409 `PROJECT_NOT_PUBLISHED`; the same IP rule, so a new notice version asks again at the next change only; `ProjectVisibilityChanged`), `POST /projects/:id/unpublish` (back to draft, the level kept, A-4). Each step adds a history entry and an event (`ProjectPublished`, `ProjectVisibilityChanged`, `ProjectUnpublished`). The current IP notice version comes from the legal documents (`currentLegalVersion`, exported by the identity module; version 0 is the placeholder, D-295).
+- **Tests:** `projects.publish.test.ts` (5): a level is required, Private/Invited need no acceptance, publishing twice 409; Members needs the acceptance (recorded with version 0), a move to Public summary under the same version needs none; a new notice version asks again only at the next change; unpublishing keeps the level, then republishing keeps the first publish date; only the owner, archived read-only.
+- **Approved (D-303).**
+- **Actual LOC:** about 280 production lines (149 in the new service without comments or blank lines, about 131 net in changed files and messages), slightly below 300.
+
+**S06 notes (2026-11-10, built as split by D-302; the rest of this section's heading):**
+- **Built:** `POST /projects/:id/archive` and `/unarchive` (owner or admin; a published project only, else 409 `PROJECT_NOT_PUBLISHED`; repeating does nothing), `DELETE /projects/:id` with `{confirmTitle}` (owner; the title typed exactly, spaces around it ignored, else 422 `CONFIRMATION_MISMATCH`; hidden from everyone at once, still listed in `GET /me/projects` with `deleted: true`), `POST /projects/:id/restore` (owner; within `PROJECT_RESTORE_DAYS`, default 30, else 410 `RESTORE_EXPIRED`). Events `ProjectArchived`, `ProjectUnarchived`, `ProjectDeleted`, `ProjectRestored` carry the team at that moment.
+- **Purge:** the nightly job `projects.purge` (02:45 UTC, batches of 100) removes projects deleted more than 30 days ago: their private files, then their follows (network `deleteFollowsOf`), then the project (members, media, revisions and the rest cascade). `ModerationHoldQuery` is a stub that never holds until P1.11.
+- **Notifications (A-7):** `project.archived`, `project.deleted`, `project.restored` go to everyone on the team except whoever acted; the link goes to the project while the reader may see it. Wired outside the projects index (like network) to avoid an import cycle. Unarchiving notifies nobody.
+- **Tests:** `projects.lifecycle.test.ts` (6): archive needs a published project, archived is read-only, unarchive works; editors 403, outsiders 404, visitors refused; delete needs the exact title, hides the project, My projects still lists it; restore works at 29 days, 410 at 31; purge waits 30 days and for a hold, then removes files, follows and members; the team member gets the three notifications, the owner and outsiders none.
+- **Known limit:** if a whole batch of 100 were on hold, the job would not reach later projects that night. Holds start in P1.11, which should skip held projects in the query.
+- **Approved (D-304).**
+- **Actual LOC:** about 360 lines added, about 300 without comments and blank lines.
+
 ---
 
 ### PP1.6-S04 — Project media and share previews
+
+> **Split (D-305, 2026-11-10):** built as S07 (media API: upload, checks, re-encode, delete, order, cover, signed URLs) and S08 (previews: meta, OG image, invalidation, edge middleware, `og-default.png` as a plain brand-colour placeholder). A-9 and A-10 confirmed.
 
 **1. Identity**
 - **Feature:** editors upload up to 10 images (JPEG/PNG/WebP, ≤ 10 MB, re-encoded to WebP ≤ 1600 px with metadata stripped) and 3 documents (PDF, DOCX, PPTX, XLSX, ≤ 10 MB, checked by magic bytes and OOXML content types) into the private bucket; reorder, delete and choose a cover; viewers get 10-minute signed URLs after a policy check (`full`, or `summary` for the cover). Published `public_summary` projects get link previews: a meta endpoint (title, summary, primary sector, stage, cover) with identical generic responses otherwise, an OG-image redirect that serves the cover or a default image, and edge injection on `/projects/:id`.
@@ -397,9 +440,28 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S07 notes (2026-11-10, the media half of this section, split by D-305):**
+- **Built:** `POST /projects/:id/media` (team with edit rights; one file, 10 MB, the upload rate limit; JPEG, PNG or WebP re-encoded to WebP within 1600 px, EXIF dropped; PDF by its header; Word, Excel and PowerPoint by the main part named in the zip's `[Content_Types].xml`, read with Node's zlib, no new dependency; macro-enabled files and macro file names → 415; counts checked under the row lock → 409 `MEDIA_LIMIT`), `DELETE /projects/:id/media/:mediaId` (clears the cover; the object is deleted after the commit), `PUT /projects/:id/media/order` (every file, once), `PUT /projects/:id/cover` (an image, or null), `GET /projects/:id/media/:mediaId/url` (`{url, expiresAt}`, 10 minutes, after the project's own check; visitors of a public summary get the cover only; documents always download). Each change adds a `media` history entry (IDs only) and `ProjectUpdated { sections: ['media'] }`. Full project answers list `media` (no links); both answers carry `coverMediaId`.
+- **Shared changes:** the upload middleware also accepts PDF and zip containers, passes the file name, and reads names as UTF-8 (busboy's default Latin-1 turned "é" into two characters; found by the tests). `Storage.getSignedUrl` takes an optional download name.
+- **Keys:** `projects/<projectId>-<uuid>.<ext>` (the storage key format allows one folder level).
+- **Tests:** unit `project-media.test.ts` (5): PDF and the three Office types, stored entries, macro content types, plain and broken zips; 1600-px fit keeping the shape, WebP without EXIF, no enlarging, undecodable → 415. Integration `projects.media.test.ts` (7): 11th image and 4th document → 409; 11 MB → 413; EXE as `.pdf`, macro content, macro name and HEIC → 415; stored WebP without EXIF, history and event; order, cover (images only), delete clearing the cover and removing the object; links of 600 s, downloads with the name, visitors the cover only after publishing, members the rest; invited-only → 403 like the project; outsiders 404, visitors refused, archived 409.
+- **Approved (D-306).**
+- **Actual LOC:** about 575 lines added, about 490 without comments and blank lines: above the ~330 estimate (the media service carries the upload, order, cover and link rules in one place), still within 500.
+
+**S08 notes (2026-11-10, the previews half of this section, split by D-305):**
+- **Built:** `GET /projects/:id/meta` (public, `noindex`): a published Public summary project that a visitor could open (archived too) → `{indexable: true, title, summary, primarySector, stage, imageUrl}` with English labels from the shared vocabulary (A-9) and `imageUrl` = the stable `<API_ORIGIN>/api/v1/projects/:id/og-image` (A-10); every other case, unknown and malformed ids included → one identical generic body. Cached 5 minutes as `project-meta:<id>`; cleared by outbox handlers on `ProjectUpdated`, `ProjectPublished`, `ProjectVisibilityChanged`, `ProjectUnpublished`, `ProjectArchived`, `ProjectUnarchived`, `ProjectDeleted`, `ProjectRestored`. `GET /projects/:id/og-image` → 302 to a fresh 10-minute cover link, else to `<APP_ORIGIN>/og-default.png` (`Cache-Control: public, max-age=300`, shorter than the link's life).
+- **Edge middleware:** the matcher adds `/projects/:id` for UUID ids only (so `/projects/new`, `/projects/mine` and the edit pages are not matched); profiles and projects now share one tagged-page flow (1 s timeout, escaped values, `noindex` unless previewable). Project tags: title "<title> — AyoungVest", description "<summary> (<sector>, <stage>)", `og:image` the stable link, `twitter:card` `summary_large_image`.
+- **Placeholder:** `apps/web/public/og-default.png`, 1200 × 630, plain brand green (#17643f), no text (D-305); replaced in PM0.4-S08. It is also precached by the PWA (11 kB).
+- **Tests:** `projects.meta.test.ts` (5): identical generic answers (draft, Members, unknown, malformed); the Public summary body with English labels and the stable link; the cache cleared after a level change, unpublishing and deletion (stale until the handler runs); the default image for drafts, bad ids and no cover; a fresh 600-s cover link that serves the WebP. Web `middleware.test.ts` (+3): project tags escaped with the stable image link; generic tags and `noindex` when not previewable or on an API error; the matcher.
+- **Not done here:** the manual check in a link debugger needs a hosted web origin (hosting undecided, D-156, D-200).
+- **Approved (D-307).**
+- **Actual LOC:** about 240 lines added, about 190 without comments and blank lines (below 300: the second half of a split slice, D-305).
+
 ---
 
 ### PP1.6-S05 — Project create and edit form
+
+> **Split (D-308, 2026-11-10):** built as S09 (create page, edit page shell, Basics with `StageSelect` and `SectorPicker`, API hooks, routes) and S10 (Details, Location, Support and impact tags, Skills, Links). Product inputs read at S09 start (voice and tone, action labels, empty states, design references, project-creation UX).
 
 **1. Identity**
 - **Feature:** `/projects/new` asks for the required fields first (title, one-line summary, type, stage with the "Stage as described by the team" disclaimer, primary sector) and creates a private draft; `/projects/:id/edit` presents the project in sections — Basics (incl. up to 2 extra sectors), Details (problem, solution, target users, evidence), Location, Support needed and impact tags, Skills needed, Links — each validated inline with the shared schemas, keeping entered data on error. The "Post a project" button routes to `/projects/new`.
@@ -457,9 +519,31 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S09 notes (2026-11-10, the first half of this section, split by D-308):**
+- **Built:** `/projects/new` (signed in; the five required fields with inline errors from the shared schema or the server, typed values kept; members without a confirmed email get the verify prompt instead of "Save draft"; on success → the editor); `/projects/:id/edit` (status badge Draft, Published or Archived; read-only with the archived message when archived; anyone outside the team, a hidden or a private project → "Page not found", like the API) with the Basics section (the required fields plus up to 2 other sectors as toggle chips, never the main sector; saved from its loaded version with a checkpoint; a conflict shows the approved message and keeps the values, S11 adds the review). Native selects for type, stage and main sector (`VocabSelect`, like the country select, D-260); the stage note is linked to the stage field (`aria-describedby`). Closing or reloading with unsaved changes asks first (`beforeunload`) until autosave (S11). "Post a project" now opens the real page.
+- **Strings:** 21 new keys in `projects.json` (the archived message reuses the approved `PROJECT_ARCHIVED` error; "Save draft", "Post a project" and "Edit project" are approved labels, D-216).
+- **Tests:** web `ProjectPages.test.tsx` (10): all five fields required before sending, then the editor opens; the stage note; a server field error at the field with values kept; the verify prompt for an unconfirmed email; Basics sends the loaded version and never the main sector twice, the 3rd other sector is disabled; a conflict message with values kept; archived read-only; outsiders, hidden and private → not found. E2E `projects.spec.ts` (phone and desktop, with axe): "Post a project" → required errors → draft → editor → Basics saved → still there after a reload. The test i18n setup now loads `projects.json`.
+- **Screenshots:** `docs/screenshots/pp1.6/` create page with errors and the editor's Basics, desktop light and dark, mobile light. The pseudo-locale (`en-XA`) overflow check is still to do: the saved language choice did not apply to a signed-in session in the capture script; the check runs in S10's screenshots.
+- **Bundle:** 187.86 kB of 250 kB (the pages are lazy chunks).
+- **Approved (D-309).**
+- **Actual LOC:** about 550 lines added, about 470 without comments and blank lines (estimate ~450), within 500.
+
+**S10 notes (2026-11-10, the second half of this section, split by D-308):**
+- **Built:** five more editor sections, each its own form saved from its own version: Details (problem, solution, who it's for, evidence so far, with character counters; empty clears), Location (country and city or town), Support and impact (support needed, all 11 allowed, and up to 5 Sustainable Development Goals as chips; "Interest from investors" is the approved vocabulary label, informational only, PRJ-15), Skills (up to 20, the profile's skill input with suggestions) and Links (up to 10, the profile's links editor; errors at their field). The save, reset, error and unsaved-changes logic moved into one shared section form (`section-form.tsx`), which Basics now uses too.
+- **Reused texts:** "Country" and "City or town" (onboarding and profile), the links editor's labels, "Save changes", "Changes saved." and the error messages are already approved.
+- **Tests:** web `ProjectPages.test.tsx` (+6, 16 in all): the six sections in order; Details counts characters and sends empty text as null from its own version; Location and Support saved; impact goals stop at five; a skill added with Enter; a bad web address caught at its field, a good one sent without row keys. E2E `projects.spec.ts` now fills every section on phone and desktop and checks all values after a reload (axe passes).
+- **Screenshots:** `edit-all-sections-*` desktop light and dark, mobile light and mobile `en-XA`, plus `create-errors-mobile-en-XA` (the S09 check): no horizontal overflow in any view (measured 0 px).
+- **Known detail:** the Links section shows "Links" twice (the section heading and the reused editor's own label). Left as is to keep the profile editor unchanged; a one-line option can hide the editor's label if wanted.
+- **Approved (D-310).** The duplicate "Links" label was not answered; unchanged.
+- **Answer (D-318, 2026-11-11):** hide the shared links editor's own "Links" label in the project editor (an option on that editor); profiles unchanged.
+- **Bundle:** 187.88 kB of 250 kB.
+- **Actual LOC:** about 390 lines added and 50 removed (Basics moved onto the shared form), about 340 net without comments and blank lines (estimate ~400).
+
 ---
 
 ### PP1.6-S06 — Autosave, conflict resolution and media manager
+
+> **Split (D-311, 2026-11-10):** built as S11 (autosave, save status, on-device backup and restore, offline retry, conflict review) and S12 (media manager). `idb-keyval` 6.3.0 approved and pinned.
 
 **1. Identity**
 - **Feature:** the edit page saves itself: every dirty section autosaves every 30 seconds, on blur and on route leave, with a visible status ("Saving…", "Saved 10:42", "Offline — saved on this device"); a local copy is kept in IndexedDB and restored after a crash or offline period. When the server reports a conflict, autosave stops for that section and a side-by-side review offers "Keep mine", "Keep theirs" and "Copy text". The media manager uploads images and documents with progress, shows counts against the limits, reorders, deletes and sets the cover.
@@ -528,9 +612,29 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S11 notes (2026-11-10, the autosave half of this section, split by D-311):**
+- **Built:** autosave in the shared section form: every 30 seconds while a section has changes (no history checkpoint), when focus leaves the section, when the page is hidden and when leaving the editor (checkpoints, sent with `keepalive`). A copy of the changes is written to this device (`idb-keyval`, key `project:<id>:<section>`) half a second after typing and removed once the server has them; on the next visit the section offers "Restore changes" or "Discard them". Offline saves fail fast, show the offline status and retry when the connection returns. A 409 conflict stops autosave for that section and opens the side-by-side review (only the fields that differ, yours and the saved version; vocabulary codes and countries shown as names): "Keep mine" saves over the new version, "Keep saved version" replaces the form, "Copy my version" copies yours to the clipboard. One status line for the page (`aria-live`), pinned under the top bar with the title so it stays in view: conflict, then error, offline, saving, otherwise "Saved at <time>".
+- **Bugs found while testing, fixed:** (1) the schema turns empty text into null before sending, so "did typing go on during the save?" compared different shapes: the form never reset, the device copy was never removed and autosave kept re-saving; now the form's own values are compared (unit test added: no second save at the next tick). (2) TanStack Query pauses mutations while the browser is offline, so saves hung at "Saving…" instead of showing the offline status; section saves now use `networkMode: 'always'` (found by the full-stack offline test). (3) The status line was out of view below the first section; it is now pinned.
+- **Not in the API, so not shown:** who saved the other version and when (the 409 answer carries only the values and the version).
+- **Tests:** web `ProjectPages.test.tsx` (+5, 21 in all): the review with both versions and "Keep mine" sending the new version; "Keep saved version" replacing the form; the 30-second cadence only with changes and without a checkpoint, then nothing at the next tick; a checkpoint save when focus leaves the section; offline status, the device copy kept, the retry when back online and the copy removed; the restore offer. E2E `projects.spec.ts` (+3, phone and desktop, axe): leaving a field saves and shows the time; two tabs, the second gets the review and "Keep mine" wins; offline typing in a closed tab is offered back. A full browser run had 3 failures: the 2 known local `in-incognito` PWA checks and a network test that timed out under load and passes alone.
+- **Dependency:** `idb-keyval` 6.3.0 (D-311), in the editor's lazy chunk; first load 187.9 kB of 250 kB.
+- **Screenshots:** `autosave-status-*`, `autosave-offline-*`, `autosave-restore-*`, `conflict-review-*` (desktop light and dark, mobile light).
+- **Approved (D-312).**
+- **Actual LOC:** about 490 lines added and 30 removed, about 430 without comments and blank lines (estimate ~400), within 500.
+
+**S12 notes (2026-11-10, the media half of this section, split by D-311):**
+- **Built:** the "Images and documents" section of the editor: images and documents listed separately with their counts ("Images (2 of 10)"), thumbnails from 10-minute links (fetched again every 5 minutes, outside the project's cache key so a change doesn't fetch every link again), the cover marked; "Add images or documents" takes several files and uploads them one after another with a progress bar; type, size and count are checked before uploading (the server checks again); Move up and Move down (the approved entry labels, with the file name; the new position is announced); "Set as cover" for images; delete after a confirmation that names the file. After each change the project is fetched again. Archived projects show the files without any controls.
+- **Message:** the shared `FILE_TOO_LARGE` text says "under 5 MB" (written for profile photos), so files over 10 MB here get their own message.
+- **Tests:** web `ProjectPages.test.tsx` (+4, 25 in all): counts and the cover; Move up sends the full new order, Set as cover, delete after the confirmation; wrong type, over 10 MB and the document limit are stopped before uploading; archived without controls. E2E `projects.spec.ts` (+1, phone and desktop, axe): three files uploaded, cover set, an image moved, the PDF deleted, ten images reached and the eleventh stopped, all still there after a reload. In repeated runs the upload allowance (60 an hour per member) ran out after 66 uploads; one normal run uses 22 and the seed resets the limits each run.
+- **Screenshots:** `media-manager-*` and `media-delete-*` (desktop light and dark, mobile light); on phones the buttons move under the file name so names aren't cut short.
+- **Approved (D-313).**
+- **Actual LOC:** about 340 production lines (estimate ~280), within 500.
+
 ---
 
 ### PP1.6-S07 — Publishing and project lifecycle UI
+
+> **Split (D-314, 2026-11-10):** built as S13 (publish dialog, visibility change, unpublish) and S14 (archive, delete, restore, My projects at `/projects/mine`, A-11). The dialog links only to the IP notice; no IP guidance page until counsel's document exists (G-6).
 
 **1. Identity**
 - **Feature:** a publish dialog that requires choosing a visibility level (nothing preselected, one plain-language line per level), shows the IP notice per your rule (none for Private; information for Invited; notice + required checkbox for Members and Public summary) with links to the IP notice and the IP guidance, and blocks unverified users with "Verify your email to publish". The same rules apply when changing visibility later. Owners and admins unpublish, archive and unarchive; owners delete (typing the project name) and restore deleted projects within 30 days from **My projects**, which lists drafts, published, archived and restorable projects.
@@ -602,6 +706,25 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S13 notes (2026-11-11, the publishing half of this section, split by D-314):**
+- **Built:** a publishing bar on the edit page: drafts get "Publish project"; published projects show "Visible to: <level>" with "Change visibility" and "Unpublish" (back to a private draft, the level kept). Members whose email isn't confirmed see "Verify your email to publish" with the resend button instead (`VerifyEmailPrompt` takes a specific line now). One dialog publishes or changes the level: four levels, most private first, one plain line each, nothing preselected when publishing; Private shows nothing more; Invited, Members and Public summary show the IP notice line and a link to `/legal/ip` (opens in a new tab); Members and Public summary need the checkbox when publishing; when changing later the checkbox appears only after the server answers `IP_NOTICE_REQUIRED` (a new notice version, or never accepted at that level). `PROJECT_INCOMPLETE` names the missing fields. The confirm button waits while any section is saving.
+- **Level descriptions:** written to match the visibility rules exactly, including what a visitor's summary contains and that other members with the link see only that an Invited or Private project is private. Inviting people arrives in P1.7, so Invited means the team only until then.
+- **No IP guidance link** (D-314, G-6).
+- **Tests:** web `ProjectPages.test.tsx` (+5, 30 in all): a level is required and nothing is preselected, Private sends no acknowledgement; Invited shows the notice without a checkbox, Members needs it ticked and sends the acknowledgement; missing fields named; the verify line for an unconfirmed email; changing the level asks for the checkbox only after the server does, then unpublish. E2E `projects.spec.ts` (+1, phone and desktop, axe): publish as Invited (a visitor still gets 404), change to Public summary (the server asks for the notice, the checkbox appears, then a visitor gets the summary), unpublish (404 again). The signed-out project page is S15, so the visitor's view is checked through the API. The unverified case is covered by the unit test: an unverified member can't create a project to publish.
+- **Screenshots:** `publish-bar-draft-*`, `publish-dialog-*`, `publish-dialog-ip-*`, `publish-bar-published-*` (desktop light and dark, mobile light).
+- **Approved (D-315).** Counsel review: the IP notice line and the checkbox wording.
+- **Actual LOC:** about 285 production lines (estimate ~380), within the range.
+
+**S14 notes (2026-11-11, the lifecycle half of this section, split by D-314):**
+- **Built:** on the edit page, for the owner (admins too once P1.7 adds roles): "Archive" for published projects and "Unarchive" for archived ones; "Delete project" opens a dialog that asks for the project name typed exactly (the button stays disabled until it matches, spaces around it ignored like the server), then opens My projects on the Deleted tab. A "My projects" link on the edit page. `/projects/mine` (A-11): tabs Drafts, Published (with the level), Archived and Deleted; deleted rows show the days left and "Restore"; a restore after the window shows the approved `RESTORE_EXPIRED` message; each empty tab says what will appear there; "Post a project" at the top.
+- **API:** `GET /me/projects` rows now carry `restoreUntil` (deleted time plus `PROJECT_RESTORE_DAYS`), so the days left come from the server's setting; shared type `MyProjectDto`.
+- **Not added:** a nav entry for My projects (only the edit-page link and the redirect after deleting); the profile's Projects section is P1.7.
+- **Tests:** API `projects.lifecycle.test.ts` checks `restoreUntil`. Web `ProjectPages.test.tsx` (+5, 35 in all): only the owner sees the actions, archive sent; delete needs the exact name and opens the Deleted tab; tabs by status, days left and Restore; an expired restore shows the reason; empty tabs. E2E `projects.spec.ts` (+1, phone and desktop, axe): archive makes the editor read-only, unarchive; a wrong name keeps the button disabled; delete, "30 days left to restore", Restore, back under Published.
+- **Screenshots:** `delete-project-*`, `my-projects-deleted-*`, `my-projects-drafts-*` (desktop light and dark, mobile light).
+- **Approved (D-316).** No menu entry for My projects (question not answered).
+- **Answer (D-318, 2026-11-11):** My projects gets an entry in the account menu, above Settings (the account menu has no Profile item).
+- **Actual LOC:** about 345 production lines (estimate ~330), within the range.
+
 ---
 
 ### PP1.6-S08 — Project page
@@ -663,6 +786,16 @@
 - **Unresolved:** none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S15 notes (2026-11-11, built as the plan's S08, renumbered by D-314):**
+- **Built:** `/projects/:id` outside the sign-in guard (the signed-in project pages win by route rank). Visitors: the summary of a published Public summary project (cover, name, summary, type, stage with the note, sectors, location, support needed, owner) with "Sign in to see the full project, its files and links."; one identical "Sign in to view this project" for any other or unknown project, with the link back after sign-in. Members without access: "This project is private" and nothing else. Unknown, deleted or blocked: not found. The full page adds the details, impact goals, skills, links (`rel="noopener noreferrer nofollow ugc"`, new tab), an image gallery with a larger view (Previous and Next) and document downloads, all through 10-minute links fetched again if expired; Follow for signed-in members (the verify prompt if unconfirmed), Edit project for the team; the Archived label. `noindex` unless the project is published at Public summary.
+- **API:** the full answer carries `following` for signed-in viewers (network `followQuery().isFollowing`, one row lookup); tested.
+- **Not shown:** the team (P1.7) and updates (P1.8): no placeholders, so nothing looks like a feature that doesn't work yet.
+- **Reusable:** `ProjectSummaryCard` for P1.7 profile lists and P1.9 browse.
+- **Tests:** web `ProjectPages.test.tsx` (+5, 40 in all): the visitor prompt with the return link and `noindex`; the visitor summary, indexable, no Follow; the private notice with nothing else; not found for members; the full page with details, files, nofollow links, Follow sent, no badge or investment words, Edit for the team. API `projects.read.test.ts`: `following` before and after following. E2E `projects.spec.ts` (+1, phone and desktop): the SRS scenario with the admin account as a second member (private notice, and the API answer doesn't contain the title), the visitor prompt, then Public summary: the visitor sees the summary without the details, the member the full page and follows; the run ends on the owner's project page so the accessibility scan covers it. Full browser run: 144 passed, 2 failed (the known local `in-incognito` PWA checks); an earlier run had one more failure that didn't recur and wasn't identified.
+- **Screenshots:** `project-full-*` (desktop light and dark, mobile), `project-summary-mobile-light`, `project-private-desktop-light`, `project-sign-in-mobile-light`.
+- **Approved (D-317).**
+- **Actual LOC:** about 475 production lines (estimate ~450), close to the 500 limit.
 
 ---
 
@@ -827,6 +960,14 @@ No cycles.
 **Gaps:** **G-1** team, invitations, join requests (P1.7); **G-2** updates and feed (P1.8); **G-3** search/browse (P1.9); **G-4** history UI (P2.6); **G-5** presence ("also editing") notice — deferred until realtime exists (your decision); **G-6** real IP guidance and notice texts (PM0.4-S02).
 
 **Unresolved questions:** none block S01–S08. A-1 to A-11 are open for your confirmation.
+
+**Answers (D-295, 2026-11-10):** each slice is re-estimated when it starts and split if over 500 lines; the publish flow is built on the placeholder IP notice (version 0), with owners asked again after counsel's version; A-1, A-2, A-3 and A-8 confirmed as written. A-4 to A-7 and A-9 to A-11 are asked when their slices start. Note: P1.5 did not add a `ProjectVisibilityQuery`; the authoring API slice adds it.
+
+**Split (D-296, 2026-11-10):** the plan's S01 is built as **S01** (vocabularies, limits, shared contracts) and **S02** (migration, policy and rules); the plan's S02–S08 become S03–S09. The sections below keep their original headings.
+
+**Split and answers (D-299, 2026-11-10):** the plan's S02 is built as **S03** (create, read with views, My projects, visibility query, project follows) and **S04** (section saves with version checks, revisions, project followers); the plan's S03–S08 become S05–S10. A-5 and A-6 confirmed as written.
+
+**Split and answers (D-302, 2026-11-10):** the plan's S03 is built as **S05** (publish, visibility, unpublish) and **S06** (archive, delete, restore, purge, team notifications); the plan's S04–S08 become S07–S11. A-4 and A-7 confirmed as written.
 
 ---
 

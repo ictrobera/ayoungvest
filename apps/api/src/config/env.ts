@@ -61,6 +61,8 @@ const schema = z.object({
   // How long notifications are kept (PP1.4-S01, D-e, PRIV-01); moderation notices longer.
   NOTIFICATIONS_RETENTION_DAYS: days.default(90),
   MODERATION_NOTICE_RETENTION_DAYS: days.default(365),
+  // How long a deleted project can be restored before the nightly purge (PP1.6-S06, D-i).
+  PROJECT_RESTORE_DAYS: days.default(30),
   // How long "Mark all as read" can be undone (PP1.4-S02, A-4).
   NOTIFICATIONS_UNDO_SECONDS: z
     .string()
@@ -131,6 +133,7 @@ const EXPECTED: Record<Name, string> = {
   TRUST_PROXY: 'a whole number of proxy hops (0 or more)',
   NOTIFICATIONS_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   MODERATION_NOTICE_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  PROJECT_RESTORE_DAYS: 'a whole number of days from 1 to 3650',
   NOTIFICATIONS_UNDO_SECONDS: 'a whole number of seconds from 1 to 60',
   CONNECTION_PENDING_LIMIT: 'a whole number from 1 to 1000',
   CONNECTION_DAILY_LIMIT: 'a whole number from 1 to 1000',

@@ -10,3 +10,4 @@ export * from './vocab/index.js';
 export * from './notifications/types.js';
 export * from './schemas/notifications.js';
 export * from './schemas/network.js';
+export * from './schemas/projects.js';
