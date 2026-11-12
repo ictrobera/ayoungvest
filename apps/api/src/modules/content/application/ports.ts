@@ -148,6 +148,8 @@ export interface UpdateRepository {
   ): Promise<UpdateRecord[]>;
   update(tx: Tx, id: string, changes: UpdateChanges, at: Date): Promise<void>;
   markDeleted(tx: Tx, id: string, at: Date): Promise<void>;
+  /** Removed by the project team (tidy rights). */
+  markRemoved(tx: Tx, id: string, at: Date): Promise<void>;
 }
 
 /** What the projects module says about a project and the reader (passed in, not imported). */

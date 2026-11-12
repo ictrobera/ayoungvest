@@ -13,6 +13,7 @@ import {
   canDeleteUpdate,
   canEditUpdate,
   canPostUpdate,
+  canRemoveUpdate,
   canViewUpdate,
   type Reader,
 } from '../domain/content.policy.js';
@@ -27,6 +28,7 @@ import type {
   UpdateRecord,
   UpdateRepository,
 } from './ports.js';
+import type { Audit } from './revisions.service.js';
 
 // Project updates (PP1.8-S05, PRJ-08; D-339 A-3, A-7; D-349). Owners, admins and editors post dated
 // updates on a published project (archived ones are read-only), with images and mentions; readers
@@ -39,6 +41,12 @@ declare module '../../../shared/application/events.js' {
     ProjectUpdatePosted: { updateId: string; projectId: string; authorId: string };
     ProjectUpdateEdited: { updateId: string; projectId: string; authorId: string };
     ProjectUpdateDeleted: { updateId: string; projectId: string; authorId: string };
+    ProjectUpdateRemoved: {
+      updateId: string;
+      projectId: string;
+      authorId: string;
+      removerId: string;
+    };
   }
 }
 
@@ -61,6 +69,7 @@ export class ProjectUpdateService {
       projects: ProjectAccess;
       mentions: { mentions: MentionStore; blockedIdsFor: MentionDeps['blockedIdsFor'] };
       limits: { mentionsPerItem: number; mentionsPerDay: number };
+      audit: Audit;
       tx: TransactionRunner;
       events: EventPublisher;
       clock: Clock;
@@ -230,17 +239,52 @@ export class ProjectUpdateService {
   }
 
   /** Authors delete their own (also after leaving the team). */
+  /**
+   * Authors delete their own (also after leaving the team). Owners and admins remove someone
+   * else's (S06): audited, the author told; it stays for moderators until P1.12's purge.
+   */
   async remove(actor: Actor, projectId: string, updateId: string) {
-    const { updates, tx, events, clock } = this.deps;
+    const { updates, projects, audit, tx, events, clock } = this.deps;
+    const permission = await projects.permission(actor.userId!, projectId);
     await tx.run(async (t) => {
       const update = await this.editable(t, actor, projectId, updateId);
-      if (!canDeleteUpdate(reader(actor), facts(update)))
+      const who = reader(actor);
+      const payload = { updateId, projectId, authorId: update.authorId };
+      if (canDeleteUpdate(who, facts(update))) {
+        await updates.markDeleted(t, updateId, clock.now());
+        await events.publish(t, { type: 'ProjectUpdateDeleted', payload });
+        return;
+      }
+      if (!canRemoveUpdate(who, facts(update), permission)) {
         throw new NotFoundError('UPDATE_NOT_FOUND');
-      await updates.markDeleted(t, updateId, clock.now());
+      }
+      await updates.markRemoved(t, updateId, clock.now());
+      await audit.record(t, {
+        actor,
+        action: 'content.update.remove',
+        targetType: 'project_update',
+        targetId: updateId,
+        metadata: { projectId, authorId: update.authorId },
+        memberAction: true,
+      });
       await events.publish(t, {
-        type: 'ProjectUpdateDeleted',
-        payload: { updateId, projectId, authorId: update.authorId },
+        type: 'ProjectUpdateRemoved',
+        payload: { ...payload, removerId: actor.userId! },
       });
     });
+  }
+
+  /** One update, when the reader may see it (notification links); else "not found". */
+  async get(actor: Actor, updateId: string) {
+    const update = await this.deps.updates.find(updateId);
+    const who = reader(actor);
+    if (!update || !who) throw new NotFoundError('UPDATE_NOT_FOUND');
+    const { view } = await this.deps.projects.view(actor, update.projectId).catch(() => ({
+      view: 'none' as const,
+    }));
+    const blocked = (await this.deps.mentions.blockedIdsFor(who.userId)).has(update.authorId);
+    if (!canViewUpdate(who, facts(update), view, blocked))
+      throw new NotFoundError('UPDATE_NOT_FOUND');
+    return update;
   }
 }

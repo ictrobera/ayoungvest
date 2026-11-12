@@ -63,6 +63,7 @@ export function projectUpdateService(container: Container): ProjectUpdateService
       mentionsPerItem: container.config.MENTIONS_PER_ITEM,
       mentionsPerDay: container.config.MENTIONS_PER_DAY,
     },
+    audit: auditService(container),
     tx: container.tx,
     events: container.events,
     clock: container.clock,

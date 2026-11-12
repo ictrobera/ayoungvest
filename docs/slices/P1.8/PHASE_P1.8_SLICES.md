@@ -311,6 +311,13 @@
 - **Tests:** `content.updates.test.ts` (6): owners and editors post, the log newest first with roles, last activity moved; non-team 403, archived and draft 409; visitors 401, invited-only 403, blocks hide updates; owners edit any, editors their own until demoted, every version kept; authors delete their own after leaving, role shown as gone, owners can't delete others' (S06). Shared 81, API unit 416, integration 411, web 349 pass.
 - **Actual LOC:** about 625 lines added and 38 removed (≈590 net), **over the 500 limit** (estimate ~380): the service and repository came out longer than estimated again, plus the edit fix and the migration. The founder chose to commit it as one (D-350); "We couldn’t find this update." approved.
 
+**S06 notes (2026-11-12, the rest of this section, split by D-349):**
+- **Built:** `DELETE …/updates/:updateId` now also lets owners and admins remove someone else's update (editors can't): it is marked `removed_by = project_team` and leaves the log, stays for moderators until P1.12's purge, is written to the audit log as `content.update.remove` (a member action, with the project and author), and `ProjectUpdateRemoved` tells the author with the new notification type `content.removed_by_owner`, linking to the project. Mentions in updates now notify (`mention.created` with the update as target). A `project_update` link resolver opens `/projects/<id>` while the reader may still see the update. `ProjectUpdateService.get` reads one update for those links.
+- **The "also report" option (A-4):** nothing in the API until P1.11 adds reports; the web form shows it disabled (UI slice).
+- **Tests:** `content.removal.test.ts` (3): the owner removes an editor's update (gone from the log, audited, the author told with a link to the project); admins remove too, editors can't remove others', a second removal is "not found"; a mention in an update notifies with the project link, which goes once the update is deleted. The S05 check that owners couldn't yet remove others' updates was dropped. Shared 81, API unit 416, integration 414, web 349 pass.
+- **Approved (D-351):** `content.removed_by_owner` "{{actor}} removed your update from {{target}}."
+- **Actual LOC:** about 95 lines added and 20 removed (≈75 net), well below 300: S05 had already built most of the groundwork.
+
 ---
 
 ### PP1.8-S04 — Comments and likes API

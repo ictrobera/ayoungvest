@@ -2,11 +2,12 @@ import type { Container } from '../../container.js';
 import { NotFoundError } from '../../shared/domain/errors.js';
 import { registerNotificationHandler, registerTargetResolver } from '../notifications/index.js';
 
-import { postService } from './index.js';
+import { postService, projectUpdateService } from './index.js';
 
-// Content notifications (PP1.8-S04, NET-07, D-345). A kept mention tells the person mentioned
-// (the notification engine drops it across a block). A notification about a post links to it
-// while the reader may still see it; otherwise it shows as "no longer available".
+// Content notifications (PP1.8-S04, S06; NET-07, PRJ-08). A kept mention tells the person
+// mentioned (the notification engine drops it across a block). A notification about a post or an
+// update links to it while the reader may still see it; otherwise it shows as "no longer
+// available". An owner or admin removing someone's update tells its author, linking to the project.
 
 let mappersRegistered = false;
 
@@ -27,21 +28,44 @@ export function registerContentNotifications(container: Container): void {
     );
     return new Map(entries);
   });
+  const updates = projectUpdateService(container);
+  registerTargetResolver('project_update', async (ids, viewerId) => {
+    const reader = { userId: viewerId, roles: [], emailVerified: true, status: 'active' } as const;
+    const entries = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const update = await updates.get(reader, id);
+          return [id, { href: `/projects/${update.projectId}` }] as const;
+        } catch (error) {
+          if (error instanceof NotFoundError) return [id, null] as const;
+          throw error;
+        }
+      }),
+    );
+    return new Map(entries);
+  });
   if (mappersRegistered) return;
   mappersRegistered = true;
-  registerNotificationHandler(
-    'MentionCreated',
-    ({ payload: p }) =>
-      p.sourceType === 'post'
-        ? [
-            {
-              kind: 'notify',
-              type: 'mention.created',
-              recipientId: p.mentionedUserId,
-              actorId: p.authorId,
-              target: { type: 'post', id: p.sourceId },
-            },
-          ]
-        : [], // mentions in comments come with comments (PP1.8 comments slice)
+  registerNotificationHandler('MentionCreated', ({ payload: p }) =>
+    p.sourceType === 'comment'
+      ? [] // mentions in comments come with comments (PP1.8 comments slice)
+      : [
+          {
+            kind: 'notify',
+            type: 'mention.created',
+            recipientId: p.mentionedUserId,
+            actorId: p.authorId,
+            target: { type: p.sourceType, id: p.sourceId },
+          },
+        ],
   );
+  registerNotificationHandler('ProjectUpdateRemoved', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'content.removed_by_owner',
+      recipientId: p.authorId,
+      actorId: p.removerId,
+      target: { type: 'project', id: p.projectId },
+    },
+  ]);
 }

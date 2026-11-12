@@ -123,10 +123,6 @@ describe('[PRJ-08] editing and deleting', () => {
   it('authors delete their own, also after leaving; then their role shows as gone', async () => {
     const id = (await postUpdate(editor).expect(201)).body.data.id;
     const other = (await postUpdate(editor, 'Another').expect(201)).body.data.id;
-    await owner.agent
-      .delete(`/api/v1/projects/${projectId}/updates/${id}`)
-      .set('X-CSRF-Token', owner.csrf)
-      .expect(404); // removing someone else's update comes with S06
     await prisma.projectMember.delete({
       where: { projectId_userId: { projectId, userId: editor.user.id } },
     });

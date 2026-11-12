@@ -32,6 +32,8 @@ export const NOTIFICATION_TYPES = [
   'project.ownership_accepted',
   'project.ownership_declined',
   'project.ownership_offer_expired',
+  // Content (PP1.8-S06): a project owner or admin removed your update.
+  'content.removed_by_owner',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

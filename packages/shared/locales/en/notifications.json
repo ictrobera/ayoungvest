@@ -43,6 +43,7 @@
     "project.ownership_offered": "{{actor}} offered you ownership of {{target}}.",
     "project.ownership_accepted": "{{actor}} accepted ownership of {{target}}. You’re now an admin.",
     "project.ownership_declined": "{{actor}} declined ownership of {{target}}.",
-    "project.ownership_offer_expired": "The ownership offer for {{target}} expired without an answer."
+    "project.ownership_offer_expired": "The ownership offer for {{target}} expired without an answer.",
+    "content.removed_by_owner": "{{actor}} removed your update from {{target}}."
   }
 }

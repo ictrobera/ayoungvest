@@ -35,6 +35,8 @@ export type Audit = {
       targetType: string;
       targetId: string;
       metadata?: Record<string, unknown>;
+      /** A regular member acting on their own project (audited as a member). */
+      memberAction?: boolean;
     },
   ): Promise<unknown>;
 };

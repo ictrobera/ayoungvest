@@ -139,6 +139,13 @@ export class PrismaProjectUpdateRepository implements UpdateRepository {
     }
   }
 
+  async markRemoved(tx: Tx, id: string, at: Date): Promise<void> {
+    await asPrismaTx(tx).projectUpdate.update({
+      where: { id },
+      data: { removedBy: 'project_team', removedAt: at },
+    });
+  }
+
   async markDeleted(tx: Tx, id: string, at: Date): Promise<void> {
     await asPrismaTx(tx).projectUpdate.update({ where: { id }, data: { deletedAt: at } });
   }
