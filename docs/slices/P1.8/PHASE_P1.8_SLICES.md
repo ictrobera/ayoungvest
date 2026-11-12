@@ -465,6 +465,13 @@
 - **Approved (D-357).**
 - **Actual LOC:** about 235 production lines (estimate ~350, target ~300).
 
+**S10 notes (2026-11-12, activity and mention suggestions, split by D-355):**
+- **Built:** `GET /users/:id/activity?cursor=` (signed-in members, on a profile they may open (P1.3 rules), never across a block, unknown ids 404; never indexed): the member's posts, the updates they wrote on projects the reader may fully see, and their live comments on posts and updates the reader may see, merged newest first, 20 a page; comments come with a link to what they are on (`/posts/<id>` or `/projects/<id>`). `GET /users/mention-search?q=` (signed-in members; the new `mentionSearch` limit, 300 an hour, as typing sends a request per pause): up to 8 active members whose name starts with the text (any case, Ethiopic too), connections first, never the reader or anyone in a block with them.
+- **Approved (D-358),** including the `mentionSearch` limit of 300 an hour.
+- **Tests:** `content.activity.test.ts` (3): posts, updates and comments newest first, an invited-only update left out, a comment dropped once its post's author blocks the reader, the owner sees everything; visitors 401, unknown ids and blocked pairs 404; suggestions with connections first, Ethiopic names, never yourself or blocked people, empty text nothing. The rate-limit test lists `mentionSearch`. Shared 81, API unit 418, integration 433, web 349 pass.
+- **No public text.**
+- **Actual LOC:** about 325 production lines (estimate ~280).
+
 ---
 
 ### PP1.8-S06 — Composer and post card

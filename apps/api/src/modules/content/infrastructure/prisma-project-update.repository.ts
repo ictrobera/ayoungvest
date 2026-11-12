@@ -124,6 +124,34 @@ export class PrismaProjectUpdateRepository implements UpdateRepository {
     return this.withRoles(this.prisma, rows);
   }
 
+  /** A member's visible updates, newest first (their activity, PP1.8-S10). */
+  async updatesBy(
+    authorId: string,
+    page: { after: { createdAt: Date; id: string } | null; limit: number },
+  ): Promise<UpdateRecord[]> {
+    const rows = await this.prisma.projectUpdate.findMany({
+      where: {
+        authorId,
+        deletedAt: null,
+        removedAt: null,
+        moderationStatus: 'visible',
+        project: { deletedAt: null },
+        ...(page.after
+          ? {
+              OR: [
+                { createdAt: { lt: page.after.createdAt } },
+                { createdAt: page.after.createdAt, id: { lt: page.after.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: page.limit,
+      include: INCLUDE,
+    });
+    return this.withRoles(this.prisma, rows);
+  }
+
   /** Visible updates of these projects, newest first (the feed, PP1.8-S09). */
   async updates(
     projectIds: readonly string[],

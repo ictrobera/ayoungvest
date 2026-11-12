@@ -34,6 +34,8 @@ export const defaultRateLimitPolicies = {
   connectionsList: [{ windowSec: H, max: 60, keyBy: 'user' }],
   // Who liked a post, an update or a comment (PP1.8-S08, A-5).
   likersList: [{ windowSec: H, max: 60, keyBy: 'user' }],
+  // @mention suggestions while typing (PP1.8-S10).
+  mentionSearch: [{ windowSec: H, max: 300, keyBy: 'user' }],
   // Finding someone to invite to a project (PP1.7-S05, D-321 A-10): exact email or own connections.
   inviteLookup: [{ windowSec: H, max: 30, keyBy: 'user' }],
   report: [{ windowSec: H, max: 20, keyBy: 'user' }],

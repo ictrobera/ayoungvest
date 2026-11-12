@@ -1,9 +1,11 @@
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
+import { NotFoundError } from '../../shared/domain/errors.js';
 import { newId } from '../../shared/domain/ids.js';
 import { auditService } from '../audit/index.js';
 import { blockQuery } from '../network/index.js';
+import { profileGuard } from '../profiles/index.js';
 import {
   imageProcessor,
   projectMembershipQuery,
@@ -11,12 +13,14 @@ import {
   projectVisibilityQuery,
 } from '../projects/index.js';
 
+import { ActivityService } from './application/activity.service.js';
 import { CommentService } from './application/comment.service.js';
 import { FeedService } from './application/feed.service.js';
 import { LikeService } from './application/like.service.js';
 import { PostService } from './application/post.service.js';
 import { ProjectUpdateService } from './application/project-update.service.js';
 import { RevisionService } from './application/revisions.service.js';
+import { activityRoutes } from './http/activity.routes.js';
 import { commentRoutes, toCommentDto } from './http/comments.routes.js';
 import { feedRoutes } from './http/feed.routes.js';
 import { likeRoutes } from './http/likes.routes.js';
@@ -159,6 +163,34 @@ export function feedService(container: Container): FeedService {
   });
 }
 
+/** Profile activity and mention suggestions (PP1.8-S10). */
+export function activityService(container: Container): ActivityService {
+  const repository = new PrismaContentRepository(container.prisma);
+  const updates = new PrismaProjectUpdateRepository(container.prisma);
+  const comments = new PrismaCommentRepository(container.prisma);
+  const visibility = projectVisibilityQuery(container);
+  const blocks = blockQuery(container);
+  const commentReads = commentService(container);
+  return new ActivityService({
+    source: {
+      posts: (ids, page) => repository.posts(ids, page),
+      updatesBy: (id, page) => updates.updatesBy(id, page),
+      commentsBy: (id, page) => comments.commentsBy(id, page),
+      connectionIds: (id) => repository.connectionIds(id),
+      namesStartingWith: (prefix, first, exclude, limit) =>
+        repository.namesStartingWith(prefix, first, exclude, limit),
+    },
+    profileGuard: profileGuard(container),
+    visibleProjectIds: (reader, ids) => visibility.visibleProjectIds(reader, ids),
+    commentLink: (reader, comment) =>
+      commentReads.linkFor(reader, comment.id).catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      }),
+    blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
+  });
+}
+
 /** Earlier versions: moderators' reads (audited) and freezing as evidence (P1.11 calls it). */
 export function revisionService(container: Container): RevisionService {
   return new RevisionService({
@@ -175,6 +207,62 @@ export function contentRepository(container: Container): PrismaContentRepository
 
 export function register(container: Container, router: Router): void {
   router.use(revisionRoutes(revisionService(container)));
+  router.use(
+    activityRoutes({
+      activity: activityService(container),
+      searchLimit: container.rateLimit('mentionSearch'),
+      publicUrl: (key) => container.storage.publicUrl(key),
+      present: async (viewerId, items) => {
+        const of = (kind: string) => items.filter((i) => i.kind === kind).map((i) => i.id);
+        const authorOf = (i: (typeof items)[number]) =>
+          i.kind === 'post'
+            ? i.post.authorId
+            : i.kind === 'update'
+              ? i.update.authorId
+              : i.comment.authorId;
+        const [authors, likedPosts, likedUpdates, likedComments] = await Promise.all([
+          repository.authors([...new Set(items.map(authorOf))]),
+          repository.likedBy(viewerId, of('post'), 'post'),
+          repository.likedBy(viewerId, of('update'), 'project_update'),
+          repository.likedBy(viewerId, of('comment'), 'comment'),
+        ]);
+        const publicUrl = (key: string) => container.storage.publicUrl(key);
+        const extras = (authorId: string, liked: boolean) => ({
+          author: authors.get(authorId),
+          likedByMe: liked,
+          publicUrl,
+          signedUrl: (key: string, ttl: number) => container.storage.getSignedUrl(key, ttl),
+        });
+        return Promise.all(
+          items.map(async (i) => {
+            if (i.kind === 'post') {
+              return {
+                kind: 'post' as const,
+                post: await toPostDto(i.post, extras(i.post.authorId, likedPosts.has(i.id))),
+              };
+            }
+            if (i.kind === 'update') {
+              return {
+                kind: 'update' as const,
+                update: await toUpdateDto(
+                  i.update,
+                  extras(i.update.authorId, likedUpdates.has(i.id)),
+                ),
+              };
+            }
+            return {
+              kind: 'comment' as const,
+              comment: toCommentDto(
+                { ...i.comment, collapsed: false },
+                { authors, liked: likedComments, publicUrl },
+              ),
+              href: i.href,
+            };
+          }),
+        );
+      },
+    }),
+  );
   router.use(
     feedRoutes({
       feed: feedService(container),

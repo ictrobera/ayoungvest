@@ -119,8 +119,10 @@ export type CommentDto = {
 
 /** One item of the home feed (PP1.8-S09): a post or a project update. */
 export type FeedItemDto =
-  | { kind: 'post'; post: PostDto }
-  | { kind: 'update'; update: ProjectUpdateDto };
+  { kind: 'post'; post: PostDto } | { kind: 'update'; update: ProjectUpdateDto };
+
+/** One item of a member's activity (PP1.8-S10): a post, an update or a comment with its link. */
+export type ActivityItemDto = FeedItemDto | { kind: 'comment'; comment: CommentDto; href: string };
 
 /** Mentions turned into plain text when saving, so the author can be told why. */
 export type MentionsDowngradedDto = {

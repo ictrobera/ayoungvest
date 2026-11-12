@@ -90,6 +90,31 @@ export class PrismaCommentRepository implements CommentRepository {
     });
   }
 
+  /** A member's live comments, newest first (their activity, PP1.8-S10). */
+  commentsBy(
+    authorId: string,
+    page: { after: { createdAt: Date; id: string } | null; limit: number },
+  ): Promise<CommentRecord[]> {
+    return this.prisma.comment.findMany({
+      where: {
+        authorId,
+        deletedAt: null,
+        removedAt: null,
+        moderationStatus: 'visible',
+        ...(page.after
+          ? {
+              OR: [
+                { createdAt: { lt: page.after.createdAt } },
+                { createdAt: page.after.createdAt, id: { lt: page.after.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: page.limit,
+    });
+  }
+
   async edit(tx: Tx, id: string, body: string, at: Date): Promise<void> {
     await asPrismaTx(tx).comment.update({ where: { id }, data: { body, editedAt: at } });
   }

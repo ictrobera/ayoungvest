@@ -203,6 +203,45 @@ export class PrismaContentRepository
     return rows.map(toRecord);
   }
 
+  // --- Mention suggestions (PP1.8-S10) ---
+
+  async connectionIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.connection.findMany({
+      where: { status: 'accepted', OR: [{ requesterId: userId }, { addresseeId: userId }] },
+      select: { requesterId: true, addresseeId: true },
+    });
+    return rows.map((r) => (r.requesterId === userId ? r.addresseeId : r.requesterId));
+  }
+
+  /** Active members whose name starts with `prefix`; the ones in `first` come first. */
+  async namesStartingWith(
+    prefix: string,
+    first: readonly string[],
+    exclude: readonly string[],
+    limit: number,
+  ): Promise<AuthorRecord[]> {
+    const find = (ids: { in: string[] } | { notIn: string[] }, take: number) =>
+      this.prisma.profile.findMany({
+        where: {
+          displayName: { startsWith: prefix, mode: 'insensitive' },
+          deletedAt: null,
+          user: { status: 'active' },
+          AND: [{ userId: { notIn: [...exclude] } }, { userId: ids }],
+        },
+        orderBy: { displayName: 'asc' },
+        take,
+        select: { userId: true, displayName: true, avatarKey: true },
+      });
+    const connected = first.length ? await find({ in: [...first] }, limit) : [];
+    const others =
+      connected.length < limit ? await find({ notIn: [...first] }, limit - connected.length) : [];
+    return [...connected, ...others].map((p) => ({
+      id: p.userId,
+      displayName: p.displayName,
+      avatarKey: p.avatarKey,
+    }));
+  }
+
   // --- Unattached images ---
 
   async addUnattached(m: Parameters<PostMediaRepository['addUnattached']>[0]): Promise<void> {
