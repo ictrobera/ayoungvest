@@ -383,7 +383,16 @@
 - **Shared:** `createCommentSchema`, `COMMENT_TARGETS`; `CommentDto` gains `state` and `replies`; `COMMENT_NOT_FOUND`.
 - **Open question:** S05 hides updates by someone the reader blocks, for teammates too, so a teammate who blocked the update's author can't see it on their own project (or comment on it). Comments between blocked teammates are folded instead (P1.7). The founder chose to fold them for teammates too (D-353), built with S08.
 - **Tests:** `content.comments.test.ts` (7): order, first replies, one reply level, counters, visitors 401; edits with versions, others' edits 404, deletion leaves a placeholder with its replies; nothing on a post the reader can't see; notifications to the post's author once, to the parent's author only for replies, none for yourself; mentions link to the post; the post's author removes (placeholder, audit, commenter told); on updates the owner and admins are told and may remove, blocked teammates folded. Shared 81, API unit 416, integration 421, web 349 pass.
-- **Actual LOC:** about 705 lines added and 13 removed, **over the 500 limit** again (estimate ~480, already with the extra margin). The founder chose to commit it as one and aim API slices at about 300 by estimate from now on (D-353). Pending approval: "{{actor}} removed your comment on {{target}}." and "We couldn’t find this comment.".
+- **Actual LOC:** about 705 lines added and 13 removed, **over the 500 limit** again (estimate ~480, already with the extra margin). The founder chose to commit it as one and aim API slices at about 300 by estimate from now on (D-353). Both texts approved (D-354).
+
+**S08 notes (2026-11-12, the likes half of this section, split by D-352):**
+- **Built:** `PUT` and `DELETE /likes/:targetType/:targetId` (verified members; posts, updates and comments the reader may see; both can be repeated: the primary key keeps one like per person, and the count moves only when a like was really added or removed, in the same transaction; `LikeCreated` / `LikeRemoved`). `GET /likes/:targetType/:targetId/users` (signed-in readers of the item; the new `likersList` rate limit, 60 an hour; newest first, 20 a page; nobody in a block with the reader; active members only). Notifications: a like tells the item's author (`like.created`, grouped by target while unread, P1.4; never for your own like); an unlike withdraws it. `CommentService.visible` checks a comment for likes.
+- **Teammates (D-353):** a teammate in a block with an update's author now sees that update folded (`collapsed: true`) on their own project, can open and like it, and comment on it; others still never see it. Readers outside the team who block the owner get the project's own "not found".
+- **Not added:** the plan's per-row connection and follow status in the likers list (each row has name and photo only); it can follow with the UI slice if needed.
+- **Tests:** `content.likes.test.ts` (5): repeated and parallel likes keep the count right, `likedByMe`; comments liked; nothing the reader can't see (blocked post, unknown id or type); like notifications grouped, none for yourself, withdrawn by unlikes; the likers list newest first without blocked people, visitors 401; a teammate sees the folded update and can like it, the blocked outsider gets 404. The rate-limit policy test lists `likersList`. Shared 81, API unit 416, integration 426, web 349 pass.
+- **No new public text.**
+- **Approved (D-354).**
+- **Actual LOC:** about 270 production lines (estimate ~320).
 
 ---
 

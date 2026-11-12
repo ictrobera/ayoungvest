@@ -81,6 +81,24 @@ export function registerContentNotifications(container: Container): void {
       target: { type: p.targetType, id: p.targetId },
     })),
   );
+  registerNotificationHandler('LikeCreated', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'like.created',
+      recipientId: p.authorId,
+      actorId: p.likerId,
+      target: { type: p.targetType, id: p.targetId },
+    },
+  ]);
+  registerNotificationHandler('LikeRemoved', ({ payload: p }) => [
+    {
+      kind: 'retract',
+      type: 'like.created',
+      recipientId: p.authorId,
+      actorId: p.likerId,
+      target: { type: p.targetType, id: p.targetId },
+    },
+  ]);
   registerNotificationHandler('CommentRemoved', ({ payload: p }) => [
     {
       kind: 'notify',

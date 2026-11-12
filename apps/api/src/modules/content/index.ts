@@ -7,15 +7,18 @@ import { blockQuery } from '../network/index.js';
 import { imageProcessor, projectMembershipQuery, projectService } from '../projects/index.js';
 
 import { CommentService } from './application/comment.service.js';
+import { LikeService } from './application/like.service.js';
 import { PostService } from './application/post.service.js';
 import { ProjectUpdateService } from './application/project-update.service.js';
 import { RevisionService } from './application/revisions.service.js';
 import { commentRoutes, toCommentDto } from './http/comments.routes.js';
+import { likeRoutes } from './http/likes.routes.js';
 import { postRoutes, toPostDto, toUpdateDto } from './http/posts.routes.js';
 import { projectUpdateRoutes } from './http/project-updates.routes.js';
 import { revisionRoutes } from './http/revisions.routes.js';
 import { PrismaCommentRepository } from './infrastructure/prisma-comment.repository.js';
 import { PrismaContentRepository } from './infrastructure/prisma-content.repository.js';
+import { PrismaLikeRepository } from './infrastructure/prisma-like.repository.js';
 import { PrismaProjectUpdateRepository } from './infrastructure/prisma-project-update.repository.js';
 
 // Content module (PP1.8): posts (S03), earlier versions, cleanup and mention notifications (S04); project updates, comments, likes and the feed follow. The
@@ -110,6 +113,26 @@ export function commentService(container: Container): CommentService {
   });
 }
 
+/** Likes (PP1.8-S08) on posts, updates and comments the reader may see. */
+export function likeService(container: Container): LikeService {
+  const blocks = blockQuery(container);
+  const posts = postService(container);
+  const updates = projectUpdateService(container);
+  const comments = commentService(container);
+  return new LikeService({
+    likes: new PrismaLikeRepository(container.prisma),
+    visible: async (reader, type, id) => {
+      if (type === 'post') return (await posts.get(reader, id)).post;
+      if (type === 'project_update') return updates.get(reader, id);
+      return comments.visible(reader, id);
+    },
+    blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+  });
+}
+
 /** Earlier versions: moderators' reads (audited) and freezing as evidence (P1.11 calls it). */
 export function revisionService(container: Container): RevisionService {
   return new RevisionService({
@@ -126,6 +149,13 @@ export function contentRepository(container: Container): PrismaContentRepository
 
 export function register(container: Container, router: Router): void {
   router.use(revisionRoutes(revisionService(container)));
+  router.use(
+    likeRoutes({
+      likes: likeService(container),
+      likersLimit: container.rateLimit('likersList'),
+      publicUrl: (key) => container.storage.publicUrl(key),
+    }),
+  );
   router.use(
     commentRoutes({
       comments: commentService(container),

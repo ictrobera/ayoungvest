@@ -310,6 +310,16 @@ export class CommentService {
     });
   }
 
+  /** A live comment on a target the reader may see, by someone not in a block with them. */
+  async visible(reader: Actor, id: string): Promise<CommentRecord> {
+    const comment = await this.deps.comments.find(id);
+    if (!comment || !live(comment)) throw new NotFoundError('COMMENT_NOT_FOUND');
+    const target = await this.deps.targets.resolve(reader, comment.targetType, comment.targetId);
+    const [shown] = await this.shape(reader, target, [comment]);
+    if (!shown) throw new NotFoundError('COMMENT_NOT_FOUND');
+    return comment;
+  }
+
   /** Where a notification about this comment leads: its post or its project. */
   async linkFor(reader: Actor, id: string): Promise<string | null> {
     const comment = await this.deps.comments.find(id);

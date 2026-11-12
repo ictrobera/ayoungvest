@@ -95,6 +95,8 @@ export type ProjectUpdateDto = ContentBase & {
   project: { id: string; title: string };
   /** The author's role on the team now; null once they have left ("former team member", A-3). */
   authorRole: string | null;
+  /** Folded behind "Show update" for a teammate in a block with the author (D-353). */
+  collapsed: boolean;
 };
 
 export type CommentDto = {

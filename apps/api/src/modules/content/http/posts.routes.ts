@@ -135,5 +135,6 @@ export async function toUpdateDto(update: UpdateRecord, extras: Extras): Promise
     ...(await contentBase(update, extras)),
     project: { id: update.projectId, title: update.projectTitle },
     authorRole: update.authorRole,
+    collapsed: 'collapsed' in update ? Boolean(update.collapsed) : false,
   };
 }

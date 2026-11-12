@@ -15,6 +15,7 @@ import {
   canPostUpdate,
   canRemoveUpdate,
   canViewUpdate,
+  collapsedFor,
   type Reader,
 } from '../domain/content.policy.js';
 
@@ -168,8 +169,26 @@ export class ProjectUpdateService {
     const who = reader(actor);
     if (view !== 'full' || !who) throw new NotFoundError('PROJECT_NOT_FOUND');
     const blocked = await this.deps.mentions.blockedIdsFor(who.userId);
+    const onTeam = (await this.deps.projects.permission(who.userId, projectId)) !== null;
     const rows = await this.deps.updates.list(projectId, page);
-    return rows.filter((u) => canViewUpdate(who, facts(u), view, blocked.has(u.authorId)));
+    return rows.flatMap((u) => this.shown(who, u, view, blocked, onTeam));
+  }
+
+  /**
+   * An update as this reader sees it: hidden across a block, except between teammates on the
+   * project, who see it folded (D-353, like comments).
+   */
+  private shown(
+    who: NonNullable<Reader>,
+    u: UpdateRecord,
+    view: Parameters<typeof canViewUpdate>[2],
+    blocked: ReadonlySet<string>,
+    readerOnTeam: boolean,
+  ): (UpdateRecord & { collapsed: boolean })[] {
+    const collapsed = collapsedFor(blocked.has(u.authorId), readerOnTeam && u.authorRole !== null);
+    return canViewUpdate(who, facts(u), view, blocked.has(u.authorId) && !collapsed)
+      ? [{ ...u, collapsed }]
+      : [];
   }
 
   /** The update when the reader may change it; one "not found" otherwise. */
@@ -282,9 +301,10 @@ export class ProjectUpdateService {
     const { view } = await this.deps.projects.view(actor, update.projectId).catch(() => ({
       view: 'none' as const,
     }));
-    const blocked = (await this.deps.mentions.blockedIdsFor(who.userId)).has(update.authorId);
-    if (!canViewUpdate(who, facts(update), view, blocked))
-      throw new NotFoundError('UPDATE_NOT_FOUND');
-    return update;
+    const blocked = await this.deps.mentions.blockedIdsFor(who.userId);
+    const onTeam = (await this.deps.projects.permission(who.userId, update.projectId)) !== null;
+    const [shown] = this.shown(who, update, view, blocked, onTeam);
+    if (!shown) throw new NotFoundError('UPDATE_NOT_FOUND');
+    return shown;
   }
 }
