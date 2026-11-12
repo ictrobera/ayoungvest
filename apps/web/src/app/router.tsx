@@ -230,6 +230,20 @@ export const routes: RouteObject[] = [
                       })),
                   },
                   {
+                    path: ROUTES.invitations,
+                    lazy: () =>
+                      import('@/features/projects/pages/InvitationsPage').then((m) => ({
+                        Component: m.InvitationsPage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.projectTeam,
+                    lazy: () =>
+                      import('@/features/projects/pages/ProjectTeamPage').then((m) => ({
+                        Component: m.ProjectTeamPage,
+                      })),
+                  },
+                  {
                     path: ROUTES.editProject,
                     lazy: () =>
                       import('@/features/projects/pages/ProjectEditPage').then((m) => ({

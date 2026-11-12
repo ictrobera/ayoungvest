@@ -52,6 +52,7 @@ export function toProjectDto(p: ProjectRecord, editor: boolean): ProjectDto {
     skills: p.skills,
     links: p.links,
     media: p.media.map(toMediaDto),
+    acceptingJoinRequests: p.acceptingJoinRequests,
     ...(editor
       ? { sectionVersions: p.sectionVersions as NonNullable<ProjectDto['sectionVersions']> }
       : {}),

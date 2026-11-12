@@ -32,6 +32,9 @@ export type ProjectRecord = {
   moderationStatus: 'visible' | 'hidden' | 'removed';
   sectionVersions: Partial<Record<ProjectSection, number>>;
   coverMediaId: string | null;
+  /** Team settings (PP1.7): the "Accepting join requests" switch and an admin's cap override. */
+  acceptingJoinRequests: boolean;
+  teamCapOverride: number | null;
   /** In display order (PP1.6-S07). */
   media: MediaRecord[];
 };
@@ -69,11 +72,27 @@ export type MyProject = {
   deletedAt: Date | null;
 };
 
+/** One team membership of a user (PP1.7-S01, PRF-03). */
+export type TeamMembership = {
+  projectId: string;
+  permission: Permission;
+  roleTitle: string | null;
+  contribution: string | null;
+  hiddenOnProfile: boolean;
+  joinedAt: Date;
+};
+
 export interface ProjectRepository {
   create(tx: Tx, project: NewProject): Promise<void>;
   find(id: string): Promise<ProjectRecord | null>;
   /** The viewer's team permission on each of these projects. */
   memberships(userId: string, projectIds: readonly string[]): Promise<Map<string, Permission>>;
+  /** Projects among these with a pending invitation for the user sent after `since` (PP1.7). */
+  openInvitations(userId: string, projectIds: readonly string[], since: Date): Promise<Set<string>>;
+  /** The team of a project, oldest member first. */
+  members(projectId: string): Promise<{ userId: string; permission: Permission }[]>;
+  /** The user's memberships on projects that aren't deleted, newest first. */
+  teamOf(userId: string): Promise<TeamMembership[]>;
   /** Projects the user is on the team of, newest activity first. */
   listMine(userId: string, status?: ProjectStatus): Promise<MyProject[]>;
   /** For the visibility check in bulk: the facts the policy needs. */
@@ -104,7 +123,14 @@ export interface ProjectRepository {
       projectId: string;
       editorId: string;
       /** A section, or a publishing step (PP1.6-S05). */
-      section: ProjectSection | 'publish' | 'visibility' | 'unpublish' | 'media';
+      section:
+        | ProjectSection
+        | 'publish'
+        | 'visibility'
+        | 'unpublish'
+        | 'media'
+        | 'team_settings'
+        | 'team';
       changedFields: Record<string, { before: unknown; after: unknown }>;
       at: Date;
     },
@@ -137,6 +163,8 @@ export interface ProjectRepository {
 
   // Archive, delete, restore and purge (PP1.6-S06).
   setDeleted(tx: Tx, id: string, deletedAt: Date | null): Promise<void>;
+  /** D-h, A-8: a platform admin's cap override (null: back to TEAM_CAP). */
+  setTeamCap(tx: Tx, id: string, cap: number | null): Promise<void>;
   /** Everyone on the team (owner only until P1.7). */
   teamIds(tx: Tx, id: string): Promise<string[]>;
   /** Projects deleted before `before`, with their media keys, oldest first. */

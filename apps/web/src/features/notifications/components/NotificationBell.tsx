@@ -17,6 +17,11 @@ export function NotificationBell({ className }: { className: string }) {
     count > 0 ? t('common:nav.notificationsNew', { count }) : t('common:nav.notifications');
   return (
     <NavLink to={ROUTES.notifications} aria-label={label} title={label} className={className}>
+      {/* The word comes first in the markup and second on screen, so the visible text
+          ("Notifications 2") is part of the accessible name (WCAG 2.5.3, PP1.7-S08). */}
+      <span aria-hidden className="order-last hidden lg:inline">
+        {t('common:nav.notifications')}
+      </span>{' '}
       <span className="relative">
         <BellIcon aria-hidden className="size-5" />
         {count > 0 && (
@@ -27,9 +32,6 @@ export function NotificationBell({ className }: { className: string }) {
             {count > 9 ? '9+' : count}
           </span>
         )}
-      </span>
-      <span aria-hidden className="hidden lg:inline">
-        {t('common:nav.notifications')}
       </span>
     </NavLink>
   );

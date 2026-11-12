@@ -17,6 +17,10 @@ import {
 } from './notifications-purge.js';
 import { PROJECTS_PURGE_SCHEDULE, projectsPurgeProcessor } from './projects-purge.js';
 import type { JobRegistry } from './registry.js';
+import {
+  TEAMS_JOIN_MAINTENANCE_SCHEDULE,
+  teamsJoinMaintenanceProcessor,
+} from './teams-join-maintenance.js';
 
 // The single list of job registrations (PM0.2-S06).
 export function registerJobs(registry: JobRegistry, container: Container): void {
@@ -72,6 +76,16 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('projects.purge', PROJECTS_PURGE_SCHEDULE, {});
+  // Daily join-request reminders, expiry notices and cleanup (PP1.7-S04, D-e).
+  registry.process(
+    'teams.join-requests-maintenance',
+    teamsJoinMaintenanceProcessor({
+      service: projects.joinMaintenanceService(container),
+      ownership: projects.ownershipService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('teams.join-requests-maintenance', TEAMS_JOIN_MAINTENANCE_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the

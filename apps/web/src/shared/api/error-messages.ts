@@ -14,7 +14,13 @@ export function errorMessage(error: unknown): ErrorMessage {
   if (error.code === ErrorCode.RATE_LIMITED && error.retryAfterSec !== undefined) {
     return { key: 'errors:RATE_LIMITED_RETRY', values: { count: error.retryAfterSec } };
   }
-  return { key: `errors:${error.code}` };
+  // Numeric details fill the message's values, e.g. TEAM_FULL's {{cap}} (PP1.7-S08).
+  const numbers = Object.entries(error.details ?? {}).filter(
+    (entry): entry is [string, number] => typeof entry[1] === 'number',
+  );
+  return numbers.length > 0
+    ? { key: `errors:${error.code}`, values: Object.fromEntries(numbers) }
+    : { key: `errors:${error.code}` };
 }
 
 /** The translation key for an error (spec name; see `errorMessage` for interpolation values). */

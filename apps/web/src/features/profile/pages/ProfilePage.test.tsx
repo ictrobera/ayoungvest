@@ -1,4 +1,4 @@
-import type { Profile } from '@ayoungvest/shared';
+import type { Profile, ProfileProjectDto } from '@ayoungvest/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import i18next from 'i18next';
@@ -63,13 +63,21 @@ const json = (status: number, body: unknown) =>
 const notFound = () =>
   json(404, { error: { code: 'PROFILE_NOT_FOUND', message: 'x', requestId: 'r' } });
 
+const projects: { items: ProfileProjectDto[]; sent: unknown[] } = { items: [], sent: [] };
+
 function open(path: string, as: TestRole, answer: () => Response, calendar = 'gregorian') {
-  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     if (url.endsWith('/auth/session')) {
       const session = sessionFor(as);
       const user = session.user && { ...session.user, id: ME, calendar };
       return json(200, { data: { ...session, user } });
+    }
+    // Profile projects and the hide switch (PP1.7-S11).
+    if (url.endsWith('/projects')) return json(200, { data: projects.items });
+    if (url.includes('/profile-visibility')) {
+      projects.sent.push(JSON.parse(String(init?.body)) as unknown);
+      return new Response(null, { status: 204 });
     }
     if (url.includes('/profiles/')) return answer();
     return json(404, { error: { code: 'ROUTE_NOT_FOUND', message: 'x', requestId: 'r' } });
@@ -161,6 +169,33 @@ describe('profile page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy profile link' }));
     const field = await screen.findByRole('textbox', { name: 'Your profile link' });
     expect((field as HTMLInputElement).value).toBe(`${window.location.origin}/u/${ME}`);
+  });
+
+  it('[PRF-03, D-i] projects: role, contribution and Archived; only the member sees Hidden and the switch', async () => {
+    const PID = '0190a000-0000-7000-8000-0000000000cc';
+    projects.items = [
+      {
+        project: { id: PID, title: 'Soil sensors', summary: 'Sensors.' },
+        permission: 'editor',
+        roleTitle: 'Hardware lead',
+        contribution: 'Field tests',
+        archived: true,
+      },
+    ];
+    open(`/u/${ID}`, 'member', () => json(200, { data: PROFILE }));
+    expect(await screen.findByText('Field tests', {}, { timeout: 15_000 })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Soil sensors' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Show on my profile' })).toBeNull();
+    cleanup();
+    projects.items = [{ ...projects.items[0]!, hiddenOnProfile: true }];
+    projects.sent = [];
+    open(`/u/${ME}`, 'member', () => json(200, { data: { ...PROFILE, userId: ME } }));
+    expect(
+      await screen.findByText('Hidden from your profile', {}, { timeout: 15_000 }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show on my profile' }));
+    await waitFor(() => expect(projects.sent).toEqual([{ hiddenOnProfile: false }]));
+    projects.items = [];
   });
 
   it('/profile opens your own profile', async () => {

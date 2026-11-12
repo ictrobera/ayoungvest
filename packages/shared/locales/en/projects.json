@@ -180,5 +180,137 @@
     "previous": "Previous",
     "next": "Next",
     "download": "Download {{name}}"
+  },
+  "join": {
+    "request": "Request to join",
+    "dialogTitle": "Request to join {{name}}",
+    "role": "Your role",
+    "roleHint": "For example: hardware engineer, designer or marketing lead.",
+    "message": "Message (optional)",
+    "pending": "Your request is waiting for an answer.",
+    "cooldown": "You can ask to join again after {{date}}.",
+    "note": "Note from the team: {{note}}",
+    "notAccepting": "Not accepting requests right now",
+    "teamFull": "This team is full right now."
+  },
+  "requests": {
+    "pending": "Waiting for an answer",
+    "history": "Answered and expired",
+    "empty": "No requests are waiting for an answer.",
+    "historyEmpty": "Nothing here from the last 90 days.",
+    "expires": "Expires {{date}}",
+    "status": {
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "closed": "Closed",
+      "expired": "Expired"
+    },
+    "declineTitle": "Decline {{name}}’s request?",
+    "declineText": "{{name}} gets a neutral notice and won’t see who declined.",
+    "note": "Note (optional)",
+    "noteHint": "Keep it short and polite."
+  },
+  "accepting": {
+    "label": "Accepting join requests",
+    "offTitle": "Stop accepting join requests?",
+    "offText": "Invitations still work. What should happen to the requests waiting for an answer?",
+    "keep": "Keep reviewing them",
+    "close": "Close them",
+    "support": "You may also want to update the support your project needs.",
+    "editSupport": "Edit project",
+    "confirm": "Stop accepting"
+  },
+  "team": {
+    "heading": "Team",
+    "title": "Team: {{name}}",
+    "tabs": {
+      "requests": "Join requests",
+      "members": "Members",
+      "invitations": "Invitations"
+    }
+  },
+  "permissions": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "adminHint": "Manages the project and its team, except other admins and the owner.",
+    "editor": "Editor",
+    "editorHint": "Edits the project’s content and files.",
+    "member": "Member",
+    "memberHint": "Sees the full project and is listed on the team."
+  },
+  "members": {
+    "you": "(you)",
+    "a_team_member": "A team member",
+    "the_project_owner": "The project owner",
+    "joined": "Joined {{date}}",
+    "permission": "Permission",
+    "roleTitle": "Role",
+    "contribution": "What you contribute",
+    "change": "Change role",
+    "changeTitle": "Change {{name}}’s role",
+    "stepDown": "Step down as admin",
+    "stepDownTitle": "Step down as admin",
+    "editMine": "Edit my role",
+    "mineTitle": "Your role on this team",
+    "mineText": "Shown on the team list and on your profile.",
+    "remove": "Remove from team",
+    "removeTitle": "Remove {{name}} from the team?",
+    "removeText": "{{name}} will be told and will lose access the team gives them.",
+    "leave": "Leave team",
+    "leaveTitle": "Leave {{name}}?",
+    "leaveText": "You’ll lose access the team gives you. You can ask to join again later."
+  },
+  "invite": {
+    "open": "Invite member",
+    "title": "Invite member",
+    "search": "Email address or name",
+    "searchHint": "Use their full email address, or a name to search your connections.",
+    "find": "Find",
+    "tooShort": "Type at least 2 characters.",
+    "nobody": "No one found. Check the email address, or connect with them first.",
+    "onTeam": "Already on the team",
+    "invited": "Already invited",
+    "choose": "Choose",
+    "chosen": "Inviting {{name}}.",
+    "change": "Choose someone else",
+    "role": "Role (optional)",
+    "send": "Send invitation",
+    "ndaTip": "Share only with people you trust. For inventions, consider a non-disclosure agreement (NDA).",
+    "ndaLink": "Read the IP notice",
+    "pending": "Waiting for an answer",
+    "history": "Answered and expired",
+    "empty": "No invitations are waiting for an answer.",
+    "revoke": "Revoke invitation",
+    "status": {
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    }
+  },
+  "ownership": {
+    "offer": "Offer ownership",
+    "offerTitle": "Offer ownership to {{name}}?",
+    "offerText": "{{name}} becomes the owner only after accepting, within 14 days. You then become an admin. You’ll be asked for your password.",
+    "pending": "You offered ownership to {{name}}. The offer expires {{date}}.",
+    "cancel": "Cancel offer"
+  },
+  "profile": {
+    "empty": "No projects to show yet.",
+    "emptyOwn": "Projects you create or join appear here.",
+    "hidden": "Hidden from your profile",
+    "show": "Show on my profile"
+  },
+  "inbox": {
+    "title": "Invitations",
+    "offers": "Ownership offers",
+    "invitations": "Invitations to join a team",
+    "empty": "No invitations right now.",
+    "invitation": "You’re invited to join {{project}} as {{permission}}.",
+    "view": "View project",
+    "offer": "{{name}} offered you ownership of {{project}}.",
+    "offerText": "You become the owner and {{name}} becomes an admin. You’ll be asked for your password.",
+    "acceptOwnership": "Accept ownership"
   }
 }

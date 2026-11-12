@@ -63,6 +63,8 @@ const PROJECT: ProjectDto = {
   skills: [],
   links: [],
   media: [],
+  acceptingJoinRequests: true,
+  myPermission: 'owner',
   sectionVersions: { basics: 2, details: 0, location: 0, tags: 0, skills: 0, links: 0 },
 };
 
@@ -182,7 +184,8 @@ describe('[PRJ-01] /projects/new', () => {
     expect(sent).toHaveLength(0);
     fillRequired();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${ID}/edit`));
+    // The editor is a lazy chunk: allow for a busy machine (it timed out at 1 s twice, D-327).
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${ID}/edit`), SLOW);
     expect(sent[0]!.body).toEqual({
       title: 'Soil sensors',
       summary: 'Cheap soil moisture sensors.',
@@ -871,6 +874,7 @@ describe('[PRJ-06] the project page (S15)', () => {
         },
       ],
       sectionVersions: undefined,
+      myPermission: undefined,
       following: false,
     };
     const { sent } = open(`/projects/${ID}`, { project: json(200, { data: full }) });

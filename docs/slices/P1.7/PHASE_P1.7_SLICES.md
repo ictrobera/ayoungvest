@@ -141,7 +141,25 @@
 - **Parallel:** no; first slice.
 - **Unresolved:** A-1, A-2.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 454 production lines (re-estimated at ~465 at the start, D-321; no split).
+
+**Approved (D-322, "aac").** **Built (2026-11-11, branch `slice/pp1.7-s01`):**
+- Migration `0007_p1_7_project_teams`: `project_join_requests`, `project_invitations`, `project_ownership_offers` (each with a unique nullable `active_key`), `projects.accepting_join_requests` (default true) and `team_cap_override`, `project_members.hidden_on_profile` (default false). No schema drift; the app role gets the tables through the existing default privileges.
+- Config: `TEAM_CAP`, `JOIN_REQUEST_EXPIRY_DAYS`, `INVITATION_EXPIRY_DAYS`, `JOIN_DECLINE_COOLDOWN_DAYS`, `JOIN_EXPIRY_REMINDER_DAYS`, `OWNERSHIP_OFFER_EXPIRY_DAYS`, `TEAM_HISTORY_RETENTION_DAYS` with the decided defaults (nothing to set on Render).
+- `domain/team.policy.ts` (the matrix, `canReceiveOwnership`, the cap, `joinState`, `teammateDisplay`) and `domain/team-items.ts` (expiry, shown status, active keys, cooldown, owner reminder, 90-day history).
+- Who sees what: a pending, unexpired invitation now opens an "Invited people" project to the invitee (`hasInvite`; P1.6 had it fixed to false).
+- `ProjectMembershipQuery` (`membership`, `memberIds`, `projectsOf`), exported with `teammateDisplay`.
+- Shared: `schemas/teams.ts` (inputs for every later slice, `JoinStatusDto`) and `limits.team`.
+
+**Changes from the plan:**
+- The three state files (`join-request.ts`, `invitation.ts`, `ownership-offer.ts`) are one `team-items.ts`: the rules are the same for all three apart from the expiry period.
+- Who invited, who answered and who made an offer are plain ID columns without a foreign key; only the person concerned (requester, invitee, offer recipient) is a foreign key. They are never shown to the requester (D-b); account deletion (P1.12) handles them.
+- `joinState` adds `unavailable` (a project the member can't see, or whose owner they block): the API will answer it like a missing project. A full team blocks new requests (the `team_full` button state, A-9).
+- `projectsOf` leaves drafts out, even on the member's own view (approved, D-322).
+- Contribution text: up to 300 characters (`limits.team.contributionMax`; the plan gave no limit; approved, D-322).
+- `stepDown` is allowed for admins; what permission they step down to is decided in S03.
+
+**Tests:** unit: team matrix (owner, admin, editor, member, outsider × every action; every permission change pair), cap, join states, blocked-teammate display, expiry, cooldown, reminder, history, the P1.6 visibility table re-run with all team roles and invitees (API 404 unit tests). Shared: 4 contract tests. Integration (`projects.teams.test.ts`, 6): one pending item per key for all three tables, the new column defaults, invitee access while pending and not expired (and never to a private project), revoked invitations, the membership query and profile lists (visibility, hidden, archived, deleted). All 338 integration tests pass.
 
 ---
 
@@ -213,8 +231,31 @@
 - **Parallel:** with S03.
 - **Unresolved:** A-1, A-3.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see the built slices below.
 
+**Approved (D-325, "aac").** **Built as S02 (2026-11-11, branch `slice/pp1.7-s02`, D-324):** about 399 production lines.
+- `POST /projects/:id/join-requests` (`socialAction`; role up to 80, message up to 500): under the project row lock, in the order the Join button explains it: not visible, a draft or archived, deleted, or a block with the owner → 404 `PROJECT_NOT_FOUND`; already on the team → 409 `ALREADY_MEMBER`; pending → 409 `JOIN_REQUEST_PENDING`; within 30 days of a decline → 409 `JOIN_COOLDOWN` with `retryAt`; switched off → 409 `NOT_ACCEPTING_REQUESTS`; team full (members and pending invitations) → 409 `TEAM_FULL` with `cap`. An expired pending row gives its key up first (A-2). `ProjectJoinRequested`.
+- `GET /projects/:id/my-join-status` (A-9): `can_request`, `pending` (with `requestId`), `cooldown` (with `until` and the team's optional note, never who declined), `not_accepting`, `team_full`, `member`; a project the member can't see is 404.
+- `DELETE /projects/:id/join-requests/:rid`: the requester withdraws an open request (no wait after it); anyone else → 404.
+- Notifications: `project.join_requested` to the owner and admins, except an admin in a block with the requester (A-3); withdrawing retracts it. Link target `join_request` → `/projects/:id/team?tab=requests` while the reader is still owner or admin (the page arrives with the web slices).
+- `PrismaTeamRepository` and `TeamRepository`; `ProjectRecord` gains `acceptingJoinRequests` and `teamCapOverride`.
+- Tests (`projects.join.test.ts`, 9): notified deciders and link, duplicate and member 409s, hidden/draft/blocked 404s, not accepting and team full, [SEC-01] (visitor, unverified, bad id, empty role), withdraw and retraction, expiry never blocks (A-2), A-3, the 30-day wait with the note and `retryAt`.
+
+
+**Approved (D-326, "aac").** **Built as S03 (2026-11-11, branch `slice/pp1.7-s03`, D-324):** about 255 production lines, below 300 (the smaller half of the D-324 split).
+- `GET /projects/:id/join-requests?status=pending|history`: pending (open, newest first, with `expiresAt`) or the 90-day history (accepted, declined, withdrawn, closed, and expired shown as "expired"). Requests from people in a block with the viewing admin are left out (A-3). Other teammates → 403, outsiders → 404.
+- `POST …/:rid/accept`: under the project lock; the cap counts members and pending invitations → 409 `TEAM_FULL` with `cap`; the requester joins as `member` with their role title. An admin in a block with the requester → 404.
+- `POST …/:rid/decline` `{ note? }` (up to 200): neutral; the note is stored for the requester (shown with the Join button state, S02), who declined is never shown.
+- Notifications: `project.join_accepted` and the new `project.join_declined` to the requester, with no actor; the deciders' "asked to join" notices are marked read.
+- Tests (`projects.join.test.ts` now 14): accept with member row, notice and marked-read; [SEC-01] editors 403 and outsiders 404 for list, accept and decline; the cap with a pending invitation; decline with the note, no decider ID, `retryAt`, the wait ending after 30 days; the 200-character note limit; the 90-day history; expired requests listed as expired and not answerable; A-3 for the list and accept.
+
+**Approved (D-327, "aac").** **Built as S04 (2026-11-11, branch `slice/pp1.7-s04`, D-323, D-324):** about 324 production lines.
+- `PUT /projects/:id/accepting-join-requests` `{ accepting, closePending }` (owner and admins; other teammates 403, outsiders 404): `closePending` defaults to keep. A change is recorded as a revision (`team_settings`, before and after); setting the same value again records nothing. Closing marks pending requests `closed` (`no_longer_accepting`) and releases their keys.
+- Archive and delete (outbox handlers on `ProjectArchived`, `ProjectDeleted`) close pending requests the same way.
+- Daily job `teams.join-requests-maintenance` (06:15 UTC): the owner and admins (A-3 applies) are reminded once, from 3 days before expiry; the requester is told once when the request expired, and its key is released (A-2); answered requests leave after 90 days, expired ones 90 days after they expired. Each row is marked before its event in one transaction, so a rerun never notifies twice.
+- Notifications: `project.join_request_closed` and `project.join_request_expired` to the requester (no actor), `project.join_request_expiring` to the deciders; closing and expiry mark the deciders' "asked to join" notices read.
+- Tests (`projects.join-settings.test.ts`, 6): keep and close, the revision, no revision on no change, [SEC-01]; archive and delete closures; reminder on day 27 and only once, expiry notice after day 30 and only once, a new request right after; the 90-day cleanup for both kinds.
+- The account-deletion and block closures stay with the plan's S04 (now S05).
 ---
 
 ### PP1.7-S03 — Invitations and team membership
@@ -286,7 +327,16 @@
 - **Parallel:** with S02.
 - **Unresolved:** A-4, A-5, A-6.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-329, "aac").** **Built as S05 (2026-11-11, branch `slice/pp1.7-s05`, D-328):** about 972 production lines, well over the ~800 re-estimate the founder accepted as one slice.
+- Invitations: `POST /projects/:id/invitations` (owner and admins; admin invitations by the owner only; unknown, unverified, blocked-either-way or self → 404 `PROFILE_NOT_FOUND`; on the team → 409 `ALREADY_ON_TEAM`; open invitation → 409 `INVITATION_PENDING`; open join request → 409 `HAS_JOIN_REQUEST` (A-6); cap → 409 `TEAM_FULL`; archived → 409 `PROJECT_ARCHIVED`), `GET /projects/:id/invitations?status=pending|history`, `DELETE /projects/:id/invitations/:iid` (admins can't revoke admin invitations), `GET /me/invitations`, `POST /invitations/:iid/accept` (cap re-checked without counting itself), `POST /invitations/:iid/decline` (nobody told, A-4).
+- `GET /projects/:id/invite-lookup?email=…|name=…` (D-321): a full email finds any verified, active member; a name matches only the inviter's connections (matched in code, up to 500 connections read, so it works the same on PostgreSQL and MySQL); people in a block with the inviter never show; flags `onTeam`, `invited`. Rate limit `inviteLookup`: 30 per hour per member (new value).
+- Members: `GET /projects/:id/members` (same 404/403 as the project; owner first; a teammate in a block either way shows as "A team member" or "the project owner" with no ID), `PATCH /projects/:id/members/:userId` (permission by the owner, or admins for editors and members; an admin steps down to editor or member; role title by the member or whoever manages them; contribution by the member only), `DELETE /projects/:id/members/:userId` (remove within powers; self = leave; the owner → 409 `OWNER_MUST_TRANSFER`).
+- Audit (A-5): `project.member.joined`, `.permission_changed`, `.removed`, `.left` with role `member` for non-staff (new `memberAction` flag; the staff-only check stays for everything else), target `project_member` `<projectId>:<userId>`, IDs and permission codes only; each also a `team` revision.
+- Notifications: `project.invited` (with the permission code), retracted on revoke and marked read on answer; new `project.role_changed`, `project.member_removed` (not on leaving), `project.invitation_expired` (daily job, once; key released; 90-day cleanup). Link target `invitation` → `/invitations` (page in a web slice).
+- Tests (`projects.team.test.ts`, 14), including the plan's "invite as editor → accept → can edit content, not visibility", "remove → loses access to an invited project", "an admin cannot remove the owner".
+
 
 ---
 
@@ -356,8 +406,26 @@
 - **Parallel:** no.
 - **Unresolved:** A-7, A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
 
+**Approved (D-331, "aac").** **Built as S06 (2026-11-11, branch `slice/pp1.7-s06`, D-330):** about 572 production lines, over the ~350 estimate and over 500.
+- `POST /projects/:id/ownership-offers` (owner, re-authenticated): to a teammate (else 404 `MEMBER_NOT_FOUND`, also for a block either way) who is verified and active (else 409 `NOT_ELIGIBLE_FOR_OWNERSHIP`); one open offer (409 `OFFER_PENDING`; an expired one gives its key up). `GET /projects/:id/ownership-offer` (owner), `DELETE /projects/:id/ownership-offers/:oid` (owner cancels), `GET /me/ownership-offers`.
+- `POST /ownership-offers/:oid/accept` (recipient, re-authenticated, A-7): still on the team and the sender still the owner, else 404; moves `projects.owner_id`, the recipient becomes `owner` and the old owner `admin`; audited `project.ownership.transferred` (role `member`) and a `team` revision. `POST …/decline` → `cancelled`, the owner told.
+- A teammate who leaves or is removed loses any open offer silently (outbox handler on `ProjectMemberRemoved`).
+- Daily job: offers past 14 days → `expired`, both told once.
+- `systemTransferOnAccountDeletion(projectId, ownerId)` for P1.12: the longest-serving admin becomes the owner (audited as `system`, reason `account_deletion`); with no admin a published project is archived and the team told; a draft with no admin is left unchanged (decided in P1.12, D-331); open offers end.
+- Notifications: `project.ownership_offered` (link target `ownership_offer` → `/invitations`), retracted on cancel; `project.ownership_accepted`, `project.ownership_declined` to the owner; `project.ownership_offer_expired` to both.
+- Tests (`projects.ownership.test.ts`, 8).
+
+
+
+**Approved (D-332, "aac").** **Built as S07 (2026-11-11, branch `slice/pp1.7-s07`, D-330):** about 301 production lines.
+- Blocks inside teams (outbox handler on `UserBlocked`, TRS-02, D-d): the blocked person's pending join requests on projects the blocker owns close with `blocked`, silently (the owner's notices marked read); invitations either one sent the other are revoked and ownership offers between them cancelled, their notices taken back; nobody is told; membership never changes.
+- `PUT /admin/projects/:id/team-cap` `{ cap | null, reason }` (platform admins; reason 5–500 characters): sets `teamCapOverride`, audited `project.team_cap.set` with the reason and before/after. API only (A-8).
+- Profile projects: `GET /profiles/:userId/projects` (a separate endpoint instead of a field in the profile answer: profiles can't depend on projects, which already depends on profiles). It runs the profile's own check first (blocks, visibility: 404 like the profile), then `projectsOf`: projects the viewer may see, published or archived, hidden ones only on the member's own view (with `hiddenOnProfile`). Each: id, title, summary, permission, role title, contribution, archived.
+- `PUT /me/projects/:id/profile-visibility` `{ hiddenOnProfile }`: the member's own row only; anyone else → 404.
+- Tests (`projects.team-extras.test.ts`, 6), including the plan's "a private project is not listed for third parties but is listed for the member themself".
+- Also: the P1.6 web test "needs all five fields…" waited 1 s for the lazy editor and failed twice under full-suite load; it now waits up to 15 s like the rest of the file (test only).
 ---
 
 ### PP1.7-S05 — Web join flow and requests panel
@@ -413,7 +481,16 @@
 - **Parallel:** with S06/S07 after S03/S04.
 - **Unresolved:** A-9.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-333, "aac"):** Follow became an outline button; the wait, note, "not accepting" and "full" moved to a box below the summary; the join E2E allows 90 s per test. **Built as S08 (2026-11-11, branch `slice/pp1.7-s08`, D-330):** about 645 production lines (about 60 of them strings), over 500 and the ~400 estimate.
+- Project page: "Request to join" next to Follow for members who aren't on the team (published projects); its states come from `my-join-status`: the dialog (role required, up to 80; message optional, up to 500 with a counter; the reopen date in the member's calendar on `JOIN_COOLDOWN`), "Your request is waiting for an answer." with Withdraw request, the reopen date with the team's note, "Not accepting requests right now", "This team is full right now." Teammates see Edit project (if they may edit) and, for owners and admins, Team.
+- `/projects/:id/team` (owners and admins; others "not found"): the Join requests tab with the "Accepting join requests" switch (turning it off asks keep or close, keep by default, with a link to edit the project's support needed) and the requests panel (waiting, with the expiry date; accept; decline with an optional note up to 200 and "Keep it short and polite."; the 90-day history with each status). S09 adds members and invitations here.
+- API: the project answer now has `acceptingJoinRequests` for everyone with the full view and `myPermission` for teammates; **every teammate who may edit gets `sectionVersions`** (P1.6 gave it to the owner only, so editors who joined couldn't use the editor).
+- Web errors: numeric details fill the message (e.g. TEAM_FULL's `{{cap}}`).
+- **Accessibility fix in the P1.4 bell:** with unread notifications on desktop, the visible text ("2" + "Notifications", no space) wasn't part of the name "Notifications, 2 new" (axe `label-content-name-mismatch`, WCAG 2.5.3). The word now comes first in the markup (second on screen) with a space. Above 9 the badge shows "9+" while the name gives the number; that case may still be flagged.
+- Tests: web `Team.test.tsx` (7); API 1 (teammate fields); E2E `join-project.spec.ts` (2 × phone and desktop): request → accept from the team page; switched off, then a neutral decline with a note. Full browser suite: 146 passed, 4 failed (the known local PWA check twice; sign-up on phone and the network flow on desktop timed out and passed on rerun, 8/8). First load 188.54 kB of 250 kB. Screenshots: `docs/screenshots/pp1.7/`.
+
 
 ---
 
@@ -474,8 +551,20 @@
 - **Parallel:** with S07.
 - **Unresolved:** A-10.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
 
+**Approved (D-335, "aac").** **Built as S09 (2026-11-11, branch `slice/pp1.7-s09`, D-334):** about 479 production lines (web only; no API change).
+- `/projects/:id/team` now opens to every teammate, on the **Members** tab; **Join requests** stays for owners and admins (a member asking for it gets Members). The project page shows "Team" to every teammate.
+- Members tab: each person with avatar, name (profile link), permission badge (Owner, Admin, Editor, Member), role, contribution and joining date; "(you)" on your own row; a teammate in a block either way shows as "A team member" or "The project owner" with no link.
+- Actions follow the server's rules: the owner may "Change role" (Admin, Editor or Member, each with a one-line description, plus the role title) and "Remove from team" for everyone else; admins for editors and members only; on your own row "Edit my role" (role title and what you contribute, up to 300, with a counter), "Step down as admin" (Editor or Member) and "Leave team" (leaving goes to the project page; the owner gets "As the owner, you need to hand over ownership before you can leave." with Close only). Removal asks first and names the person.
+- Tests: web `Team.test.tsx` now 11 (4 new: owner change and remove, admin limits and step down, member's own role and leaving, owner leave message and the blocked teammate); the S08 ones open the Join requests tab directly. E2E `join-project.spec.ts` now 3 × phone and desktop: the new one changes a role, edits the contribution and leaves. Screenshots: `docs/screenshots/pp1.7/members-*`.
+
+
+
+**Approved (D-336, "aac"; NDA tip added to the counsel review list).** **Built as S10 (2026-11-11, branch `slice/pp1.7-s10`, D-334):** about 511 production lines (web only), slightly over 500.
+- **Invitations** tab (owners and admins): "Invite member" opens a dialog: one field for a full email address or a name (a name searches your connections only, D-321; at least 2 characters); people already on the team or invited are marked; choose one, pick the permission (Admin only for the owner, each with its description) and an optional role; "Send invitation". On "Invited people" projects the dialog starts with the NDA tip and "Read the IP notice" (`/legal/ip`, D-334). Below: invitations waiting for an answer (with expiry and "Revoke invitation"; admins can't revoke admin invitations) and the 90-day history (Accepted, Declined, Revoked, Expired).
+- **Ownership offer** (owner, Members tab): "Offer ownership" on every other teammate's row opens a confirmation, then the password prompt ("Confirm it's you"); while the offer is open a banner says to whom and until when, with "Cancel offer". The recipient's side is S11.
+- Tests: web `Team.test.tsx` now 16 (5 new: invite with Admin and the NDA tip, the admin's limits, revoke, offer, banner and cancel); E2E `join-project.spec.ts` now 4 × phone and desktop (the new one: invite by email and revoke; offer with the real password prompt, then cancel). Screenshots: `docs/screenshots/pp1.7/invit*`.
 ---
 
 ### PP1.7-S07 — Web team display, invitations inbox and profile projects
@@ -539,7 +628,14 @@
 - **Parallel:** with S06.
 - **Unresolved:** none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: see below.
+
+**Approved (D-337, "aac"; "Invitations" added to the account menu).** **Built as S11 (2026-11-11, branch `slice/pp1.7-s11`, D-334):** about 349 production lines (web only).
+- **Team on the project page:** a "Team" section for everyone with the full view: avatar, name (profile link), permission and role ("Editor · Hardware lead"); a teammate in a block either way as "A team member" or "The project owner", no link.
+- **`/invitations`** (signed in; the target of the invitation and ownership notifications): "Ownership offers" (who offers which project, what changes, expiry; "Accept ownership" asks for the password, Decline tells the owner) and "Invitations to join a team" (project, permission, role, expiry; Accept opens the project; Decline tells nobody, A-4; View project). In the account menu after My projects (D-337).
+- **Profile projects** (PRF-03, D-i): the "Projects" section of a profile (it said "coming soon") lists the projects the viewer may see with permission, summary, role, contribution and "Archived"; on your own profile, projects you hid are marked "Hidden from your profile" and each has a "Show on my profile" switch.
+- Tests: web `Team.test.tsx` now 19 (inbox accept, decline and ownership; team section with a blocked teammate), `ProfilePage.test.tsx` +1 (others vs own view and the switch); E2E `join-project.spec.ts` now 5 × phone and desktop: invite → accept from the inbox → the team section → the profile; then an ownership offer accepted with the password (both password prompts are answered only when asked, since the saved test sessions are shared). Screenshots: `docs/screenshots/pp1.7/{inbox,project-team-section,profile-projects}-*`.
+
 
 ---
 
@@ -682,6 +778,18 @@ No cycles.
 **Gaps:** **G-1** admin UI for team caps (A-8); **G-2** reporting (P1.11) — link only; **G-3** comment collapsing and mention blocking for teammates are implemented in P1.8 using the rules decided here.
 
 **Unresolved questions:** none block S01–S07. A-1 to A-10 are open for your confirmation.
+
+**Answers (D-321, 2026-11-11):** sizing as P1.6: each slice is re-estimated when it starts and split if over 500 lines. A-1, A-2, A-5 and A-9 confirmed as written. **A-10 changed:** the invite lookup finds any verified member only by exact email address, or by name among the inviter's own connections (no prefix search across all members); rate-limited and block-aware. A-3, A-4, A-6, A-7 and A-8 are asked when their slices start.
+
+**Split and answer (D-323, 2026-11-11):** the plan's S02 is built as **S02** (ask, list, accept within the cap, decline, withdraw, and three notifications) and **S03** (the accepting switch, closures on archive and delete, the daily job and three notifications); the plan's S03–S07 become S04–S08. The sections below keep their original headings. **A-3 confirmed** as written.
+
+**Split again (D-324, 2026-11-11):** S02 came out at about 647 lines. **S02** = ask to join, withdraw, the Join button state and the "asked to join" notice; **S03** = the requests list and history, accept, decline and their notices; **S04** = the switch, closures and daily job (D-323's S03). The plan's S03–S07 become S05–S09.
+
+**S05 (D-328, 2026-11-11):** the plan's S03 (invitations and team membership) is built as one slice of about 800 lines (founder's choice, over 500). **A-4** and **A-6** confirmed as written.
+
+**Split (D-330, 2026-11-11):** the plan's S04 is built as **S06** (ownership offers and the system handover) and **S07** (block handling, the admin team cap, profile projects and the hide switch); the web slices become S08–S10. **A-7** and **A-8** confirmed as written.
+
+**Web split (D-334, 2026-11-11):** S08 = the plan's S05 (built); the plan's S06 is built as **S09** (Members tab) and **S10** (invite dialog, pending invitations, ownership offer); the plan's S07 is **S11** (team on the project page, the Invitations inbox, profile projects). The NDA tip links to the IP notice until counsel's guidance exists.
 
 ---
 

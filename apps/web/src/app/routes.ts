@@ -8,6 +8,8 @@ export const ROUTES = {
   projects: '/projects', // Marketplace
   newProject: '/projects/new',
   editProject: '/projects/:id/edit',
+  projectTeam: '/projects/:id/team',
+  invitations: '/invitations',
   myProjects: '/projects/mine',
   project: '/projects/:id',
   opportunities: '/opportunities',
@@ -38,6 +40,8 @@ export const ROUTES = {
 
 /** The editor of one project (PP1.6-S09). */
 export const projectEditPath = (id: string) => `/projects/${encodeURIComponent(id)}/edit`;
+/** The team page of one project (PP1.7-S08). */
+export const projectTeamPath = (id: string) => `/projects/${encodeURIComponent(id)}/team`;
 
 // Paths for nav items of later releases. Not routed in R1; confirmed when the release is planned.
 export const LATER_ROUTES = {

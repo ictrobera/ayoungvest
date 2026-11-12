@@ -6,6 +6,7 @@ import { normalizeSkillName } from '../../profiles/index.js';
 import type {
   MediaRecord,
   MyProject,
+  TeamMembership,
   NewProject,
   ProjectRecord,
   ProjectRepository,
@@ -61,6 +62,8 @@ const toRecord = (r: Row): ProjectRecord => {
     moderationStatus: r.moderationStatus,
     sectionVersions: (r.sectionVersions ?? {}) as ProjectRecord['sectionVersions'],
     coverMediaId: r.coverMediaId,
+    acceptingJoinRequests: r.acceptingJoinRequests,
+    teamCapOverride: r.teamCapOverride,
     media: r.media.map((m) => ({
       id: m.id,
       kind: m.kind,
@@ -133,6 +136,44 @@ export class PrismaProjectRepository implements ProjectRepository {
       select: { projectId: true, permission: true },
     });
     return new Map(rows.map((r) => [r.projectId, r.permission as Permission]));
+  }
+
+  async openInvitations(userId: string, projectIds: readonly string[], since: Date) {
+    const rows = await this.prisma.projectInvitation.findMany({
+      where: {
+        inviteeId: userId,
+        projectId: { in: [...projectIds] },
+        status: 'pending',
+        createdAt: { gt: since },
+      },
+      select: { projectId: true },
+    });
+    return new Set(rows.map((r) => r.projectId));
+  }
+
+  async members(projectId: string) {
+    const rows = await this.prisma.projectMember.findMany({
+      where: { projectId },
+      orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
+      select: { userId: true, permission: true },
+    });
+    return rows.map((r) => ({ userId: r.userId, permission: r.permission as Permission }));
+  }
+
+  async teamOf(userId: string): Promise<TeamMembership[]> {
+    const rows = await this.prisma.projectMember.findMany({
+      where: { userId, project: { deletedAt: null } },
+      orderBy: [{ joinedAt: 'desc' }, { projectId: 'desc' }],
+      select: {
+        projectId: true,
+        permission: true,
+        roleTitle: true,
+        contribution: true,
+        hiddenOnProfile: true,
+        joinedAt: true,
+      },
+    });
+    return rows.map((r) => ({ ...r, permission: r.permission as Permission }));
   }
 
   async listMine(userId: string, status?: ProjectStatus): Promise<MyProject[]> {
@@ -277,6 +318,10 @@ export class PrismaProjectRepository implements ProjectRepository {
   }
 
   // Archive, delete, restore and purge (PP1.6-S06).
+
+  async setTeamCap(tx: Tx, id: string, cap: number | null): Promise<void> {
+    await asPrismaTx(tx).project.update({ where: { id }, data: { teamCapOverride: cap } });
+  }
 
   async setDeleted(tx: Tx, id: string, deletedAt: Date | null): Promise<void> {
     await asPrismaTx(tx).project.update({ where: { id }, data: { deletedAt } });

@@ -26,6 +26,8 @@ export class ProjectService {
       tx: TransactionRunner;
       clock: Clock;
       newId: () => string;
+      /** An invitation opens an "Invited people" project to the invitee until it expires (PP1.7). */
+      invitationExpiryDays: number;
     },
   ) {}
 
@@ -44,14 +46,19 @@ export class ProjectService {
     viewer: Actor,
     projects: readonly ProjectRecord[],
   ): Promise<Map<string, ProjectView>> {
-    const { blocks } = this.deps;
+    const { blocks, clock, invitationExpiryDays } = this.deps;
     const me = viewer.userId && viewer.status === 'active' ? viewer.userId : null;
-    const memberships = me
-      ? await this.deps.projects.memberships(
-          me,
-          projects.map((p) => p.id),
-        )
-      : new Map();
+    const ids = projects.map((p) => p.id);
+    const memberships = me ? await this.deps.projects.memberships(me, ids) : new Map();
+    // Only "Invited people" projects need the invitation lookup, and only for non-members.
+    const invitedTo =
+      me && projects.some((p) => p.visibility === 'invited' && !memberships.has(p.id))
+        ? await this.deps.projects.openInvitations(
+            me,
+            ids,
+            new Date(clock.now().getTime() - invitationExpiryDays * 86_400_000),
+          )
+        : new Set<string>();
     const blocked = me ? await blocks.blockedIdsFor(me) : new Set<string>();
     return new Map(
       projects.map((p) => [
@@ -66,7 +73,7 @@ export class ProjectService {
           {
             signedIn: !!me,
             membership: memberships.get(p.id) ?? null,
-            hasInvite: false, // invitations arrive in P1.7
+            hasInvite: invitedTo.has(p.id),
             blocked: p.ownerId !== me && blocked.has(p.ownerId),
           },
         ),

@@ -93,15 +93,19 @@ model User {
   notifications       Notification[]
   preferences         UserPreference?
   // Network (PP1.5).
-  connectionsSent     Connection[]           @relation("ConnectionRequester")
-  connectionsReceived Connection[]           @relation("ConnectionAddressee")
+  connectionsSent     Connection[]            @relation("ConnectionRequester")
+  connectionsReceived Connection[]            @relation("ConnectionAddressee")
   connectionRequests  ConnectionRequestLog[]
   follows             Follow[]
-  blocksMade          Block[]                @relation("Blocker")
-  blocksReceived      Block[]                @relation("Blocked")
+  blocksMade          Block[]                 @relation("Blocker")
+  blocksReceived      Block[]                 @relation("Blocked")
   // Projects (PP1.6).
   projectsOwned       Project[]
   projectMemberships  ProjectMember[]
+  // Teams (PP1.7).
+  projectJoinRequests ProjectJoinRequest[]
+  projectInvitations  ProjectInvitation[]     @relation("Invitee")
+  ownershipOffers     ProjectOwnershipOffer[] @relation("OfferedTo")
 
   @@map("users")
 }
@@ -583,40 +587,47 @@ enum ProjectPermission {
 /// its version, read and written whole under a row lock (D-295 A-3). Deleted projects can be
 /// restored by the owner until `deletedAt` + 30 days, then they are purged with their media.
 model Project {
-  id               String            @id
-  ownerId          String            @map("owner_id")
-  title            String
-  summary          String
-  type             String
-  stage            String
-  primarySector    String            @map("primary_sector")
-  status           ProjectStatus     @default(draft)
-  visibility       ProjectVisibility @default(private)
-  visibilitySetAt  DateTime?         @map("visibility_set_at")
-  problem          String?
-  solution         String?
-  targetUsers      String?           @map("target_users")
-  evidence         String?
-  countryCode      String?           @map("country_code")
-  city             String?
-  coverMediaId     String?           @map("cover_media_id")
-  publishedAt      DateTime?         @map("published_at")
-  lastActivityAt   DateTime          @map("last_activity_at")
-  followersCount   Int               @default(0) @map("followers_count")
-  moderationStatus ModerationStatus  @default(visible) @map("moderation_status")
-  sectionVersions  Json              @default("{}") @map("section_versions")
-  createdAt        DateTime          @map("created_at")
-  updatedAt        DateTime          @updatedAt @map("updated_at")
-  deletedAt        DateTime?         @map("deleted_at")
-  owner            User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  id                    String            @id
+  ownerId               String            @map("owner_id")
+  title                 String
+  summary               String
+  type                  String
+  stage                 String
+  primarySector         String            @map("primary_sector")
+  status                ProjectStatus     @default(draft)
+  visibility            ProjectVisibility @default(private)
+  visibilitySetAt       DateTime?         @map("visibility_set_at")
+  problem               String?
+  solution              String?
+  targetUsers           String?           @map("target_users")
+  evidence              String?
+  countryCode           String?           @map("country_code")
+  city                  String?
+  coverMediaId          String?           @map("cover_media_id")
+  publishedAt           DateTime?         @map("published_at")
+  lastActivityAt        DateTime          @map("last_activity_at")
+  followersCount        Int               @default(0) @map("followers_count")
+  moderationStatus      ModerationStatus  @default(visible) @map("moderation_status")
+  sectionVersions       Json              @default("{}") @map("section_versions")
+  /// PRJ-10 (D-g): the team's "Accepting join requests" switch; invitations work either way.
+  acceptingJoinRequests Boolean           @default(true) @map("accepting_join_requests")
+  /// D-h: a platform admin's per-project team cap (audited); null means TEAM_CAP.
+  teamCapOverride       Int?              @map("team_cap_override")
+  createdAt             DateTime          @map("created_at")
+  updatedAt             DateTime          @updatedAt @map("updated_at")
+  deletedAt             DateTime?         @map("deleted_at")
+  owner                 User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
-  tags      ProjectTag[]
-  skills    ProjectSkill[]
-  links     ProjectLink[]
-  media     ProjectMedia[]
-  members   ProjectMember[]
-  ipAcks    ProjectIpAck[]
-  revisions ProjectRevision[]
+  tags            ProjectTag[]
+  skills          ProjectSkill[]
+  links           ProjectLink[]
+  media           ProjectMedia[]
+  members         ProjectMember[]
+  ipAcks          ProjectIpAck[]
+  revisions       ProjectRevision[]
+  joinRequests    ProjectJoinRequest[]
+  invitations     ProjectInvitation[]
+  ownershipOffers ProjectOwnershipOffer[]
 
   @@index([status, visibility, publishedAt])
   @@index([ownerId])
@@ -681,14 +692,16 @@ model ProjectMedia {
 
 /// The team: only the owner in P1.6; P1.7 adds admins, editors and members.
 model ProjectMember {
-  projectId    String            @map("project_id")
-  userId       String            @map("user_id")
-  permission   ProjectPermission
-  roleTitle    String?           @map("role_title")
-  contribution String?
-  joinedAt     DateTime          @map("joined_at")
-  project      Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId       String            @map("project_id")
+  userId          String            @map("user_id")
+  permission      ProjectPermission
+  roleTitle       String?           @map("role_title")
+  contribution    String?
+  joinedAt        DateTime          @map("joined_at")
+  /// D-i: the member hides this project from their own profile (others don't see it there).
+  hiddenOnProfile Boolean           @default(false) @map("hidden_on_profile")
+  project         Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([projectId, userId])
   @@index([userId])
@@ -722,4 +735,101 @@ model ProjectRevision {
 
   @@index([projectId, createdAt])
   @@map("project_revisions")
+}
+
+// Teams (PP1.7-S01, PRJ-10–12, D-b–D-i). Each request, invitation and ownership offer holds an
+// `activeKey` only while pending, so a unique index allows one pending row per key (plan §2.2);
+// an expired row gives its key up before a new one is written (A-2). Actor IDs other than the
+// person concerned are plain columns: they are never shown to the requester (D-b).
+
+enum JoinRequestStatus {
+  pending
+  accepted
+  declined
+  withdrawn
+  closed
+}
+
+enum JoinRequestCloseReason {
+  no_longer_accepting
+  blocked
+}
+
+enum InvitationStatus {
+  pending
+  accepted
+  declined
+  revoked
+}
+
+enum OwnershipOfferStatus {
+  pending
+  accepted
+  cancelled
+  expired
+}
+
+/// A member asks to join a project with a role (PRJ-10). `activeKey` = "projectId:userId" while pending.
+model ProjectJoinRequest {
+  id               String                  @id
+  projectId        String                  @map("project_id")
+  userId           String                  @map("user_id")
+  roleTitle        String                  @map("role_title")
+  message          String?
+  status           JoinRequestStatus       @default(pending)
+  /// A-1: optional, polite, ≤ 200 characters; shown only to the requester.
+  declineNote      String?                 @map("decline_note")
+  closeReason      JoinRequestCloseReason? @map("close_reason")
+  activeKey        String?                 @unique @map("active_key")
+  createdAt        DateTime                @map("created_at")
+  respondedAt      DateTime?               @map("responded_at")
+  /// Never exposed to the requester (D-b).
+  respondedBy      String?                 @map("responded_by")
+  reminderSentAt   DateTime?               @map("reminder_sent_at")
+  expiryNotifiedAt DateTime?               @map("expiry_notified_at")
+  project          Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, status, createdAt])
+  @@index([userId, createdAt])
+  @@map("project_join_requests")
+}
+
+/// The team invites a member as admin, editor or member (PRJ-12). `activeKey` = "projectId:inviteeId".
+model ProjectInvitation {
+  id               String            @id
+  projectId        String            @map("project_id")
+  inviteeId        String            @map("invitee_id")
+  invitedBy        String            @map("invited_by")
+  permission       ProjectPermission
+  roleTitle        String?           @map("role_title")
+  status           InvitationStatus  @default(pending)
+  activeKey        String?           @unique @map("active_key")
+  createdAt        DateTime          @map("created_at")
+  respondedAt      DateTime?         @map("responded_at")
+  expiryNotifiedAt DateTime?         @map("expiry_notified_at")
+  project          Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  invitee          User              @relation("Invitee", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@index([inviteeId, status])
+  @@index([projectId, status])
+  @@map("project_invitations")
+}
+
+/// The owner offers ownership to a teammate (D-c); nothing changes until it is accepted.
+/// `activeKey` = projectId while pending: one offer per project.
+model ProjectOwnershipOffer {
+  id          String               @id
+  projectId   String               @map("project_id")
+  fromUserId  String               @map("from_user_id")
+  toUserId    String               @map("to_user_id")
+  status      OwnershipOfferStatus @default(pending)
+  activeKey   String?              @unique @map("active_key")
+  createdAt   DateTime             @map("created_at")
+  respondedAt DateTime?            @map("responded_at")
+  project     Project              @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  toUser      User                 @relation("OfferedTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@index([toUserId, status])
+  @@map("project_ownership_offers")
 }

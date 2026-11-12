@@ -9,8 +9,10 @@ import { followProject, unfollowProject } from '../api';
 import { DocumentList, MediaGallery } from '../components/ProjectMedia';
 import { ProjectSummaryCard } from '../components/ProjectSummaryCard';
 import { useProjectView } from '../hooks';
+import { JoinButton } from '../team/JoinButton';
+import { TeamSection } from '../team/TeamSection';
 
-import { projectEditPath } from '@/app/routes';
+import { projectEditPath, projectTeamPath } from '@/app/routes';
 import { VerifyEmailPrompt } from '@/features/auth/components/VerifyEmailPrompt';
 import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
@@ -26,10 +28,11 @@ import { Button, buttonVariants } from '@/shared/ui/button';
 // what the server gives them. Visitors get the summary of a Public summary project, and one
 // identical "Sign in to view this project" for everything else, unknown links included; a member
 // without access sees "This project is private" with nothing about it; unknown or deleted → not
-// found. Only a published Public summary project may be indexed. The team (P1.7) and updates (P1.8)
-// arrive with their features; nothing is shown for them before then.
+// found. Only a published Public summary project may be indexed. P1.7: "Request to join" for
+// members, the team section and the team page link; updates (P1.8) arrive with their feature.
 
 const DETAIL: SkeletonVariant = 'detail';
+const NOTICE = 'notice';
 const DETAILS = ['problem', 'solution', 'targetUsers', 'evidence'] as const;
 
 function useNoIndex(active: boolean) {
@@ -74,7 +77,7 @@ function FollowButton({ project }: { project: ProjectDto }) {
   return (
     <VerifyEmailPrompt>
       <Button
-        variant={following ? 'outline' : 'default'}
+        variant="outline"
         aria-pressed={following}
         aria-label={following ? t('network:unfollow', { name: project.title }) : undefined}
         onClick={() => void toggle()}
@@ -87,7 +90,7 @@ function FollowButton({ project }: { project: ProjectDto }) {
 
 function FullProject({ project }: { project: ProjectDto }) {
   const { t } = useTranslation(['projects', 'vocab', 'profile']);
-  const team = project.sectionVersions !== undefined;
+  const team = project.myPermission !== undefined;
   const media = [...project.media].sort((a, b) => a.position - b.position);
   return (
     <>
@@ -95,17 +98,37 @@ function FullProject({ project }: { project: ProjectDto }) {
         project={project}
         actions={
           team ? (
-            <Link
-              to={projectEditPath(project.id)}
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              {t('projects:edit.title')}
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              {project.sectionVersions && (
+                <Link
+                  to={projectEditPath(project.id)}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  {t('projects:edit.title')}
+                </Link>
+              )}
+              {team && (
+                <Link
+                  to={projectTeamPath(project.id)}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  {t('projects:team.heading')}
+                </Link>
+              )}
+            </div>
           ) : (
-            <FollowButton project={project} />
+            <div className="flex flex-wrap items-start gap-2">
+              <FollowButton project={project} />
+              {project.status === 'published' && (
+                <JoinButton projectId={project.id} name={project.title} />
+              )}
+            </div>
           )
         }
       />
+      {!team && project.status === 'published' && (
+        <JoinButton projectId={project.id} name={project.title} part={NOTICE} />
+      )}
       {DETAILS.filter((field) => project[field]).map((field) => (
         <section key={field} className="flex flex-col gap-1">
           <h2 className="text-lg font-semibold">{t(`projects:form.${field}`)}</h2>
@@ -143,6 +166,7 @@ function FullProject({ project }: { project: ProjectDto }) {
           </ul>
         </section>
       )}
+      <TeamSection projectId={project.id} />
       <MediaGallery projectId={project.id} images={media.filter((m) => m.kind === 'image')} />
       <DocumentList projectId={project.id} documents={media.filter((m) => m.kind === 'document')} />
     </>

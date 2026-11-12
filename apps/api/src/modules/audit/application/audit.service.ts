@@ -26,6 +26,11 @@ export type AuditEntry = {
   reason?: string;
   /** Non-personal values only: IDs, codes, counts (D-251 A-3). */
   metadata?: Record<string, unknown>;
+  /**
+   * A regular member's project-level action (team roles and ownership, PP1.7, A-5): recorded
+   * with the role `member` when the actor holds no staff role.
+   */
+  memberAction?: boolean;
 };
 
 export type AuditListItem = {
@@ -63,7 +68,7 @@ export class AuditService {
   }
 
   async record(tx: Tx, entry: AuditEntry): Promise<{ seq: bigint }> {
-    const { actorId, actorRole } = this.actorOf(entry.actor);
+    const { actorId, actorRole } = this.actorOf(entry.actor, entry.memberAction === true);
     if (!ACTION.test(entry.action)) throw new Error(`Invalid audit action "${entry.action}"`);
     const metadata = entry.metadata ?? {};
     const personal = findPersonalDataKeys(metadata);
@@ -157,9 +162,12 @@ export class AuditService {
     return { items, nextBeforeSeq: rows.length > limit && last ? last.seq : null };
   }
 
-  private actorOf(actor: Actor | 'system'): { actorId: string | null; actorRole: ActorRole } {
+  private actorOf(
+    actor: Actor | 'system',
+    memberAction: boolean,
+  ): { actorId: string | null; actorRole: ActorRole } {
     if (actor === 'system') return { actorId: null, actorRole: 'system' };
-    const role = highestStaffRole(actor.roles);
+    const role = highestStaffRole(actor.roles) ?? (memberAction ? 'member' : null);
     if (!actor.userId || !role) throw new Error('Only staff or the system can be audit actors');
     return { actorId: actor.userId, actorRole: role };
   }

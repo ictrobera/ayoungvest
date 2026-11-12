@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 export const GENESIS_HASH = '0'.repeat(64);
 
 export type StaffRole = 'admin' | 'moderator' | 'curator';
-export type ActorRole = StaffRole | 'system';
+/** `member`: a regular user's project-level action, such as a team role change (PP1.7, A-5). */
+export type ActorRole = StaffRole | 'system' | 'member';
 
 /** The hashed fields of an entry, in the shape stored in `audit_events`. */
 export type ChainEntry = {

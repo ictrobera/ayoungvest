@@ -46,4 +46,11 @@ export const limits = deepFreeze({
     documentsMax: 3,
     fileBytesMax: 10 * 1024 * 1024,
   },
+  /** Project teams (PP1.7-S01, PRJ-10–12, A-1). The team cap itself is server config (TEAM_CAP). */
+  team: {
+    roleTitleMax: 80,
+    joinMessageMax: 500,
+    declineNoteMax: 200,
+    contributionMax: 300,
+  },
 } as const);

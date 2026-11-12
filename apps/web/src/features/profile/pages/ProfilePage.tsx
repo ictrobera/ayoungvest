@@ -15,6 +15,7 @@ import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
 import { NetworkSummary } from '@/features/network/components/NetworkSummary';
 import { ProfileNetworkActions } from '@/features/network/components/ProfileNetworkActions';
+import { ProfileProjects } from '@/features/projects/team/ProfileProjects';
 import { isApiError } from '@/shared/api/api-error';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PageMeta } from '@/shared/components/PageMeta';
@@ -106,9 +107,9 @@ export function ProfilePage() {
               <TabsContent value={TAB.profile} className="mt-4 flex flex-col gap-8">
                 <AboutSection profile={data} />
                 <EntryLists profile={data} />
-                {/* PRF-03: projects arrive with P1.7. */}
+                {/* PRF-03 (PP1.7-S11): the projects this member created or joined. */}
                 <ProfileSection title={t('profile:page.projects')}>
-                  <p className="text-sm text-muted-foreground">{t('common:comingSoon.text')}</p>
+                  <ProfileProjects userId={data.userId} own={own} />
                 </ProfileSection>
               </TabsContent>
               <TabsContent value={TAB.activity} className="mt-4">
