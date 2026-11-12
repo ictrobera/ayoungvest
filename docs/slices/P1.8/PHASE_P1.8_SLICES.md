@@ -159,6 +159,14 @@
 - **Approved (D-342):** committed on the founder's "continue the next work".
 - **Actual LOC:** about 245 production lines (estimate ~350): below 300, as the first half of a split slice.
 
+**S02 notes (2026-11-12, the second half of this section, split by D-340):**
+- **Built:** migration `0008_p1_8_content`: `posts`, `post_media` (images of posts and updates, unattached until published), `post_links`, `project_updates` (with `removed_by`/`removed_at` for team tidying), `comments` (one reply level through `parent_id`, `reply_count`), `likes` (one per person and item, primary key), `mentions` (by-author index for the daily cap), `content_revisions` (earlier versions, `frozen_for_case_id`), `featured_projects`, and `projects.feature_opt_out`; enums for targets, sources and `RemovedBy`. Deleting a post takes its links and images; a top comment its replies; a project its updates, their images and its pin; an account its posts, updates, comments, likes and the mentions of it. Earlier versions are kept on their own (moderation evidence; purged by the S03 job). The rules (`modules/content/domain/content.policy.ts`): posts, updates and comments are members-only and never shown across a block; updates only with the full project (A-7); authors edit and delete their own; owners and admins post, edit any and remove others' updates, editors post and edit their own; a post's author removes comments on it, owners and admins comments on the project's updates; one reply level; teammates who blocked each other see folded comments.
+- **Layering:** the domain may not import another module, so the team ranks are repeated in the content rules (matching `projects/domain/project.policy.ts`), and the services pass the project view and permission in.
+- **Mistake caught by the tests:** the first migration put `feature_opt_out` on `profiles` (a text match hit the Profile model first); the schema test found it; the field moved to `projects`, the SQL was regenerated and the local test database rebuilt with the founder's consent (D-343).
+- **Tests:** unit `content.policy.test.ts` (12, a matrix by role and block state); integration `content.schema.test.ts` (6: defaults, one like per person, cascades for posts, comments, projects and accounts, revisions kept). API unit 416, integration 393 pass; typecheck, depcruise clean; lint without errors.
+- **No public text.** **Approved (D-344).**
+- **Actual LOC:** about 225 production lines (schema 160, rules 65; estimate ~400): the plan counted the migration SQL, which is generated.
+
 ---
 
 ### PP1.8-S02 — Posts API with media, links, mentions and revisions

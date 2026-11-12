@@ -106,6 +106,12 @@ model User {
   projectJoinRequests ProjectJoinRequest[]
   projectInvitations  ProjectInvitation[]     @relation("Invitee")
   ownershipOffers     ProjectOwnershipOffer[] @relation("OfferedTo")
+  // Content (PP1.8).
+  posts               Post[]
+  projectUpdates      ProjectUpdate[]
+  comments            Comment[]
+  likes               Like[]
+  mentionsReceived    Mention[]
 
   @@map("users")
 }
@@ -616,6 +622,8 @@ model Project {
   createdAt             DateTime          @map("created_at")
   updatedAt             DateTime          @updatedAt @map("updated_at")
   deletedAt             DateTime?         @map("deleted_at")
+  /// The team keeps the project out of featured picks (PP1.8).
+  featureOptOut         Boolean           @default(false) @map("feature_opt_out")
   owner                 User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   tags            ProjectTag[]
@@ -628,6 +636,8 @@ model Project {
   joinRequests    ProjectJoinRequest[]
   invitations     ProjectInvitation[]
   ownershipOffers ProjectOwnershipOffer[]
+  updates         ProjectUpdate[]
+  featured        FeaturedProject?
 
   @@index([status, visibility, publishedAt])
   @@index([ownerId])
@@ -832,4 +842,190 @@ model ProjectOwnershipOffer {
 
   @@index([toUserId, status])
   @@map("project_ownership_offers")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Content (PP1.8-S02, NET-05, NET-07, NET-14, PRJ-08, PRF-05): posts, project updates, comments,
+// likes, mentions, earlier versions and featured projects. Members-only; the rules are in
+// modules/content/domain. Deleted items keep their rows until P1.12's purge (30 days).
+
+enum CommentTarget {
+  post
+  project_update
+}
+
+enum LikeTarget {
+  post
+  project_update
+  comment
+}
+
+enum MentionSource {
+  post
+  comment
+}
+
+enum RevisionTarget {
+  post
+  project_update
+  comment
+}
+
+/// Who removed someone else's item from their own space (tidy rights).
+enum RemovedBy {
+  post_author
+  project_team
+}
+
+model Post {
+  id               String           @id
+  authorId         String           @map("author_id")
+  body             String
+  category         String
+  moderationStatus ModerationStatus @default(visible) @map("moderation_status")
+  likeCount        Int              @default(0) @map("like_count")
+  commentCount     Int              @default(0) @map("comment_count")
+  createdAt        DateTime         @map("created_at")
+  editedAt         DateTime?        @map("edited_at")
+  deletedAt        DateTime?        @map("deleted_at")
+  author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  media            PostMedia[]
+  links            PostLink[]
+
+  @@index([authorId, createdAt])
+  @@index([createdAt, id])
+  @@map("posts")
+}
+
+/// An image of a post or a project update; unattached (both null) until the item is published,
+/// and removed by the daily cleanup after 24 hours.
+model PostMedia {
+  id              String         @id
+  postId          String?        @map("post_id")
+  projectUpdateId String?        @map("project_update_id")
+  uploaderId      String         @map("uploader_id")
+  storageKey      String         @map("storage_key")
+  width           Int
+  height          Int
+  position        Int            @default(0)
+  createdAt       DateTime       @map("created_at")
+  post            Post?          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  projectUpdate   ProjectUpdate? @relation(fields: [projectUpdateId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([projectUpdateId])
+  @@index([uploaderId, createdAt])
+  @@map("post_media")
+}
+
+model PostLink {
+  id       String @id
+  postId   String @map("post_id")
+  url      String
+  position Int
+  post     Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@map("post_links")
+}
+
+model ProjectUpdate {
+  id               String           @id
+  projectId        String           @map("project_id")
+  authorId         String           @map("author_id")
+  body             String
+  moderationStatus ModerationStatus @default(visible) @map("moderation_status")
+  likeCount        Int              @default(0) @map("like_count")
+  commentCount     Int              @default(0) @map("comment_count")
+  createdAt        DateTime         @map("created_at")
+  editedAt         DateTime?        @map("edited_at")
+  deletedAt        DateTime?        @map("deleted_at")
+  removedBy        RemovedBy?       @map("removed_by")
+  removedAt        DateTime?        @map("removed_at")
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  media            PostMedia[]
+
+  @@index([projectId, createdAt])
+  @@index([authorId, createdAt])
+  @@map("project_updates")
+}
+
+/// A comment on a post or an update; parentId is the top comment for replies (one level).
+model Comment {
+  id               String           @id
+  authorId         String           @map("author_id")
+  targetType       CommentTarget    @map("target_type")
+  targetId         String           @map("target_id")
+  parentId         String?          @map("parent_id")
+  body             String
+  moderationStatus ModerationStatus @default(visible) @map("moderation_status")
+  replyCount       Int              @default(0) @map("reply_count")
+  likeCount        Int              @default(0) @map("like_count")
+  createdAt        DateTime         @map("created_at")
+  editedAt         DateTime?        @map("edited_at")
+  deletedAt        DateTime?        @map("deleted_at")
+  removedBy        RemovedBy?       @map("removed_by")
+  removedAt        DateTime?        @map("removed_at")
+  author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent           Comment?         @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies          Comment[]        @relation("Replies")
+
+  @@index([targetType, targetId, parentId, createdAt])
+  @@index([authorId, createdAt])
+  @@index([parentId, createdAt])
+  @@map("comments")
+}
+
+model Like {
+  userId     String     @map("user_id")
+  targetType LikeTarget @map("target_type")
+  targetId   String     @map("target_id")
+  createdAt  DateTime   @map("created_at")
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, targetType, targetId])
+  @@index([targetType, targetId, createdAt])
+  @@map("likes")
+}
+
+/// A kept mention (the token stays linked); the by-author index serves the daily cap.
+model Mention {
+  id              String        @id
+  sourceType      MentionSource @map("source_type")
+  sourceId        String        @map("source_id")
+  mentionedUserId String        @map("mentioned_user_id")
+  authorId        String        @map("author_id")
+  createdAt       DateTime      @map("created_at")
+  mentionedUser   User          @relation(fields: [mentionedUserId], references: [id], onDelete: Cascade)
+
+  @@index([sourceType, sourceId])
+  @@index([authorId, createdAt])
+  @@map("mentions")
+}
+
+/// An earlier version, for moderators only; frozenForCaseId keeps it while a case is open.
+model ContentRevision {
+  id              String         @id
+  targetType      RevisionTarget @map("target_type")
+  targetId        String         @map("target_id")
+  body            String
+  meta            Json           @default("{}")
+  frozenForCaseId String?        @map("frozen_for_case_id")
+  createdAt       DateTime       @map("created_at")
+
+  @@index([targetType, targetId, createdAt])
+  @@index([createdAt])
+  @@map("content_revisions")
+}
+
+/// A project pinned by curators for new members' picks; reviewed again at reviewAt.
+model FeaturedProject {
+  projectId String   @id @map("project_id")
+  pinnedBy  String   @map("pinned_by")
+  pinnedAt  DateTime @map("pinned_at")
+  reviewAt  DateTime @map("review_at")
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@map("featured_projects")
 }
