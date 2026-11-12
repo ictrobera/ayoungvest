@@ -171,6 +171,8 @@
 
 ### PP1.8-S02 — Posts API with media, links, mentions and revisions
 
+> **Split (D-345, 2026-11-12):** built as S03 (upload, create, read, edit with kept versions, delete, links, mentions with caps, events) and S04 (moderator access to versions, freezing, cleanup jobs, mention notifications).
+
 **1. Identity**
 - **Feature:** verified members upload up to 4 images, then publish a post with a body, required category, up to 5 links and mentions (capped); members open posts by link; authors edit (with an "Edited" label and a stored previous version) and delete them. Visitors get one identical sign-in response for any post link; blocked pairs get the same response as a missing post. Previous versions are kept 90 days (longer under moderation), can be frozen as evidence when reported, and are readable only by moderators/admins with audited access. Unattached media and expired revisions are cleaned up by jobs.
 - **Value:** NET-05, NET-14 (category), TRS-02, ACC-03, your edit/mention decisions.
@@ -232,6 +234,12 @@
 **9. Dependencies and integration:** prerequisites S01, P1.6 (image processor, `ModerationHoldQuery`), P1.4, P1.2; provides posts API, `PostCreated/PostDeleted/MentionCreated`, `ContentSnapshots.freeze`, revision access API; downstream S04–S06, S08, P1.11, P1.12; parallel with S03. Unresolved: A-1, A-2.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S03 notes (2026-11-12, the core of this section, split by D-345):**
+- **Built:** a new `content` module with the posts API. `POST /posts/media` (verified members, the upload rate limit, JPEG/PNG/WebP up to 10 MB, re-encoded by the project image processor to WebP within 1600 px, stored privately at `posts/<id>.webp`, unattached; answers `{mediaId, previewUrl}` with a 10-minute link). `POST /posts` (the post rate limit, 20 an hour): body, category, up to 5 checked links, up to 4 of the author's own unattached images (anything else 422 `mediaIds: INVALID`); mentions resolved (active members only, never yourself or across a block, the first `MENTIONS_PER_ITEM` per post, at most `MENTIONS_PER_DAY` over 24 hours; the rest become plain "@name"), the counts returned as `mentionsDowngraded`; the first version stored; events `PostCreated` and one `MentionCreated` per kept mention. `GET /posts/:id`: members only, never across a block; visitors, blocked people, deleted or moderated posts and unknown ids all get the same 404 `POST_NOT_FOUND`; always `noindex`. `PATCH /posts/:id` (author): changes, the new version stored (every version kept), `editedAt`, only newly mentioned people recorded and notified; `PostUpdated`. `DELETE /posts/:id` (author): `deletedAt`, `PostDeleted`. Answers: author name and photo, links with their host, images as 10-minute links, counts, `likedByMe`, `editedAt`.
+- **Shared:** `POST_NOT_FOUND` with its message; `CreatePostData`; the projects module exports its image processor for reuse.
+- **Tests:** `posts.test.ts` (7, mention caps set to 2 and 3): publishing with links and an image; refusals (3,001 characters, 5 images, unknown category, someone else's or a used image); members read, visitors, blocked people and unknown ids get one identical 404; mentions kept or turned into text for blocked people, yourself and unknown ids; per-post and daily caps; edits keep every version and add only new mentions; only the author deletes. Shared 80, API unit 416, integration 400, web 349 pass.
+- **Size:** about 715 production lines, **over the 500 limit** (estimate ~470): the repository and the service are longer than estimated, and formatting spreads them over many lines. The founder chose to commit it as one (D-346). The message "We couldn’t find this post." awaits approval.
 
 ---
 

@@ -28,6 +28,8 @@ export const createPostSchema = z
   })
   .strict();
 export type CreatePostInput = z.input<typeof createPostSchema>;
+/** After checking: links and images default to none. */
+export type CreatePostData = z.output<typeof createPostSchema>;
 
 /** Editing a post: any of the fields; the previous version is kept for moderation. */
 export const editPostSchema = createPostSchema.partial().strict();

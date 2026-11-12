@@ -59,6 +59,9 @@ export {
   type ProjectRepository,
 } from './application/ports.js';
 
+/** The project image processor (WebP within 1600 px, no metadata), reused for post images (PP1.8). */
+export const imageProcessor = sharpMediaProcessor;
+
 export function projectRepository(container: Container): PrismaProjectRepository {
   return new PrismaProjectRepository(container.prisma, newId);
 }
