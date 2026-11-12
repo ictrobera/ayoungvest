@@ -242,6 +242,80 @@ export class PrismaContentRepository
     }));
   }
 
+  // --- Empty-feed picks (PP1.8-S11) ---
+
+  async followedIds(userId: string) {
+    const rows = await this.prisma.follow.findMany({
+      where: { followerId: userId },
+      select: { targetType: true, targetId: true },
+    });
+    const of = (type: string) => rows.filter((r) => r.targetType === type).map((r) => r.targetId);
+    return { users: of('user'), projects: of('project') };
+  }
+
+  async codes(userId: string): Promise<string[]> {
+    const rows = await this.prisma.profileTag.findMany({
+      where: { profileId: userId, kind: { in: ['sector', 'interest'] } },
+      select: { code: true },
+    });
+    return [...new Set(rows.map((r) => r.code))];
+  }
+
+  async ownProjectIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.projectMember.findMany({
+      where: { userId },
+      select: { projectId: true },
+    });
+    return rows.map((r) => r.projectId);
+  }
+
+  async members(codes: readonly string[] | null, exclude: readonly string[], limit: number) {
+    const rows = await this.prisma.user.findMany({
+      where: {
+        id: { notIn: [...exclude] },
+        status: 'active',
+        emailVerifiedAt: { not: null },
+        profile: {
+          deletedAt: null,
+          ...(codes
+            ? { tags: { some: { kind: { in: ['sector', 'interest'] }, code: { in: [...codes] } } } }
+            : {}),
+        },
+      },
+      orderBy: [{ lastActiveAt: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
+      take: limit,
+      select: { id: true, profile: { select: { displayName: true, avatarKey: true } } },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      displayName: r.profile?.displayName ?? '',
+      avatarKey: r.profile?.avatarKey ?? null,
+    }));
+  }
+
+  async projects(codes: readonly string[] | null, exclude: readonly string[], limit: number) {
+    return this.prisma.project.findMany({
+      where: {
+        id: { notIn: [...exclude] },
+        status: 'published',
+        visibility: { in: ['public_summary', 'members'] },
+        deletedAt: null,
+        moderationStatus: 'visible',
+        ...(codes
+          ? {
+              OR: [
+                { primarySector: { in: [...codes] } },
+                { tags: { some: { kind: 'sector', code: { in: [...codes] } } } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ lastActivityAt: 'desc' }, { id: 'asc' }],
+      take: limit,
+      select: { id: true, title: true, summary: true, ownerId: true },
+    });
+  }
+
   // --- Unattached images ---
 
   async addUnattached(m: Parameters<PostMediaRepository['addUnattached']>[0]): Promise<void> {

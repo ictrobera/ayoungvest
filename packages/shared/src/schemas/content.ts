@@ -124,6 +124,14 @@ export type FeedItemDto =
 /** One item of a member's activity (PP1.8-S10): a post, an update or a comment with its link. */
 export type ActivityItemDto = FeedItemDto | { kind: 'comment'; comment: CommentDto; href: string };
 
+/** Picks for an empty feed (PP1.8-S11); `fallback` marks "Active on AyoungVest" ones. */
+export type FeedPicksDto = {
+  hide: boolean;
+  members: (ContentAuthorDto & { fallback: boolean })[];
+  projects: { id: string; title: string; summary: string; fallback: boolean }[];
+  opportunities: { id: string; title: string }[];
+};
+
 /** Mentions turned into plain text when saving, so the author can be told why. */
 export type MentionsDowngradedDto = {
   overItemCap: number;

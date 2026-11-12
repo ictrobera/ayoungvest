@@ -472,6 +472,13 @@
 - **No public text.**
 - **Actual LOC:** about 325 production lines (estimate ~280).
 
+**S11 notes (2026-11-12, empty-feed picks, split by D-355):**
+- **Built:** `GET /feed/picks` (signed-in members; never indexed): `hide: true` once the member follows 5 or more people or projects; otherwise up to 5 members and 5 projects. Members: active and verified, sharing a sector or interest code with the member (interests use the sector codes), most recently active first. Projects: published at Public summary or Members level, visible to the member, sharing a sector (main or extra), most recently active first. When there are too few, "Active on AyoungVest" ones fill the rest (`fallback: true`). Never the member, their own projects, anything they follow, or anyone in a block with them (including projects of an owner in a block). `opportunities` from an `OpportunityPicksQuery` port, empty until P1.10. Featured projects come in S12.
+- **Change from the plan:** the plan cached picks per member for 5 minutes; they are built fresh each time instead (like the feed, D-356), so a pick disappears as soon as it is followed. Approved by the founder ("aa", then "aac"; D-359).
+- **Tests:** `content.picks.test.ts` (2): matching member and project first, then fallback ones; never the member's own, followed, blocked people or their projects, or invited-only projects; hidden at 5 follows. Shared 81, API unit 418, integration 435, web 349 pass.
+- **No public text** ("Active on AyoungVest" is the web's label, written with the UI slice).
+- **Actual LOC:** about 200 production lines (estimate ~250).
+
 ---
 
 ### PP1.8-S06 — Composer and post card

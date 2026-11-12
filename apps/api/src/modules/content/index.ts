@@ -17,6 +17,7 @@ import { ActivityService } from './application/activity.service.js';
 import { CommentService } from './application/comment.service.js';
 import { FeedService } from './application/feed.service.js';
 import { LikeService } from './application/like.service.js';
+import { noOpportunityPicks, PicksService } from './application/picks.service.js';
 import { PostService } from './application/post.service.js';
 import { ProjectUpdateService } from './application/project-update.service.js';
 import { RevisionService } from './application/revisions.service.js';
@@ -266,6 +267,14 @@ export function register(container: Container, router: Router): void {
   router.use(
     feedRoutes({
       feed: feedService(container),
+      picks: new PicksService({
+        source: new PrismaContentRepository(container.prisma),
+        visibleProjectIds: (reader, ids) =>
+          projectVisibilityQuery(container).visibleProjectIds(reader, ids),
+        blockedIdsFor: (userId) => blockQuery(container).blockedIdsFor(userId),
+        opportunities: noOpportunityPicks, // until P1.10
+      }),
+      publicUrl: (key) => container.storage.publicUrl(key),
       present: async (viewerId, items) => {
         const ids = (kind: 'post' | 'update') =>
           items.filter((i) => i.kind === kind).map((i) => i.id);
