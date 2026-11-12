@@ -164,3 +164,70 @@ export interface ProjectAccess {
   }>;
   permission(userId: string, projectId: string): Promise<TeamPermission>;
 }
+
+// --- Comments (PP1.8-S07) ---
+
+export type CommentRecord = {
+  id: string;
+  authorId: string;
+  targetType: 'post' | 'project_update';
+  targetId: string;
+  parentId: string | null;
+  body: string;
+  moderationStatus: Moderation;
+  replyCount: number;
+  likeCount: number;
+  createdAt: Date;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  removedBy: 'post_author' | 'project_team' | null;
+  removedAt: Date | null;
+};
+
+type CommentPage = { after: { at: Date; id: string } | null; limit: number };
+
+export interface CommentRepository {
+  create(
+    tx: Tx,
+    comment: {
+      id: string;
+      authorId: string;
+      targetType: 'post' | 'project_update';
+      targetId: string;
+      parentId: string | null;
+      body: string;
+      at: Date;
+    },
+  ): Promise<void>;
+  find(id: string): Promise<CommentRecord | null>;
+  lockAndRead(tx: Tx, id: string): Promise<CommentRecord | null>;
+  listTop(
+    targetType: 'post' | 'project_update',
+    targetId: string,
+    page: CommentPage,
+  ): Promise<CommentRecord[]>;
+  listReplies(parentId: string, page: CommentPage): Promise<CommentRecord[]>;
+  edit(tx: Tx, id: string, body: string, at: Date): Promise<void>;
+  markGone(
+    tx: Tx,
+    comment: CommentRecord,
+    change: { deletedAt: Date } | { removedBy: 'post_author' | 'project_team'; removedAt: Date },
+  ): Promise<void>;
+}
+
+/**
+ * The post or update a comment is on, as the reader sees it; throws "not found" when the reader
+ * may not see it. `team` is the project's team for updates (empty for posts).
+ */
+export type CommentTargetInfo = {
+  authorId: string;
+  projectId: string | null;
+  team: ReadonlyMap<string, TeamPermission>;
+};
+export interface CommentTargets {
+  resolve(
+    reader: import('../../../shared/domain/actor.js').Actor,
+    type: 'post' | 'project_update',
+    id: string,
+  ): Promise<CommentTargetInfo>;
+}

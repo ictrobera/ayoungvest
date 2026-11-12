@@ -2,7 +2,7 @@ import type { Container } from '../../container.js';
 import { NotFoundError } from '../../shared/domain/errors.js';
 import { registerNotificationHandler, registerTargetResolver } from '../notifications/index.js';
 
-import { postService, projectUpdateService } from './index.js';
+import { commentService, postService, projectUpdateService } from './index.js';
 
 // Content notifications (PP1.8-S04, S06; NET-07, PRJ-08). A kept mention tells the person
 // mentioned (the notification engine drops it across a block). A notification about a post or an
@@ -44,21 +44,52 @@ export function registerContentNotifications(container: Container): void {
     );
     return new Map(entries);
   });
+  // A mention in a comment opens what the comment is on, while the reader may see both.
+  const comments = commentService(container);
+  registerTargetResolver('comment', async (ids, viewerId) => {
+    const reader = { userId: viewerId, roles: [], emailVerified: true, status: 'active' } as const;
+    const entries = await Promise.all(
+      ids.map(async (id) => {
+        try {
+          const href = await comments.linkFor(reader, id);
+          return [id, href ? { href } : null] as const;
+        } catch (error) {
+          if (error instanceof NotFoundError) return [id, null] as const;
+          throw error;
+        }
+      }),
+    );
+    return new Map(entries);
+  });
   if (mappersRegistered) return;
   mappersRegistered = true;
-  registerNotificationHandler('MentionCreated', ({ payload: p }) =>
-    p.sourceType === 'comment'
-      ? [] // mentions in comments come with comments (PP1.8 comments slice)
-      : [
-          {
-            kind: 'notify',
-            type: 'mention.created',
-            recipientId: p.mentionedUserId,
-            actorId: p.authorId,
-            target: { type: p.sourceType, id: p.sourceId },
-          },
-        ],
+  registerNotificationHandler('MentionCreated', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'mention.created',
+      recipientId: p.mentionedUserId,
+      actorId: p.authorId,
+      target: { type: p.sourceType, id: p.sourceId },
+    },
+  ]);
+  registerNotificationHandler('CommentCreated', ({ payload: p }) =>
+    p.recipientIds.map((recipientId) => ({
+      kind: 'notify',
+      type: 'comment.created',
+      recipientId,
+      actorId: p.authorId,
+      target: { type: p.targetType, id: p.targetId },
+    })),
   );
+  registerNotificationHandler('CommentRemoved', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'content.comment_removed',
+      recipientId: p.authorId,
+      actorId: p.removerId,
+      target: { type: p.targetType, id: p.targetId },
+    },
+  ]);
   registerNotificationHandler('ProjectUpdateRemoved', ({ payload: p }) => [
     {
       kind: 'notify',

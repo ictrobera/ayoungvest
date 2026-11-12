@@ -142,6 +142,15 @@ export class PrismaContentRepository
     );
   }
 
+  /** The project's team with each member's permission (comments on updates, PP1.8-S07). */
+  async teamOf(projectId: string): Promise<Map<string, 'owner' | 'admin' | 'editor' | 'member'>> {
+    const rows = await this.prisma.projectMember.findMany({
+      where: { projectId },
+      select: { userId: true, permission: true },
+    });
+    return new Map(rows.map((r) => [r.userId, r.permission]));
+  }
+
   // --- Unattached images ---
 
   async addUnattached(m: Parameters<PostMediaRepository['addUnattached']>[0]): Promise<void> {

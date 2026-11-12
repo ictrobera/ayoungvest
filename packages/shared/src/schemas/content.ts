@@ -62,6 +62,12 @@ export const editProjectUpdateSchema = z
 export const commentSchema = z
   .object({ body: body(c.commentMax), parentId: id.optional() })
   .strict();
+export const COMMENT_TARGETS = ['post', 'project_update'] as const;
+export type CommentTargetType = (typeof COMMENT_TARGETS)[number];
+/** `POST /comments` (PP1.8-S07): the comment and what it is on. */
+export const createCommentSchema = commentSchema
+  .extend({ targetType: z.enum(COMMENT_TARGETS), targetId: id })
+  .strict();
 export const editCommentSchema = z.object({ body: body(c.commentMax) }).strict();
 
 // What viewers get. Media come as 10-minute links; mentions the reader may not see are plain text.
@@ -103,6 +109,10 @@ export type CommentDto = {
   editedAt: string | null;
   /** Hidden behind "Show comment" for a reader who blocked the author (teammates, P1.7). */
   collapsed: boolean;
+  /** Deleted and removed comments stay as placeholders (body empty), so replies keep their place. */
+  state: 'visible' | 'deleted' | 'removed_by_post_author' | 'removed_by_project_team';
+  /** The first replies (oldest first) of a top comment; the rest via its replies list. */
+  replies?: CommentDto[];
 };
 
 /** Mentions turned into plain text when saving, so the author can be told why. */

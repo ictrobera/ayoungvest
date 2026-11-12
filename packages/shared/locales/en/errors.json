@@ -70,6 +70,7 @@
   "OFFER_PENDING": "You’ve already offered ownership of this project. Cancel that offer to make a new one.",
   "OFFER_NOT_FOUND": "We couldn’t find this ownership offer.",
   "NOT_ELIGIBLE_FOR_OWNERSHIP": "Ownership can only go to a team member with a confirmed email address.",
+  "COMMENT_NOT_FOUND": "We couldn’t find this comment.",
   "UPDATE_NOT_FOUND": "We couldn’t find this update.",
   "POST_NOT_FOUND": "We couldn’t find this post.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",

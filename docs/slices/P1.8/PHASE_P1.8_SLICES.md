@@ -322,6 +322,8 @@
 
 ### PP1.8-S04 — Comments and likes API
 
+> **Split (D-352, 2026-11-12):** built as S07 (comments: list, write, reply, edit, delete, owners' removal, blocks, notifications) and S08 (likes, likers list, like notifications).
+
 **1. Identity**
 - **Feature:** members comment on posts and project updates with one reply level (top-level oldest first; replies included with counts so newer ones can collapse), edit (labelled, versioned) and delete their comments, and post authors / project owners and admins remove comments in their space (hidden 30 days, audited, author notified, optional report). Members like and unlike posts and updates (idempotent, counters in the same transaction) and view block-aware, paginated likers lists. Notification handlers deliver comments, replies, likes (grouped by P1.4) and mentions.
 - **Value:** NET-07, NOT-01, TRS-02.
@@ -375,6 +377,13 @@
 **9. Dependencies and integration:** prerequisites S01–S03, P1.4; provides comment/like API, events, handlers; downstream S05, S07; P1.11 (report port). Unresolved: A-5, A-6.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S07 notes (2026-11-12, the comments half of this section, split by D-352):**
+- **Built:** `GET /comments?targetType=&targetId=&cursor=` (signed-in readers of the post or update: top comments oldest first, 20 a page, each with its reply count and first 3 replies) and `GET /comments/:id/replies`; `POST /comments` (the comment rate limit; on a post or an update the reader may see and not across a block with its author; a reply to a reply goes under the same top comment; mentions with the same caps; the first version stored; counters in the same transaction; `CommentCreated`); `PATCH /comments/:id` (the author; every version kept; only new mentions recorded); `DELETE /comments/:id` (the author; a placeholder with no text that keeps its replies; counters down); `POST /comments/:id/remove` (the post's author on their post; the project's owner or an admin on its updates; never their own; a placeholder, audited as `content.comment.remove`, `CommentRemoved`). Readers never see comments from someone in a block with them, except teammates on the project, whose comments come folded (`collapsed`). Notifications: a top comment tells the post's author, or the project's owner and admins for an update; a reply tells only the parent's author (A-6); mentions in comments notify with a link to the post or project; a removal tells the commenter with the new type `content.comment_removed`. A `comment` link resolver.
+- **Shared:** `createCommentSchema`, `COMMENT_TARGETS`; `CommentDto` gains `state` and `replies`; `COMMENT_NOT_FOUND`.
+- **Open question:** S05 hides updates by someone the reader blocks, for teammates too, so a teammate who blocked the update's author can't see it on their own project (or comment on it). Comments between blocked teammates are folded instead (P1.7). The founder chose to fold them for teammates too (D-353), built with S08.
+- **Tests:** `content.comments.test.ts` (7): order, first replies, one reply level, counters, visitors 401; edits with versions, others' edits 404, deletion leaves a placeholder with its replies; nothing on a post the reader can't see; notifications to the post's author once, to the parent's author only for replies, none for yourself; mentions link to the post; the post's author removes (placeholder, audit, commenter told); on updates the owner and admins are told and may remove, blocked teammates folded. Shared 81, API unit 416, integration 421, web 349 pass.
+- **Actual LOC:** about 705 lines added and 13 removed, **over the 500 limit** again (estimate ~480, already with the extra margin). The founder chose to commit it as one and aim API slices at about 300 by estimate from now on (D-353). Pending approval: "{{actor}} removed your comment on {{target}}." and "We couldn’t find this comment.".
 
 ---
 

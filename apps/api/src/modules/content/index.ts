@@ -6,12 +6,15 @@ import { auditService } from '../audit/index.js';
 import { blockQuery } from '../network/index.js';
 import { imageProcessor, projectMembershipQuery, projectService } from '../projects/index.js';
 
+import { CommentService } from './application/comment.service.js';
 import { PostService } from './application/post.service.js';
 import { ProjectUpdateService } from './application/project-update.service.js';
 import { RevisionService } from './application/revisions.service.js';
+import { commentRoutes, toCommentDto } from './http/comments.routes.js';
 import { postRoutes, toPostDto, toUpdateDto } from './http/posts.routes.js';
 import { projectUpdateRoutes } from './http/project-updates.routes.js';
 import { revisionRoutes } from './http/revisions.routes.js';
+import { PrismaCommentRepository } from './infrastructure/prisma-comment.repository.js';
 import { PrismaContentRepository } from './infrastructure/prisma-content.repository.js';
 import { PrismaProjectUpdateRepository } from './infrastructure/prisma-project-update.repository.js';
 
@@ -71,6 +74,42 @@ export function projectUpdateService(container: Container): ProjectUpdateService
   });
 }
 
+/** Comments (PP1.8-S07) on posts and updates the reader may see. */
+export function commentService(container: Container): CommentService {
+  const repository = new PrismaContentRepository(container.prisma);
+  const blocks = blockQuery(container);
+  const posts = postService(container);
+  const updates = projectUpdateService(container);
+  return new CommentService({
+    comments: new PrismaCommentRepository(container.prisma),
+    targets: {
+      resolve: async (reader, type, id) => {
+        if (type === 'post') {
+          const { post } = await posts.get(reader, id);
+          return { authorId: post.authorId, projectId: null, team: new Map() };
+        }
+        const update = await updates.get(reader, id);
+        return {
+          authorId: update.authorId,
+          projectId: update.projectId,
+          team: await repository.teamOf(update.projectId),
+        };
+      },
+    },
+    revisions: repository,
+    mentions: { mentions: repository, blockedIdsFor: (userId) => blocks.blockedIdsFor(userId) },
+    limits: {
+      mentionsPerItem: container.config.MENTIONS_PER_ITEM,
+      mentionsPerDay: container.config.MENTIONS_PER_DAY,
+    },
+    audit: auditService(container),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    newId,
+  });
+}
+
 /** Earlier versions: moderators' reads (audited) and freezing as evidence (P1.11 calls it). */
 export function revisionService(container: Container): RevisionService {
   return new RevisionService({
@@ -87,6 +126,25 @@ export function contentRepository(container: Container): PrismaContentRepository
 
 export function register(container: Container, router: Router): void {
   router.use(revisionRoutes(revisionService(container)));
+  router.use(
+    commentRoutes({
+      comments: commentService(container),
+      commentLimit: container.rateLimit('comment'),
+      present: async (viewerId, rows) => {
+        const all = rows.flatMap((c) => [c, ...(c.replies ?? [])]);
+        const [authors, liked] = await Promise.all([
+          repository.authors([...new Set(all.map((c) => c.authorId))]),
+          repository.likedBy(
+            viewerId,
+            all.map((c) => c.id),
+            'comment',
+          ),
+        ]);
+        const publicUrl = (key: string) => container.storage.publicUrl(key);
+        return rows.map((c) => toCommentDto(c, { authors, liked, publicUrl }));
+      },
+    }),
+  );
   router.use(
     projectUpdateRoutes({
       updates: projectUpdateService(container),
