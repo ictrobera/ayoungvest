@@ -10,6 +10,7 @@ import type {
   PostRepository,
   RevisionStore,
 } from '../application/ports.js';
+import type { RevisionReader, RevisionTargetType } from '../application/revisions.service.js';
 
 // Posts, their images, links, mentions and earlier versions in Prisma (PP1.8-S03).
 
@@ -42,7 +43,7 @@ const toRecord = (r: Row): PostRecord => ({
 });
 
 export class PrismaContentRepository
-  implements PostRepository, PostMediaRepository, MentionStore, RevisionStore
+  implements PostRepository, PostMediaRepository, MentionStore, RevisionStore, RevisionReader
 {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -205,5 +206,68 @@ export class PrismaContentRepository
         createdAt: r.at,
       },
     });
+  }
+
+  async list(targetType: RevisionTargetType, targetId: string) {
+    const rows = await this.prisma.contentRevision.findMany({
+      where: { targetType, targetId },
+      orderBy: { createdAt: 'asc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      body: r.body,
+      meta: r.meta,
+      createdAt: r.createdAt,
+      frozen: r.frozenForCaseId !== null,
+    }));
+  }
+
+  async freezeLatest(tx: Tx, targetType: RevisionTargetType, targetId: string, caseId: string) {
+    const db = asPrismaTx(tx);
+    const latest = await db.contentRevision.findFirst({
+      where: { targetType, targetId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    if (!latest) return false;
+    await db.contentRevision.update({
+      where: { id: latest.id },
+      data: { frozenForCaseId: caseId },
+    });
+    return true;
+  }
+
+  // --- Cleanup jobs (PP1.8-S04) ---
+
+  /** Images never used by a post or an update, uploaded before `before`. */
+  unattachedBefore(before: Date, limit: number) {
+    return this.prisma.postMedia.findMany({
+      where: { postId: null, projectUpdateId: null, createdAt: { lt: before } },
+      select: { id: true, storageKey: true },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+    });
+  }
+
+  async removeMedia(ids: readonly string[]): Promise<void> {
+    // Only rows still unattached: an image used in the meantime stays.
+    await this.prisma.postMedia.deleteMany({
+      where: { id: { in: [...ids] }, postId: null, projectUpdateId: null },
+    });
+  }
+
+  /** Versions older than `before`, never the ones frozen as evidence; the count removed. */
+  async purgeRevisionsBefore(before: Date, limit: number): Promise<number> {
+    const rows = await this.prisma.contentRevision.findMany({
+      where: { createdAt: { lt: before }, frozenForCaseId: null },
+      select: { id: true },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+    });
+    if (rows.length === 0) return 0;
+    const { count } = await this.prisma.contentRevision.deleteMany({
+      where: { id: { in: rows.map((r) => r.id) } },
+    });
+    return count;
   }
 }

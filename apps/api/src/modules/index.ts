@@ -5,6 +5,7 @@ import type { Container } from '../container.js';
 import * as admin from './admin/index.js';
 import * as audit from './audit/index.js';
 import * as content from './content/index.js';
+import { registerContentNotifications } from './content/notifications.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
 import * as network from './network/index.js';
@@ -34,5 +35,7 @@ export const modules: readonly Module[] = [
   { register: (container) => registerProjectNotifications(container) },
   // Posts, updates, comments (PP1.8).
   content,
+  // Links in post notifications (PP1.8-S04); outside the content index to avoid a cycle.
+  { register: (container) => registerContentNotifications(container) },
   health,
 ];

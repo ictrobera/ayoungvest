@@ -241,6 +241,14 @@
 - **Tests:** `posts.test.ts` (7, mention caps set to 2 and 3): publishing with links and an image; refusals (3,001 characters, 5 images, unknown category, someone else's or a used image); members read, visitors, blocked people and unknown ids get one identical 404; mentions kept or turned into text for blocked people, yourself and unknown ids; per-post and daily caps; edits keep every version and add only new mentions; only the author deletes. Shared 80, API unit 416, integration 400, web 349 pass.
 - **Size:** about 715 production lines, **over the 500 limit** (estimate ~470): the repository and the service are longer than estimated, and formatting spreads them over many lines. The founder chose to commit it as one (D-346). The message "We couldn’t find this post." awaits approval.
 
+**S04 notes (2026-11-12, the rest of this section, split by D-345):**
+- **Built:** `GET /admin/content/:targetType/:targetId/revisions` (moderators and admins; every kept version, oldest first; each read written to the audit log as `content.revisions.view` with the number of versions; unknown types or ids → 404). `RevisionService.freeze(tx, type, id, caseId)` marks the latest version as evidence (P1.11 calls it when something is reported). Since every version is stored (S03), the latest version is the current one. Daily jobs: `content.cleanup-unattached-media` (03:15 UTC: images never used by a post or an update, older than 24 hours, deleted from storage and then the database; an image used in the meantime stays) and `content.purge-revisions` (03:30 UTC: versions older than `CONTENT_REVISION_RETENTION_DAYS`, never the frozen ones; until P1.11 provides case status, frozen versions are never purged). Mention notifications: `MentionCreated` from a post → `mention.created` to the person mentioned (the engine drops it across a block); a `post` link resolver: `/posts/<id>` while the reader may see the post, else "no longer available". Mentions in comments come with the comments slice.
+- **Note:** the web page `/posts/:id` comes in a later P1.8 slice; until then a mention notification's link would open "Page not found". All of P1.8 ships in one pull request, so this never reaches members.
+- **Tests:** `content.versions.test.ts` (4): moderators read both versions in order and the read is audited, members get 403, bad types 404; a frozen version survives the 90-day purge while others go; unused images go after 24 hours with their files, used ones stay; the mention notification links to the post and loses the link after the post is deleted. API unit 416, integration 404 pass.
+- **No public text.**
+- **Approved (D-348).**
+- **Actual LOC:** about 280 production lines (estimate ~280).
+
 ---
 
 ### PP1.8-S03 — Project updates API
