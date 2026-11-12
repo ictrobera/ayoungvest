@@ -863,6 +863,7 @@ enum LikeTarget {
 enum MentionSource {
   post
   comment
+  project_update
 }
 
 enum RevisionTarget {

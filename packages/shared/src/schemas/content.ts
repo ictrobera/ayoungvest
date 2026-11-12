@@ -19,26 +19,43 @@ const link = z
   .max(c.linkUrlMax, 'TOO_LONG')
   .refine((value) => checkLink(value) !== null, 'URL_INVALID');
 
+const category = z
+  .string()
+  .refine((value) => isValidCode('postCategories', value), 'VOCAB_INVALID');
+const links = z.array(link).max(c.linksPerPost, limit('links', c.linksPerPost));
+const mediaIds = z.array(id).max(c.imagesPerItem, limit('images', c.imagesPerItem));
+
 export const createPostSchema = z
   .object({
     body: body(c.postMax),
-    category: z.string().refine((value) => isValidCode('postCategories', value), 'VOCAB_INVALID'),
-    links: z.array(link).max(c.linksPerPost, limit('links', c.linksPerPost)).default([]),
-    mediaIds: z.array(id).max(c.imagesPerItem, limit('images', c.imagesPerItem)).default([]),
+    category,
+    links: links.default([]),
+    mediaIds: mediaIds.default([]),
   })
   .strict();
 export type CreatePostInput = z.input<typeof createPostSchema>;
 /** After checking: links and images default to none. */
 export type CreatePostData = z.output<typeof createPostSchema>;
 
-/** Editing a post: any of the fields; the previous version is kept for moderation. */
-export const editPostSchema = createPostSchema.partial().strict();
+/**
+ * Editing a post: only the fields sent change (no defaults, so leaving out links or images keeps
+ * them); every version is kept for moderation.
+ */
+export const editPostSchema = z
+  .object({
+    body: body(c.postMax).optional(),
+    category: category.optional(),
+    links: links.optional(),
+    mediaIds: mediaIds.optional(),
+  })
+  .strict();
 
 export const projectUpdateSchema = z
-  .object({
-    body: body(c.updateMax),
-    mediaIds: z.array(id).max(c.imagesPerItem, limit('images', c.imagesPerItem)).default([]),
-  })
+  .object({ body: body(c.updateMax), mediaIds: mediaIds.default([]) })
+  .strict();
+/** Editing an update: only the fields sent change. */
+export const editProjectUpdateSchema = z
+  .object({ body: body(c.updateMax).optional(), mediaIds: mediaIds.optional() })
   .strict();
 
 /** A comment, or a reply (one level: a reply to a reply is stored under the same top comment). */

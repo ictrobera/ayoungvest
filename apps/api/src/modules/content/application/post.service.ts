@@ -33,7 +33,7 @@ declare module '../../../shared/application/events.js' {
     PostUpdated: { postId: string; authorId: string };
     PostDeleted: { postId: string; authorId: string };
     MentionCreated: {
-      sourceType: 'post' | 'comment';
+      sourceType: 'post' | 'comment' | 'project_update';
       sourceId: string;
       authorId: string;
       mentionedUserId: string;

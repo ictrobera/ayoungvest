@@ -4,6 +4,7 @@ import {
   editPostSchema,
   type CreatePostData,
   type PostDto,
+  type ProjectUpdateDto,
 } from '@ayoungvest/shared';
 import { limits } from '@ayoungvest/shared/limits';
 import { Router, type RequestHandler } from 'express';
@@ -14,7 +15,7 @@ import { socialAction } from '../../../shared/http/middleware/social-action.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
 import { created, noContent, ok } from '../../../shared/http/respond.js';
 import { upload } from '../../../shared/http/upload.js';
-import type { AuthorRecord, PostRecord } from '../application/ports.js';
+import type { AuthorRecord, PostRecord, UpdateRecord } from '../application/ports.js';
 import type { PostService } from '../application/post.service.js';
 
 // Post routes (PP1.8-S03, NET-05, NET-07; D-339 A-1, D-345). Posts are never indexed; a visitor
@@ -82,38 +83,57 @@ export function postRoutes(deps: {
   return router;
 }
 
-/** The answer for a reader: links shown by host, images as 10-minute links. */
-export async function toPostDto(
-  post: PostRecord,
-  extras: {
-    author: AuthorRecord | undefined;
-    likedByMe: boolean;
-    publicUrl: (key: string) => string;
-    signedUrl: (key: string, ttl: number) => Promise<string>;
-  },
-): Promise<PostDto> {
+type Extras = {
+  author: AuthorRecord | undefined;
+  likedByMe: boolean;
+  publicUrl: (key: string) => string;
+  signedUrl: (key: string, ttl: number) => Promise<string>;
+};
+type Item = Pick<
+  PostRecord,
+  'id' | 'authorId' | 'body' | 'media' | 'likeCount' | 'commentCount' | 'createdAt' | 'editedAt'
+>;
+
+/** What posts and updates share: author, text, images as 10-minute links, counts, dates. */
+async function contentBase(item: Item, extras: Extras) {
   return {
-    id: post.id,
+    id: item.id,
     author: {
-      id: post.authorId,
+      id: item.authorId,
       displayName: extras.author?.displayName ?? '',
       avatarUrl: extras.author?.avatarKey ? extras.publicUrl(extras.author.avatarKey) : null,
     },
-    body: post.body,
-    category: post.category,
-    links: post.links.map((url) => ({ url, host: checkLink(url)?.host ?? '' })),
+    body: item.body,
     media: await Promise.all(
-      post.media.map(async (m) => ({
+      item.media.map(async (m) => ({
         id: m.id,
         url: await extras.signedUrl(m.storageKey, LINK_TTL_SEC),
         width: m.width,
         height: m.height,
       })),
     ),
-    likeCount: post.likeCount,
-    commentCount: post.commentCount,
+    likeCount: item.likeCount,
+    commentCount: item.commentCount,
     likedByMe: extras.likedByMe,
-    createdAt: post.createdAt.toISOString(),
-    editedAt: post.editedAt?.toISOString() ?? null,
+    createdAt: item.createdAt.toISOString(),
+    editedAt: item.editedAt?.toISOString() ?? null,
+  };
+}
+
+/** A post for a reader: its category and links shown by host. */
+export async function toPostDto(post: PostRecord, extras: Extras): Promise<PostDto> {
+  return {
+    ...(await contentBase(post, extras)),
+    category: post.category,
+    links: post.links.map((url) => ({ url, host: checkLink(url)?.host ?? '' })),
+  };
+}
+
+/** A project update for a reader (PP1.8-S05): its project and the author's current role. */
+export async function toUpdateDto(update: UpdateRecord, extras: Extras): Promise<ProjectUpdateDto> {
+  return {
+    ...(await contentBase(update, extras)),
+    project: { id: update.projectId, title: update.projectTitle },
+    authorRole: update.authorRole,
   };
 }

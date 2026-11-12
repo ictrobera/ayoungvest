@@ -156,6 +156,16 @@ describe('editing and deleting', () => {
     await edit(id, { category: 'question' }, reader).expect(404); // not the author
   });
 
+  it('an edit of the text alone keeps the links and images', async () => {
+    const mediaId = (await upload().expect(201)).body.data.mediaId;
+    const id = (
+      await post({ ...base, links: ['https://example.com'], mediaIds: [mediaId] }).expect(201)
+    ).body.data.id;
+    const res = await edit(id, { body: 'Only the text changes.' }).expect(200);
+    expect(res.body.data.links).toEqual([{ url: 'https://example.com/', host: 'example.com' }]);
+    expect(res.body.data.media.map((m: { id: string }) => m.id)).toEqual([mediaId]);
+  });
+
   it('only the author deletes; the post is then gone for everyone', async () => {
     const id = (await post(base).expect(201)).body.data.id;
     await reader.agent.delete(`/api/v1/posts/${id}`).set('X-CSRF-Token', reader.csrf).expect(404);

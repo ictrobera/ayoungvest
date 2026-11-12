@@ -1,7 +1,10 @@
 import type { Tx } from '../../../shared/application/ports.js';
-import type { Moderation } from '../domain/content.policy.js';
+import type { Moderation, ProjectView, TeamPermission } from '../domain/content.policy.js';
 
-// Ports of the content module (PP1.8-S03): posts with their images, links and mentions.
+// Ports of the content module (PP1.8-S03): posts with their images, links and mentions;
+// project updates (S05).
+
+export type MentionSourceType = 'post' | 'comment' | 'project_update';
 
 export type PostRecord = {
   id: string;
@@ -71,7 +74,7 @@ export interface MentionStore {
   record(
     tx: Tx,
     mentions: {
-      sourceType: 'post' | 'comment';
+      sourceType: MentionSourceType;
       sourceId: string;
       authorId: string;
       userIds: string[];
@@ -80,7 +83,7 @@ export interface MentionStore {
     newId: () => string,
   ): Promise<void>;
   /** The people already mentioned in this item (edits notify only new ones). */
-  mentionedIn(tx: Tx, sourceType: 'post' | 'comment', sourceId: string): Promise<Set<string>>;
+  mentionedIn(tx: Tx, sourceType: MentionSourceType, sourceId: string): Promise<Set<string>>;
 }
 
 /** Earlier versions, kept for moderators (D-339). */
@@ -101,4 +104,61 @@ export interface RevisionStore {
 /** Re-encodes an uploaded image (the project image processor, PP1.6). */
 export interface ImageProcessor {
   processImage(input: Buffer): Promise<{ body: Buffer; width: number; height: number }>;
+}
+
+// --- Project updates (PP1.8-S05) ---
+
+export type UpdateRecord = {
+  id: string;
+  projectId: string;
+  projectTitle: string;
+  authorId: string;
+  /** The author's role on the team now; null once they have left (A-3). */
+  authorRole: TeamPermission;
+  body: string;
+  moderation: Moderation;
+  likeCount: number;
+  commentCount: number;
+  createdAt: Date;
+  editedAt: Date | null;
+  deletedAt: Date | null;
+  removedAt: Date | null;
+  media: { id: string; storageKey: string; width: number; height: number }[];
+};
+
+export type UpdateChanges = { body?: string | undefined; mediaIds?: string[] | undefined };
+
+export interface UpdateRepository {
+  create(
+    tx: Tx,
+    update: {
+      id: string;
+      projectId: string;
+      authorId: string;
+      body: string;
+      mediaIds: string[];
+      at: Date;
+    },
+  ): Promise<void>;
+  find(id: string): Promise<UpdateRecord | null>;
+  lockAndRead(tx: Tx, id: string): Promise<UpdateRecord | null>;
+  list(
+    projectId: string,
+    page: { after: { at: Date; id: string } | null; limit: number },
+  ): Promise<UpdateRecord[]>;
+  update(tx: Tx, id: string, changes: UpdateChanges, at: Date): Promise<void>;
+  markDeleted(tx: Tx, id: string, at: Date): Promise<void>;
+}
+
+/** What the projects module says about a project and the reader (passed in, not imported). */
+export interface ProjectAccess {
+  /** The reader's view; throws the project's own "not found" or "private" answer. */
+  view(
+    reader: import('../../../shared/domain/actor.js').Actor,
+    projectId: string,
+  ): Promise<{
+    view: ProjectView;
+    status: 'draft' | 'published' | 'archived';
+  }>;
+  permission(userId: string, projectId: string): Promise<TeamPermission>;
 }

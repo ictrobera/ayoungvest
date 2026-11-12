@@ -117,9 +117,13 @@ export class PrismaContentRepository
     await asPrismaTx(tx).post.update({ where: { id }, data: { deletedAt: at } });
   }
 
-  async likedBy(userId: string, targetIds: readonly string[]): Promise<Set<string>> {
+  async likedBy(
+    userId: string,
+    targetIds: readonly string[],
+    targetType: 'post' | 'project_update' | 'comment' = 'post',
+  ): Promise<Set<string>> {
     const rows = await this.prisma.like.findMany({
-      where: { userId, targetType: 'post', targetId: { in: [...targetIds] } },
+      where: { userId, targetType, targetId: { in: [...targetIds] } },
       select: { targetId: true },
     });
     return new Set(rows.map((r) => r.targetId));
@@ -185,7 +189,7 @@ export class PrismaContentRepository
     });
   }
 
-  async mentionedIn(tx: Tx, sourceType: 'post' | 'comment', sourceId: string) {
+  async mentionedIn(tx: Tx, sourceType: 'post' | 'comment' | 'project_update', sourceId: string) {
     const rows = await asPrismaTx(tx).mention.findMany({
       where: { sourceType, sourceId },
       select: { mentionedUserId: true },

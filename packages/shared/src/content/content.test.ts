@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { commentSchema, createPostSchema } from '../schemas/content.js';
+import {
+  commentSchema,
+  createPostSchema,
+  editPostSchema,
+  editProjectUpdateSchema,
+} from '../schemas/content.js';
 
 import { checkLink, displayTextDiffers } from './links.js';
 import {
@@ -101,6 +106,11 @@ describe('post and comment rules', () => {
     expect(issues({ ...post, mediaIds: Array.from({ length: 5 }, () => LIYA) })).toEqual([
       'limit:images:4',
     ]);
+  });
+
+  it('edits change only the fields sent (links and images are kept when left out)', () => {
+    expect(editPostSchema.parse({ body: 'New text' })).toEqual({ body: 'New text' });
+    expect(editProjectUpdateSchema.parse({ body: 'New text' })).toEqual({ body: 'New text' });
   });
 
   it('comments: up to 2,000 characters, optionally a reply', () => {

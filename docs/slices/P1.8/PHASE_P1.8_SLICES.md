@@ -253,6 +253,8 @@
 
 ### PP1.8-S03 — Project updates API
 
+> **Split (D-349, 2026-11-12):** built as S05 (post, log, edit, delete; images, mentions, role, versions) and S06 (owners' and admins' removal with audit and notification, report option disabled until P1.11, link resolver).
+
 **1. Identity**
 - **Feature:** owners, admins and editors post dated progress updates (body ≤ 3,000, ≤ 4 images, mentions) on a project; viewers with full access read the log newest first; owners/admins edit or remove any update, editors edit or delete their own; each update records the author's role; posting bumps the project's `lastActivityAt`; edits are versioned like posts.
 - **Value:** PRJ-08 (with your expansion to admins and editors).
@@ -300,6 +302,14 @@
 **9. Dependencies and integration:** prerequisites S01, P1.7 (membership), S02 (mention service, media); provides updates API and events; downstream S04, S05, S09. Unresolved: A-3, A-4.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S05 notes (2026-11-12, the core of this section, split by D-349):**
+- **Built:** `POST /projects/:id/updates` (owners, admins and editors; the post rate limit; published projects only: archived → 409 `PROJECT_ARCHIVED`, draft → 409 `PROJECT_NOT_PUBLISHED`; a site member not on the team → 403; up to 4 of the author's own unused images; mentions with the same caps as posts; the first version stored; the project's last activity moved forward; `ProjectUpdatePosted`). `GET /projects/:id/updates?cursor=` (signed-in readers with the full project only, A-7; visitors 401, others the project's own 404 or 403 `PROJECT_PRIVATE`; newest first, 20 a page; updates from anyone the reader blocks or is blocked by left out). `PATCH …/updates/:updateId` (owners and admins any, editors their own while they are editors; every version kept with the editor's id; only new mentions recorded; `ProjectUpdateEdited`). `DELETE …/updates/:updateId` (the author, also after leaving the team; `ProjectUpdateDeleted`). Answers carry the project, the author's current role (`null` once they have left, A-3), images as 10-minute links, counts and `editedAt`.
+- **Migration `0009_p1_8_update_mentions`:** mentions can come from an update (`MentionSource` gains `project_update`). A new migration instead of changing 0008, so the local test database didn't need rebuilding.
+- **Bug found and fixed in S03:** editing only a post's text would have erased its links and images (the edit rules reused the create rules, whose lists default to empty). Edits now change only the fields sent (`editPostSchema`, new `editProjectUpdateSchema`); tests added for both (shared) and for posts (integration).
+- **Shared:** `UPDATE_NOT_FOUND` with its message; posts and updates now build their answers from one shared base.
+- **Tests:** `content.updates.test.ts` (6): owners and editors post, the log newest first with roles, last activity moved; non-team 403, archived and draft 409; visitors 401, invited-only 403, blocks hide updates; owners edit any, editors their own until demoted, every version kept; authors delete their own after leaving, role shown as gone, owners can't delete others' (S06). Shared 81, API unit 416, integration 411, web 349 pass.
+- **Actual LOC:** about 625 lines added and 38 removed (≈590 net), **over the 500 limit** (estimate ~380): the service and repository came out longer than estimated again, plus the edit fix and the migration. The founder chose to commit it as one (D-350); "We couldn’t find this update." approved.
 
 ---
 
