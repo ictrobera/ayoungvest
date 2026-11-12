@@ -27,6 +27,16 @@ type Row = NonNullable<Awaited<ReturnType<PrismaClient['post']['findUnique']>>> 
   media: PostRecord['media'];
 };
 
+const olderThan = (after: { createdAt: Date; id: string } | null) =>
+  after
+    ? {
+        OR: [
+          { createdAt: { lt: after.createdAt } },
+          { createdAt: after.createdAt, id: { lt: after.id } },
+        ],
+      }
+    : {};
+
 const toRecord = (r: Row): PostRecord => ({
   id: r.id,
   authorId: r.authorId,
@@ -149,6 +159,48 @@ export class PrismaContentRepository
       select: { userId: true, permission: true },
     });
     return new Map(rows.map((r) => [r.userId, r.permission]));
+  }
+
+  // --- The feed (PP1.8-S09) ---
+
+  async followedUserIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.follow.findMany({
+      where: { followerId: userId, targetType: 'user' },
+      select: { targetId: true },
+    });
+    return rows.map((r) => r.targetId);
+  }
+
+  async projectIds(userId: string) {
+    const [follows, members] = await Promise.all([
+      this.prisma.follow.findMany({
+        where: { followerId: userId, targetType: 'project' },
+        select: { targetId: true },
+      }),
+      this.prisma.projectMember.findMany({ where: { userId }, select: { projectId: true } }),
+    ]);
+    const team = new Set(members.map((m) => m.projectId));
+    return { all: [...new Set([...follows.map((f) => f.targetId), ...team])], team };
+  }
+
+  /** Visible posts by these authors, newest first, older than the cursor. */
+  async posts(
+    authorIds: readonly string[],
+    page: { after: { createdAt: Date; id: string } | null; limit: number },
+  ) {
+    if (authorIds.length === 0) return [];
+    const rows = await this.prisma.post.findMany({
+      where: {
+        authorId: { in: [...authorIds] },
+        deletedAt: null,
+        moderationStatus: 'visible',
+        ...olderThan(page.after),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: page.limit,
+      include: INCLUDE,
+    });
+    return rows.map(toRecord);
   }
 
   // --- Unattached images ---

@@ -398,6 +398,8 @@
 
 ### PP1.8-S05 — Feed, activity, empty-feed picks and featured projects API
 
+> **Split (D-355, 2026-11-12):** built as S09 (home feed and its cache), S10 (activity, mention suggestions), S11 (picks), S12 (featured projects).
+
 **1. Identity**
 - **Feature:** `GET /feed` returns, newest first, posts by people the member follows (incl. themselves) and updates from projects they follow or belong to, filtered by project visibility, blocks and moderation, built from two keyset queries merged in memory, with cached ID lists invalidated immediately on relationship changes. `GET /users/:id/activity` returns a member's posts, updates and comments filtered by the viewer's access. `GET /users/mention-search` suggests mentionable members. `GET /feed/picks` returns empty-feed suggestions (rule-based members and projects, fallback "Active on AyoungVest", featured projects, opportunities through a port, and a `hide` flag at ≥ 5 follows/connections). Admins pin and unpin featured projects (audited; owner notified; owner opt-out).
 - **Value:** NET-06, PRF-05, PRJ-08 (followers' feeds), NET-05 (audience), PERF-02, your picks/featured decisions.
@@ -454,6 +456,14 @@
 **9. Dependencies and integration:** prerequisites S02–S04, P1.5–P1.7, P1.2; provides `FeedQuery`, `ActivityQuery`, picks, featured API, `OpportunityPicksQuery` port; downstream S08, S09, P1.10 (implements the port), P3.8. Unresolved: none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S09 notes (2026-11-12, the home feed, split by D-355):**
+- **Built:** `GET /feed?cursor=` (signed-in members; 20 a page, newest first, never indexed): the member's own posts and those of people they follow, and updates from projects they follow or are on when they may see the full project. Built fresh on each request (no cache, D-356): followed people, followed and own projects (3 indexed queries), the visible projects filtered by the projects module, then two keyset queries (posts and updates, older than the cursor) merged in memory by a small pure function. Deleted, removed and moderated items are left out. Blocks are checked at read time: anything by someone in a block with the reader is dropped, except a teammate's update on the reader's own project, which comes folded (D-353); the cursor comes from the merged page, so dropping never shifts the pages. Answers are `{ kind: 'post', post }` or `{ kind: 'update', update }` with the same shapes as elsewhere (author, images as 10-minute links, counts, `likedByMe`).
+- **Not built (D-356):** the plan's cached follow lists and their invalidation handlers.
+- **Tests:** unit `feed-merge.test.ts` (2, one checks 50 random cases page by page against a plain sort); integration `content.feed.test.ts` (4): own and followed people's posts newest first, not strangers', deleted posts vanish, visitors 401; updates from followed and own projects only when fully visible (an invited-only project is left out even if followed); paging stays stable while a new post arrives; a blocked person's posts are gone and a blocked teammate's update is folded. Shared 81, API unit 418, integration 430, web 349 pass.
+- **No public text.**
+- **Approved (D-357).**
+- **Actual LOC:** about 235 production lines (estimate ~350, target ~300).
 
 ---
 

@@ -4,14 +4,21 @@ import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import { auditService } from '../audit/index.js';
 import { blockQuery } from '../network/index.js';
-import { imageProcessor, projectMembershipQuery, projectService } from '../projects/index.js';
+import {
+  imageProcessor,
+  projectMembershipQuery,
+  projectService,
+  projectVisibilityQuery,
+} from '../projects/index.js';
 
 import { CommentService } from './application/comment.service.js';
+import { FeedService } from './application/feed.service.js';
 import { LikeService } from './application/like.service.js';
 import { PostService } from './application/post.service.js';
 import { ProjectUpdateService } from './application/project-update.service.js';
 import { RevisionService } from './application/revisions.service.js';
 import { commentRoutes, toCommentDto } from './http/comments.routes.js';
+import { feedRoutes } from './http/feed.routes.js';
 import { likeRoutes } from './http/likes.routes.js';
 import { postRoutes, toPostDto, toUpdateDto } from './http/posts.routes.js';
 import { projectUpdateRoutes } from './http/project-updates.routes.js';
@@ -21,8 +28,9 @@ import { PrismaContentRepository } from './infrastructure/prisma-content.reposit
 import { PrismaLikeRepository } from './infrastructure/prisma-like.repository.js';
 import { PrismaProjectUpdateRepository } from './infrastructure/prisma-project-update.repository.js';
 
-// Content module (PP1.8): posts (S03), earlier versions, cleanup and mention notifications (S04); project updates, comments, likes and the feed follow. The
-// rules are in domain/content.policy.ts. Other modules use only what is exported here.
+// Content module (PP1.8): posts (S03), earlier versions and cleanup (S04), project updates (S05,
+// S06), comments (S07), likes (S08) and the home feed (S09). The rules are in
+// domain/content.policy.ts. Other modules use only what is exported here.
 
 export * from './domain/content.policy.js';
 
@@ -133,6 +141,24 @@ export function likeService(container: Container): LikeService {
   });
 }
 
+/** The home feed (PP1.8-S09), built fresh on each request (D-356). */
+export function feedService(container: Container): FeedService {
+  const repository = new PrismaContentRepository(container.prisma);
+  const updates = new PrismaProjectUpdateRepository(container.prisma);
+  const visibility = projectVisibilityQuery(container);
+  const blocks = blockQuery(container);
+  return new FeedService({
+    source: {
+      followedUserIds: (userId) => repository.followedUserIds(userId),
+      projectIds: (userId) => repository.projectIds(userId),
+      posts: (ids, page) => repository.posts(ids, page),
+      updates: (ids, page) => updates.updates(ids, page),
+    },
+    visibleProjectIds: (reader, ids) => visibility.visibleProjectIds(reader, ids),
+    blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
+  });
+}
+
 /** Earlier versions: moderators' reads (audited) and freezing as evidence (P1.11 calls it). */
 export function revisionService(container: Container): RevisionService {
   return new RevisionService({
@@ -149,6 +175,44 @@ export function contentRepository(container: Container): PrismaContentRepository
 
 export function register(container: Container, router: Router): void {
   router.use(revisionRoutes(revisionService(container)));
+  router.use(
+    feedRoutes({
+      feed: feedService(container),
+      present: async (viewerId, items) => {
+        const ids = (kind: 'post' | 'update') =>
+          items.filter((i) => i.kind === kind).map((i) => i.id);
+        const [authors, likedPosts, likedUpdates] = await Promise.all([
+          repository.authors([
+            ...new Set(items.map((i) => (i.kind === 'post' ? i.post : i.update).authorId)),
+          ]),
+          repository.likedBy(viewerId, ids('post'), 'post'),
+          repository.likedBy(viewerId, ids('update'), 'project_update'),
+        ]);
+        const extras = (authorId: string, liked: boolean) => ({
+          author: authors.get(authorId),
+          likedByMe: liked,
+          publicUrl: (key: string) => container.storage.publicUrl(key),
+          signedUrl: (key: string, ttl: number) => container.storage.getSignedUrl(key, ttl),
+        });
+        return Promise.all(
+          items.map(async (i) =>
+            i.kind === 'post'
+              ? {
+                  kind: 'post' as const,
+                  post: await toPostDto(i.post, extras(i.post.authorId, likedPosts.has(i.id))),
+                }
+              : {
+                  kind: 'update' as const,
+                  update: await toUpdateDto(
+                    i.update,
+                    extras(i.update.authorId, likedUpdates.has(i.id)),
+                  ),
+                },
+          ),
+        );
+      },
+    }),
+  );
   router.use(
     likeRoutes({
       likes: likeService(container),

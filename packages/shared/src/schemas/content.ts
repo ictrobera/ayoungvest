@@ -117,6 +117,11 @@ export type CommentDto = {
   replies?: CommentDto[];
 };
 
+/** One item of the home feed (PP1.8-S09): a post or a project update. */
+export type FeedItemDto =
+  | { kind: 'post'; post: PostDto }
+  | { kind: 'update'; update: ProjectUpdateDto };
+
 /** Mentions turned into plain text when saving, so the author can be told why. */
 export type MentionsDowngradedDto = {
   overItemCap: number;
