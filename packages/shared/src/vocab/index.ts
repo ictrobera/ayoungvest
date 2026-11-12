@@ -1,3 +1,4 @@
+import { POST_CATEGORIES } from './content.js';
 import { COUNTRIES } from './countries.js';
 import { ALL_LANGUAGES } from './languages.js';
 import { CAN_HELP_WITH, LANGUAGE_PROFICIENCY, LOOKING_FOR, ROLES, SECTORS } from './lists.js';
@@ -10,6 +11,7 @@ export * from './languages.js';
 export * from './countries.js';
 export * from './display-names.js';
 export * from './projects.js';
+export * from './content.js';
 
 export const VOCABS = Object.freeze({
   roles: ROLES,
@@ -24,6 +26,7 @@ export const VOCABS = Object.freeze({
   projectStages: PROJECT_STAGES,
   supportNeeded: SUPPORT_NEEDED,
   impactTags: IMPACT_TAGS,
+  postCategories: POST_CATEGORIES,
 });
 
 export type VocabKind = keyof typeof VOCABS;

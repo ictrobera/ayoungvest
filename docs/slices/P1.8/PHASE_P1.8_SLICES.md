@@ -151,6 +151,14 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S01 notes (2026-11-12, the first half of this section, split by D-340):**
+- **Built:** the 8 post categories (`vocab/content.ts`, in `VOCABS` and `isValidCode`, English labels as approved in D-340); `limits.content` (post and update 3,000, comment 2,000, 5 links of up to 2,048, 4 images of 10 MB, 10 featured projects); server settings `MENTIONS_PER_ITEM` (10), `MENTIONS_PER_DAY` (50), `CONTENT_REVISION_RETENTION_DAYS` (90), `REMOVED_CONTENT_HOLD_DAYS` (30) with `.env.example`; the mention helper (`content/mentions.ts`: `formatMention`, `parseMentions`, `renderSegments`, `downgradeMentions`, `mentionedIds`; names with Ethiopic letters and spaces, `]` and `` escaped); the link checker (`content/links.ts`: http(s) only, no credentials, a normal form, the host decoded from punycode with its ASCII form kept, `displayTextDiffers` for look-alike link text); the shared request rules (`createPostSchema`, `editPostSchema`, `projectUpdateSchema`, `commentSchema`, `editCommentSchema`) and answer types (`PostDto`, `ProjectUpdateDto`, `CommentDto`, `MentionsDowngradedDto`).
+- **Note:** the shared package has no browser or Node type library, so `links.ts` declares the part of the standard `URL` class it uses (present at run time in both).
+- **Tests:** shared `content/content.test.ts` (10): Ethiopic names, escaping, malformed tokens, rendering, downgrading; schemes, credentials, punycode, look-alike text; post and comment rules. `vocab.test.ts` covers the new kind and its labels. Shared 80, API unit 404, web 349 pass; lint without errors (7 earlier warnings), typecheck and depcruise clean.
+- **No new public text** beyond the category labels approved in D-340.
+- **Approved (D-342):** committed on the founder's "continue the next work".
+- **Actual LOC:** about 245 production lines (estimate ~350): below 300, as the first half of a split slice.
+
 ---
 
 ### PP1.8-S02 — Posts API with media, links, mentions and revisions
@@ -745,6 +753,10 @@ No cycles.
 - **A-6:** replies notify only the parent comment's author and mentioned users (not the post author again), per your reply-notification rule; top-level comments notify the post author (or project owners/admins for updates).
 - **A-7:** project updates are visible only to viewers with full project access; visitors never see updates even on public-summary projects (plan proposal).
 - **A-8:** the purge of deleted and owner-removed content after 30 days is done by P1.12's retention job (plan §5.2 row), with the moderation hold respected; P1.8 only purges expired revisions and unattached media.
+
+**Answers (D-339, 2026-11-11):** sizing as P1.6 and P1.7: each slice is re-estimated when it starts and split if over 500 lines. A-1 to A-8 confirmed as written.
+
+**Split and categories (D-340, 2026-11-11):** the plan's S01 is built as **S01** (categories, limits, contracts, mention and link helpers) and **S02** (migration and rules); the plan's S02–S09 become S03–S10. Post categories: the plan's 8 (Progress update, Question, Insight, Event, Resource, Opportunity tip, Milestone, Call for collaboration).
 
 **Risks:**
 - **R-1:** fan-out-on-read with large follow lists (`IN` queries) may slow down for heavy users; mitigated by keyset pagination, cached ID lists and indexes; verified in P1.14 load tests (10k users, 200k posts).
