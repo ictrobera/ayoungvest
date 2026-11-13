@@ -39,6 +39,7 @@ export function feedRoutes(deps: {
         avatarUrl: m.avatarKey ? deps.publicUrl(m.avatarKey) : null,
         fallback: m.fallback,
       })),
+      featured: picks.featured.map((p) => ({ id: p.id, title: p.title, summary: p.summary })),
       projects: picks.projects.map((p) => ({
         id: p.id,
         title: p.title,

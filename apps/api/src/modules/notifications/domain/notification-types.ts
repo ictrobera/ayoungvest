@@ -59,6 +59,7 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'project.ownership_offer_expired': plain,
   'content.removed_by_owner': plain,
   'content.comment_removed': plain,
+  'project.featured': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

@@ -108,6 +108,16 @@ export function registerContentNotifications(container: Container): void {
       target: { type: p.targetType, id: p.targetId },
     },
   ]);
+  // Not from a named admin: the text says "The AyoungVest team" (PP1.8-S12).
+  registerNotificationHandler('ProjectFeatured', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'project.featured',
+      recipientId: p.ownerId,
+      actorId: null,
+      target: { type: 'project', id: p.projectId },
+    },
+  ]);
   registerNotificationHandler('ProjectUpdateRemoved', ({ payload: p }) => [
     {
       kind: 'notify',

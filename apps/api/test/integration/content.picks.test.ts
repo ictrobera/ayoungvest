@@ -116,6 +116,12 @@ describe('[NET-06] empty-feed picks', () => {
         },
       });
     }
-    expect(await picks()).toEqual({ hide: true, members: [], projects: [], opportunities: [] });
+    expect(await picks()).toEqual({
+      hide: true,
+      members: [],
+      featured: [],
+      projects: [],
+      opportunities: [],
+    });
   });
 });

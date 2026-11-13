@@ -8,7 +8,8 @@ import type { AuthorRecord } from './ports.js';
 // level, by recent activity), filled with "Active on AyoungVest" ones when there are too few.
 // Never the member themself, their own projects, anything they already follow, or anyone in a
 // block with them. Opportunities come from P1.10 (none until then). Built fresh each time, so a
-// pick disappears as soon as it is followed. Featured projects are added in S12.
+// pick disappears as soon as it is followed. Featured projects (S12) come first in their own list,
+// labelled "Featured by the AyoungVest team", and are not repeated among the other projects.
 
 const HIDE_AT = 5;
 const EACH = 5;
@@ -32,6 +33,8 @@ export interface PicksSource {
     exclude: readonly string[],
     limit: number,
   ): Promise<ProjectPick[]>;
+  /** Pinned projects that still qualify, newest pin first. */
+  featuredPicks(): Promise<ProjectPick[]>;
 }
 
 /** Opportunity suggestions (P1.10 implements it). */
@@ -77,7 +80,7 @@ export class PicksService {
     const me = reader.userId!;
     const followed = await source.followedIds(me);
     if (followed.users.length + followed.projects.length >= HIDE_AT) {
-      return { hide: true, members: [], projects: [], opportunities: [] };
+      return { hide: true, members: [], featured: [], projects: [], opportunities: [] };
     }
     const [codes, own, blocked] = await Promise.all([
       source.codes(me),
@@ -91,21 +94,25 @@ export class PicksService {
       [me, ...followed.users, ...notBlocked],
       async (rows) => rows,
     );
+    const keep = async (rows: ProjectPick[]) => {
+      const visible = await this.deps.visibleProjectIds(
+        reader,
+        rows.map((p) => p.id),
+      );
+      return rows.filter((p) => visible.has(p.id) && !blocked.has(p.ownerId));
+    };
+    const skip = new Set([...followed.projects, ...own]);
+    const featured = await keep((await source.featuredPicks()).filter((p) => !skip.has(p.id)));
     const projects = await this.fill(
       (c, ex, n) => source.projects(c, ex, n),
       codes,
-      [...followed.projects, ...own],
-      async (rows) => {
-        const visible = await this.deps.visibleProjectIds(
-          reader,
-          rows.map((p) => p.id),
-        );
-        return rows.filter((p) => visible.has(p.id) && !blocked.has(p.ownerId));
-      },
+      [...skip, ...featured.map((p) => p.id)],
+      keep,
     );
     return {
       hide: false,
       members,
+      featured,
       projects,
       opportunities: await this.deps.opportunities.forUser(me),
     };

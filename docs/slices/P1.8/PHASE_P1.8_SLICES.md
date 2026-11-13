@@ -479,6 +479,32 @@
 - **No public text** ("Active on AyoungVest" is the web's label, written with the UI slice).
 - **Actual LOC:** about 200 production lines (estimate ~250).
 
+**S12 notes (2026-11-13, featured projects, split by D-355):**
+- **Re-estimate:** about 270 production lines, so one slice (target ~300, D-353).
+- **Built:**
+  - Admin routes (admins only): `GET /admin/featured-projects` lists the pins, newest first, with `eligible: false` once a project stops qualifying. `PUT /admin/featured-projects/:projectId` pins a project. `DELETE …` unpins it.
+  - Pinning: only published, visible projects at Public summary level that haven't opted out (otherwise `409 NOT_FEATURABLE`). At most 10 (`409 FEATURED_FULL`, with the cap). `reviewAt` is set 30 days ahead. Pinning again renews `reviewAt` without notifying the owner again.
+  - Audit: pins and unpins are recorded (`project.featured.pin` / `unpin`).
+  - Notification: the owner gets the new type `project.featured` with no named actor ("The AyoungVest team").
+  - Owner opt-out: `PUT /projects/:id/feature-opt-out` with `{ optOut }`, owner only. Other team members get 403; anyone else gets 404. Opting out unpins the project. Both directions are audited as member actions (`project.featured.opt_out` / `opt_in`).
+  - Picks: a new `featured` list, newest pin first. It applies the same rules as the other picks (visible to the reader, not their own or followed, nobody in a block) and drops any project that no longer qualifies. Featured projects are not repeated among the other projects.
+- **Changes from the plan:**
+  - Featured projects come as their own `featured` list in the picks instead of a `featured: true` flag on projects, because the web shows them in their own labelled section.
+  - Opt-out takes `{ optOut: true | false }`, so an owner can opt back in.
+  - The 10-pin cap is checked under the project's lock. Two admins pinning different projects at the same moment could reach 11; this is accepted, and the admin list shows every pin.
+- **Tests:**
+  - `content.featured.test.ts` (3):
+    - Pin: audited, owner notified once, first in the picks and not repeated; renewing; unpin, and unpinning twice gives 404.
+    - Admins only; Members-level projects refused; unknown projects 404; cap of 10.
+    - Owner opt-out (unpins, audited, blocks pinning) and opt-in; non-team members 404; a project made Members-level drops out of the picks and shows `eligible: false`.
+  - `content.picks.test.ts` updated for `featured`.
+  - Shared 81, API unit 418, integration 438 pass; lint has 0 errors; depcruise is clean.
+- **Public text, approved (D-360):**
+  - Notification `project.featured`: "The AyoungVest team featured {{target}} for new members."
+  - Error `NOT_FEATURABLE`: "Only published projects shown at Public summary level, whose team hasn’t opted out, can be featured."
+  - Error `FEATURED_FULL`: "You can feature up to {{cap}} projects. Unpin one first."
+- **Actual LOC:** about 325 production lines (estimate ~270).
+
 ---
 
 ### PP1.8-S06 — Composer and post card

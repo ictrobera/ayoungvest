@@ -128,8 +128,20 @@ export type ActivityItemDto = FeedItemDto | { kind: 'comment'; comment: CommentD
 export type FeedPicksDto = {
   hide: boolean;
   members: (ContentAuthorDto & { fallback: boolean })[];
+  /** Pinned by the AyoungVest team (PP1.8-S12). */
+  featured: { id: string; title: string; summary: string }[];
   projects: { id: string; title: string; summary: string; fallback: boolean }[];
   opportunities: { id: string; title: string }[];
+};
+
+/** A pin in the admin "Featured projects" list (PP1.8-S12). */
+export type FeaturedProjectDto = {
+  projectId: string;
+  title: string;
+  pinnedAt: string;
+  reviewAt: string;
+  /** False once the project stops qualifying (it is then left out of the picks). */
+  eligible: boolean;
 };
 
 /** Mentions turned into plain text when saving, so the author can be told why. */

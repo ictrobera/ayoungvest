@@ -15,6 +15,7 @@ import {
 
 import { ActivityService } from './application/activity.service.js';
 import { CommentService } from './application/comment.service.js';
+import { FeaturedService } from './application/featured.service.js';
 import { FeedService } from './application/feed.service.js';
 import { LikeService } from './application/like.service.js';
 import { noOpportunityPicks, PicksService } from './application/picks.service.js';
@@ -23,6 +24,7 @@ import { ProjectUpdateService } from './application/project-update.service.js';
 import { RevisionService } from './application/revisions.service.js';
 import { activityRoutes } from './http/activity.routes.js';
 import { commentRoutes, toCommentDto } from './http/comments.routes.js';
+import { featuredRoutes } from './http/featured.routes.js';
 import { feedRoutes } from './http/feed.routes.js';
 import { likeRoutes } from './http/likes.routes.js';
 import { postRoutes, toPostDto, toUpdateDto } from './http/posts.routes.js';
@@ -30,11 +32,13 @@ import { projectUpdateRoutes } from './http/project-updates.routes.js';
 import { revisionRoutes } from './http/revisions.routes.js';
 import { PrismaCommentRepository } from './infrastructure/prisma-comment.repository.js';
 import { PrismaContentRepository } from './infrastructure/prisma-content.repository.js';
+import { PrismaFeaturedRepository } from './infrastructure/prisma-featured.repository.js';
 import { PrismaLikeRepository } from './infrastructure/prisma-like.repository.js';
 import { PrismaProjectUpdateRepository } from './infrastructure/prisma-project-update.repository.js';
 
 // Content module (PP1.8): posts (S03), earlier versions and cleanup (S04), project updates (S05,
-// S06), comments (S07), likes (S08) and the home feed (S09). The rules are in
+// S06), comments (S07), likes (S08), the home feed (S09), activity (S10), picks (S11) and
+// featured projects (S12). The rules are in
 // domain/content.policy.ts. Other modules use only what is exported here.
 
 export * from './domain/content.policy.js';
@@ -201,6 +205,19 @@ export function revisionService(container: Container): RevisionService {
   });
 }
 
+/** Featured projects (PP1.8-S12): admins pin, owners opt out. */
+export function featuredService(container: Container): FeaturedService {
+  const members = projectMembershipQuery(container);
+  return new FeaturedService({
+    featured: new PrismaFeaturedRepository(container.prisma),
+    permission: (userId, id) => members.membership(userId, id),
+    audit: auditService(container),
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+  });
+}
+
 /** The content tables, for the cleanup jobs. */
 export function contentRepository(container: Container): PrismaContentRepository {
   return new PrismaContentRepository(container.prisma);
@@ -208,6 +225,7 @@ export function contentRepository(container: Container): PrismaContentRepository
 
 export function register(container: Container, router: Router): void {
   router.use(revisionRoutes(revisionService(container)));
+  router.use(featuredRoutes(featuredService(container)));
   router.use(
     activityRoutes({
       activity: activityService(container),
@@ -268,7 +286,9 @@ export function register(container: Container, router: Router): void {
     feedRoutes({
       feed: feedService(container),
       picks: new PicksService({
-        source: new PrismaContentRepository(container.prisma),
+        source: Object.assign(new PrismaContentRepository(container.prisma), {
+          featuredPicks: () => new PrismaFeaturedRepository(container.prisma).featuredPicks(),
+        }),
         visibleProjectIds: (reader, ids) =>
           projectVisibilityQuery(container).visibleProjectIds(reader, ids),
         blockedIdsFor: (userId) => blockQuery(container).blockedIdsFor(userId),

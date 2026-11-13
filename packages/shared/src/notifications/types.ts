@@ -36,6 +36,8 @@ export const NOTIFICATION_TYPES = [
   'content.removed_by_owner',
   // A post's author or a project owner or admin removed your comment (PP1.8-S07).
   'content.comment_removed',
+  // The AyoungVest team featured your project in new members' picks (PP1.8-S12).
+  'project.featured',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
