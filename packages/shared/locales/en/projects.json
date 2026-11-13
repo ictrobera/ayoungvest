@@ -312,5 +312,10 @@
     "offer": "{{name}} offered you ownership of {{project}}.",
     "offerText": "You become the owner and {{name}} becomes an admin. You’ll be asked for your password.",
     "acceptOwnership": "Accept ownership"
+  },
+  "featured": {
+    "optOutLabel": "Keep out of featured picks",
+    "optOutHint": "The AyoungVest team sometimes features projects shown at Public summary level for new members. Turn this on to keep this project out; if it is featured now, it is removed at once.",
+    "criteria": "How we choose featured projects"
   }
 }

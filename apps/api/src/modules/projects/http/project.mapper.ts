@@ -54,7 +54,10 @@ export function toProjectDto(p: ProjectRecord, editor: boolean): ProjectDto {
     media: p.media.map(toMediaDto),
     acceptingJoinRequests: p.acceptingJoinRequests,
     ...(editor
-      ? { sectionVersions: p.sectionVersions as NonNullable<ProjectDto['sectionVersions']> }
+      ? {
+          sectionVersions: p.sectionVersions as NonNullable<ProjectDto['sectionVersions']>,
+          featureOptOut: p.featureOptOut,
+        }
       : {}),
   };
 }

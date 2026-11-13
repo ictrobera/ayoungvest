@@ -696,6 +696,20 @@
 - **Public text, approved (D-372):** 11 strings in `feed.json` (`picks.*`, `about.featured.*`) and 14 in `admin.json` (`nav.featured`, `featured.*`). **Added to the counsel review list:** the criteria page (PRJ-14 wording).
 - **Actual LOC:** about 360 production lines (estimate ~330).
 
+**S19 notes (2026-11-13, owner opt-out switch, D-371):**
+- **Built:**
+  - The project data for editors now includes `featureOptOut` (record, repository, mapper, shared `ProjectDto`).
+  - In the project editor, the owner sees "Keep out of featured picks" (`FeatureOptOutToggle`), with a short explanation and the link "How we choose featured projects".
+  - Switching it on calls `PUT /projects/:id/feature-opt-out` (S12), which unpins at once and is audited. Switching it off lets the project be considered again. Admins, editors and members don't see the switch.
+- **Tests:**
+  - `FeatureOptOutToggle.test.tsx` (2): the owner turns it on and the choice is sent; others don't see it.
+  - `content.featured.test.ts`: the owner's project data shows `featureOptOut` after opting out.
+  - Results: lint has 0 errors, depcruise is clean, API unit 418 pass, web 384 pass, and the E2E specs for projects (17), join-project (11) and the feed pass.
+  - **Fixed an older test weakness:** in `join-project.spec.ts`, the phone and desktop runs share the admin account. When both ownership offers arrived together, the inbox had two "Accept ownership" buttons. The test now accepts the offer for its own project.
+  - **Local environment problem, not code:** the integration test that sends mail through Mailpit (`email.test.ts`, "delivers a message with HTML and text parts") fails on this machine; the other 438 integration tests pass. Mailpit answers inside its container, but Docker Desktop's port forwarding for 1025 hangs on the Windows side, and restarting or recreating the container didn't help. Restarting Docker Desktop should clear it. CI runs its own Mailpit.
+- **Public text, approved (D-373):** 3 strings in `projects.json` (`featured.*`).
+- **Actual LOC:** about 65 production lines (estimate ~90).
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI

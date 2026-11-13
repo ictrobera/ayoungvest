@@ -134,6 +134,10 @@ describe('[PRJ-14] featured projects', () => {
     await pin(admin, id).expect(200);
     await optOut(newcomer, id, true).expect(404);
     await optOut(owner, id, true).expect(204);
+    // PP1.8-S19: the owner sees the choice in the project data (for the editor switch).
+    expect(
+      (await owner.agent.get(`/api/v1/projects/${id}`).expect(200)).body.data.featureOptOut,
+    ).toBe(true);
     expect(await prisma.featuredProject.count()).toBe(0);
     expect(await audits('project.featured.opt_out')).toBe(1);
     expect((await pin(admin, id).expect(409)).body.error.code).toBe('NOT_FEATURABLE');

@@ -35,6 +35,8 @@ export type ProjectRecord = {
   /** Team settings (PP1.7): the "Accepting join requests" switch and an admin's cap override. */
   acceptingJoinRequests: boolean;
   teamCapOverride: number | null;
+  /** The owner keeps the project out of featured picks (PP1.8-S12, S19). */
+  featureOptOut: boolean;
   /** In display order (PP1.6-S07). */
   media: MediaRecord[];
 };

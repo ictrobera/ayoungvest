@@ -64,6 +64,7 @@ const toRecord = (r: Row): ProjectRecord => {
     coverMediaId: r.coverMediaId,
     acceptingJoinRequests: r.acceptingJoinRequests,
     teamCapOverride: r.teamCapOverride,
+    featureOptOut: r.featureOptOut,
     media: r.media.map((m) => ({
       id: m.id,
       kind: m.kind,
