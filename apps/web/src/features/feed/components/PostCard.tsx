@@ -6,11 +6,12 @@ import { Link } from 'react-router';
 
 import { DeletePostDialog } from './DeletePostDialog';
 import { EditPostDialog } from './EditPostDialog';
-import { LikeButton } from './LikeButton';
+import { ItemActions } from './ItemActions';
 import { LinkCard } from './LinkCard';
 import { MediaGrid } from './MediaGrid';
 import { MentionText } from './MentionText';
 
+import { postPath } from '@/app/routes';
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
 import { useFormat } from '@/shared/lib/useFormat';
@@ -25,16 +26,23 @@ import {
 } from '@/shared/ui/dropdown-menu';
 
 // A post wherever it appears (PP1.8-S14, NET-05, NET-07, NET-14): the author, when (and "Edited"),
-// the category, the text with mentions linking to profiles, link cards and images. The author's
-// menu has Edit and Delete. Report comes with P1.11 (no dead buttons). Like is under the
-// card; comments are added below it (`children`).
+// the category (the time links to the post page), the text with mentions linking to profiles, link cards and images. The author's
+// menu has Edit and Delete. Report comes with P1.11 (no dead buttons). Like and comments are
+// under the card (`ItemActions`).
 
 const LONG = 'long';
 const POST = 'post';
 const EDIT = 'edit';
 const DELETE = 'delete';
 
-export function PostCard({ post, children }: { post: PostDto; children?: React.ReactNode }) {
+export function PostCard({
+  post,
+  commentsOpen = false,
+}: {
+  post: PostDto;
+  /** The post page opens the comments at once. */
+  commentsOpen?: boolean;
+}) {
   const { t } = useTranslation(['feed', 'vocab', 'common']);
   const { formatRelative, formatDate } = useFormat();
   const viewer = useSession().data?.user?.id;
@@ -61,9 +69,14 @@ export function PostCard({ post, children }: { post: PostDto; children?: React.R
             {author.displayName}
           </Link>
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <time dateTime={post.createdAt} title={formatDate(created, LONG)}>
-              {formatRelative(created)}
-            </time>
+            <Link
+              to={postPath(post.id)}
+              className="inline-flex min-h-6 items-center hover:underline"
+            >
+              <time dateTime={post.createdAt} title={formatDate(created, LONG)}>
+                {formatRelative(created)}
+              </time>
+            </Link>
             {post.editedAt && <span>{t('feed:post.edited')}</span>}
           </p>
         </div>
@@ -101,8 +114,15 @@ export function PostCard({ post, children }: { post: PostDto; children?: React.R
         </ul>
       )}
       <MediaGrid media={post.media} />
-      <LikeButton type={POST} id={post.id} liked={post.likedByMe} count={post.likeCount} />
-      {children}
+      <ItemActions
+        type={POST}
+        id={post.id}
+        liked={post.likedByMe}
+        likeCount={post.likeCount}
+        commentCount={post.commentCount}
+        canModerate={viewer === author.id}
+        commentsOpen={commentsOpen}
+      />
 
       {open === EDIT && <EditPostDialog post={post} onClose={() => setOpen(null)} />}
       {open === DELETE && <DeletePostDialog postId={post.id} onClose={() => setOpen(null)} />}

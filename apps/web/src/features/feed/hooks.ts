@@ -14,6 +14,8 @@ import {
   deletePost,
   editComment,
   editPost,
+  getFeed,
+  getPost,
   listComments,
   listLikers,
   listReplies,
@@ -21,6 +23,7 @@ import {
   searchMentions,
   type CommentPage,
   type CommentTarget,
+  type FeedPage,
   type LikerPage,
   type LikeTargetType,
 } from './api';
@@ -125,6 +128,29 @@ export function useLikers(type: LikeTargetType, id: string, enabled: boolean) {
     queryFn: ({ pageParam }) => listLikers(type, id, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: LikerPage) => last.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+// The home feed and one post (PP1.8-S17).
+
+/** The home feed, 20 at a time, loaded again when the member comes back to the tab. */
+export function useFeed() {
+  return useInfiniteQuery({
+    queryKey: keys.feed.home(),
+    queryFn: ({ pageParam }) => getFeed(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: FeedPage) => last.nextCursor ?? undefined,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** One post; a 404 is an answer (members-only, or gone), not worth retrying. */
+export function usePost(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.feed.post(id),
+    queryFn: () => getPost(id),
+    retry: false,
     enabled,
   });
 }

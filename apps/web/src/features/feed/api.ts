@@ -3,6 +3,7 @@ import type {
   CommentTargetType,
   ContentAuthorDto,
   CreatePostInput,
+  FeedItemDto,
   LikerDto,
   MentionsDowngradedDto,
   PostDto,
@@ -95,4 +96,17 @@ export function setLike(type: LikeTargetType, id: string, liked: boolean): Promi
 export function listLikers(type: LikeTargetType, id: string, cursor?: string) {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
   return apiFetch<LikerPage>(`${likePath(type, id)}/users${query}`);
+}
+
+// The home feed and one post (PP1.8-S17).
+
+export type FeedPage = { data: FeedItemDto[]; nextCursor: string | null };
+
+export function getFeed(cursor?: string): Promise<FeedPage> {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return apiFetch<FeedPage>(`/feed${query}`);
+}
+
+export function getPost(id: string): Promise<PostDto> {
+  return apiFetch<PostDto>(`/posts/${encodeURIComponent(id)}`);
 }

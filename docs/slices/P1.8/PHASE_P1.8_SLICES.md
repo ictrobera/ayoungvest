@@ -645,6 +645,31 @@
 - **Public text, approved (D-368):** 3 new strings in `feed.json`: "{{formatted}} like", "{{formatted}} likes", "People who liked this". "Like" and "Remove like" were already approved.
 - **Actual LOC:** about 230 production lines (estimate ~180; the API addition wasn't in the estimate).
 
+**S17 notes (2026-11-13, home feed and post page, split by D-369):**
+- **Built:**
+  - `/home` (`HomeFeedPage`): replaces "Coming soon".
+    - The composer, then the feed newest first, 20 at a time. More load when the end of the list scrolls into view, or with "Show more".
+    - Card skeletons first; error with retry (`QueryBoundary`); loaded again when the member returns to the tab.
+    - An empty feed shows the approved empty state (D-216), without its "Find people" button until the picks (S18) give it somewhere to go.
+  - `UpdateCard` (minimal; the progress log comes in plan S09):
+    - A "Project update" badge with the project linked, then the author with their team role or "Former team member", the time and "Edited".
+    - Text, images, Like and comments.
+    - A teammate in a block with the author sees it folded behind "Show update" (D-353).
+    - Removing others' comments on updates happens from the progress log, where the reader's role is known.
+  - `ItemActions`: Like plus "Comment" or "{{formatted}} comments". It opens the comments on demand, so a feed page doesn't load 20 threads.
+  - `/posts/:id` (`PostPage`): the post with its comments open, never indexed.
+    - A visitor gets the same sign-in prompt whether the post exists or not; the post isn't even asked for. After signing in they come back.
+    - A member gets "Page not found" for a post they can't see.
+  - The post's time now links to its page, which is where notifications already point.
+  - Routes `post` and `postPath`/`projectPath`; hooks `useFeed`/`usePost`.
+- **Accessibility fix:** the E2E accessibility scan found a target under 24px. The slim link-style buttons (Reply, Show comment, View more replies, Show update) and the time link are now at least 24px.
+- **Tests:**
+  - `FeedPages.test.tsx` (6): feed with a post, an update and a folded update, plus "Show more"; empty state; comments on demand; the post page for a member; the visitor prompt with the return path and no post request; "Page not found" for a member.
+  - E2E `feed.spec.ts` (the plan's test): A follows B, B posts, A sees it at /home and comments, B finds the notification and it opens the post with the comment. Passes on phone and desktop with the accessibility scan.
+  - Other checks: web 376 pass, lint has 0 errors, and the specs that land on /home pass (routing, layouts, onboarding, shell, gallery; 53). The first combined E2E run had one text check time out under load; it passed on two reruns.
+- **Public text, approved (D-370):** 10 new strings in `feed.json` (`comments.count`, `update.*`, `page.*`). The empty feed text was already approved.
+- **Actual LOC:** about 370 production lines (estimate ~330).
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI
@@ -698,6 +723,8 @@
 ---
 
 ### PP1.8-S08 — Feed page, post page and empty state
+
+> **Split (D-369, 2026-11-13):** built as S17 (home feed and post page) and S18 (empty-feed picks, featured criteria page, admin featured section).
 
 **1. Identity**
 - **Feature:** `/home` shows the composer and the feed (infinite scroll, skeletons, post and update cards with comments and likes, new-content refresh on focus) and, for new members, the empty-feed picks (members, projects, featured with its label and criteria link, opportunities when available, links to People, Projects and Opportunities; hidden at ≥ 5 follows with a "Find people and projects" link). `/posts/:id` shows a single post (visitor sign-in prompt identical for missing posts, return after sign-in; `noindex`). A criteria page explains featured picks. An admin "Featured projects" section manages pins.

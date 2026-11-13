@@ -104,7 +104,7 @@ export function CommentItem({
           <Button
             type="button"
             variant="link"
-            className="h-auto p-0"
+            className="min-h-6 p-0"
             onClick={() => setShown(true)}
           >
             {t('feed:comments.show')}
@@ -188,7 +188,7 @@ export function CommentItem({
               <Button
                 type="button"
                 variant="link"
-                className="h-auto self-start p-0 text-sm"
+                className="min-h-6 self-start p-0 text-sm"
                 aria-expanded={replying}
                 onClick={() => setReplying((open) => !open)}
               >
@@ -209,7 +209,7 @@ export function CommentItem({
               <Button
                 type="button"
                 variant="link"
-                className="h-auto p-0 text-sm"
+                className="min-h-6 p-0 text-sm"
                 disabled={replies.isFetching}
                 onClick={() => (allReplies ? void replies.fetchNextPage() : setAllReplies(true))}
               >

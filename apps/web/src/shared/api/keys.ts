@@ -35,6 +35,8 @@ export const keys = {
   // Posts, the feed and mention suggestions (PP1.8).
   feed: {
     all: () => ['feed'] as const,
+    home: () => ['feed', 'home'] as const,
+    post: (id: string) => ['feed', 'post', id] as const,
     mentions: (q: string) => ['feed', 'mentions', q] as const,
     comments: (type: string, id: string) => ['feed', 'comments', type, id] as const,
     replies: (id: string) => ['feed', 'replies', id] as const,

@@ -52,6 +52,10 @@
     "comments": {
       "title": "No comments yet",
       "text": "Share a thought or ask a question."
+    },
+    "feed": {
+      "title": "Your feed is quiet for now",
+      "text": "Follow people and projects to see their posts and updates here."
     }
   },
   "comments": {
@@ -76,11 +80,25 @@
     "removedToast": "Comment removed",
     "deleteTitle": "Delete this comment?",
     "deleteText": "Its text will be hidden; replies stay. This can’t be undone.",
-    "deletedToast": "Comment deleted"
+    "deletedToast": "Comment deleted",
+    "count_one": "{{formatted}} comment",
+    "count_other": "{{formatted}} comments"
   },
   "likes": {
     "count_one": "{{formatted}} like",
     "count_other": "{{formatted}} likes",
     "title": "People who liked this"
+  },
+  "update": {
+    "label": "Project update",
+    "formerMember": "Former team member",
+    "folded": "An update on {{project}} from a member you blocked",
+    "show": "Show update"
+  },
+  "page": {
+    "list": "Posts and updates",
+    "postTitle": "Post by {{name}}",
+    "signInTitle": "Sign in to see this post",
+    "signInText": "Posts are shared with AyoungVest members. Sign in to read this one."
   }
 }
