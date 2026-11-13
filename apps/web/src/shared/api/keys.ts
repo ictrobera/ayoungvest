@@ -32,6 +32,11 @@ export const keys = {
     followers: () => ['network', 'followers'] as const,
     blocked: () => ['network', 'blocked'] as const,
   },
+  // Posts, the feed and mention suggestions (PP1.8).
+  feed: {
+    all: () => ['feed'] as const,
+    mentions: (q: string) => ['feed', 'mentions', q] as const,
+  },
   projects: {
     all: () => ['projects'] as const,
     detail: (id: string) => ['projects', 'detail', id] as const,

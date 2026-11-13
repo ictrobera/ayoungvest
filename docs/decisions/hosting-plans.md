@@ -80,9 +80,39 @@ Render's pricing tables don't appear in a plain page fetch, so the dashboard is 
 
 **Nothing in these steps changes your plan;** it only reads prices. The upgrade itself is a separate step you confirm.
 
+## 9. Update for the 2026-11-24 expiry (2026-11-13, for decision by 2026-11-17)
+
+**What changed since D-220:**
+- The free database rules are unchanged: it expires 30 days after creation, with 14 days' grace, and is then deleted with all its data. Free databases have no backups. [Render docs: Free]
+- **A recreated free database also expires after 30 days.** Recreating it on 2026-11-24 means doing it again around 2026-12-24, and again each month after that. Each time we need a new database, a Blueprint sync, a redeploy, the `rolcreaterole` check (R-1), and a short outage.
+- Since early November, Render Postgres no longer includes 1 GB of storage, so storage is billed from the first GB at $0.30 per GB a month. [third-party tracker]
+- Key Value prices fell in October for 1 GB and larger. The 256 MB Starter we would use was not listed as changed. [third-party tracker]
+
+**Costs (monthly; third-party figures, to confirm in your dashboard as in §8):**
+
+| Choice | What it costs | What it gives |
+|---|---|---|
+| 1. Recreate the free database | $0 | Test data is lost. The same work is needed again every 30 days. No backups. |
+| 2. **Upgrade only the database to Basic-256mb** | **about $6 + $0.30 per GB (about $6.30–7.50 a month for 1–5 GB)** | Keeps the current data and login. No monthly expiry. Daily backups and point-in-time recovery for the past 3 days on the Hobby workspace. API and Redis stay free. |
+| 3. Option B now (API Starter, Basic-1gb, Key Value Starter) | about $7 + $19 + storage + $10 = **about $39–40 a month** | Everything needed for real users (§6). More than test data needs. |
+
+**My recommendation: choice 2.** Upgrade only the database to Basic-256mb before 2026-11-24, for about $6–8 a month.
+- It costs less than a cup of coffee a week. It ends the monthly recreate cycle and the outages and credential work that come with it.
+- It adds backups, and keeps the live data and login we have tested against.
+- It moves directly to option B later (Basic-1gb) without moving data.
+- Choice 1 stays a valid zero-cost path if you prefer, but plan on repeating it every month.
+- The API and Redis stay on free plans until real users (D-220 point 2 is unchanged).
+
+**Before upgrading:**
+- Read the exact Basic-256mb and storage prices in the dashboard (§8, step 2).
+- Set a monthly spending alert (for example $20).
+- The upgrade is your click in the Render dashboard; I don't change Render settings.
+- After the upgrade I check that the health page shows the database OK.
+
 ## Sources
 
 - Render docs, Free instance rules: https://render.com/docs/free
 - Render docs, Postgres recovery and backups: https://render.com/docs/postgresql-backups
 - Render article, "How much does cloud application hosting cost for small businesses" (July 8, 2026): https://render.com/articles/how-much-does-cloud-application-hosting-cost-for-small-businesses
+- PricingSaaS tracker of Render price changes (read 2026-11-13; storage and Key Value changes, Basic-1gb $19): https://pricingsaas.com/companies/render
 - Third-party price guides used only for the **unverified** rows: https://kuberns.com/blogs/render-postgres-pricing-setup-limits/, https://kuberns.com/blogs/render-pricing/, https://www.budgetforge.dev/tools/render-pricing-2026

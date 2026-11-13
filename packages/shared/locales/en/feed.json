@@ -1,0 +1,33 @@
+{
+  "addImage": "Add image",
+  "composer": {
+    "textLabel": "Your post",
+    "counter": "{{used}} of {{max}} characters",
+    "category": "Category",
+    "chooseCategory": "Choose a category",
+    "images": "Images",
+    "uploading": "Uploading {{name}}",
+    "removeImage": "Remove image {{name}}",
+    "imageType": "{{name}} isn’t a JPEG, PNG or WebP image.",
+    "imageTooLarge": "{{name}} is too large. Choose an image under 10 MB.",
+    "imageFailed": "{{name}} wasn’t added. {{reason}}",
+    "addLink": "Add link",
+    "linkLabel": "Link {{number}}",
+    "removeLink": "Remove link {{number}}",
+    "linkShowsAs": "Readers see this link as {{host}}.",
+    "linkShowsAsEncoded": "Readers see this link as {{host}} ({{ascii}}).",
+    "mentionSuggestions": "People to mention",
+    "mentionLimit": "Mention limit reached",
+    "downgraded": {
+      "overItemCap_one": "{{count}} mention wasn’t linked because a post can mention up to {{max}} people.",
+      "overItemCap_other": "{{count}} mentions weren’t linked because a post can mention up to {{max}} people.",
+      "overDailyCap_one": "{{count}} mention wasn’t linked because you reached today’s limit.",
+      "overDailyCap_other": "{{count}} mentions weren’t linked because you reached today’s limit.",
+      "notAllowed_one": "{{count}} mention wasn’t linked.",
+      "notAllowed_other": "{{count}} mentions weren’t linked."
+    },
+    "guidelines": "Code of Conduct",
+    "submit": "Post",
+    "posted": "Post published"
+  }
+}

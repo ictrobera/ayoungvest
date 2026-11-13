@@ -509,6 +509,8 @@
 
 ### PP1.8-S06 — Composer and post card
 
+> **Split (D-363, 2026-11-13):** built as S13 (composer) and S14 (post card, edit and delete dialogs).
+
 **1. Identity**
 - **Feature:** the composer (category select, 3,000-character counter, up to 4 images with upload progress, up to 5 links, mention input with search and cap feedback, posting-guidelines link, "Verify your email to continue" prompt) and the post card used everywhere (author, time, category, body with mention links, domain-only link cards with mismatch warnings, image grid via signed URLs, "Edited" label, menu with Edit, Delete and Report placeholder), plus the edit dialog.
 - **Value:** NET-05, NET-14, your link and mention decisions, UI-05.
@@ -552,6 +554,30 @@
 **9. Dependencies and integration:** prerequisites S02, P1.5-S04 (`VerifyEmailPrompt`); provides composer and `PostCard`; downstream S07–S09. Unresolved: none.
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+
+**S13 notes (2026-11-13, composer, split by D-363):**
+- **Read first:** `docs/product/action-labels.md` §7 (approved "Post" and "Add image"), `voice-and-tone.md`, `empty-states.md` and `icon-mapping.md` (`image-plus`, `link-2`).
+- **Built:**
+  - `features/feed/components/Composer.tsx`:
+    - A text box with a live "{{used}} of {{max}} characters" counter, which counts what is sent, mention tokens included.
+    - A native category select with the 8 categories.
+    - Up to 4 images (JPEG, PNG or WebP under 10 MB), uploaded at once with a progress bar; each can be removed, and each failure is explained.
+    - Up to 5 links. Each shows the domain readers will see, and the encoded form too for look-alike (punycode) domains. Wrong addresses are explained next to the field.
+    - A Code of Conduct link (`/legal/conduct`).
+    - The verify-email prompt instead of "Post" for unverified members.
+    - Everything typed is kept on any error. Leaving the page with unsent text asks first. After posting, a toast says "Post published", and any mentions the server didn't link are explained (per post, daily limit, not allowed).
+  - `MentionInput.tsx`:
+    - Typing "@" and a letter lists up to 8 members, connections first, 250 ms after typing stops. Arrows, Enter, Tab and Escape work; it is an ARIA combobox and listbox.
+    - At 10 mentions it shows "Mention limit reached".
+    - The box shows "@Name", and only when sending does each picked name become the `@[Name](id)` token (`mention-text.ts`). Editing a picked name makes it plain text again.
+  - `api.ts`, `hooks.ts`, `keys.feed`, and the new `feed.json` strings (also loaded in the test helper).
+  - A "Posts" section in the dev component gallery, until the home feed page (plan S08) shows the composer.
+- **Tests:**
+  - `mention-text.test.ts` (4): tokens including Ethiopic names, edited names, the "@…" search, inserting a pick.
+  - `Composer.test.tsx` (4): required text and category with the typed text kept, posting and clearing; @mention suggestions and the token sent, plus the daily-limit notice; the punycode link note and the wrong-address error; the verify prompt for unverified members.
+  - Web 357 pass, lint has 0 errors, `tsc` is clean, and the gallery E2E passes on mobile and desktop (9, including the accessibility scan and the en-XA overflow check).
+- **Public text, approved (D-364):** the 28 strings in `packages/shared/locales/en/feed.json` ("Post" and "Add image" were already approved, D-216).
+- **Actual LOC:** about 590 production lines (estimate ~260), over the 500 limit. The composer's form markup took far more lines than estimated. Committed as one by the founder's choice (D-364).
 
 ---
 
