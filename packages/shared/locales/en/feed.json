@@ -42,5 +42,38 @@
     "deleteText": "It will disappear from feeds and your profile. This can’t be undone.",
     "deleteConfirm": "Delete post",
     "deleted": "Post deleted"
+  },
+  "comment": "Comment",
+  "editComment": "Edit comment",
+  "deleteComment": "Delete comment",
+  "empty": {
+    "comments": {
+      "title": "No comments yet",
+      "text": "Share a thought or ask a question."
+    }
+  },
+  "comments": {
+    "title": "Comments",
+    "label": "Your comment",
+    "replyLabel": "Your reply",
+    "editLabel": "Edit your comment",
+    "reply": "Reply",
+    "showMore": "Show more comments",
+    "viewReplies_one": "View {{count}} more reply",
+    "viewReplies_other": "View {{count}} more replies",
+    "deleted": "This comment was deleted.",
+    "removedByAuthor": "The post’s author removed this comment.",
+    "removedByTeam": "The project team removed this comment.",
+    "folded": "Comment from a member you blocked",
+    "show": "Show comment",
+    "menu": "Options for {{name}}’s comment",
+    "remove": "Remove comment",
+    "removeTitle": "Remove this comment?",
+    "removeText": "Its text will be hidden and its author will be told. Replies stay.",
+    "removeConfirm": "Remove comment",
+    "removedToast": "Comment removed",
+    "deleteTitle": "Delete this comment?",
+    "deleteText": "Its text will be hidden; replies stay. This can’t be undone.",
+    "deletedToast": "Comment deleted"
   }
 }

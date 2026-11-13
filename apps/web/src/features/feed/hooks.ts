@@ -1,7 +1,26 @@
 import type { CreatePostInput } from '@ayoungvest/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
-import { createPost, deletePost, editPost, searchMentions } from './api';
+import {
+  createComment,
+  createPost,
+  deleteComment,
+  deletePost,
+  editComment,
+  editPost,
+  listComments,
+  listReplies,
+  removeComment,
+  searchMentions,
+  type CommentPage,
+  type CommentTarget,
+} from './api';
 
 import { keys } from '@/shared/api/keys';
 
@@ -38,5 +57,58 @@ export function useChangePost() {
       onSuccess: refresh,
     }),
     remove: useMutation({ mutationFn: (id: string) => deletePost(id), onSuccess: refresh }),
+  };
+}
+
+// Comments (PP1.8-S15).
+
+const nextPage = (last: CommentPage) => last.nextCursor ?? undefined;
+
+/** Top comments of a post or an update, oldest first, 20 at a time. */
+export function useComments(target: CommentTarget) {
+  return useInfiniteQuery({
+    queryKey: keys.feed.comments(target.targetType, target.targetId),
+    queryFn: ({ pageParam }) => listComments(target, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextPage,
+  });
+}
+
+/** All replies of a comment, asked for only after "View more replies". */
+export function useReplies(id: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: keys.feed.replies(id),
+    queryFn: ({ pageParam }) => listReplies(id, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: nextPage,
+    enabled,
+  });
+}
+
+/** Writing, editing, deleting and removing comments; the thread and its replies load fresh. */
+export function useCommentActions(target: CommentTarget) {
+  const queryClient = useQueryClient();
+  const onSuccess = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: keys.feed.comments(target.targetType, target.targetId),
+      }),
+      queryClient.invalidateQueries({ queryKey: ['feed', 'replies'] }),
+    ]);
+  return {
+    create: useMutation({
+      mutationFn: (input: { body: string; parentId?: string }) =>
+        createComment({ ...target, ...input }),
+      onSuccess,
+    }),
+    edit: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: string }) => editComment(id, body),
+      onSuccess,
+    }),
+    remove: useMutation({
+      mutationFn: ({ id, as }: { id: string; as: 'author' | 'moderator' }) =>
+        as === 'author' ? deleteComment(id) : removeComment(id),
+      onSuccess,
+    }),
   };
 }

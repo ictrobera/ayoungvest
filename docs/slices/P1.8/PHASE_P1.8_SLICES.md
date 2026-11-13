@@ -603,9 +603,37 @@
 - **Public text, approved (D-365):** 11 new strings under `post` in `feed.json`. Reused: "Edit", "Delete", "Cancel", "Save changes".
 - **Actual LOC:** about 410 production lines (estimate ~440).
 
+**S15 notes (2026-11-13, comments, split by D-366):**
+- **Built:**
+  - `CommentThread.tsx`: top comments oldest first, 20 at a time with "Show more comments", a skeleton while loading, and the approved empty state ("No comments yet", D-216), then the comment box.
+  - `CommentItem.tsx`:
+    - The author, the time and "Edited", with the text's mentions linking to profiles.
+    - Deleted and removed comments keep their place as a note (deleted / removed by the post's author / removed by the project team), so replies stay readable.
+    - A comment from someone the reader blocked is folded behind "Show comment".
+    - The author's menu has "Edit comment" (inline) and "Delete comment" (with a confirmation).
+    - The post's author can remove others' comments, as can a project owner or admin on an update (`canModerate` from the parent; the server checks again). This comes with a confirmation; the author is told.
+    - Top comments show their first 3 replies; "View N more replies" loads the rest.
+    - "Reply" opens a reply box; replies sit under their top comment (one level).
+  - `CommentForm.tsx`: new comment, reply or edit, with a 2,000-character counter and @mentions. Typed text is kept on error, the mention downgrade notes reuse the composer's text, and unverified members get the verify prompt.
+  - `MentionText.tsx`: mention rendering moved out of `PostCard` so posts and comments share it.
+  - Comment calls and hooks (`useComments`, `useReplies`, `useCommentActions`) and `keys.feed.comments`/`replies`.
+- **No "Also report to moderators" checkbox** until P1.11 (D-366).
+- **Tests:** `CommentThread.test.tsx` (5):
+  - Empty state, then a comment sent.
+  - First replies, "View 1 more reply" and a reply with `parentId`.
+  - Placeholders and the folded comment.
+  - The author edits (inline) and deletes.
+  - The post's author removes another's comment; no menu for others.
+- **Results:** web 367 pass. A first full run had one unrelated timing failure (the app-update prompt), which passed alone and on a full rerun. Lint has 0 errors and `tsc` is clean.
+- **Not in the gallery:** the thread needs a real post to load. Its end-to-end and accessibility checks come with the feed and post pages (plan S08).
+- **Public text, approved (D-367):** 22 new strings in `feed.json` (`comments.*`). "Comment", "Edit comment" and "Delete comment" (action-labels §7) and the empty state (D-216) were already approved.
+- **Actual LOC:** about 590 lines added (about 560 net, since about 30 lines moved out of `PostCard`); estimate ~470; over the 500 limit. The comment item (menu, two confirmations, inline edit, replies) took about 240 lines. Committed as one by the founder's choice (D-367).
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI
+
+> **Split (D-366, 2026-11-13):** built as S15 (comments) and S16 (likes). The "Also report to moderators" checkbox waits for P1.11.
 
 **1. Identity**
 - **Feature:** under posts and updates, a comment thread (top-level oldest first; replies shown up to 3 with "View N replies"; reply form; edit, delete, and — for the post author or project team — remove with an optional "also report" step; placeholders for deleted/removed; collapsed "Comment from a blocked member" with expand), a like button with count, and a likers dialog (paginated, with Connect/Follow buttons).

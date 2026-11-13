@@ -36,6 +36,8 @@ export const keys = {
   feed: {
     all: () => ['feed'] as const,
     mentions: (q: string) => ['feed', 'mentions', q] as const,
+    comments: (type: string, id: string) => ['feed', 'comments', type, id] as const,
+    replies: (id: string) => ['feed', 'replies', id] as const,
   },
   projects: {
     all: () => ['projects'] as const,

@@ -1,6 +1,6 @@
-import { parseMentions, renderSegments, type PostDto } from '@ayoungvest/shared';
+import type { PostDto } from '@ayoungvest/shared';
 import { EllipsisIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -8,6 +8,7 @@ import { DeletePostDialog } from './DeletePostDialog';
 import { EditPostDialog } from './EditPostDialog';
 import { LinkCard } from './LinkCard';
 import { MediaGrid } from './MediaGrid';
+import { MentionText } from './MentionText';
 
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
@@ -25,19 +26,7 @@ import {
 // A post wherever it appears (PP1.8-S14, NET-05, NET-07, NET-14): the author, when (and "Edited"),
 // the category, the text with mentions linking to profiles, link cards and images. The author's
 // menu has Edit and Delete. Report comes with P1.11 (no dead buttons). Comments and likes are
-// added under the card in S07 of the plan (`children`).
-
-/** Text and mention pieces, keyed by where each starts. Every token the server kept is shown (it
- * already turned the others into plain text). */
-function keyedSegments(body: string) {
-  const ids = new Set(parseMentions(body).map((m) => m.id));
-  let at = 0;
-  return renderSegments(body, ids).map((segment) => {
-    const key = at;
-    at += segment.kind === 'text' ? segment.text.length : segment.name.length + 1;
-    return { ...segment, key };
-  });
-}
+// added under the card (`children`).
 
 const LONG = 'long';
 const EDIT = 'edit';
@@ -48,7 +37,6 @@ export function PostCard({ post, children }: { post: PostDto; children?: React.R
   const { formatRelative, formatDate } = useFormat();
   const viewer = useSession().data?.user?.id;
   const [open, setOpen] = useState<'edit' | 'delete' | null>(null);
-  const segments = useMemo(() => keyedSegments(post.body), [post.body]);
   const created = new Date(post.createdAt);
   const author = post.author;
 
@@ -99,21 +87,7 @@ export function PostCard({ post, children }: { post: PostDto; children?: React.R
         )}
       </header>
 
-      <p className="break-words whitespace-pre-wrap">
-        {segments.map((segment) =>
-          segment.kind === 'text' ? (
-            <span key={segment.key}>{segment.text}</span>
-          ) : (
-            <Link
-              key={segment.key}
-              to={profilePath(segment.id)}
-              className="font-medium text-primary hover:underline"
-            >
-              @{segment.name}
-            </Link>
-          ),
-        )}
-      </p>
+      <MentionText body={post.body} />
 
       {post.links.length > 0 && (
         <ul className="flex flex-col gap-2">

@@ -1,4 +1,6 @@
 import type {
+  CommentDto,
+  CommentTargetType,
   ContentAuthorDto,
   CreatePostInput,
   MentionsDowngradedDto,
@@ -36,4 +38,43 @@ export function editPost(id: string, input: { body: string; category: string }) 
 
 export function deletePost(id: string): Promise<void> {
   return apiFetch<void>(`/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+// Comments (PP1.8-S15).
+
+export type CommentTarget = { targetType: CommentTargetType; targetId: string };
+export type CommentPage = { data: CommentDto[]; nextCursor: string | null };
+export type SavedComment = CommentDto & { mentionsDowngraded: MentionsDowngradedDto };
+const cursorParam = (cursor?: string) => (cursor ? `&cursor=${encodeURIComponent(cursor)}` : '');
+
+/** Top comments, oldest first, each with its first replies. */
+export function listComments({ targetType, targetId }: CommentTarget, cursor?: string) {
+  return apiFetch<CommentPage>(
+    `/comments?targetType=${targetType}&targetId=${encodeURIComponent(targetId)}${cursorParam(cursor)}`,
+  );
+}
+
+export function listReplies(id: string, cursor?: string) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return apiFetch<CommentPage>(`/comments/${encodeURIComponent(id)}/replies${query}`);
+}
+
+export function createComment(input: CommentTarget & { body: string; parentId?: string }) {
+  return apiFetch<SavedComment>('/comments', { method: 'POST', body: input });
+}
+
+export function editComment(id: string, body: string) {
+  return apiFetch<SavedComment>(`/comments/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { body },
+  });
+}
+
+export function deleteComment(id: string): Promise<void> {
+  return apiFetch<void>(`/comments/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** By the post's author, or a project owner or admin on an update. */
+export function removeComment(id: string): Promise<void> {
+  return apiFetch<void>(`/comments/${encodeURIComponent(id)}/remove`, { method: 'POST' });
 }

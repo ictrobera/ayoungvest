@@ -24,6 +24,7 @@ export function MentionInput({
   onPick,
   describedBy,
   invalid,
+  rows = 5,
 }: {
   id: string;
   value: string;
@@ -32,6 +33,7 @@ export function MentionInput({
   onPick: (person: Picked) => void;
   describedBy?: string | undefined;
   invalid?: boolean;
+  rows?: number;
 }) {
   const { t } = useTranslation(['feed']);
   const listId = useId();
@@ -82,7 +84,7 @@ export function MentionInput({
       <Textarea
         ref={boxRef}
         id={id}
-        rows={5}
+        rows={rows}
         value={value}
         role="combobox"
         aria-autocomplete={AUTOCOMPLETE}
