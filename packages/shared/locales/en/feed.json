@@ -46,6 +46,8 @@
   "comment": "Comment",
   "editComment": "Edit comment",
   "deleteComment": "Delete comment",
+  "like": "Like",
+  "removeLike": "Remove like",
   "empty": {
     "comments": {
       "title": "No comments yet",
@@ -75,5 +77,10 @@
     "deleteTitle": "Delete this comment?",
     "deleteText": "Its text will be hidden; replies stay. This can’t be undone.",
     "deletedToast": "Comment deleted"
+  },
+  "likes": {
+    "count_one": "{{formatted}} like",
+    "count_other": "{{formatted}} likes",
+    "title": "People who liked this"
   }
 }

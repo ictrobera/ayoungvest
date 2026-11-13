@@ -335,6 +335,14 @@ export function register(container: Container, router: Router): void {
       likes: likeService(container),
       likersLimit: container.rateLimit('likersList'),
       publicUrl: (key) => container.storage.publicUrl(key),
+      relations: async (viewerId) => {
+        const people = new PrismaContentRepository(container.prisma);
+        const [followed, connected] = await Promise.all([
+          people.followedIds(viewerId),
+          people.connectionIds(viewerId),
+        ]);
+        return { following: new Set(followed.users), connected: new Set(connected) };
+      },
     }),
   );
   router.use(

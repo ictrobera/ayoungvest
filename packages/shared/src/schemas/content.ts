@@ -124,6 +124,9 @@ export type FeedItemDto =
 /** One item of a member's activity (PP1.8-S10): a post, an update or a comment with its link. */
 export type ActivityItemDto = FeedItemDto | { kind: 'comment'; comment: CommentDto; href: string };
 
+/** Someone who liked an item, with the viewer's follow and connection to them (PP1.8-S16). */
+export type LikerDto = ContentAuthorDto & { following: boolean; connected: boolean };
+
 /** Picks for an empty feed (PP1.8-S11); `fallback` marks "Active on AyoungVest" ones. */
 export type FeedPicksDto = {
   hide: boolean;

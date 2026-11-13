@@ -133,6 +133,43 @@ describe('[A-5] who liked it', () => {
     expect(after.body.data.map((u: { displayName: string }) => u.displayName)).toEqual(['Alice']);
     await asVisitor(app).get(`/api/v1/likes/post/${postId}/users`).expect(401);
   });
+
+  it('[PP1.8-S16] each row says whether the reader follows or is connected with them', async () => {
+    await like(alice).expect(204);
+    clock.advance(1000);
+    await like(bob).expect(204);
+    await prisma.follow.create({
+      data: {
+        id: randomUUID(),
+        followerId: author.user.id,
+        targetType: 'user',
+        targetId: alice.user.id,
+        source: 'manual',
+        createdAt: new Date(),
+      },
+    });
+    await prisma.connection.create({
+      data: {
+        id: randomUUID(),
+        requesterId: author.user.id,
+        addresseeId: bob.user.id,
+        pairKey: [author.user.id, bob.user.id].sort().join(':'),
+        status: 'accepted',
+        createdAt: new Date(),
+      },
+    });
+    const list = await author.agent.get(`/api/v1/likes/post/${postId}/users`).expect(200);
+    expect(
+      list.body.data.map((u: { displayName: string; following: boolean; connected: boolean }) => [
+        u.displayName,
+        u.following,
+        u.connected,
+      ]),
+    ).toEqual([
+      ['Bob', false, true],
+      ['Alice', true, false],
+    ]);
+  });
 });
 
 describe('[D-353] teammates’ updates across a block', () => {

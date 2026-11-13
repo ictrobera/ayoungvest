@@ -629,6 +629,22 @@
 - **Public text, approved (D-367):** 22 new strings in `feed.json` (`comments.*`). "Comment", "Edit comment" and "Delete comment" (action-labels §7) and the empty state (D-216) were already approved.
 - **Actual LOC:** about 590 lines added (about 560 net, since about 30 lines moved out of `PostCard`); estimate ~470; over the 500 limit. The comment item (menu, two confirmations, inline edit, replies) took about 240 lines. Committed as one by the founder's choice (D-367).
 
+**S16 notes (2026-11-13, likes, split by D-366):**
+- **Found and fixed:** the plan's likers list (A-5) gives each row "the viewer's connection/follow status", but the S08 API left it out. `GET /likes/:type/:id/users` rows now carry `following` and `connected` (`LikerDto`), read in two queries per page. This is the same shape as the followers list (P1.5).
+- **Built:**
+  - `LikeButton.tsx`:
+    - Changes at once: the icon fills and the count moves. If saving fails (offline, for example), it goes back and shows the error message.
+    - Accessible name "Like" or "Remove like" (approved, action-labels §7); unverified members get the verify prompt.
+    - The count ("{{formatted}} like" / "likes", locale digits) opens the likers list.
+  - `LikersDialog.tsx`: "People who liked this", newest first, 20 at a time with "Show more". Each person links to their profile, with Connect (the P1.5 connect dialog) and Follow when the reader hasn't yet, and no buttons on the reader's own row. Following refreshes the list.
+  - The Like button sits under each post (`PostCard`) and each visible comment (`CommentItem`); updates get it with their card (plan S09).
+- **Tests:**
+  - API: `content.likes.test.ts` gains the `following`/`connected` flags test.
+  - Web: `LikeButton.test.tsx` (3): like and remove like with the count; going back offline; the likers list with Connect and Follow only where they apply, and Follow sent.
+  - Results: shared 81, API unit 418, integration 439, web 370 pass. Lint has 0 errors, depcruise is clean, and the gallery E2E passes (9, including the accessibility scan, now with the Like button).
+- **Public text, approved (D-368):** 3 new strings in `feed.json`: "{{formatted}} like", "{{formatted}} likes", "People who liked this". "Like" and "Remove like" were already approved.
+- **Actual LOC:** about 230 production lines (estimate ~180; the API addition wasn't in the estimate).
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI

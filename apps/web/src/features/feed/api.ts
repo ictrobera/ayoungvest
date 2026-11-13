@@ -3,6 +3,7 @@ import type {
   CommentTargetType,
   ContentAuthorDto,
   CreatePostInput,
+  LikerDto,
   MentionsDowngradedDto,
   PostDto,
 } from '@ayoungvest/shared';
@@ -77,4 +78,21 @@ export function deleteComment(id: string): Promise<void> {
 /** By the post's author, or a project owner or admin on an update. */
 export function removeComment(id: string): Promise<void> {
   return apiFetch<void>(`/comments/${encodeURIComponent(id)}/remove`, { method: 'POST' });
+}
+
+// Likes (PP1.8-S16).
+
+export type LikeTargetType = 'post' | 'project_update' | 'comment';
+export type LikerPage = { data: LikerDto[]; nextCursor: string | null };
+const likePath = (type: LikeTargetType, id: string) => `/likes/${type}/${encodeURIComponent(id)}`;
+
+/** Likes, or with `liked: false` removes the like; both can be repeated. */
+export function setLike(type: LikeTargetType, id: string, liked: boolean): Promise<void> {
+  return apiFetch<void>(likePath(type, id), { method: liked ? 'PUT' : 'DELETE' });
+}
+
+/** Who liked it, newest first, with the viewer's follow and connection to each. */
+export function listLikers(type: LikeTargetType, id: string, cursor?: string) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return apiFetch<LikerPage>(`${likePath(type, id)}/users${query}`);
 }

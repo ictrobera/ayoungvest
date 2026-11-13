@@ -15,11 +15,14 @@ import {
   editComment,
   editPost,
   listComments,
+  listLikers,
   listReplies,
   removeComment,
   searchMentions,
   type CommentPage,
   type CommentTarget,
+  type LikerPage,
+  type LikeTargetType,
 } from './api';
 
 import { keys } from '@/shared/api/keys';
@@ -111,4 +114,17 @@ export function useCommentActions(target: CommentTarget) {
       onSuccess,
     }),
   };
+}
+
+// Likes (PP1.8-S16).
+
+/** Who liked it, 20 at a time; asked for only while the list is open. */
+export function useLikers(type: LikeTargetType, id: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: keys.feed.likers(type, id),
+    queryFn: ({ pageParam }) => listLikers(type, id, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: LikerPage) => last.nextCursor ?? undefined,
+    enabled,
+  });
 }

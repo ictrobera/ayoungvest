@@ -1,3 +1,4 @@
+import type { LikerDto } from '@ayoungvest/shared';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 
@@ -20,6 +21,8 @@ export function likeRoutes(deps: {
   likes: LikeService;
   likersLimit: RequestHandler[];
   publicUrl: (key: string) => string;
+  /** Whom the viewer follows and is connected with (PP1.8-S16: Follow and Connect per row). */
+  relations: (viewerId: string) => Promise<{ following: Set<string>; connected: Set<string> }>;
 }): Router {
   const router = Router();
   const target = (params: Record<string, unknown>) => {
@@ -50,12 +53,15 @@ export function likeRoutes(deps: {
         limit: PAGE + 1,
       });
       const last = rows.length > PAGE ? rows[PAGE - 1] : undefined;
+      const { following, connected } = await deps.relations(req.actor.userId!);
       page(
         res,
-        rows.slice(0, PAGE).map((r) => ({
+        rows.slice(0, PAGE).map((r): LikerDto => ({
           id: r.id,
           displayName: r.displayName,
           avatarUrl: r.avatarKey ? deps.publicUrl(r.avatarKey) : null,
+          following: following.has(r.id),
+          connected: connected.has(r.id),
         })),
         last ? encodeCursor({ createdAt: last.at, id: last.id }) : null,
       );

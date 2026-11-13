@@ -8,6 +8,7 @@ import type { CommentTarget } from '../api';
 import { useCommentActions, useReplies } from '../hooks';
 
 import { CommentForm, MODE } from './CommentForm';
+import { LikeButton } from './LikeButton';
 import { MentionText } from './MentionText';
 
 import { useSession } from '@/features/auth/useSession';
@@ -47,6 +48,7 @@ const PLACEHOLDER = {
   removed_by_project_team: 'feed:comments.removedByTeam',
 } as const;
 type Confirm = 'author' | 'moderator';
+const COMMENT = 'comment';
 const AUTHOR: Confirm = 'author';
 const MODERATOR: Confirm = 'moderator';
 const DONE = { author: 'feed:comments.deletedToast', moderator: 'feed:comments.removedToast' };
@@ -173,6 +175,14 @@ export function CommentItem({
               />
             ) : (
               <MentionText body={comment.body} />
+            )}
+            {!editing && (
+              <LikeButton
+                type={COMMENT}
+                id={comment.id}
+                liked={comment.likedByMe}
+                count={comment.likeCount}
+              />
             )}
             {isTop && !editing && (
               <Button

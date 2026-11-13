@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 
 import { DeletePostDialog } from './DeletePostDialog';
 import { EditPostDialog } from './EditPostDialog';
+import { LikeButton } from './LikeButton';
 import { LinkCard } from './LinkCard';
 import { MediaGrid } from './MediaGrid';
 import { MentionText } from './MentionText';
@@ -25,10 +26,11 @@ import {
 
 // A post wherever it appears (PP1.8-S14, NET-05, NET-07, NET-14): the author, when (and "Edited"),
 // the category, the text with mentions linking to profiles, link cards and images. The author's
-// menu has Edit and Delete. Report comes with P1.11 (no dead buttons). Comments and likes are
-// added under the card (`children`).
+// menu has Edit and Delete. Report comes with P1.11 (no dead buttons). Like is under the
+// card; comments are added below it (`children`).
 
 const LONG = 'long';
+const POST = 'post';
 const EDIT = 'edit';
 const DELETE = 'delete';
 
@@ -99,6 +101,7 @@ export function PostCard({ post, children }: { post: PostDto; children?: React.R
         </ul>
       )}
       <MediaGrid media={post.media} />
+      <LikeButton type={POST} id={post.id} liked={post.likedByMe} count={post.likeCount} />
       {children}
 
       {open === EDIT && <EditPostDialog post={post} onClose={() => setOpen(null)} />}
