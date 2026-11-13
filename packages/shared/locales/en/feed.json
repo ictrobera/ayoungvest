@@ -100,5 +100,22 @@
     "postTitle": "Post by {{name}}",
     "signInTitle": "Sign in to see this post",
     "signInText": "Posts are shared with AyoungVest members. Sign in to read this one."
+  },
+  "picks": {
+    "title": "Find people and projects",
+    "people": "People you might follow",
+    "projects": "Projects you might follow",
+    "featured": "Featured by the AyoungVest team",
+    "criteria": "How we choose featured projects",
+    "active": "Active on AyoungVest"
+  },
+  "about": {
+    "featured": {
+      "title": "How we choose featured projects",
+      "what": "New members see a few featured projects to help them get started. The AyoungVest team chooses them by hand.",
+      "how": "We look for project pages that are complete and clear, and for a mix of sectors and stages. Only projects shown at Public summary level can be featured, and a project’s owner can keep it out of featured picks at any time.",
+      "rotation": "We review each featured project every 30 days and change the selection regularly.",
+      "notEndorsement": "Being featured is not an endorsement, verification or investment recommendation by AyoungVest."
+    }
   }
 }

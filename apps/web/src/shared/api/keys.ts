@@ -20,6 +20,7 @@ export const keys = {
     systemStatus: () => ['admin', 'system-status'] as const,
     users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,
     user: (id: string) => ['admin', 'user', id] as const,
+    featured: () => ['admin', 'featured'] as const,
   },
   network: {
     all: () => ['network'] as const,
@@ -36,6 +37,7 @@ export const keys = {
   feed: {
     all: () => ['feed'] as const,
     home: () => ['feed', 'home'] as const,
+    picks: () => ['feed', 'picks'] as const,
     post: (id: string) => ['feed', 'post', id] as const,
     mentions: (q: string) => ['feed', 'mentions', q] as const,
     comments: (type: string, id: string) => ['feed', 'comments', type, id] as const,

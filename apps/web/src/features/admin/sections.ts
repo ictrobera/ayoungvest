@@ -33,6 +33,14 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     roles: ['admin'],
     available: true,
   },
+  // Featured projects (PP1.8-S18, PRJ-14).
+  {
+    id: 'featured',
+    labelKey: 'admin:nav.featured',
+    path: '/admin/featured',
+    roles: ['admin'],
+    available: true,
+  },
   {
     id: 'moderation',
     labelKey: 'admin:nav.moderation',

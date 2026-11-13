@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Composer } from '../components/Composer';
+import { EmptyFeedPicks } from '../components/EmptyFeedPicks';
 import { PostCard } from '../components/PostCard';
 import { UpdateCard } from '../components/UpdateCard';
 import { useFeed } from '../hooks';
@@ -15,7 +16,8 @@ import { Button } from '@/shared/ui/button';
 // /home (PP1.8-S17, NET-05, NET-06, PERF-01): the composer, then posts by people the member follows
 // (and their own) and updates of projects they follow or belong to, newest first, 20 at a time.
 // More load as the end of the list scrolls into view, or with "Show more". Coming back to the tab
-// loads the feed again. An empty feed says what will appear; the picks come in S18.
+// loads the feed again. New members also see picks (S18) until they follow 5; an empty feed says what
+// will appear.
 
 const CARDS: SkeletonVariant = 'card';
 
@@ -40,6 +42,7 @@ export function HomeFeedPage() {
       <PageMeta title={t('common:nav.home')} />
       <h1 className="sr-only">{t('common:nav.home')}</h1>
       <Composer />
+      <EmptyFeedPicks />
       <QueryBoundary
         query={feed}
         skeleton={CARDS}

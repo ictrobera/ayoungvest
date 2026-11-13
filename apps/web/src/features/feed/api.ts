@@ -4,6 +4,7 @@ import type {
   ContentAuthorDto,
   CreatePostInput,
   FeedItemDto,
+  FeedPicksDto,
   LikerDto,
   MentionsDowngradedDto,
   PostDto,
@@ -109,4 +110,9 @@ export function getFeed(cursor?: string): Promise<FeedPage> {
 
 export function getPost(id: string): Promise<PostDto> {
   return apiFetch<PostDto>(`/posts/${encodeURIComponent(id)}`);
+}
+
+/** Suggestions for a new member's feed (PP1.8-S18); `hide` once they follow 5 or more. */
+export function getPicks(): Promise<FeedPicksDto> {
+  return apiFetch<FeedPicksDto>('/feed/picks');
 }

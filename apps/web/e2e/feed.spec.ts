@@ -20,7 +20,7 @@ test('A follows B → B posts → A sees it and comments → B is told', async (
   const a = await context.newPage();
   await openAs(a, 'admin', `/u/${memberId}`);
   const follow = a.getByRole('button', { name: 'Follow', exact: true });
-  await expect(follow.or(a.getByRole('button', { name: 'Following' })).first()).toBeVisible();
+  await expect(follow.or(a.getByRole('button', { name: /^Unfollow / })).first()).toBeVisible();
   if (await follow.isVisible()) await follow.click();
 
   // B posts.

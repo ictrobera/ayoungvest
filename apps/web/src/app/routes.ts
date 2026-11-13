@@ -33,10 +33,12 @@ export const ROUTES = {
   legalPrivacy: '/legal/privacy',
   legalConduct: '/legal/conduct',
   legalIp: '/legal/ip',
+  featuredCriteria: '/about/featured',
   admin: '/admin',
   adminAudit: '/admin/audit',
   adminUsers: '/admin/users',
   adminUser: '/admin/users/:id',
+  adminFeatured: '/admin/featured',
 } as const;
 
 /** The editor of one project (PP1.6-S09). */

@@ -15,6 +15,7 @@ import {
   editComment,
   editPost,
   getFeed,
+  getPicks,
   getPost,
   listComments,
   listLikers,
@@ -153,4 +154,9 @@ export function usePost(id: string, enabled: boolean) {
     retry: false,
     enabled,
   });
+}
+
+/** Picks for a new member (PP1.8-S18), built fresh by the server each time. */
+export function usePicks() {
+  return useQuery({ queryKey: keys.feed.picks(), queryFn: getPicks });
 }

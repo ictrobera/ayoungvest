@@ -670,6 +670,32 @@
 - **Public text, approved (D-370):** 10 new strings in `feed.json` (`comments.count`, `update.*`, `page.*`). The empty feed text was already approved.
 - **Actual LOC:** about 370 production lines (estimate ~330).
 
+**S18 notes (2026-11-13, picks and featured, split by D-369):**
+- **Built:**
+  - `EmptyFeedPicks` on /home, under the composer. It is hidden once the member follows 5 or more (`hide`) or when there's nothing to suggest. It shows:
+    - "People you might follow", with Connect (the P1.5 dialog) and Follow.
+    - "Featured by the AyoungVest team", with the link "How we choose featured projects".
+    - "Projects you might follow", with Follow.
+    - "Active on AyoungVest" under the fill-in picks.
+    - Following one refreshes the picks and the feed.
+  - `/about/featured` (`FeaturedCriteriaPage`, open to everyone): how featured projects are chosen, ending with the required statement that being featured is not an endorsement, verification or investment recommendation (PRJ-14).
+  - Admin "Featured projects" (`/admin/featured`, admins only, in the section registry):
+    - The pins, newest first, with "Pinned … · Review by …", and "Not shown: no longer qualifies" when a project stops qualifying.
+    - Pin by pasting a project link or ID; unpin with one named button.
+    - The server's reasons appear in words (approved D-360), and text without an ID is caught first.
+- **Changes from the plan:**
+  - No links to People, Projects or Opportunities search, and no "Find people and projects" link once the picks are hidden: those pages don't exist yet (no dead links).
+  - The opportunities block waits for P1.10, which returns them.
+  - The criteria text lives in `feed.json` (loaded with the feed) rather than `common.json`.
+  - The owner's opt-out switch is S19 (D-371).
+- **Tests:**
+  - `PicksAndFeatured.test.tsx` (6): picks with the criteria link and a project followed; hidden at 5 follows; the criteria page for visitors with the not-an-endorsement statement; admin list, pin by link and unpin; the 10-pin message and the missing-ID check; members never reach the section.
+  - `sections.test.ts` and `router.test.tsx` (the admin nav lists Featured projects) updated.
+  - **Fixed an S17 test bug:** `feed.spec.ts` looked for "Following" when the admin already follows the member, but that button is named "Unfollow …". It passed only on a fresh account; now it accepts either state.
+  - Web 382 pass, lint has 0 errors, and the E2E specs for /home, layouts, routing, onboarding, shell and the gallery pass (54, with the accessibility scan).
+- **Public text, approved (D-372):** 11 strings in `feed.json` (`picks.*`, `about.featured.*`) and 14 in `admin.json` (`nav.featured`, `featured.*`). **Added to the counsel review list:** the criteria page (PRJ-14 wording).
+- **Actual LOC:** about 360 production lines (estimate ~330).
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI

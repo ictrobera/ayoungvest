@@ -6,7 +6,8 @@
     "moderation": "Moderation",
     "opportunities": "Opportunities",
     "metrics": "Metrics",
-    "settings": "Settings"
+    "settings": "Settings",
+    "featured": "Featured projects"
   },
   "home": {
     "emptyTitle": "No admin sections yet",
@@ -122,5 +123,20 @@
       "submit": "Save roles",
       "saved": "Roles saved."
     }
+  },
+  "featured": {
+    "title": "Featured projects",
+    "intro": "Up to 10 published projects shown at Public summary level appear in new members’ picks. Review each one by its review date.",
+    "criteria": "How we choose featured projects",
+    "pinLabel": "Project link or ID",
+    "pin": "Pin project",
+    "invalid": "Paste a project link or its ID.",
+    "pinned": "Project pinned",
+    "unpinned": "Project unpinned",
+    "unpin": "Unpin",
+    "unpinNamed": "Unpin {{title}}",
+    "dates": "Pinned {{pinned}} · Review by {{review}}",
+    "notEligible": "Not shown: no longer qualifies",
+    "empty": "No featured projects"
   }
 }
