@@ -579,6 +579,30 @@
 - **Public text, approved (D-364):** the 28 strings in `packages/shared/locales/en/feed.json` ("Post" and "Add image" were already approved, D-216).
 - **Actual LOC:** about 590 production lines (estimate ~260), over the 500 limit. The composer's form markup took far more lines than estimated. Committed as one by the founder's choice (D-364).
 
+**S14 notes (2026-11-13, post card and dialogs, split by D-363):**
+- **Re-estimate:** about 440 lines with markup counted in full (D-364), so one slice.
+- **Built:**
+  - `PostCard.tsx`:
+    - The author's photo and name, linking to the profile.
+    - The relative time, with the full date on hover, and "Edited" when changed.
+    - The category badge.
+    - The text, with each kept mention as a link to the profile (Ethiopic names too). Line breaks are kept.
+    - Link cards and images, with a `children` slot for comments and likes (plan S07).
+  - The author's menu ("Post options") has Edit and Delete.
+  - `LinkCard.tsx`: the full domain, then the address. Opens in a new tab with `rel="noopener noreferrer nofollow ugc"`. A domain written with letters from another alphabet shows a warning with its encoded form.
+  - `MediaGrid.tsx`: one wide image or two columns; width and height set, lazy loading, and alt text "Image {{number}} of {{total}}".
+  - `EditPostDialog.tsx`: the text with mentions (turned back into "@Name") and the category. Links and images stay as they are. Counter, typed text kept on error.
+  - `DeletePostDialog.tsx`: a confirmation that names the item ("Delete post").
+  - `editPost`/`deletePost` calls and the `useChangePost` hook, which refreshes feed queries.
+  - A sample card in the dev gallery.
+- **Change from the plan:** no disabled "Report" item. The plan listed it as "Coming soon", but the no-dead-buttons rule (D-197, D-203; voice-and-tone §6) wins, as on profiles. Report arrives with P1.11.
+- **Tests:**
+  - `PostCard.test.tsx` (4): author, time, "Edited", category, mention links with an Ethiopic name, image alt and loading; link `rel`/`target` and the look-alike warning; editing keeps mention tokens and changes the category; deleting after the confirmation; no menu on someone else's post.
+  - `mention-text.test.ts` gains `fromBody`.
+  - Web 362 pass, lint has 0 errors, `tsc` is clean, and the gallery E2E passes (9, including the accessibility scan).
+- **Public text, approved (D-365):** 11 new strings under `post` in `feed.json`. Reused: "Edit", "Delete", "Cancel", "Save changes".
+- **Actual LOC:** about 410 production lines (estimate ~440).
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI

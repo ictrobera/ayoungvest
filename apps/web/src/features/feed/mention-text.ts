@@ -1,4 +1,4 @@
-import { formatMention } from '@ayoungvest/shared';
+import { formatMention, parseMentions } from '@ayoungvest/shared';
 
 // Mentions while writing (PP1.8-S13, NET-07). The text box shows "@Name"; the people picked from
 // the suggestions are kept beside it, and only when sending does each "@Name" become the token
@@ -37,4 +37,17 @@ export function insertMention(text: string, start: number, caret: number, name: 
     text: text.slice(0, start) + inserted + text.slice(caret),
     caret: start + inserted.length,
   };
+}
+
+/** A saved body back into the text box: "@Name" text and the people it names. */
+export function fromBody(body: string): { text: string; picked: Picked[] } {
+  const picked = new Map<string, Picked>();
+  let text = '';
+  let at = 0;
+  for (const token of parseMentions(body)) {
+    text += `${body.slice(at, token.start)}@${token.name}`;
+    picked.set(token.id, { id: token.id, name: token.name });
+    at = token.end;
+  }
+  return { text: text + body.slice(at), picked: [...picked.values()] };
 }

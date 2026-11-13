@@ -1,7 +1,7 @@
 import type { CreatePostInput } from '@ayoungvest/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createPost, searchMentions } from './api';
+import { createPost, deletePost, editPost, searchMentions } from './api';
 
 import { keys } from '@/shared/api/keys';
 
@@ -25,4 +25,18 @@ export function useMentionSearch(q: string) {
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });
+}
+
+/** Edits or deletes a post; feeds and activity load it fresh. */
+export function useChangePost() {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: keys.feed.all() });
+  return {
+    edit: useMutation({
+      mutationFn: ({ id, ...input }: { id: string; body: string; category: string }) =>
+        editPost(id, input),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => deletePost(id), onSuccess: refresh }),
+  };
 }

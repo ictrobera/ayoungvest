@@ -1,7 +1,7 @@
 import { parseMentions } from '@ayoungvest/shared';
 import { describe, expect, it } from 'vitest';
 
-import { activeMentions, insertMention, mentionQuery, toBody } from './mention-text';
+import { activeMentions, fromBody, insertMention, mentionQuery, toBody } from './mention-text';
 
 const liya = { id: '0190a3b4-0000-7000-8000-000000000001', name: 'Liya Tesfaye' };
 const abe = { id: '0190a3b4-0000-7000-8000-000000000002', name: 'Abe' };
@@ -33,5 +33,12 @@ describe('mention text (PP1.8-S13)', () => {
       text: 'Hi @Liya Tesfaye !',
       caret: 17,
     });
+  });
+});
+
+describe('fromBody (PP1.8-S14)', () => {
+  it('turns a saved body back into "@Name" text and the people it names', () => {
+    const body = toBody('Hi @Liya Tesfaye and @Liya Tesfaye', [liya]);
+    expect(fromBody(body)).toEqual({ text: 'Hi @Liya Tesfaye and @Liya Tesfaye', picked: [liya] });
   });
 });

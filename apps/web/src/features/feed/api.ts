@@ -25,3 +25,15 @@ export function uploadPostImage(file: File, onProgress: (fraction: number) => vo
 export function searchMentions(q: string): Promise<ContentAuthorDto[]> {
   return apiFetch<ContentAuthorDto[]>(`/users/mention-search?q=${encodeURIComponent(q)}`);
 }
+
+/** Changes the text and category; links and images stay as they are. */
+export function editPost(id: string, input: { body: string; category: string }) {
+  return apiFetch<CreatedPost>(`/posts/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: input,
+  });
+}
+
+export function deletePost(id: string): Promise<void> {
+  return apiFetch<void>(`/posts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}

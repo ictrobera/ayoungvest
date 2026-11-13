@@ -29,5 +29,18 @@
     "guidelines": "Code of Conduct",
     "submit": "Post",
     "posted": "Post published"
+  },
+  "post": {
+    "edited": "Edited",
+    "menu": "Post options",
+    "image": "Image {{number}} of {{total}}",
+    "otherAlphabet": "This address uses letters from another alphabet: {{ascii}}",
+    "opensNewTab": "(opens in a new tab)",
+    "editTitle": "Edit post",
+    "saved": "Post updated",
+    "deleteTitle": "Delete this post?",
+    "deleteText": "It will disappear from feeds and your profile. This can’t be undone.",
+    "deleteConfirm": "Delete post",
+    "deleted": "Post deleted"
   }
 }
