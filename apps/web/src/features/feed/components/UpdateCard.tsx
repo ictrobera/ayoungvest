@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { ItemActions } from './ItemActions';
 import { MediaGrid } from './MediaGrid';
 import { MentionText } from './MentionText';
+import { UpdateMenu, type Permission } from './UpdateMenu';
 
 import { projectPath } from '@/app/routes';
 import { profilePath } from '@/features/profile/resolve-param';
@@ -17,12 +18,23 @@ import { Button } from '@/shared/ui/button';
 // A project update in the feed (PP1.8-S17, PRJ-08, D-353): the project, the author with their role
 // on the team now ("Former team member" once they have left), when (and "Edited"), the text,
 // images, Like and comments. A teammate in a block with the author sees it folded behind "Show
-// update". Editing and removing updates are on the project's progress log (S09 of the plan).
+// update". The menu (S20) offers edit, delete and remove as the team rules allow; on the
+// progress log the viewer's role is known, so owners and admins can also remove comments.
 
 const LONG = 'long';
 const UPDATE = 'project_update';
 
-export function UpdateCard({ update }: { update: ProjectUpdateDto }) {
+export function UpdateCard({
+  update,
+  permission,
+  readOnly = false,
+}: {
+  update: ProjectUpdateDto;
+  /** The viewer's role on the project, when known (the progress log). */
+  permission?: Permission;
+  /** An archived project's log. */
+  readOnly?: boolean;
+}) {
   const { t } = useTranslation(['feed', 'projects']);
   const { formatRelative, formatDate } = useFormat();
   const [shown, setShown] = useState(!update.collapsed);
@@ -75,6 +87,7 @@ export function UpdateCard({ update }: { update: ProjectUpdateDto }) {
             {update.editedAt && <span>{t('feed:post.edited')}</span>}
           </p>
         </div>
+        <UpdateMenu update={update} permission={permission} readOnly={readOnly} />
       </header>
       <MentionText body={update.body} />
       <MediaGrid media={update.media} />
@@ -84,7 +97,7 @@ export function UpdateCard({ update }: { update: ProjectUpdateDto }) {
         liked={update.likedByMe}
         likeCount={update.likeCount}
         commentCount={update.commentCount}
-        canModerate={false}
+        canModerate={permission === 'owner' || permission === 'admin'}
       />
     </article>
   );

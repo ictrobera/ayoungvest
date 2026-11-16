@@ -51,3 +51,53 @@ test('A follows B → B posts → A sees it and comments → B is told', async (
   await expect(page.getByText('Great progress.')).toBeVisible();
   await context.close();
 });
+
+// The plan's progress-log E2E (PP1.8-S20, PRJ-08): the owner posts an update on a published
+// project, a follower sees it in their feed, and the owner deletes it from the log.
+test('an update on the progress log reaches a follower’s feed', async ({ page, browser }) => {
+  const title = `Log ${Date.now()} ${Math.random().toString(36).slice(2, 6)}`;
+  const text = `Week 1 for ${title}`;
+  await openAs(page, 'member', '/projects/new');
+  await page.getByLabel('Project name').fill(title);
+  await page.getByLabel('One-line summary').fill('Cheap soil sensors.');
+  await page.getByLabel('Type of project').selectOption('startup');
+  await page.getByLabel('Stage').selectOption('idea');
+  await page.getByLabel('Main sector').selectOption('agritech');
+  await page.getByRole('button', { name: 'Save draft' }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  const path = new URL(page.url()).pathname.replace(/\/edit$/, '');
+  await page.getByRole('button', { name: 'Publish project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish project' });
+  await dialog.getByRole('radio', { name: 'Members only' }).click();
+  await dialog.getByRole('checkbox').click();
+  await dialog.getByRole('button', { name: 'Publish project' }).click();
+  await expect(page.getByText('Visible to: Members only')).toBeVisible();
+
+  // A follower.
+  const context = await browser.newContext();
+  const a = await context.newPage();
+  await openAs(a, 'admin', path);
+  await a.getByRole('button', { name: 'Follow', exact: true }).click();
+  await expect(a.getByRole('button', { name: /^Unfollow / })).toBeVisible();
+
+  // The owner posts an update on the log.
+  await page.goto(path);
+  await page.getByRole('combobox', { name: 'New update' }).fill(text);
+  await page.getByRole('button', { name: 'Post update' }).click();
+  const logged = page.getByRole('article').filter({ hasText: text });
+  await expect(logged).toBeVisible();
+
+  // The follower sees it in their feed.
+  await a.goto('/home');
+  await expect(a.getByRole('article').filter({ hasText: text })).toBeVisible();
+
+  // The owner deletes it; it leaves the log.
+  await logged.getByRole('button', { name: 'Update options' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete update' }).click();
+  await expect(logged).toBeHidden();
+  // The confirmation shows; waiting for it also lets its fade-in finish before the accessibility
+  // scan (a half-faded toast once measured as low contrast).
+  await expect(page.getByText('Update deleted')).toBeVisible();
+  await context.close();
+});

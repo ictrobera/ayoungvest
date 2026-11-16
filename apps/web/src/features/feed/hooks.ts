@@ -11,15 +11,19 @@ import {
   createComment,
   createPost,
   deleteComment,
+  deleteUpdate,
   deletePost,
   editComment,
   editPost,
+  editUpdate,
   getFeed,
   getPicks,
   getPost,
   listComments,
   listLikers,
   listReplies,
+  listUpdates,
+  postUpdate,
   removeComment,
   searchMentions,
   type CommentPage,
@@ -27,6 +31,7 @@ import {
   type FeedPage,
   type LikerPage,
   type LikeTargetType,
+  type UpdatePage,
 } from './api';
 
 import { keys } from '@/shared/api/keys';
@@ -159,4 +164,33 @@ export function usePost(id: string, enabled: boolean) {
 /** Picks for a new member (PP1.8-S18), built fresh by the server each time. */
 export function usePicks() {
   return useQuery({ queryKey: keys.feed.picks(), queryFn: getPicks });
+}
+
+// Project updates (PP1.8-S20).
+
+/** A project's progress log, newest first. */
+export function useUpdates(projectId: string) {
+  return useInfiniteQuery({
+    queryKey: keys.feed.updates(projectId),
+    queryFn: ({ pageParam }) => listUpdates(projectId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: UpdatePage) => last.nextCursor ?? undefined,
+  });
+}
+
+/** Posting, editing and deleting or removing updates; the log and the feed load fresh. */
+export function useUpdateActions(projectId: string) {
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: keys.feed.all() });
+  return {
+    post: useMutation({
+      mutationFn: (input: { body: string; mediaIds: string[] }) => postUpdate(projectId, input),
+      onSuccess,
+    }),
+    edit: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: string }) => editUpdate(projectId, id, body),
+      onSuccess,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => deleteUpdate(projectId, id), onSuccess }),
+  };
 }

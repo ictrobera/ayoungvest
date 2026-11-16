@@ -8,6 +8,7 @@ import type {
   LikerDto,
   MentionsDowngradedDto,
   PostDto,
+  ProjectUpdateDto,
 } from '@ayoungvest/shared';
 
 import { apiFetch, uploadFile } from '@/shared/api/client';
@@ -115,4 +116,34 @@ export function getPost(id: string): Promise<PostDto> {
 /** Suggestions for a new member's feed (PP1.8-S18); `hide` once they follow 5 or more. */
 export function getPicks(): Promise<FeedPicksDto> {
   return apiFetch<FeedPicksDto>('/feed/picks');
+}
+
+// Project updates (PP1.8-S20).
+
+export type UpdatePage = { data: ProjectUpdateDto[]; nextCursor: string | null };
+export type SavedUpdate = ProjectUpdateDto & { mentionsDowngraded: MentionsDowngradedDto };
+const updatesPath = (projectId: string) => `/projects/${encodeURIComponent(projectId)}/updates`;
+
+/** The progress log, newest first, 20 at a time. */
+export function listUpdates(projectId: string, cursor?: string) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return apiFetch<UpdatePage>(`${updatesPath(projectId)}${query}`);
+}
+
+export function postUpdate(projectId: string, input: { body: string; mediaIds: string[] }) {
+  return apiFetch<SavedUpdate>(updatesPath(projectId), { method: 'POST', body: input });
+}
+
+export function editUpdate(projectId: string, id: string, body: string) {
+  return apiFetch<SavedUpdate>(`${updatesPath(projectId)}/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { body },
+  });
+}
+
+/** The author deletes their own; an owner or admin removes someone else's (the author is told). */
+export function deleteUpdate(projectId: string, id: string): Promise<void> {
+  return apiFetch<void>(`${updatesPath(projectId)}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }

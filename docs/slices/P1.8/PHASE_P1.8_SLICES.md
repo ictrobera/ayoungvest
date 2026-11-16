@@ -710,6 +710,31 @@
 - **Public text, approved (D-373):** 3 strings in `projects.json` (`featured.*`).
 - **Actual LOC:** about 65 production lines (estimate ~90).
 
+**S20 notes (2026-11-13 to 2026-11-16, progress log, split by D-374):**
+- **Built:**
+  - `ProgressLog` on the project page, for readers with the full project once it is published:
+    - "Updates", newest first, 20 at a time, with "Show more".
+    - The approved empty state (empty-states row 9; its line only for the team).
+  - `UpdateComposer`: for owners, admins and editors of a published project.
+    - Up to 3,000 characters with @mentions and up to 4 images; "Post update" (approved).
+    - Mention notes as in the composer; typed text is kept on error.
+  - `UpdateMenu` on each update card, following the team rules (the server checks again):
+    - Edit: owners and admins any update, editors their own.
+    - Delete: authors their own.
+    - Remove: owners and admins, on someone else's update; the author is told.
+    - In the feed the viewer's role is known only for their own updates (`authorRole`).
+    - An archived log is read-only.
+  - Owners and admins can also remove comments on updates from the log.
+  - Shared pieces: `ImageAttachments` (moved out of the composer so updates reuse it; same behaviour) and `ConfirmDialog`.
+  - Update calls and hooks (`useUpdates`, `useUpdateActions`).
+- **Tests:**
+  - `ProgressLog.test.tsx` (4): the team posts and the empty state shows; members read without the box and archived logs are read-only; an owner edits or removes another's update; in the feed an editor edits and deletes their own.
+  - E2E `feed.spec.ts` (the plan's test): the owner posts an update on a published project, a follower sees it at /home, and the owner deletes it.
+  - Results (2026-11-16, after Docker Desktop restarted and the Mailpit port worked again): lint has 0 errors, depcruise is clean, integration 439 pass (the mail test included), web 388 pass, and projects E2E 17 pass.
+  - The new feed test passed once and once failed the accessibility scan (color contrast on phone, not reproduced in three debug runs). The likeliest cause is the "Update deleted" toast still fading in during the scan. The test now waits for that message, which also checks it, and then passed three runs in a row.
+- **Public text, approved (D-375):** 15 new strings under `updates` in `projects.json`. Already approved: "Post update" and the empty state.
+- **Actual LOC:** about 620 lines added (about 510 net; about 100 moved from the composer into `ImageAttachments`); estimate ~340. The menu with its edit dialog took about 155 lines. Committed as one by the founder's choice (D-375).
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI
@@ -819,6 +844,8 @@
 ---
 
 ### PP1.8-S09 — Project progress log and profile activity
+
+> **Split (D-374, 2026-11-13):** built as S20 (progress log) and S21 (Activity tab).
 
 **1. Identity**
 - **Feature:** the project page's Updates section shows the dated progress log (newest first, "Posted by Liya, editor", Edited label, comments and likes) with an update composer for owners, admins and editors, edit/delete for authors and remove for owners/admins (author notified, optional report). The profile Activity tab lists the member's posts, project updates and comments newest first, filtered by the viewer's access.

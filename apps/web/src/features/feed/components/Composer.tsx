@@ -6,16 +6,16 @@ import {
   type MentionsDowngradedDto,
 } from '@ayoungvest/shared';
 import { limits } from '@ayoungvest/shared/limits';
-import { ImagePlusIcon, Link2Icon, XIcon } from 'lucide-react';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { Link2Icon, XIcon } from 'lucide-react';
+import { useId, useState, type FormEvent } from 'react';
 import { useFieldArray, useForm, useWatch, type Path } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { uploadPostImage } from '../api';
 import { useCreatePost } from '../hooks';
 import { activeMentions, toBody, type Picked } from '../mention-text';
 
+import { AddImageButton, ImageList, useImageUploads } from './ImageAttachments';
 import { MENTIONS_PER_POST, MentionInput } from './MentionInput';
 
 import { ROUTES } from '@/app/routes';
@@ -38,13 +38,11 @@ import { showToast } from '@/shared/ui/toast';
 // "Post". After posting, mentions the server didn't link are explained.
 
 const c = limits.content;
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const POSTED = 'feed:composer.posted';
 const TEXT = 'text';
 const CATEGORY = 'category';
 const LINKS = 'links';
 type Values = { category: string; text: string; links: { url: string }[] };
-type Image = { key: string; name: string; mediaId?: string; previewUrl?: string; fraction: number };
 const EMPTY: Values = { category: '', text: '', links: [] };
 
 /** One line for each reason a mention wasn't linked. */
@@ -59,19 +57,16 @@ export function Composer() {
   const { formatNumber } = useFormat();
   const baseId = useId();
   const create = useCreatePost();
-  const fileRef = useRef<HTMLInputElement>(null);
   const form = useForm<Values>({ defaultValues: EMPTY });
   const links = useFieldArray({ control: form.control, name: LINKS });
   const [picked, setPicked] = useState<Picked[]>([]);
-  const [images, setImages] = useState<Image[]>([]);
+  const uploads = useImageUploads();
   const [problem, setProblem] = useState<string | null>(null);
-  const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [downgraded, setDowngraded] = useState<ReturnType<typeof downgradeLines>>([]);
   const text = useWatch({ control: form.control, name: TEXT });
   const typedLinks = useWatch({ control: form.control, name: LINKS });
   const used = toBody(text, activeMentions(text, picked)).length;
-  const uploading = images.some((i) => !i.mediaId);
-  useUnsavedWarning(text.trim() !== '' || images.length > 0 || typedLinks.length > 0);
+  useUnsavedWarning(text.trim() !== '' || uploads.images.length > 0 || typedLinks.length > 0);
 
   const message = (code: string) => {
     const limit = /^limit:\w+:(\d+)$/.exec(code);
@@ -96,40 +91,6 @@ export function Composer() {
     return shown;
   };
 
-  const addImages = async (files: File[]) => {
-    setImageProblem(null);
-    let slots = c.imagesPerItem - images.length;
-    for (const file of files) {
-      if (!IMAGE_TYPES.includes(file.type)) {
-        setImageProblem(t('feed:composer.imageType', { name: file.name }));
-        continue;
-      }
-      if (file.size > c.imageBytesMax) {
-        setImageProblem(t('feed:composer.imageTooLarge', { name: file.name }));
-        continue;
-      }
-      if (slots <= 0) {
-        setImageProblem(t('profile:edit.errors.limit', { count: c.imagesPerItem }));
-        break;
-      }
-      slots -= 1;
-      const key = crypto.randomUUID();
-      setImages((list) => [...list, { key, name: file.name, fraction: 0 }]);
-      const update = (change: Partial<Image>) =>
-        setImages((list) => list.map((i) => (i.key === key ? { ...i, ...change } : i)));
-      try {
-        const done = await uploadPostImage(file, (fraction) => update({ fraction }));
-        update({ ...done, fraction: 1 });
-      } catch (error) {
-        setImages((list) => list.filter((i) => i.key !== key));
-        const { key: reason, values } = errorMessage(error);
-        setImageProblem(
-          t('feed:composer.imageFailed', { name: file.name, reason: t(reason, values ?? {}) }),
-        );
-      }
-    }
-  };
-
   // Checked with the shared rules here (not by the form), so errors set last time are cleared.
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -142,7 +103,7 @@ export function Composer() {
       body: toBody(values.text, activeMentions(values.text, picked)),
       category: values.category,
       links: rows.map((i) => values.links[i]!.url.trim()),
-      mediaIds: images.flatMap((i) => (i.mediaId ? [i.mediaId] : [])),
+      mediaIds: uploads.mediaIds,
     };
     const checked = createPostSchema.safeParse(input);
     if (!checked.success) {
@@ -156,7 +117,7 @@ export function Composer() {
       const post = await create.mutateAsync(checked.data);
       form.reset(EMPTY);
       setPicked([]);
-      setImages([]);
+      uploads.clear();
       setDowngraded(downgradeLines(post.mentionsDowngraded));
       void showToast((toast) => toast.success(t(POSTED)));
     } catch (error) {
@@ -235,44 +196,7 @@ export function Composer() {
         )}
       </div>
 
-      {images.length > 0 && (
-        <ul
-          className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-          aria-label={t('feed:composer.images')}
-        >
-          {images.map((image) => (
-            <li key={image.key} className="relative overflow-hidden rounded-md border">
-              {image.previewUrl ? (
-                <img src={image.previewUrl} alt="" className="aspect-square w-full object-cover" />
-              ) : (
-                <div className="flex aspect-square items-center justify-center p-2">
-                  <progress
-                    value={image.fraction}
-                    max={1}
-                    aria-label={t('feed:composer.uploading', { name: image.name })}
-                    className="w-full"
-                  />
-                </div>
-              )}
-              {image.mediaId && (
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="secondary"
-                  className="absolute top-1 right-1"
-                  aria-label={t('feed:composer.removeImage', { name: image.name })}
-                  onClick={() => setImages((list) => list.filter((i) => i.key !== image.key))}
-                >
-                  <XIcon aria-hidden />
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div role="alert" className="text-sm text-destructive empty:hidden">
-        {imageProblem}
-      </div>
+      <ImageList uploads={uploads} />
 
       {links.fields.map((row, index) => {
         const url = typedLinks[index]?.url ?? '';
@@ -320,27 +244,7 @@ export function Composer() {
       })}
 
       <div className="flex flex-wrap gap-2">
-        <input
-          ref={fileRef}
-          type="file"
-          accept={IMAGE_TYPES.join(',')}
-          multiple
-          hidden
-          onChange={(event) => {
-            const files = [...(event.target.files ?? [])];
-            event.target.value = '';
-            void addImages(files);
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={images.length >= c.imagesPerItem}
-          onClick={() => fileRef.current?.click()}
-        >
-          <ImagePlusIcon aria-hidden />
-          {t('feed:addImage')}
-        </Button>
+        <AddImageButton uploads={uploads} />
         <Button
           type="button"
           variant="outline"
@@ -372,7 +276,7 @@ export function Composer() {
           </Link>
         </p>
         <VerifyEmailPrompt>
-          <Button type="submit" disabled={create.isPending || uploading}>
+          <Button type="submit" disabled={create.isPending || uploads.uploading}>
             {t('feed:composer.submit')}
           </Button>
         </VerifyEmailPrompt>
