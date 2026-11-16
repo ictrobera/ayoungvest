@@ -15,3 +15,4 @@ export * from './schemas/teams.js';
 export * from './schemas/content.js';
 export * from './content/mentions.js';
 export * from './content/links.js';
+export * from './text/normalize.js';

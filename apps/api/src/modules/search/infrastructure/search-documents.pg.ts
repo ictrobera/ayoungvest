@@ -1,0 +1,40 @@
+import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
+import type { SearchDocument } from '../application/documents.js';
+import type { EntityType, SearchStore } from '../application/search-indexer.js';
+
+// The search index in PostgreSQL (PP1.9-S01). Raw SQL because Prisma can't write tsvector columns;
+// it follows rule 4 (MySQL form in search-documents.mysql.md). Values are bound parameters
+// (tagged templates), never concatenated. The `simple` configuration keeps every word as it is
+// (no stemming), so Ethiopic and names match exactly; trigram indexes on the text columns serve
+// partial matches. Enum values are cast to their PostgreSQL types.
+
+export const searchDocumentsPg = (prisma: PrismaClient): SearchStore => ({
+  async upsert(doc: SearchDocument, at: Date) {
+    await prisma.$executeRaw`
+      INSERT INTO search_documents (
+        entity_type, entity_id, audience, public_text, member_text, tsv_public, tsv_member,
+        sort_newest, sort_active, sort_followed, archived, updated_at
+      ) VALUES (
+        ${doc.entityType}::"SearchEntityType", ${doc.entityId}, ${doc.audience}::"SearchAudience",
+        ${doc.publicText}, ${doc.memberText},
+        to_tsvector('simple', ${doc.publicText}), to_tsvector('simple', ${doc.memberText}),
+        ${doc.sortNewest}, ${doc.sortActive}, ${doc.sortFollowed}, ${doc.archived}, ${at}
+      )
+      ON CONFLICT (entity_type, entity_id) DO UPDATE SET
+        audience = EXCLUDED.audience,
+        public_text = EXCLUDED.public_text,
+        member_text = EXCLUDED.member_text,
+        tsv_public = EXCLUDED.tsv_public,
+        tsv_member = EXCLUDED.tsv_member,
+        sort_newest = EXCLUDED.sort_newest,
+        sort_active = EXCLUDED.sort_active,
+        sort_followed = EXCLUDED.sort_followed,
+        archived = EXCLUDED.archived,
+        updated_at = EXCLUDED.updated_at`;
+  },
+  async remove(entityType: EntityType, entityId: string) {
+    await prisma.$executeRaw`
+      DELETE FROM search_documents
+      WHERE entity_type = ${entityType}::"SearchEntityType" AND entity_id = ${entityId}`;
+  },
+});

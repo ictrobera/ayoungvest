@@ -1030,3 +1030,47 @@ model FeaturedProject {
 
   @@map("featured_projects")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Search (PP1.9-S01, NET-09, PRJ-09, PERF-03, SRS §7.2): one document per searchable profile or
+// project, with text for two audiences. `publicText` is what visitors may match (summary fields of
+// public items only); `memberText` adds what members may see. The tsvectors are written by the
+// upsert (`to_tsvector('simple', …)`), and trigram indexes catch partial and Ethiopic matches.
+// PostgreSQL-only parts live in search-documents.pg.ts; search.mysql.md describes the MySQL form.
+
+enum SearchEntityType {
+  profile
+  project
+}
+
+/// The smallest audience allowed to find the entity.
+enum SearchAudience {
+  public
+  members
+}
+
+model SearchDocument {
+  entityType   SearchEntityType         @map("entity_type")
+  entityId     String                   @map("entity_id")
+  audience     SearchAudience
+  publicText   String                   @default("") @map("public_text")
+  memberText   String                   @default("") @map("member_text")
+  tsvPublic    Unsupported("tsvector")? @map("tsv_public")
+  tsvMember    Unsupported("tsvector")? @map("tsv_member")
+  /// Project sort keys (newest, most active, most followed); empty for profiles.
+  sortNewest   DateTime?                @map("sort_newest")
+  sortActive   DateTime?                @map("sort_active")
+  sortFollowed Int                      @default(0) @map("sort_followed")
+  archived     Boolean                  @default(false)
+  updatedAt    DateTime                 @map("updated_at")
+
+  @@id([entityType, entityId])
+  @@index([tsvPublic], type: Gin)
+  @@index([tsvMember], type: Gin)
+  @@index([publicText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([memberText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([entityType, sortNewest])
+  @@index([entityType, sortActive])
+  @@index([entityType, sortFollowed])
+  @@map("search_documents")
+}

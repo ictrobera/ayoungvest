@@ -71,6 +71,8 @@
 
 ### PP1.9-S01 — Search index, rate-limit tiers and abuse log
 
+> **Split (D-378, 2026-11-16):** built as S01 (the index: migration, normalization, document builders, upsert/delete, reindex command) and S02 (event handlers and jobs, follower-count refresh, rate-limit tiers, abuse log). The later slices shift by one: plan S02 → S03, S03 → S04, S04 → S05, S05 → S06.
+
 **1. Identity**
 - **Feature:** a portable search index (`search_documents`) holding normalized text for profiles and projects in two audiences — public text (summary fields only) and member text (adds fields members may see) — with PostgreSQL full-text (`simple` config) and trigram indexes for Ethiopic and partial matching; an indexer driven by outbox events plus a full reindex CLI; tiered rate-limit policies for search (members, new accounts, visitors); and an abuse log of repeated limit hits with hashed IPs and 90-day retention.
 - **Value:** NET-09/PRJ-09 foundation, SRS §7.2, PERF-03, your leak-prevention and anti-scraping decisions.
@@ -136,6 +138,23 @@
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
 ---
+
+**S01 notes (2026-11-16, the search index, split by D-378):**
+- **Built:**
+  - Migration `0010_p1_9_search`: `CREATE EXTENSION IF NOT EXISTS pg_trgm` (hand-written) plus the generated table. `search_documents` has primary key (entity type, entity id), the audience, `public_text` and `member_text`, tsvectors written by the upsert, project sort keys and `archived`. Indexes: GIN on both tsvectors, trigram GIN on both texts, B-tree on the sort keys. The Prisma model declares all of it, so `db:drift` shows no difference.
+  - `normalizeSearchText` (shared): NFKC, lowercase, punctuation and symbols to spaces except a hyphen, apostrophe or period inside a word; Ethiopic letters kept and Ethiopic punctuation dropped.
+  - `documents.ts`: the rule set for who may find what (see the D-f decision and A-1). Visitors match summary fields of public items; members also match problem, solution and target users; bios, evidence and team names are never included. Invited-only, private, draft, deleted and hidden items, and suspended or unverified accounts, get no document.
+  - `SearchIndexer`: index one entity (write, or delete when no longer searchable).
+  - `searchDocumentsPg`: bound-parameter raw SQL, with `search-documents.mysql.md` for the MySQL form.
+  - `PrismaSearchSources`, English labels, and `npm run search:reindex -- [--entity …] [--after <id>]`.
+- **Change from the plan:** `normalizeSkillName` keeps its own key. Making it delegate to search normalization would strip punctuation and change existing skill keys ("C++" → "c").
+- **Deploy note:** the migration enables `pg_trgm`, a trusted extension that the database owner may create; Render's PostgreSQL supports it.
+- **Tests:**
+  - `normalize.test.ts` (4) and `documents.test.ts` (13): per-audience text, hidden fields never public, every ineligible case.
+  - `search.index.test.ts` (4, real PostgreSQL): an Ethiopic name found by the word and its first letter; members-only profiles found by members only, and suspended accounts leave the index; visitors never match problem text and evidence is never indexed; private leaves the index; reindex rebuilds and repeats without change.
+  - Shared 85, API unit 431, integration 443 pass. Lint has 0 errors, depcruise is clean, and the raw-SQL check is clean.
+- **No public text.**
+- **Actual LOC:** about 380 hand-written production lines (estimate ~300; the generated migration SQL isn't counted).
 
 ### PP1.9-S02 — People search API and blind email invites
 
@@ -478,7 +497,7 @@ No cycles. **Order:** S01 → S02 → S03 → S04 → S05. **Parallel:** S02 ‖
 
 **Gaps:** **G-1** opportunity search (P1.10); **G-2** IP blocking and account search restriction (P1.11); **G-3** email invitations to non-members (later phase); **G-4** post search (not in R1).
 
-**Unresolved questions:** none block S01–S05. A-1 to A-5 are open for your confirmation.
+**Unresolved questions:** none block S01–S05. **A-1 to A-5 confirmed by the founder (D-377, 2026-11-16).**
 
 ---
 
