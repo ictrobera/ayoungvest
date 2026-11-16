@@ -49,6 +49,11 @@ test('A follows B → B posts → A sees it and comments → B is told', async (
   await notice.click();
   await expect(page).toHaveURL(postPath!);
   await expect(page.getByText('Great progress.')).toBeVisible();
+
+  // PP1.8-S21: B's profile lists the post under Activity for A.
+  await a.goto(`/u/${memberId}`);
+  await a.getByRole('tab', { name: 'Activity' }).click();
+  await expect(a.getByRole('article').filter({ hasText: text })).toBeVisible();
   await context.close();
 });
 

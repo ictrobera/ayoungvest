@@ -74,7 +74,7 @@ test.describe('profile page', () => {
     await visitorContext.close();
   });
 
-  test('the owner opens /profile, sees the placeholders, and copies the link', async ({
+  test('the owner opens /profile, sees the empty Activity tab, and copies the link', async ({
     page,
     context,
   }) => {
@@ -85,7 +85,10 @@ test.describe('profile page', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('E2E profile');
     await expect(page.getByRole('heading', { level: 2, name: 'Projects' })).toBeVisible();
     await page.getByRole('tab', { name: 'Activity' }).click();
-    await expect(page.getByText('This part of AyoungVest is coming soon')).toBeVisible();
+    // PP1.8-S21: the Activity tab is live; this account has none yet.
+    await expect(
+      page.getByText('Your posts, project updates and comments will appear here.'),
+    ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Edit profile' })).toHaveAttribute(
       'href',
       '/profile/edit',

@@ -19,6 +19,7 @@ import {
   getFeed,
   getPicks,
   getPost,
+  listActivity,
   listComments,
   listLikers,
   listReplies,
@@ -26,6 +27,7 @@ import {
   postUpdate,
   removeComment,
   searchMentions,
+  type ActivityPage,
   type CommentPage,
   type CommentTarget,
   type FeedPage,
@@ -193,4 +195,15 @@ export function useUpdateActions(projectId: string) {
     }),
     remove: useMutation({ mutationFn: (id: string) => deleteUpdate(projectId, id), onSuccess }),
   };
+}
+
+/** A member's activity (PP1.8-S21), for signed-in readers. */
+export function useActivity(userId: string, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: keys.feed.activity(userId),
+    queryFn: ({ pageParam }) => listActivity(userId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: ActivityPage) => last.nextCursor ?? undefined,
+    enabled,
+  });
 }

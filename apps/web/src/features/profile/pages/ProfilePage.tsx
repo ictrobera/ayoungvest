@@ -15,11 +15,11 @@ import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
 import { NetworkSummary } from '@/features/network/components/NetworkSummary';
 import { ProfileNetworkActions } from '@/features/network/components/ProfileNetworkActions';
+import { ActivityTab } from '@/features/profile/components/ActivityTab';
 import { ProfileProjects } from '@/features/projects/team/ProfileProjects';
 import { isApiError } from '@/shared/api/api-error';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PageMeta } from '@/shared/components/PageMeta';
-import { EmptyState } from '@/shared/components/states/EmptyState';
 import type { SkeletonVariant } from '@/shared/components/states/LoadingSkeleton';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { buttonVariants } from '@/shared/ui/button';
@@ -113,8 +113,8 @@ export function ProfilePage() {
                 </ProfileSection>
               </TabsContent>
               <TabsContent value={TAB.activity} className="mt-4">
-                {/* PRF-05: activity arrives with P1.8. */}
-                <EmptyState title={t('common:comingSoon.text')} />
+                {/* PRF-05 (PP1.8-S21). */}
+                <ActivityTab userId={data.userId} own={own} />
               </TabsContent>
             </Tabs>
           </>

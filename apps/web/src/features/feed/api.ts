@@ -1,4 +1,5 @@
 import type {
+  ActivityItemDto,
   CommentDto,
   CommentTargetType,
   ContentAuthorDto,
@@ -146,4 +147,14 @@ export function deleteUpdate(projectId: string, id: string): Promise<void> {
   return apiFetch<void>(`${updatesPath(projectId)}/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+
+// Profile activity (PP1.8-S21).
+
+export type ActivityPage = { data: ActivityItemDto[]; nextCursor: string | null };
+
+/** A member's posts, updates and comments that the reader may see, newest first. */
+export function listActivity(userId: string, cursor?: string) {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return apiFetch<ActivityPage>(`/users/${encodeURIComponent(userId)}/activity${query}`);
 }

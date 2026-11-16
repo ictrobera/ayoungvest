@@ -735,6 +735,21 @@
 - **Public text, approved (D-375):** 15 new strings under `updates` in `projects.json`. Already approved: "Post update" and the empty state.
 - **Actual LOC:** about 620 lines added (about 510 net; about 100 moved from the composer into `ImageAttachments`); estimate ~340. The menu with its edit dialog took about 155 lines. Committed as one by the founder's choice (D-375).
 
+**S21 notes (2026-11-16, profile Activity tab, split by D-374):**
+- **Built:** the profile Activity tab (`ActivityTab`) replaces "Coming soon".
+  - The member's posts (post cards), project updates (update cards) and comments, newest first, 20 at a time, with "Show more". The server leaves out what the reader may not see.
+  - A comment shows its text with "Commented on a post" or "Commented on a project update", linking to what it was on.
+  - Empty, the owner and other readers see their approved messages (empty-states rows 3 and 4, D-216).
+  - Visitors (public profiles) get a sign-in line instead; nothing is asked for.
+- **Tests:**
+  - `ActivityTab.test.tsx` (3): posts and comments with the comment's link; the two empty messages; visitors get the sign-in line and no request.
+  - E2E `feed.spec.ts` adds the plan's step: A opens B's profile and sees B's new post under Activity.
+  - `profile-view.spec.ts` expected "Coming soon" in the Activity tab; it now expects the owner's empty message.
+  - Results: web 391 pass, lint has 0 errors, and the feed and profile-view E2E pass (7, with the accessibility scan).
+- **Public text, approved (D-376):** 3 new strings in `profile.json` (`activity.*`). The empty messages were already approved.
+- **Actual LOC:** about 130 production lines (estimate ~150).
+- **P1.8 complete in code** with S21: 21 slices, stacked up to `slice/pp1.8-s21`.
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI
