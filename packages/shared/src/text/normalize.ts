@@ -13,10 +13,5 @@ const WORD = '[\\p{L}\\p{M}\\p{N}]';
 const SEPARATOR = new RegExp(`(?!(?<=${WORD})[-'’.](?=${WORD}))[\\p{P}\\p{S}]`, 'gu');
 
 export function normalizeSearchText(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(SEPARATOR, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim();
+  return text.normalize('NFKC').toLowerCase().replace(SEPARATOR, ' ').replace(/\s+/gu, ' ').trim();
 }

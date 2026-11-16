@@ -6,12 +6,18 @@ import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import type { PrismaClient } from '../../shared/infrastructure/prisma.js';
+import { blockQuery } from '../network/index.js';
+import { normalizeSkillName } from '../profiles/index.js';
 
+import { PeopleSearchService } from './application/people-search.service.js';
 import { SearchAbuseLog } from './application/search-abuse.js';
 import { SearchIndexer, type EntityType } from './application/search-indexer.js';
 import { adminSearchAbuseRoutes } from './http/admin-search-abuse.routes.js';
 import { searchRateLimit } from './http/search-rate-limit.js';
+import { searchRoutes } from './http/search.routes.js';
 import { englishLabels } from './infrastructure/english-labels.js';
+import { peopleSearchPg } from './infrastructure/people-search.pg.js';
+import { PrismaPersonCards } from './infrastructure/prisma-person-cards.js';
 import { PrismaSearchAbuseRepository } from './infrastructure/prisma-search-abuse.repository.js';
 import { PrismaSearchSources } from './infrastructure/prisma-search-sources.js';
 import { searchDocumentsPg } from './infrastructure/search-documents.pg.js';
@@ -69,6 +75,17 @@ export function searchLimit(container: Container) {
   });
 }
 
+/** People search (PP1.9-S03): members find members by keyword and filters. */
+export function peopleSearchService(container: Container): PeopleSearchService {
+  const blocks = blockQuery(container);
+  return new PeopleSearchService({
+    store: peopleSearchPg(container.prisma),
+    cards: new PrismaPersonCards(container.prisma),
+    blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
+    skillKey: normalizeSkillName,
+  });
+}
+
 /** Events that change what a profile or project may be found by (PP1.9-S02). */
 const PROFILE_EVENTS = [
   'ProfileUpdated',
@@ -100,4 +117,11 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
 
 export function register(container: Container, router: Router): void {
   router.use(adminSearchAbuseRoutes(searchAbuseLog(container)));
+  router.use(
+    searchRoutes({
+      people: peopleSearchService(container),
+      limit: searchLimit(container),
+      publicUrl: (key) => container.storage.publicUrl(key),
+    }),
+  );
 }

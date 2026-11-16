@@ -182,6 +182,8 @@
 
 ### PP1.9-S02 — People search API and blind email invites
 
+> **Split (D-382, 2026-11-16):** built as S03 (search with keyword and filters), S04 (ordering without a keyword, Connected label, snippets) and S05 (blind email invite, removal of the temporary lookup). Later plan slices: project search S06, web people search S07, web Marketplace S08.
+
 **1. Identity**
 - **Feature:** `GET /search/people` returns active, verified members whose profiles the searcher can see (members-only included for members), excluding self and blocked users, matched by keyword (full-text + trigram, Ethiopic-safe) and filters (skills, sectors, interests, country, city, languages with an optional minimum level, roles, "can help with", "looking for"), ordered by relevance (with keyword) or by your relevance signals with a daily-stable shuffle (without), with a "Connected" label and visible-field snippets. A blind `POST /projects/:id/invitations/by-email` lets team owners/admins invite an exact email with a constant response.
 - **Value:** NET-09 (UC-02), PERF-03; replaces P1.7's temporary lookup.
@@ -239,6 +241,29 @@
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
 ---
+
+**S03 notes (2026-11-16, people search with keyword and filters, split by D-382):**
+- **Built:** `GET /search/people`. It is for signed-in members only (visitors 401), sits behind the tiered search limit (S02), and is never indexed.
+  - **Query parameters:** `q`, `skills`, `sectors`, `interests`, `roles`, `canHelpWith`, `lookingFor`, `languages` with an optional `languageMinLevel`, `country`, `city`, `page` (1–25).
+  - Filter values are comma-separated codes checked against the vocabularies (422 otherwise; a minimum level without a language is also 422). Within a filter any value matches; every filter given must match.
+  - **Keyword:** every word as a prefix in the member text (`'word':*`, so `ሀ` finds `ሀና`), or a close trigram match of the whole text. Ranked by both; then recently active.
+  - **Eligibility:** checked again at query time (active, verified, not deleted, A-2). Never the searcher or anyone in a block with them, in either direction. Never by email.
+  - **Language minimum:** matches only stated levels at least that high.
+  - **Results:** 20 a page, at most 500; the total reads "500+" above 500 (A-5).
+  - **Result card:** name, headline, photo, country and city, languages with levels, and the searched skills the person has. Never the email or bio.
+  - Files: `people-search.pg.ts` (with `people-search.mysql.md`), `PeopleSearchService`, `PrismaPersonCards`, shared `peopleSearchQuerySchema` and DTOs.
+- **Found and fixed in shared code:** the rate limiter named its Redis counters by policy and key type only. The search tiers have two rules with the same key type (per minute, per hour), so both rules shared one counter and the library refused the request as "counted twice". The counter name now includes the rule's window: `rl:<policy>:<keyBy>:<windowSec>:`. Existing counters start fresh after deploy; no other code depends on the format (`rate-limit.test.ts` updated).
+- Checked first: PostgreSQL here splits Ethiopic names into words, and prefix queries and trigrams work for Ethiopic.
+- **Tests:** `search.people.test.ts` (6):
+  - Visitors 401; Ethiopic by name and first letter; partial Latin names; never yourself.
+  - Blocks in both directions.
+  - Every filter alone and combined, incl. UC-02 `lookingFor=co_founder`; matched skills; no email in results.
+  - The language minimum (fluent passes, basic and unstated don't).
+  - 422 for unknown codes, a minimum without a language, and page 26.
+  - 505 people: 20 a page, page 25 full, total "500+".
+  - Results: shared 85, API unit 431, integration 453 pass. Lint has 0 errors; depcruise and the raw-SQL check are clean.
+- **No public text.**
+- **Actual LOC:** about 315 production lines (estimate ~300).
 
 ### PP1.9-S03 — Project search and Marketplace API
 

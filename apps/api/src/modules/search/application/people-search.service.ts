@@ -1,0 +1,105 @@
+import {
+  normalizeSearchText,
+  SEARCH_PAGE_SIZE,
+  SEARCH_RESULT_CAP,
+  type PeopleSearchQuery,
+} from '@ayoungvest/shared';
+
+import type { Actor } from '../../../shared/domain/actor.js';
+
+// People search (PP1.9-S03, NET-09; your decisions D-b, D-d; A-5): for signed-in members only. It
+// finds active, verified members by keyword and filters, never the searcher or anyone in a block
+// with them (both directions), never by email. 20 a page, at most 500 results; a total above
+// 500 reads "500+". The ordering without a keyword comes in S04; until then, recently active
+// first.
+
+export type PeopleFilters = {
+  q: string | null;
+  skills: string[];
+  sectors: string[];
+  interests: string[];
+  roles: string[];
+  canHelpWith: string[];
+  lookingFor: string[];
+  languages: string[];
+  languageMinLevel: string | null;
+  country: string | null;
+  city: string | null;
+  /** Count at most this many (one more than the cap shows "500+"). */
+  countCap: number;
+};
+
+export interface PeopleSearchStore {
+  search(
+    filters: PeopleFilters,
+    exclude: readonly string[],
+    limit: number,
+    offset: number,
+  ): Promise<{ ids: string[]; total: number }>;
+}
+
+export type PersonCard = {
+  userId: string;
+  displayName: string;
+  headline: string | null;
+  avatarKey: string | null;
+  countryCode: string | null;
+  city: string | null;
+  languages: { code: string; proficiency: string | null }[];
+  skills: { name: string; key: string }[];
+};
+
+export interface PersonCards {
+  /** The cards for these people, in any order. */
+  cards(userIds: readonly string[]): Promise<PersonCard[]>;
+}
+
+export type PersonResult = Omit<PersonCard, 'skills'> & { matchedSkills: string[] };
+
+export class PeopleSearchService {
+  constructor(
+    private readonly deps: {
+      store: PeopleSearchStore;
+      cards: PersonCards;
+      blockedIdsFor: (userId: string) => Promise<ReadonlySet<string>>;
+      /** The P1.3 skill key, so "Figma" finds "figma". */
+      skillKey: (name: string) => string;
+    },
+  ) {}
+
+  async search(reader: Actor, query: PeopleSearchQuery) {
+    const me = reader.userId!;
+    const q = query.q ? normalizeSearchText(query.q) : '';
+    const skills = (query.skills ?? []).map(this.deps.skillKey);
+    const filters: PeopleFilters = {
+      q: q || null,
+      skills,
+      sectors: query.sectors ?? [],
+      interests: query.interests ?? [],
+      roles: query.roles ?? [],
+      canHelpWith: query.canHelpWith ?? [],
+      lookingFor: query.lookingFor ?? [],
+      languages: query.languages ?? [],
+      languageMinLevel: query.languageMinLevel ?? null,
+      country: query.country ?? null,
+      city: query.city ? query.city.toLowerCase() : null,
+      countCap: SEARCH_RESULT_CAP + 1,
+    };
+    const exclude = [me, ...(await this.deps.blockedIdsFor(me))];
+    const offset = (query.page - 1) * SEARCH_PAGE_SIZE;
+    const { ids, total } = await this.deps.store.search(filters, exclude, SEARCH_PAGE_SIZE, offset);
+    const byId = new Map((await this.deps.cards.cards(ids)).map((c) => [c.userId, c]));
+    const wanted = new Set(skills);
+    const data: PersonResult[] = ids.flatMap((id) => {
+      const card = byId.get(id);
+      if (!card) return [];
+      const { skills: own, ...rest } = card;
+      return [{ ...rest, matchedSkills: own.filter((s) => wanted.has(s.key)).map((s) => s.name) }];
+    });
+    return {
+      data,
+      total: total > SEARCH_RESULT_CAP ? ('500+' as const) : total,
+      page: query.page,
+    };
+  }
+}
