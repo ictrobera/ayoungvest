@@ -156,6 +156,30 @@
 - **No public text.**
 - **Actual LOC:** about 380 hand-written production lines (estimate ~300; the generated migration SQL isn't counted).
 
+**S02 notes (2026-11-16, sync, rate limits and abuse log, split by D-378):**
+- **Built:**
+  - Outbox handlers re-index one entity per event. Profiles: `ProfileUpdated`, `ProfileVisibilityChanged`, the new `EmailVerified` (published when the email link is used) and `PasswordChanged` (a reset also confirms the email). Projects: published, updated, unpublished, visibility changed, archived, unarchived, deleted, restored.
+  - `search.refresh-sort-keys` every 5 minutes copies changed follower counts and last-activity times into project documents (A-3).
+  - Rate-limit policies `searchMember` (60/min, 600/h), `searchNewAccount` (20/min, 200/h, for accounts younger than `SEARCH_NEW_ACCOUNT_DAYS` = 7) and `searchVisitor` (20/min, 200/h per IP). They can be overridden like every policy.
+  - `searchLimit(container)` picks the tier and answers a hit with 429 `SEARCH_RATE_LIMITED` (with the retry time).
+  - Each hit adds to `search_abuse_events` (migration `0011`), one row per account or hashed IP per hour. Logging never delays the answer.
+  - `GET /admin/search-abuse` (admins, newest first, 50 a page, with names for accounts).
+  - `search.purge-abuse` daily after `SEARCH_ABUSE_RETENTION_DAYS` (90).
+- **Changes from the plan:**
+  - Events re-index directly in the outbox handler (retried by the outbox) instead of queuing a separate `search.index` job: the same idempotent work, one step fewer.
+  - The IP hash is an HMAC with the existing rate-limit secret and a search-specific label instead of a new `IP_HASH_SALT`, so no new hosted secret is needed.
+  - `UserStatusChanged` and account deletion arrive with P1.11 and P1.12; until then suspended and deleted accounts are left out when the index is read or rebuilt (A-2).
+- **Tests:**
+  - `search.sync.test.ts` (4):
+    - A project made private leaves the index after its event, and a verified email brings a profile in.
+    - The follower refresh changes one document, then none.
+    - The tiers: members 3, new accounts 1 and visitors 1 per IP with the test limits; 429 with `SEARCH_RATE_LIMITED` and `Retry-After`.
+    - One abuse row per subject and hour, visitors as a 32-character hash only; admins list the log (members 403); the purge removes rows past 90 days.
+  - `rate-limit.test.ts` lists the new policies.
+  - Shared 85, API unit 431, integration 447 pass. Lint has 0 errors, depcruise is clean, and the raw-SQL check is clean.
+- **Public text, approved (D-381):** 3 error strings: "You’re searching very quickly. Please wait a moment and try again." and the versions with the seconds ("…Please wait {{count}} second(s) and try again."). They follow your D-e wording.
+- **Actual LOC:** about 360 production lines (estimate ~330).
+
 ### PP1.9-S02 — People search API and blind email invites
 
 **1. Identity**

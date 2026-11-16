@@ -1,6 +1,6 @@
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { SearchDocument } from '../application/documents.js';
-import type { EntityType, SearchStore } from '../application/search-indexer.js';
+import type { EntityType, SearchStore, SortKeyRefresh } from '../application/search-indexer.js';
 
 // The search index in PostgreSQL (PP1.9-S01). Raw SQL because Prisma can't write tsvector columns;
 // it follows rule 4 (MySQL form in search-documents.mysql.md). Values are bound parameters
@@ -8,7 +8,7 @@ import type { EntityType, SearchStore } from '../application/search-indexer.js';
 // (no stemming), so Ethiopic and names match exactly; trigram indexes on the text columns serve
 // partial matches. Enum values are cast to their PostgreSQL types.
 
-export const searchDocumentsPg = (prisma: PrismaClient): SearchStore => ({
+export const searchDocumentsPg = (prisma: PrismaClient): SearchStore & SortKeyRefresh => ({
   async upsert(doc: SearchDocument, at: Date) {
     await prisma.$executeRaw`
       INSERT INTO search_documents (
@@ -36,5 +36,15 @@ export const searchDocumentsPg = (prisma: PrismaClient): SearchStore => ({
     await prisma.$executeRaw`
       DELETE FROM search_documents
       WHERE entity_type = ${entityType}::"SearchEntityType" AND entity_id = ${entityId}`;
+  },
+  /** Copies changed follower counts and last-activity times into project documents (A-3). */
+  async refreshSortKeys() {
+    return prisma.$executeRaw`
+      UPDATE search_documents d
+      SET sort_followed = p.followers_count, sort_active = p.last_activity_at
+      FROM projects p
+      WHERE d.entity_type = 'project'::"SearchEntityType" AND d.entity_id = p.id
+        AND (d.sort_followed <> p.followers_count
+          OR d.sort_active IS DISTINCT FROM p.last_activity_at)`;
   },
 });

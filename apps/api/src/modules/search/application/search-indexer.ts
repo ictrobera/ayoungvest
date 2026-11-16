@@ -19,6 +19,12 @@ export interface SearchStore {
   remove(entityType: EntityType, entityId: string): Promise<void>;
 }
 
+/** Project sort keys that change often (followers, activity), refreshed every 5 minutes (A-3). */
+export interface SortKeyRefresh {
+  /** Returns how many documents changed. */
+  refreshSortKeys(): Promise<number>;
+}
+
 export interface SearchSources {
   /** Null when there is no such profile (e.g. the account is gone). */
   profile(userId: string): Promise<ProfileFacts | null>;

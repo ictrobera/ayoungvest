@@ -9,6 +9,7 @@ import * as notifications from '../modules/notifications/index.js';
 import * as profiles from '../modules/profiles/index.js';
 import * as projects from '../modules/projects/index.js';
 import { registerProjectNotifications } from '../modules/projects/notifications.js';
+import * as search from '../modules/search/index.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
 import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
@@ -25,6 +26,12 @@ import {
 } from './notifications-purge.js';
 import { PROJECTS_PURGE_SCHEDULE, projectsPurgeProcessor } from './projects-purge.js';
 import type { JobRegistry } from './registry.js';
+import {
+  PURGE_SEARCH_ABUSE_SCHEDULE,
+  purgeSearchAbuseProcessor,
+  REFRESH_SORT_KEYS_SCHEDULE,
+  refreshSortKeysProcessor,
+} from './search.js';
 import {
   TEAMS_JOIN_MAINTENANCE_SCHEDULE,
   teamsJoinMaintenanceProcessor,
@@ -116,6 +123,20 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('content.purge-revisions', PURGE_REVISIONS_SCHEDULE, {});
+  // Search upkeep (PP1.9-S02).
+  registry.process(
+    'search.refresh-sort-keys',
+    refreshSortKeysProcessor({ store: search.searchStore(container), logger: container.logger }),
+  );
+  registry.schedule('search.refresh-sort-keys', REFRESH_SORT_KEYS_SCHEDULE, {});
+  registry.process(
+    'search.purge-abuse',
+    purgeSearchAbuseProcessor({
+      abuse: search.searchAbuseLog(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('search.purge-abuse', PURGE_SEARCH_ABUSE_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
@@ -127,6 +148,7 @@ export function registerOutboxHandlers(
   identity.registerOutboxHandlers(registry, container);
   profiles.registerOutboxHandlers(registry, container);
   projects.registerOutboxHandlers(registry, container); // preview cache (PP1.6-S08)
+  search.registerOutboxHandlers(registry, container); // the search index (PP1.9-S02)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03
   registerProjectNotifications(container); // PP1.6-S06

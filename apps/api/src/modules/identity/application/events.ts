@@ -12,6 +12,8 @@ declare module '../../../shared/application/events.js' {
     PasswordResetRequested: { userId: string };
     /** The password was reset or changed (S07, S08): tell the account owner (D-243). */
     PasswordChanged: { userId: string };
+    /** The email was confirmed (PP1.9-S02): the profile may now be found in search. */
+    EmailVerified: { userId: string };
   }
 }
 
