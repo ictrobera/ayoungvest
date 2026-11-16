@@ -9,7 +9,12 @@ import type {
 import type { EventPublisher, Tx, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../../shared/domain/errors.js';
+import {
+  ConflictError,
+  DomainError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../../shared/domain/errors.js';
 import type { AuditService } from '../../audit/index.js';
 import type { CachedBlockQuery } from '../../network/index.js';
 import type { Permission } from '../domain/project.policy.js';
@@ -70,8 +75,58 @@ export class TeamService {
       newId: () => string;
       rules: TeamItemRules;
       defaultCap: number;
+      /** Email-invite attempts (PP1.9-S05, A-4): the email only as a hash. */
+      inviteLog: {
+        record(entry: {
+          inviterId: string;
+          projectId: string;
+          email: string;
+          matched: boolean;
+        }): Promise<void>;
+      };
     },
   ) {}
+
+  /**
+   * Invite by exact email (PP1.9-S05, your decision D-d). The inviter's own rights (owner or admin,
+   * and who may grant admin) and the project's state are checked first, so a refusal never
+   * depends on the address. Then: a verified, active member who isn't the inviter, isn't in a block
+   * with them, isn't on the team and has nothing open gets the normal invitation; anyone else,
+   * nothing. The answer is the same either way, and every attempt is logged.
+   */
+  async inviteByEmail(
+    actor: Actor,
+    id: string,
+    input: { email: string; permission: GrantablePermission; roleTitle: string | null },
+  ): Promise<{ status: 'sent_if_eligible' }> {
+    await this.managers(actor, id);
+    if (!team.invite(await this.permission(actor, id), input.permission))
+      throw new ForbiddenError();
+    const project = await this.deps.projects.find(id);
+    if (project?.status === 'archived') throw new ConflictError('PROJECT_ARCHIVED');
+    const person = await this.deps.members.verifiedByEmail(input.email);
+    let matched = false;
+    if (person) {
+      try {
+        await this.invite(actor, id, {
+          inviteeId: person.id,
+          permission: input.permission,
+          roleTitle: input.roleTitle,
+        });
+        matched = true;
+      } catch (error) {
+        // Not eligible (self, blocked, on the team, invited, asked, team full): say nothing.
+        if (!(error instanceof DomainError)) throw error;
+      }
+    }
+    await this.deps.inviteLog.record({
+      inviterId: actor.userId!,
+      projectId: id,
+      email: input.email,
+      matched,
+    });
+    return { status: 'sent_if_eligible' };
+  }
 
   private ago(days: number) {
     return new Date(this.deps.clock.now().getTime() - days * DAY_MS);

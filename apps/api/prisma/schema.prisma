@@ -1093,3 +1093,19 @@ model SearchAbuseEvent {
   @@index([windowStart])
   @@map("search_abuse_events")
 }
+
+/// Invitations by exact email (PP1.9-S05, D-d, A-4): every attempt, with the email as an HMAC
+/// only, whether it matched an eligible member, and when. Admins only; purged after
+/// EMAIL_INVITE_LOG_RETENTION_DAYS.
+model EmailInviteAttempt {
+  id        String   @id
+  inviterId String   @map("inviter_id")
+  projectId String   @map("project_id")
+  emailHash String   @map("email_hash")
+  matched   Boolean
+  createdAt DateTime @map("created_at")
+
+  @@index([inviterId, createdAt])
+  @@index([createdAt])
+  @@map("email_invite_attempts")
+}

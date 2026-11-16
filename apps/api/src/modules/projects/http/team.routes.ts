@@ -1,4 +1,5 @@
 import {
+  emailInvitationSchema,
   invitationSchema,
   inviteLookupSchema,
   memberUpdateSchema,
@@ -31,6 +32,7 @@ export function teamRoutes(deps: {
   team: TeamService;
   publicUrl: (key: string) => string;
   lookupLimit: RequestHandler[];
+  emailInviteLimit: RequestHandler[];
 }): Router {
   const router = Router();
   const { team, publicUrl } = deps;
@@ -52,6 +54,23 @@ export function teamRoutes(deps: {
     async (req, res) => {
       const body = req.valid.body as z.output<typeof invitationSchema>;
       created(res, await team.invite(req.actor, project(req.params.id), body));
+    },
+  );
+  // Invite by exact email (PP1.9-S05, D-d): always 202 with the same answer.
+  router.post(
+    '/projects/:id/invitations/by-email',
+    socialAction,
+    ...deps.emailInviteLimit,
+    validate({ body: emailInvitationSchema }),
+    async (req, res) => {
+      const body = req.valid.body as z.output<typeof emailInvitationSchema>;
+      res.status(202).json({
+        data: await team.inviteByEmail(req.actor, project(req.params.id), {
+          email: body.email,
+          permission: body.permission,
+          roleTitle: body.roleTitle ?? null,
+        }),
+      });
     },
   );
   router.get(

@@ -63,6 +63,19 @@ export const invitationSchema = z.object({
 export type InvitationInput = z.input<typeof invitationSchema>;
 
 /**
+ * Inviting by exact email (PP1.9-S05, your decision D-d): the answer is always the same
+ * ("Invitation sent if this address belongs to an eligible AyoungVest member"), so it never shows
+ * whether the address is registered. A matching eligible member gets the normal invitation.
+ */
+export const emailInvitationSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
+  permission: z.enum(GRANTABLE_PERMISSIONS),
+  roleTitle: optional(t.roleTitleMax),
+});
+export type EmailInvitationInput = z.input<typeof emailInvitationSchema>;
+export type EmailInvitationResultDto = { status: 'sent_if_eligible' };
+
+/**
  * Finding someone to invite until people search arrives in P1.9 (D-321, A-10): a full email
  * address finds any verified member; a name searches only the inviter's own connections.
  */

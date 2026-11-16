@@ -286,6 +286,21 @@
 - **No public text.**
 - **Actual LOC:** about 95 production lines (estimate ~160; no snippets).
 
+**S05 notes (2026-11-16, blind email invite, split by D-382):**
+- **Built:** `POST /projects/:id/invitations/by-email` (`socialAction`, policy `emailInvite` 20 a day per inviter, body `{ email, permission, roleTitle? }`). It always answers 202 `{ status: 'sent_if_eligible' }`.
+  - The inviter's own rights come first: owner or admin, who may grant admin, and the project not archived. So a refusal never depends on the address.
+  - Then a verified, active member with that exact email (case ignored) gets the normal P1.7 invitation, with all its rules: not the inviter, no block either way, not on the team, nothing open, team not full. Anyone else gets nothing.
+  - Every attempt goes to `email_invite_attempts` (migration `0012`) with the email as a 32-character HMAC (rate-limit secret plus its own label, no new secret), the inviter, the project and whether it matched. Admins only (database); purged daily after `EMAIL_INVITE_LOG_RETENTION_DAYS` (90, A-4).
+- **Change from the plan, sequencing:** P1.7's temporary invite lookup stays until S07. The web invite dialog still uses it, and S07 replaces the dialog with people search and this email invite, so the lookup is removed there with the web change. Until then the lookup's exact-email path still shows a match, as approved in P1.7 (D-321).
+- **Tests:** `projects.email-invite.test.ts` (4):
+  - An eligible member invited, with a hashed log and no address.
+  - Nobody, unverified, blocked, already on the team and yourself all get the identical answer and no invitation.
+  - Editors get 403 before any lookup (nothing logged); the 21st attempt in a day gets 429.
+  - The 90-day purge.
+  - Results: shared 85, API unit 431, integration 460 pass. Lint has 0 errors, depcruise and the raw-SQL check are clean, no drift.
+- **No new public text** (the web wording "Invitation sent if this address belongs to an eligible AyoungVest member" comes with S07; the daily limit uses the existing "Too many attempts" message).
+- **Actual LOC:** about 145 production lines (estimate ~160).
+
 ### PP1.9-S03 — Project search and Marketplace API
 
 **1. Identity**

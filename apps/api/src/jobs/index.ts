@@ -28,6 +28,7 @@ import { PROJECTS_PURGE_SCHEDULE, projectsPurgeProcessor } from './projects-purg
 import type { JobRegistry } from './registry.js';
 import {
   PURGE_SEARCH_ABUSE_SCHEDULE,
+  purgeEmailInvitesProcessor,
   purgeSearchAbuseProcessor,
   REFRESH_SORT_KEYS_SCHEDULE,
   refreshSortKeysProcessor,
@@ -137,6 +138,16 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('search.purge-abuse', PURGE_SEARCH_ABUSE_SCHEDULE, {});
+  registry.process(
+    'teams.purge-email-invites',
+    purgeEmailInvitesProcessor({
+      log: projects.emailInviteLog(container),
+      retentionDays: container.config.EMAIL_INVITE_LOG_RETENTION_DAYS,
+      clock: container.clock,
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('teams.purge-email-invites', PURGE_SEARCH_ABUSE_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the

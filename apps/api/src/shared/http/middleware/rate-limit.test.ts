@@ -209,6 +209,7 @@ describe('rate-limit policies (D-187, D-188)', () => {
         { windowSec: 60, max: 20, keyBy: 'ip' },
         { windowSec: 3600, max: 200, keyBy: 'ip' },
       ],
+      emailInvite: [{ windowSec: 86_400, max: 20, keyBy: 'user' }], // PP1.9-S05 (D-d)
       inviteLookup: [{ windowSec: 3600, max: 30, keyBy: 'user' }], // PP1.7-S05 (A-10)
       report: [{ windowSec: 3600, max: 20, keyBy: 'user' }],
       message: [{ windowSec: 3600, max: 120, keyBy: 'user' }],
