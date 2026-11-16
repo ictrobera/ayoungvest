@@ -74,6 +74,8 @@ export type PersonResultDto = {
   languages: { code: string; proficiency: string | null }[];
   /** The searched skills this person has. */
   matchedSkills: string[];
+  /** Shown as "Connected"; connections stay in results (PP1.9-S04, D-g). */
+  connected: boolean;
 };
 
 export type SearchPageDto<T> = {

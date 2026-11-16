@@ -265,6 +265,27 @@
 - **No public text.**
 - **Actual LOC:** about 315 production lines (estimate ~300).
 
+**S04 notes (2026-11-16, people ordering and the Connected label, split by D-382):**
+- **Built:**
+  - Without a keyword, the order uses only your D-g signals:
+    1. how many of the chosen filter values the person matches (tags, skills, languages);
+    2. sectors and interests shared with the searcher;
+    3. mutual connections;
+    4. the day they were last active;
+    5. then a daily shuffle among equal scores (md5 of searcher, person and the UTC day), the same all day and different the next.
+  - "Last active" counts by day so that people active the same day are equal and get shuffled; by the exact time, the shuffle would almost never apply.
+  - With a keyword: best match first, then the day last active, then the same shuffle.
+  - Each result has `connected` (shown as "Connected" in S07); connections are never left out.
+  - The searcher's codes and connections come from `profile_tags` and `connectionQuery` (block-aware).
+- **Change from the plan:** no snippets in people results. A person's search text is the card itself (name, headline, place, skills, tag labels), stored in lowercase, so a snippet would repeat the card less readably. Snippets stay for project search (S06), where a keyword can match text the card doesn't show (problem, solution, target users).
+- **Tests:** `search.people-order.test.ts` (3):
+  - More matched values first, then shared sectors, then mutual connections.
+  - Connections labelled and still listed.
+  - Twelve equal people keep their order on repeated calls and get a different shuffle the next day (fake clock).
+  - Results: shared 85, API unit 431, integration 456 pass. Lint has 0 errors; depcruise and the raw-SQL check are clean.
+- **No public text.**
+- **Actual LOC:** about 95 production lines (estimate ~160; no snippets).
+
 ### PP1.9-S03 — Project search and Marketplace API
 
 **1. Identity**

@@ -6,7 +6,7 @@ import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import type { PrismaClient } from '../../shared/infrastructure/prisma.js';
-import { blockQuery } from '../network/index.js';
+import { blockQuery, connectionQuery } from '../network/index.js';
 import { normalizeSkillName } from '../profiles/index.js';
 
 import { PeopleSearchService } from './application/people-search.service.js';
@@ -78,11 +78,21 @@ export function searchLimit(container: Container) {
 /** People search (PP1.9-S03): members find members by keyword and filters. */
 export function peopleSearchService(container: Container): PeopleSearchService {
   const blocks = blockQuery(container);
+  const connections = connectionQuery(container);
   return new PeopleSearchService({
     store: peopleSearchPg(container.prisma),
     cards: new PrismaPersonCards(container.prisma),
     blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
     skillKey: normalizeSkillName,
+    codesOf: async (userId) =>
+      (
+        await container.prisma.profileTag.findMany({
+          where: { profileId: userId, kind: { in: ['sector', 'interest'] } },
+          select: { code: true },
+        })
+      ).map((t) => t.code),
+    connectedIds: (userId) => connections.connectedIds(userId),
+    clock: container.clock,
   });
 }
 

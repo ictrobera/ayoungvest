@@ -1,6 +1,10 @@
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
-import type { PeopleFilters, PeopleSearchStore } from '../application/people-search.service.js';
+import type {
+  OrderSignals,
+  PeopleFilters,
+  PeopleSearchStore,
+} from '../application/people-search.service.js';
 
 // People search in PostgreSQL (PP1.9-S03, NET-09, SRS §7.2). Raw SQL for the tsvector and trigram
 // operators (rule 4; MySQL form in people-search.mysql.md). Every value is a bound parameter;
@@ -29,8 +33,49 @@ const prefixQuery = (q: string) =>
     .map((word) => `'${word}':*`)
     .join(' & ');
 
+const keywordOrder = (rank: Prisma.Sql) =>
+  Prisma.sql`${rank} DESC, date_trunc('day', u.last_active_at) DESC NULLS LAST`;
+
+/**
+ * Without a keyword (your decision D-g): how many of the chosen filter values the person matches;
+ * then sectors and interests shared with the searcher; then mutual connections; then the day
+ * they were last active. Equal scores are shuffled once a day (md5 of searcher, person and day),
+ * so the same people don't always come first. No other personal attribute is used.
+ */
+function signalOrder(filters: PeopleFilters, signals: OrderSignals) {
+  const tagMatches = TAG_FILTERS.flatMap(([key, kind]) =>
+    filters[key].length > 0
+      ? [Prisma.sql`(t.kind = ${kind}::"ProfileTagKind" AND t.code = ANY(${filters[key]}::text[]))`]
+      : [],
+  );
+  const matched = [
+    tagMatches.length > 0
+      ? Prisma.sql`(SELECT count(*) FROM profile_tags t WHERE t.profile_id = p.user_id
+          AND (${Prisma.join(tagMatches, ' OR ')}))`
+      : Prisma.sql`0`,
+    Prisma.sql`(SELECT count(*) FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id
+      WHERE ps.profile_id = p.user_id AND s.name_normalized = ANY(${filters.skills}::text[]))`,
+    Prisma.sql`(SELECT count(*) FROM profile_languages l WHERE l.profile_id = p.user_id
+      AND l.code = ANY(${filters.languages}::text[]))`,
+  ];
+  const shared = Prisma.sql`(SELECT count(DISTINCT t.code) FROM profile_tags t
+    WHERE t.profile_id = p.user_id AND t.kind IN ('sector', 'interest')
+      AND t.code = ANY(${signals.codes}::text[]))`;
+  const mutual = Prisma.sql`(SELECT count(*) FROM connections c WHERE c.status = 'accepted' AND (
+    (c.requester_id = p.user_id AND c.addressee_id = ANY(${signals.connections}::text[])) OR
+    (c.addressee_id = p.user_id AND c.requester_id = ANY(${signals.connections}::text[]))))`;
+  return Prisma.sql`(${Prisma.join(matched, ' + ')}) DESC, ${shared} DESC, ${mutual} DESC,
+    date_trunc('day', u.last_active_at) DESC NULLS LAST`;
+}
+
 export const peopleSearchPg = (prisma: PrismaClient): PeopleSearchStore => ({
-  async search(filters: PeopleFilters, exclude: readonly string[], limit: number, offset: number) {
+  async search(
+    filters: PeopleFilters,
+    signals: OrderSignals,
+    exclude: readonly string[],
+    limit: number,
+    offset: number,
+  ) {
     const where: Prisma.Sql[] = [
       Prisma.sql`d.entity_type = 'profile'::"SearchEntityType"`,
       Prisma.sql`u.status = 'active'`,
@@ -70,9 +115,10 @@ export const peopleSearchPg = (prisma: PrismaClient): PeopleSearchStore => ({
       JOIN users u ON u.id = d.entity_id
       JOIN profiles p ON p.user_id = d.entity_id
       WHERE ${Prisma.join(where, ' AND ')}`;
+    const order = filters.q && tsq ? keywordOrder(rank) : signalOrder(filters, signals);
     const rows = await prisma.$queryRaw<{ id: string }[]>`
       SELECT d.entity_id AS id ${from}
-      ORDER BY ${rank} DESC, u.last_active_at DESC NULLS LAST, d.entity_id
+      ORDER BY ${order}, md5(${signals.searcherId} || d.entity_id || ${signals.day}), d.entity_id
       LIMIT ${limit} OFFSET ${offset}`;
     const counted = await prisma.$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM (SELECT 1 ${from} LIMIT ${filters.countCap}) capped`;
