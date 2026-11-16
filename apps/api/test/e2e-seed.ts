@@ -96,10 +96,27 @@ try {
     idOf(E2E_ACCOUNTS.profile.email),
   ]);
   const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000);
+  // Since P1.8 a notification about a post links to it only if the reader can open it, so the
+  // comment and the like are about two real posts of the recipient (PP1.8, PR #73).
+  const [p1, p2] = [newId(), newId()];
+  for (const [id, minutes] of [
+    [p1, 40],
+    [p2, 35],
+  ] as const) {
+    await prisma.post.create({
+      data: {
+        id,
+        authorId: recipient,
+        body: 'Seeded post',
+        category: 'progress',
+        createdAt: at(minutes),
+      },
+    });
+  }
   const seeded = [
     { type: 'moderation.warning', urgent: true, actorId: null, minutes: 30 },
-    { type: 'comment.created', actorId: dawit, targetId: 'p2', minutes: 20 },
-    { type: 'like.created', actorId: hana, targetId: 'p1', actors: [hana, dawit], minutes: 10 },
+    { type: 'comment.created', actorId: dawit, targetId: p2, minutes: 20 },
+    { type: 'like.created', actorId: hana, targetId: p1, actors: [hana, dawit], minutes: 10 },
   ];
   for (const n of seeded) {
     await prisma.notification.create({
