@@ -39,7 +39,7 @@ status: Approved (D-387). P1.8 merged and live first (481d02a). Ops branch chore
 2. **Database → Extensions:** **pg_graphql** off.
 3. **SQL Editor**, run and confirm "no rows":
    `select grantee, privilege_type from information_schema.role_table_grants where table_schema = 'public' and grantee in ('anon','authenticated');`
-4. Second lock, applied automatically in §5: `app_user` setup revokes everything in `public` from
+4. Second lock, applied automatically in §5 (and needed: on 2026-11-17 "Automatically expose new tables" was greyed out but ticked): `app_user` setup revokes everything in `public` from
    `anon` and `authenticated`, now and for future tables.
 
 ## 3. SSL
@@ -74,6 +74,7 @@ memory only, and print none. Run them from `D:\ayoung_wt\p12\apps\api`:
 
 | Command | What it does |
 |---|---|
+| `npm run db:remote -- url` | Asks for the session pooler string **with [YOUR-PASSWORD] left in** and the password separately; percent-encodes the password (special characters are safe) and copies the finished owner URL to the clipboard, for GitHub's `BACKUP_DATABASE_URL` and Render's `MIGRATION_DATABASE_URL`. Every task that needs the owner asks the same way. |
 | `npm run db:remote -- migrate` | Asks for the owner URL (session pooler). Runs our Prisma migrations on the new database, so the tables exist before `app_user`. |
 | `npm run db:remote -- roles` | Asks for the owner URL (session pooler). Creates `app_user` with a new random password, the grants (audit rows insert-only), and revokes `anon`/`authenticated`. Copies the finished `app_user` URL (transaction pooler) to the clipboard. Also answers R-1 (the owner may create roles). |
 | `npm run db:remote -- seed` | Reference data (the legal documents). |

@@ -95,6 +95,12 @@ try {
     await client.query(
       `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerRole} IN SCHEMA public REVOKE ALL ON SEQUENCES FROM ${names}`,
     );
+    await client.query(`REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM ${names}`);
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerRole} IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM ${names}`,
+    );
+    // Not even the right to look into the schema.
+    await client.query(`REVOKE ALL ON SCHEMA public FROM ${names}`);
   }
   // The app never needs the migration history.
   if (present.has('_prisma_migrations')) {

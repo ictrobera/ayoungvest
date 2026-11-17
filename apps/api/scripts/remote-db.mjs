@@ -1,6 +1,11 @@
 // Tasks on the hosted database from this PC (D-386, D-387): the founder runs this in their own
-// terminal. It asks for the owner connection string (Supabase "Session pooler", port 5432)
-// without showing it, keeps it only in this process's memory and passes it to one task:
+// terminal. It asks for the owner connection string (Supabase "Session pooler", port 5432, with
+// [YOUR-PASSWORD] left in) and the database password, both without showing them; the password is
+// percent-encoded here. Both stay in this process's memory only and go to one task:
+//
+//   node scripts/remote-db.mjs url       the finished owner URL to the clipboard (for the GitHub
+//                                         secret BACKUP_DATABASE_URL and Render's
+//                                         MIGRATION_DATABASE_URL)
 //
 //   node scripts/remote-db.mjs migrate   our Prisma migrations (prisma migrate deploy), first on a
 //                                         new database, so the tables exist before app_user
@@ -25,9 +30,11 @@ import { join } from 'node:path';
 import { stdin, stdout } from 'node:process';
 import { createInterface } from 'node:readline';
 
+import { withPassword } from './db-url.mjs';
+
 const task = process.argv[2];
 const rest = process.argv.slice(3);
-const TASKS = ['migrate', 'roles', 'seed', 'account', 'smoke', 'export', 'decrypt'];
+const TASKS = ['url', 'migrate', 'roles', 'seed', 'account', 'smoke', 'export', 'decrypt'];
 if (!TASKS.includes(task)) {
   console.error(`usage: node scripts/remote-db.mjs <${TASKS.join('|')}> [--admin]`);
   process.exit(2);
@@ -166,8 +173,29 @@ if (task === 'smoke') {
   process.exit(0);
 }
 
-const ownerUrl = await secret('Owner connection string (Session pooler, 5432): ');
+// The owner login: Supabase's "Session pooler" string with [YOUR-PASSWORD] left in it, then the
+// password on its own, percent-encoded here (special characters can't break the URL).
+const template = await secret(
+  'Session pooler connection string (port 5432, with [YOUR-PASSWORD] still in it): ',
+);
+const ownerPassword = await secret('Database password (from your password manager): ');
+let ownerUrl;
+try {
+  ownerUrl = withPassword(template, ownerPassword);
+} catch (error) {
+  fail(error.message);
+}
 const owner = parse(ownerUrl, 'owner');
+
+if (task === 'url') {
+  // The finished owner URL for GitHub's BACKUP_DATABASE_URL and Render's MIGRATION_DATABASE_URL.
+  copyToClipboard(ownerUrl);
+  console.log(
+    'remote-db: the owner connection string (session pooler) is on your clipboard. Paste it ' +
+      'where it belongs now; it is shown nowhere else.',
+  );
+  process.exit(0);
+}
 
 if (task === 'roles') {
   // The app connects through the transaction pooler (6543) as app_user.<project-ref>.
