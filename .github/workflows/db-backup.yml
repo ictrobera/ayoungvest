@@ -1,0 +1,111 @@
+# Nightly database backup (D-386, D-387, AVL-02): the Supabase free plan has no backups.
+# A compressed pg_dump of the live database, encrypted with a passphrase (AES-256, gpg), kept as a
+# workflow artifact for 30 days. Nothing unencrypted leaves the runner; no URL or password is
+# printed (GitHub masks secrets in logs). About 2 minutes a night.
+#
+# Secrets (set by the founder in GitHub → Settings → Secrets and variables → Actions):
+#   BACKUP_DATABASE_URL  the owner connection string (Supabase session pooler, port 5432)
+#   BACKUP_PASSPHRASE    a long generated passphrase, also kept in the founder's password manager
+# Restore: docs/runbooks/supabase-move.md §7.
+
+name: db-backup
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # 02:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Dump, compress and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::BACKUP_DATABASE_URL and BACKUP_PASSPHRASE must be set."
+            exit 1
+          fi
+          name="ayoungvest-$(date -u +%Y-%m-%dT%H%MZ).dump"
+          # PostgreSQL 17 client (the same image as local development), custom format, no owners
+          # or grants (restored into any database), compressed by pg_dump itself.
+          docker run --rm -e DATABASE_URL postgres:17.11 \
+            sh -c 'pg_dump --dbname="$DATABASE_URL" --format=custom --compress=9 --no-owner --no-privileges --schema=public' \
+            > "$RUNNER_TEMP/$name"
+          size=$(stat -c %s "$RUNNER_TEMP/$name")
+          if [ "$size" -lt 1024 ]; then
+            echo "::error::the dump is suspiciously small ($size bytes)."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/out"
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/out/$name.gpg" "$RUNNER_TEMP/$name"
+          rm -f "$RUNNER_TEMP/$name"
+          echo "BACKUP_NAME=$name.gpg" >> "$GITHUB_ENV"
+          echo "Backup $name.gpg: $(stat -c %s "$RUNNER_TEMP/out/$name.gpg") bytes (encrypted)."
+
+      - name: Keep for 30 days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: ${{ runner.temp }}/out/${{ env.BACKUP_NAME }}
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0 # already compressed and encrypted
+
+  # Proves the backup restores (AVL-02): decrypt it, restore into a throwaway PostgreSQL 17.11 and
+  # check that the tables and the migration history arrived. Nothing is kept from this job.
+  restore-check:
+    needs: backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: restore
+          POSTGRES_PASSWORD: restore # throwaway container, gitleaks:allow
+          POSTGRES_DB: restore
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U restore" --health-interval 5s --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Fetch the backup
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/in
+          merge-multiple: true
+
+      - name: Decrypt, restore and check
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PGPASSWORD: restore
+        run: |
+          set -euo pipefail
+          file=$(ls "$RUNNER_TEMP"/in/*.gpg | head -1)
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt --output "$RUNNER_TEMP/restore.dump" "$file"
+          psql_() { docker run --rm --network host -e PGPASSWORD postgres:17.11 psql -h 127.0.0.1 -U restore -d restore -v ON_ERROR_STOP=1 "$@"; }
+          psql_ -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
+          docker run --rm --network host -e PGPASSWORD -v "$RUNNER_TEMP:/b" postgres:17.11 \
+            pg_restore -h 127.0.0.1 -U restore -d restore --no-owner --no-privileges /b/restore.dump
+          tables=$(psql_ -At -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")
+          migrations=$(psql_ -At -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL')
+          echo "Restored: $tables tables, $migrations migrations."
+          if [ "$tables" -lt 20 ] || [ "$migrations" -lt 1 ]; then
+            echo "::error::the restore looks incomplete."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/restore.dump"

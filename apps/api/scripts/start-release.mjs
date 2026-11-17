@@ -14,6 +14,11 @@ const log = (level, msg, extra = {}) =>
     JSON.stringify({ level, time: new Date().toISOString(), service: 'api', msg, ...extra }),
   );
 
+/** Previews never keep the owner login (D-386); the live service keeps it for migrations. */
+export function dropOwnerLoginInPreview(env = process.env) {
+  if (env.IS_PULL_REQUEST === 'true') delete env.MIGRATION_DATABASE_URL;
+}
+
 export function summarizeMigrateOutput(output) {
   const names = (pattern) => [...new Set([...output.matchAll(pattern)].map((m) => m[1]))];
   return {
@@ -31,6 +36,9 @@ export function summarizeMigrateOutput(output) {
 
 function migrate() {
   if (process.env.IS_PULL_REQUEST === 'true') {
+    // Previews copy every variable of the live service. The owner login must never reach preview
+    // code: the database is reachable from the internet since the move to Supabase (D-386).
+    dropOwnerLoginInPreview();
     log(30, 'migrations skipped: preview mode (no database)');
     return;
   }

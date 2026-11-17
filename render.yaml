@@ -1,20 +1,14 @@
 # Render Blueprint (PM0.1-S07, D-157; PM0.2-S12, D-189): everything on the free plan, in Frankfurt
 # (EU). The API runs the background jobs in-process (D-178): Render has no free background workers.
+# The database is on Supabase (Frankfurt) since D-386, reachable from the internet with a strong
+# password and SSL; Render no longer creates one. The old Render database is left alone by this
+# Blueprint (a sync never deletes a resource) until the founder deletes it.
 # Before any real users: durable database with backups, persistent Redis and a paid worker, with a
 # cost estimate first (D-178/D-189 revisit trigger).
 #
 # PR previews copy this service's env vars, including the database URL and secrets. The API
 # detects them (Render sets IS_PULL_REQUEST=true) and replaces every live credential with a
 # placeholder or a fresh random value, so previews never touch live data (D-189, D-190).
-databases:
-  - name: ayoungvest-db
-    plan: free # 1 GB; expires 30 days after creation: see docs/runbooks/deploy.md (D-189)
-    region: frankfurt
-    postgresMajorVersion: '17'
-    databaseName: ayoungvest
-    user: ayoungvest
-    ipAllowList: [] # internal connections only (the API); no public access
-
 services:
   - type: keyvalue
     name: ayoungvest-redis
@@ -51,10 +45,16 @@ services:
         value: in-process
       - key: TRUST_PROXY # Render's load balancer: one hop; verified after deploy (D-190)
         value: '1'
+      # Supabase (D-386), set by the founder in the dashboard, never in Git: the app as app_user
+      # through the transaction pooler (6543, pgbouncer=true), and the owner through the session
+      # pooler (5432) for migrations at start. A sync keeps the values already set.
       - key: DATABASE_URL
-        fromDatabase:
-          name: ayoungvest-db
-          property: connectionString
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      # Supabase's public root certificate (apps/api/certs), so SSL is verified (D-386).
+      - key: NODE_EXTRA_CA_CERTS
+        value: /opt/render/project/src/apps/api/certs/supabase-ca.crt
       - key: REDIS_URL
         fromService:
           type: keyvalue
