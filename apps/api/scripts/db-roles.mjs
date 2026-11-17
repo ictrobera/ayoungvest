@@ -80,10 +80,10 @@ try {
     [['_prisma_migrations', ...PROTECTED.map((p) => p.table)]],
   );
   const present = new Set(tables.rows.map((r) => r.table_name));
-  // Supabase (D-386): its public Data API roles get nothing in our schema, now or later, even
+  // Supabase (D-386): its Data API roles (anon, authenticated and the service key's service_role) get nothing in our schema, now or later, even
   // though the Data API is turned off (a second lock). Skipped where the roles don't exist.
   const apiRoles = await client.query(
-    "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated') ORDER BY rolname",
+    "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role') ORDER BY rolname",
   );
   if (apiRoles.rowCount > 0) {
     const names = apiRoles.rows.map((r) => client.escapeIdentifier(r.rolname)).join(', ');

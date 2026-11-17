@@ -1,6 +1,6 @@
 # Handoff — 2026-11-07
 
-> **Ops, 2026-11-17 (branch `chore/supabase-db`):** P1.8 merged (#73, `481d02a`) and live. Database move to Supabase planned and approved (D-386, D-387; `docs/runbooks/supabase-move.md`), ops PR open for CI, merge awaits the founder; the founder is doing Supabase setup §1–2. Local PostgreSQL moved to port 5433 (D-388). P1.9 work (S01–S05 committed on `slice/pp1.9-s0*`, S06 stashed in `D:/ayoung_wt/p12`) resumes after the move; last decision **D-388**.
+> **Ops, 2026-11-17 (branch `chore/supabase-db`):** P1.8 merged (#73, `481d02a`) and live. Database move to Supabase planned and approved (D-386, D-387; `docs/runbooks/supabase-move.md`), ops PR open for CI, merge awaits the founder; Supabase setup §1–3 done by the founder (Frankfurt, Data API off, SSL enforced; CA committed). SQL check (founder, 2026-11-17): default grants on new public tables had anon=Dxtm and authenticated=Dxtm for postgres; the founder ran the four revokes, after which only postgres and service_role (Dxtm) remain; the founder then revoked service_role too; the check showed only postgres left. db-roles now also revokes service_role. Local PostgreSQL moved to port 5433 (D-388). P1.9 work (S01–S05 committed on `slice/pp1.9-s0*`, S06 stashed in `D:/ayoung_wt/p12`) resumes after the move; last decision **D-388**.
 
 ## Security incidents
 
