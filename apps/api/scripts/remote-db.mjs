@@ -1,11 +1,11 @@
 // Tasks on the hosted database from this PC (D-386, D-387): the founder runs this in their own
 // terminal. It asks for the owner connection string (Supabase "Session pooler", port 5432, with
 // [YOUR-PASSWORD] left in) and the database password, both without showing them; the password is
-// percent-encoded here. Both stay in this process's memory only and go to one task:
+// percent-encoded here, and the login is tested. Prompts are robust to pastes (D-389). Both stay in this process's memory only and go to one task:
 //
-//   node scripts/remote-db.mjs url       the finished owner URL to the clipboard (for the GitHub
-//                                         secret BACKUP_DATABASE_URL and Render's
-//                                         MIGRATION_DATABASE_URL)
+//   node scripts/remote-db.mjs secrets   tests the login, asks for a backup passphrase (twice) and
+//                                         saves the GitHub Actions secrets BACKUP_DATABASE_URL and
+//                                         BACKUP_PASSPHRASE with gh; nothing printed or copied
 //
 //   node scripts/remote-db.mjs migrate   our Prisma migrations (prisma migrate deploy), first on a
 //                                         new database, so the tables exist before app_user
@@ -28,45 +28,72 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { stdin, stdout } from 'node:process';
-import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
 
-import { withPassword } from './db-url.mjs';
+import {
+  checkConnectionString,
+  checkPassphrase,
+  checkPassword,
+  checkPoolerTemplate,
+  withPassword,
+} from './db-url.mjs';
+import { createLineReader } from './terminal-input.mjs';
 
 const task = process.argv[2];
 const rest = process.argv.slice(3);
-const TASKS = ['url', 'migrate', 'roles', 'seed', 'account', 'smoke', 'export', 'decrypt'];
+const API_DIR = fileURLToPath(new URL('..', import.meta.url));
+const REPO = 'ictrobera/ayoungvest';
+const TASKS = ['secrets', 'migrate', 'roles', 'seed', 'account', 'smoke', 'export', 'decrypt'];
 if (!TASKS.includes(task)) {
   console.error(`usage: node scripts/remote-db.mjs <${TASKS.join('|')}> [--admin]`);
   process.exit(2);
 }
 
-/** Reads a line without echoing it (the terminal shows nothing while typing or pasting). */
-function secret(question) {
-  return new Promise((resolve) => {
-    const rl = createInterface({ input: stdin, output: stdout, terminal: true });
-    rl._writeToOutput = (text) => {
-      if (text.startsWith(question)) stdout.write(question);
-    };
-    rl.question(question, (answer) => {
-      rl.close();
-      stdout.write('\n');
-      resolve(answer.trim());
-    });
-  });
+if (!stdin.isTTY) {
+  console.error(
+    'remote-db: run this in your own terminal window (it reads the keyboard directly).',
+  );
+  process.exit(2);
 }
-function ask(question) {
-  return new Promise((resolve) => {
-    const rl = createInterface({ input: stdin, output: stdout });
-    rl.question(question, (answer) => {
-      rl.close();
-      resolve(answer.trim());
-    });
-  });
-}
+
+// One reader for the whole run (D-389): nothing pasted is echoed or reaches the shell while the
+// helper runs, extra line breaks are ignored, and a wrong answer is asked again, not fatal.
+const reader = createLineReader({
+  input: stdin,
+  output: stdout,
+  onCancel: () => {
+    console.log('remote-db: cancelled. Nothing was saved.');
+    process.exit(130);
+  },
+});
+process.on('exit', () => reader.close());
+
 const fail = (message) => {
+  reader.close();
   console.error(`remote-db: ${message}`);
   process.exit(1);
 };
+const STOP =
+  "Stopped after three tries; nothing was saved. Don't paste anything more into this window. " +
+  'Start the command again when ready.';
+
+/**
+ * Asks until the answer passes `check` (three tries). Hidden unless echo is set. A check's
+ * message never repeats the answer.
+ */
+async function askChecked(question, { echo = false, check = () => null } = {}) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const answer = (await reader.read(question, { echo })).trim();
+    if (!echo) console.log('  (received, not shown)');
+    if (reader.droppedExtraLines()) console.log('  (the extra pasted lines were ignored)');
+    const problem = check(answer);
+    if (!problem) return answer;
+    console.log(`  ${problem}`);
+  }
+  return fail(STOP);
+}
+const secret = (question, check) => askChecked(question, { check });
+const ask = (question) => askChecked(question, { echo: true });
 function parse(url, what) {
   try {
     const parsed = new URL(url);
@@ -78,6 +105,7 @@ function parse(url, what) {
 }
 /** Runs a command with the given extra variables; its own output only. */
 function run(command, args, env) {
+  reader.close(); // all questions are answered; give the terminal back to the child process
   const result = spawnSync(command, args, {
     stdio: 'inherit',
     env: { ...process.env, ...env },
@@ -103,10 +131,15 @@ if (task === 'export') {
   // A one-off safekeeping copy of another database (the Render one, D-386): pg_dump in Docker
   // (PostgreSQL 17.11), encrypted here, written to the backups folder. The URL goes to Docker
   // as an environment variable, never on the command line.
-  const sourceUrl = await secret('Database to export (Render "External Database URL"): ');
+  const sourceUrl = await secret(
+    'Database to export (Render "External Database URL"): ',
+    checkConnectionString,
+  );
   parse(sourceUrl, 'export');
-  const passphrase = await secret('Encryption passphrase (from your password manager): ');
-  if (passphrase.length < 16) fail('use a passphrase of at least 16 characters.');
+  const passphrase = await secret(
+    'Encryption passphrase (from your password manager): ',
+    checkPassphrase,
+  );
   const dump = spawnSync(
     'docker',
     [
@@ -161,7 +194,10 @@ if (task === 'decrypt') {
 }
 
 if (task === 'smoke') {
-  const appUrl = await secret('app_user connection string (Transaction pooler, 6543): ');
+  const appUrl = await secret(
+    'app_user connection string (Transaction pooler, 6543): ',
+    checkConnectionString,
+  );
   parse(appUrl, 'app_user');
   run(
     'npx',
@@ -175,10 +211,17 @@ if (task === 'smoke') {
 
 // The owner login: Supabase's "Session pooler" string with [YOUR-PASSWORD] left in it, then the
 // password on its own, percent-encoded here (special characters can't break the URL).
-const template = await secret(
-  'Session pooler connection string (port 5432, with [YOUR-PASSWORD] still in it): ',
+console.log(
+  'Paste with Ctrl+V or a right-click. Nothing you paste is shown; extra line breaks are fine.',
 );
-const ownerPassword = await secret('Database password (from your password manager): ');
+const template = await secret(
+  'Step 1 of 2. Session pooler connection string (port 5432, [YOUR-PASSWORD] still in it): ',
+  checkPoolerTemplate,
+);
+const ownerPassword = await secret(
+  'Step 2 of 2. Database password (from your password manager): ',
+  checkPassword,
+);
 let ownerUrl;
 try {
   ownerUrl = withPassword(template, ownerPassword);
@@ -186,14 +229,83 @@ try {
   fail(error.message);
 }
 const owner = parse(ownerUrl, 'owner');
+checkOwnerLogin(ownerUrl, ownerPassword);
 
-if (task === 'url') {
-  // The finished owner URL for GitHub's BACKUP_DATABASE_URL and Render's MIGRATION_DATABASE_URL.
-  copyToClipboard(ownerUrl);
-  console.log(
-    'remote-db: the owner connection string (session pooler) is on your clipboard. Paste it ' +
-      'where it belongs now; it is shown nowhere else.',
+/**
+ * Logs in once (SSL verified with Supabase's CA, apps/api/certs) and checks the role is the owner,
+ * so a wrong or old password is caught before anything is saved. Prints no secret.
+ */
+function checkOwnerLogin(url, password) {
+  console.log('Checking the login with Supabase…');
+  const probe =
+    "const { Client } = require('pg');" +
+    'const c = new Client({ connectionString: process.env.CHECK_URL });' +
+    "c.connect().then(() => c.query('select current_user as u'))" +
+    ".then((r) => { console.log('OK ' + r.rows[0].u); return c.end(); })" +
+    ".catch((e) => { console.log('ERR ' + (e.code || '') + ' ' + String(e.message).split('\\n')[0]); process.exit(1); });";
+  const result = spawnSync(process.execPath, ['-e', probe], {
+    cwd: API_DIR,
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: {
+      ...process.env,
+      CHECK_URL: url,
+      NODE_EXTRA_CA_CERTS: join(API_DIR, 'certs', 'supabase-ca.crt'),
+    },
+  });
+  const out = String(result.stdout || '')
+    .split(password)
+    .join('***')
+    .split(encodeURIComponent(password))
+    .join('***')
+    .trim();
+  if (out === 'OK postgres') {
+    console.log('  The login works.');
+    return;
+  }
+  if (out.startsWith('OK ')) fail('that login is not the owner (postgres); nothing was saved.');
+  const hint = /28P01|password|authentication/i.test(out)
+    ? ' The password was not accepted: use the new one (after a reset, wait a minute and try again).'
+    : /certificate|CERT|self.signed/i.test(out)
+      ? ' The SSL certificate check failed; tell Claude this message.'
+      : '';
+  fail(`the login failed; nothing was saved. ${out.replace(/^ERR\s*/, '') || 'No answer.'}${hint}`);
+}
+
+if (task === 'secrets') {
+  // GitHub Actions secrets for the nightly backup (D-389): BACKUP_DATABASE_URL (this owner URL)
+  // and BACKUP_PASSPHRASE. Values go to `gh secret set` through stdin, never as arguments.
+  const passphrase = await secret(
+    'Backup passphrase (generate a long one in your password manager first): ',
+    (value) =>
+      checkPassphrase(value) ??
+      (value === ownerPassword ? 'Use a different passphrase from the database password.' : null),
   );
+  const again = await secret('The same backup passphrase again: ');
+  if (again !== passphrase) fail('the two passphrases are different; nothing was saved.');
+  reader.close();
+  const gh = (args, input) =>
+    spawnSync('gh', args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  if (gh(['auth', 'status']).status !== 0) {
+    fail('GitHub CLI is not signed in (gh auth login); nothing was saved.');
+  }
+  for (const [name, value] of [
+    ['BACKUP_DATABASE_URL', ownerUrl],
+    ['BACKUP_PASSPHRASE', passphrase],
+  ]) {
+    const set = gh(['secret', 'set', name, '--repo', REPO, '--app', 'actions'], value);
+    if (set.status !== 0) {
+      fail(`could not save ${name}: ${String(set.stderr).split('\n')[0]}`);
+    }
+    console.log(`  Saved ${name} in GitHub (${REPO}, Actions secrets).`);
+  }
+  const list = gh(['secret', 'list', '--repo', REPO, '--app', 'actions']);
+  const rows = String(list.stdout)
+    .split('\n')
+    .filter((row) => /^BACKUP_(DATABASE_URL|PASSPHRASE)\s/.test(row));
+  console.log('GitHub now lists (names and dates only):');
+  for (const row of rows) console.log(`  ${row.replace(/\s+/g, '  ')}`);
+  console.log('Done. Keep the passphrase in your password manager. You can close this window.');
   process.exit(0);
 }
 
@@ -231,7 +343,9 @@ if (task === 'seed') {
 // task === 'account'
 const email = await ask('Email: ');
 const name = await ask('Display name: ');
-const password = await secret('Password (10–128 characters): ');
+const password = await secret('Password (10–128 characters): ', (v) =>
+  v.length >= 10 && v.length <= 128 ? null : 'Use 10 to 128 characters.',
+);
 const again = await secret('Password again: ');
 if (password !== again) fail('the passwords are different; nothing was created.');
 run(

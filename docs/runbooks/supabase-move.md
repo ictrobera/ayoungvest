@@ -72,11 +72,14 @@ status: Approved (D-387). P1.8 merged and live first (481d02a). Ops branch chore
 ## 5. Helpers on this PC (in your own PowerShell window, not in Claude's terminal)
 
 All of them ask for connection strings and passwords **without showing them**, keep them in
-memory only, and print none. Run them from `D:\ayoung_wt\p12\apps\api`:
+memory only, and print none. Run them from `D:\ayoung_wt\p12\apps\api` in PowerShell with **`npm.cmd`**
+(D-389): extra line breaks in a paste are ignored, the rest of a multi-line paste is dropped, a URL
+is refused at a password prompt and a password at a URL prompt (never shown), and a wrong answer
+is asked again (three tries). **If a helper stops, paste nothing more into that window.**
 
 | Command | What it does |
 |---|---|
-| `npm run db:remote -- url` | Asks for the session pooler string **with [YOUR-PASSWORD] left in** and the password separately; percent-encodes the password (special characters are safe) and copies the finished owner URL to the clipboard, for GitHub's `BACKUP_DATABASE_URL` and Render's `MIGRATION_DATABASE_URL`. Every task that needs the owner asks the same way. |
+| `npm.cmd run db:remote -- secrets` | Asks for the session pooler string **with [YOUR-PASSWORD] left in**, then the password (percent-encoded here), **tests the login**, then the backup passphrase twice; saves `BACKUP_DATABASE_URL` and `BACKUP_PASSPHRASE` in GitHub with `gh secret set`. Nothing printed, nothing on the clipboard. Every task that needs the owner asks the same way and tests the login. |
 | `npm run db:remote -- migrate` | Asks for the owner URL (session pooler). Runs our Prisma migrations on the new database, so the tables exist before `app_user`. |
 | `npm run db:remote -- roles` | Asks for the owner URL (session pooler). Creates `app_user` with a new random password, the grants (audit rows insert-only), and revokes `anon`/`authenticated`/`service_role`. Copies the finished `app_user` URL (transaction pooler) to the clipboard. Also answers R-1 (the owner may create roles). |
 | `npm run db:remote -- seed` | Reference data (the legal documents). |
@@ -100,8 +103,7 @@ memory only, and print none. Run them from `D:\ayoung_wt\p12\apps\api`:
   - **restore-check:** decrypts that file, restores it into a throwaway PostgreSQL 17.11, and checks
     the tables and the migration history. **This is the restore test, every night;** the first
     run happens before 2026-11-21.
-- **GitHub secrets** (GitHub → Settings → Secrets and variables → Actions → New repository secret;
-  you do it, GitHub settings):
+- **GitHub secrets**, saved by `npm.cmd run db:remote -- secrets` (§5; the founder runs it):
   - `BACKUP_DATABASE_URL`: the owner URL, **session pooler (5432)**.
   - `BACKUP_PASSPHRASE`: generate a long passphrase in your password manager and save it there as
     **"AyoungVest backup encryption key"**. Without it no backup can be opened, so it must stay in
