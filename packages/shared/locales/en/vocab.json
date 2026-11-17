@@ -128,5 +128,15 @@
     "sdg_15_life_on_land": "Life on land",
     "sdg_16_peace_justice": "Peace, justice and strong institutions",
     "sdg_17_partnerships": "Partnerships for the goals"
+  },
+  "postCategories": {
+    "progress": "Progress update",
+    "question": "Question",
+    "insight": "Insight",
+    "event": "Event",
+    "resource": "Resource",
+    "opportunity_tip": "Opportunity tip",
+    "milestone": "Milestone",
+    "call_for_collaboration": "Call for collaboration"
   }
 }

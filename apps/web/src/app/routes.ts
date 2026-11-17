@@ -12,6 +12,7 @@ export const ROUTES = {
   invitations: '/invitations',
   myProjects: '/projects/mine',
   project: '/projects/:id',
+  post: '/posts/:id',
   opportunities: '/opportunities',
   notifications: '/notifications',
   profile: '/profile',
@@ -32,14 +33,20 @@ export const ROUTES = {
   legalPrivacy: '/legal/privacy',
   legalConduct: '/legal/conduct',
   legalIp: '/legal/ip',
+  featuredCriteria: '/about/featured',
   admin: '/admin',
   adminAudit: '/admin/audit',
   adminUsers: '/admin/users',
   adminUser: '/admin/users/:id',
+  adminFeatured: '/admin/featured',
 } as const;
 
 /** The editor of one project (PP1.6-S09). */
 export const projectEditPath = (id: string) => `/projects/${encodeURIComponent(id)}/edit`;
+/** One post (PP1.8-S17). */
+export const postPath = (id: string) => `/posts/${encodeURIComponent(id)}`;
+/** One project. */
+export const projectPath = (id: string) => `/projects/${encodeURIComponent(id)}`;
 /** The team page of one project (PP1.7-S08). */
 export const projectTeamPath = (id: string) => `/projects/${encodeURIComponent(id)}/team`;
 

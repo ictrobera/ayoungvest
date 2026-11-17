@@ -4,6 +4,7 @@ import { EthiopicSection } from './sections/EthiopicSection';
 import { IllustrationsSection } from './sections/IllustrationsSection';
 import { NavigationSection } from './sections/NavigationSection';
 import { PickersSection } from './sections/PickersSection';
+import { PostsSection } from './sections/PostsSection';
 import { PrimitivesSection } from './sections/PrimitivesSection';
 import { StatesSection } from './sections/StatesSection';
 
@@ -28,6 +29,7 @@ const SECTIONS = [
   ['ethiopic', 'Ethiopic'],
   ['illustrations', 'Illustrations'],
   ['pickers', 'Profile pickers'],
+  ['posts', 'Posts'],
 ] as const;
 
 export function ComponentGalleryPage() {
@@ -67,6 +69,7 @@ export function ComponentGalleryPage() {
         <EthiopicSection />
         <IllustrationsSection />
         <PickersSection />
+        <PostsSection />
       </main>
     </div>
   );

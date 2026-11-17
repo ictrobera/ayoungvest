@@ -148,5 +148,20 @@
     "uploading": "Uploading photo… {{percent}}%",
     "saved": "Photo saved.",
     "removed": "Photo removed."
+  },
+  "empty": {
+    "ownActivity": {
+      "title": "No activity yet",
+      "text": "Your posts, project updates and comments will appear here."
+    },
+    "activity": {
+      "title": "No activity yet",
+      "text": "Posts, project updates and comments from this member will appear here."
+    }
+  },
+  "activity": {
+    "commentOnPost": "Commented on a post",
+    "commentOnUpdate": "Commented on a project update",
+    "signIn": "Sign in to see this member’s activity."
   }
 }

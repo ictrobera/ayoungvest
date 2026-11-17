@@ -194,6 +194,8 @@ describe('rate-limit policies (D-187, D-188)', () => {
       comment: [{ windowSec: 3600, max: 60, keyBy: 'user' }],
       connectionRequest: [{ windowSec: 3600, max: 30, keyBy: 'user' }],
       connectionsList: [{ windowSec: 3600, max: 60, keyBy: 'user' }], // PP1.5-S04 (A-6)
+      likersList: [{ windowSec: 3600, max: 60, keyBy: 'user' }], // PP1.8-S08 (A-5)
+      mentionSearch: [{ windowSec: 3600, max: 300, keyBy: 'user' }], // PP1.8-S10
       inviteLookup: [{ windowSec: 3600, max: 30, keyBy: 'user' }], // PP1.7-S05 (A-10)
       report: [{ windowSec: 3600, max: 20, keyBy: 'user' }],
       message: [{ windowSec: 3600, max: 120, keyBy: 'user' }],

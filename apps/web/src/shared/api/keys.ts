@@ -20,6 +20,7 @@ export const keys = {
     systemStatus: () => ['admin', 'system-status'] as const,
     users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,
     user: (id: string) => ['admin', 'user', id] as const,
+    featured: () => ['admin', 'featured'] as const,
   },
   network: {
     all: () => ['network'] as const,
@@ -31,6 +32,19 @@ export const keys = {
     following: () => ['network', 'following'] as const,
     followers: () => ['network', 'followers'] as const,
     blocked: () => ['network', 'blocked'] as const,
+  },
+  // Posts, the feed and mention suggestions (PP1.8).
+  feed: {
+    all: () => ['feed'] as const,
+    home: () => ['feed', 'home'] as const,
+    picks: () => ['feed', 'picks'] as const,
+    activity: (userId: string) => ['feed', 'activity', userId] as const,
+    updates: (projectId: string) => ['feed', 'updates', projectId] as const,
+    post: (id: string) => ['feed', 'post', id] as const,
+    mentions: (q: string) => ['feed', 'mentions', q] as const,
+    comments: (type: string, id: string) => ['feed', 'comments', type, id] as const,
+    replies: (id: string) => ['feed', 'replies', id] as const,
+    likers: (type: string, id: string) => ['feed', 'likers', type, id] as const,
   },
   projects: {
     all: () => ['projects'] as const,

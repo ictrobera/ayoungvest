@@ -2,6 +2,7 @@ import type { ProjectStatus } from '@ayoungvest/shared';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
+import { FeatureOptOutToggle } from '../components/FeatureOptOutToggle';
 import { LifecycleActions } from '../components/LifecycleActions';
 import { PublishBar } from '../components/PublishBar';
 import { BasicsSection } from '../edit/BasicsSection';
@@ -70,6 +71,7 @@ export function ProjectEditPage() {
                 <PublishBar project={data} />
                 <LifecycleActions project={data} />
               </div>
+              <FeatureOptOutToggle project={data} />
               <Link to={ROUTES.myProjects} className="self-start text-sm text-primary underline">
                 {t('projects:mine.title')}
               </Link>

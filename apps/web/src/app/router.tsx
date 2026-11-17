@@ -133,6 +133,22 @@ export const routes: RouteObject[] = [
                 Component: m.ProjectPage,
               })),
           },
+          // How featured projects are chosen (PP1.8-S18, PRJ-14): open to everyone.
+          {
+            path: ROUTES.featuredCriteria,
+            lazy: () =>
+              import('@/features/about/pages/FeaturedCriteriaPage').then((m) => ({
+                Component: m.FeaturedCriteriaPage,
+              })),
+          },
+          // One post (PP1.8-S17): members see it; visitors get the sign-in prompt.
+          {
+            path: ROUTES.post,
+            lazy: () =>
+              import('@/features/feed/pages/PostPage').then((m) => ({
+                Component: m.PostPage,
+              })),
+          },
           ...['/legal/:doc', '/legal/:doc/:version'].map((path): RouteObject => ({
             path,
             lazy: () =>
@@ -154,7 +170,14 @@ export const routes: RouteObject[] = [
               {
                 element: <AppLayout />,
                 children: [
-                  comingSoon(ROUTES.home, 'common:nav.home'),
+                  // The home feed (PP1.8-S17).
+                  {
+                    path: ROUTES.home,
+                    lazy: () =>
+                      import('@/features/feed/pages/HomeFeedPage').then((m) => ({
+                        Component: m.HomeFeedPage,
+                      })),
+                  },
                   // Network (PP1.5-S07).
                   {
                     path: ROUTES.network,
@@ -306,6 +329,13 @@ export const routes: RouteObject[] = [
                               import('@/features/admin/audit/pages/AuditLogPage').then((m) => ({
                                 Component: m.AuditLogPage,
                               })),
+                          },
+                          {
+                            path: ROUTES.adminFeatured,
+                            lazy: () =>
+                              import('@/features/admin/featured/FeaturedProjectsPage').then(
+                                (m) => ({ Component: m.FeaturedProjectsPage }),
+                              ),
                           },
                         ],
                       },

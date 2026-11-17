@@ -151,9 +151,27 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S01 notes (2026-11-12, the first half of this section, split by D-340):**
+- **Built:** the 8 post categories (`vocab/content.ts`, in `VOCABS` and `isValidCode`, English labels as approved in D-340); `limits.content` (post and update 3,000, comment 2,000, 5 links of up to 2,048, 4 images of 10 MB, 10 featured projects); server settings `MENTIONS_PER_ITEM` (10), `MENTIONS_PER_DAY` (50), `CONTENT_REVISION_RETENTION_DAYS` (90), `REMOVED_CONTENT_HOLD_DAYS` (30) with `.env.example`; the mention helper (`content/mentions.ts`: `formatMention`, `parseMentions`, `renderSegments`, `downgradeMentions`, `mentionedIds`; names with Ethiopic letters and spaces, `]` and `` escaped); the link checker (`content/links.ts`: http(s) only, no credentials, a normal form, the host decoded from punycode with its ASCII form kept, `displayTextDiffers` for look-alike link text); the shared request rules (`createPostSchema`, `editPostSchema`, `projectUpdateSchema`, `commentSchema`, `editCommentSchema`) and answer types (`PostDto`, `ProjectUpdateDto`, `CommentDto`, `MentionsDowngradedDto`).
+- **Note:** the shared package has no browser or Node type library, so `links.ts` declares the part of the standard `URL` class it uses (present at run time in both).
+- **Tests:** shared `content/content.test.ts` (10): Ethiopic names, escaping, malformed tokens, rendering, downgrading; schemes, credentials, punycode, look-alike text; post and comment rules. `vocab.test.ts` covers the new kind and its labels. Shared 80, API unit 404, web 349 pass; lint without errors (7 earlier warnings), typecheck and depcruise clean.
+- **No new public text** beyond the category labels approved in D-340.
+- **Approved (D-342):** committed on the founder's "continue the next work".
+- **Actual LOC:** about 245 production lines (estimate ~350): below 300, as the first half of a split slice.
+
+**S02 notes (2026-11-12, the second half of this section, split by D-340):**
+- **Built:** migration `0008_p1_8_content`: `posts`, `post_media` (images of posts and updates, unattached until published), `post_links`, `project_updates` (with `removed_by`/`removed_at` for team tidying), `comments` (one reply level through `parent_id`, `reply_count`), `likes` (one per person and item, primary key), `mentions` (by-author index for the daily cap), `content_revisions` (earlier versions, `frozen_for_case_id`), `featured_projects`, and `projects.feature_opt_out`; enums for targets, sources and `RemovedBy`. Deleting a post takes its links and images; a top comment its replies; a project its updates, their images and its pin; an account its posts, updates, comments, likes and the mentions of it. Earlier versions are kept on their own (moderation evidence; purged by the S03 job). The rules (`modules/content/domain/content.policy.ts`): posts, updates and comments are members-only and never shown across a block; updates only with the full project (A-7); authors edit and delete their own; owners and admins post, edit any and remove others' updates, editors post and edit their own; a post's author removes comments on it, owners and admins comments on the project's updates; one reply level; teammates who blocked each other see folded comments.
+- **Layering:** the domain may not import another module, so the team ranks are repeated in the content rules (matching `projects/domain/project.policy.ts`), and the services pass the project view and permission in.
+- **Mistake caught by the tests:** the first migration put `feature_opt_out` on `profiles` (a text match hit the Profile model first); the schema test found it; the field moved to `projects`, the SQL was regenerated and the local test database rebuilt with the founder's consent (D-343).
+- **Tests:** unit `content.policy.test.ts` (12, a matrix by role and block state); integration `content.schema.test.ts` (6: defaults, one like per person, cascades for posts, comments, projects and accounts, revisions kept). API unit 416, integration 393 pass; typecheck, depcruise clean; lint without errors.
+- **No public text.** **Approved (D-344).**
+- **Actual LOC:** about 225 production lines (schema 160, rules 65; estimate ~400): the plan counted the migration SQL, which is generated.
+
 ---
 
 ### PP1.8-S02 — Posts API with media, links, mentions and revisions
+
+> **Split (D-345, 2026-11-12):** built as S03 (upload, create, read, edit with kept versions, delete, links, mentions with caps, events) and S04 (moderator access to versions, freezing, cleanup jobs, mention notifications).
 
 **1. Identity**
 - **Feature:** verified members upload up to 4 images, then publish a post with a body, required category, up to 5 links and mentions (capped); members open posts by link; authors edit (with an "Edited" label and a stored previous version) and delete them. Visitors get one identical sign-in response for any post link; blocked pairs get the same response as a missing post. Previous versions are kept 90 days (longer under moderation), can be frozen as evidence when reported, and are readable only by moderators/admins with audited access. Unattached media and expired revisions are cleaned up by jobs.
@@ -217,9 +235,25 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S03 notes (2026-11-12, the core of this section, split by D-345):**
+- **Built:** a new `content` module with the posts API. `POST /posts/media` (verified members, the upload rate limit, JPEG/PNG/WebP up to 10 MB, re-encoded by the project image processor to WebP within 1600 px, stored privately at `posts/<id>.webp`, unattached; answers `{mediaId, previewUrl}` with a 10-minute link). `POST /posts` (the post rate limit, 20 an hour): body, category, up to 5 checked links, up to 4 of the author's own unattached images (anything else 422 `mediaIds: INVALID`); mentions resolved (active members only, never yourself or across a block, the first `MENTIONS_PER_ITEM` per post, at most `MENTIONS_PER_DAY` over 24 hours; the rest become plain "@name"), the counts returned as `mentionsDowngraded`; the first version stored; events `PostCreated` and one `MentionCreated` per kept mention. `GET /posts/:id`: members only, never across a block; visitors, blocked people, deleted or moderated posts and unknown ids all get the same 404 `POST_NOT_FOUND`; always `noindex`. `PATCH /posts/:id` (author): changes, the new version stored (every version kept), `editedAt`, only newly mentioned people recorded and notified; `PostUpdated`. `DELETE /posts/:id` (author): `deletedAt`, `PostDeleted`. Answers: author name and photo, links with their host, images as 10-minute links, counts, `likedByMe`, `editedAt`.
+- **Shared:** `POST_NOT_FOUND` with its message; `CreatePostData`; the projects module exports its image processor for reuse.
+- **Tests:** `posts.test.ts` (7, mention caps set to 2 and 3): publishing with links and an image; refusals (3,001 characters, 5 images, unknown category, someone else's or a used image); members read, visitors, blocked people and unknown ids get one identical 404; mentions kept or turned into text for blocked people, yourself and unknown ids; per-post and daily caps; edits keep every version and add only new mentions; only the author deletes. Shared 80, API unit 416, integration 400, web 349 pass.
+- **Size:** about 715 production lines, **over the 500 limit** (estimate ~470): the repository and the service are longer than estimated, and formatting spreads them over many lines. The founder chose to commit it as one (D-346). The message "We couldn’t find this post." awaits approval.
+
+**S04 notes (2026-11-12, the rest of this section, split by D-345):**
+- **Built:** `GET /admin/content/:targetType/:targetId/revisions` (moderators and admins; every kept version, oldest first; each read written to the audit log as `content.revisions.view` with the number of versions; unknown types or ids → 404). `RevisionService.freeze(tx, type, id, caseId)` marks the latest version as evidence (P1.11 calls it when something is reported). Since every version is stored (S03), the latest version is the current one. Daily jobs: `content.cleanup-unattached-media` (03:15 UTC: images never used by a post or an update, older than 24 hours, deleted from storage and then the database; an image used in the meantime stays) and `content.purge-revisions` (03:30 UTC: versions older than `CONTENT_REVISION_RETENTION_DAYS`, never the frozen ones; until P1.11 provides case status, frozen versions are never purged). Mention notifications: `MentionCreated` from a post → `mention.created` to the person mentioned (the engine drops it across a block); a `post` link resolver: `/posts/<id>` while the reader may see the post, else "no longer available". Mentions in comments come with the comments slice.
+- **Note:** the web page `/posts/:id` comes in a later P1.8 slice; until then a mention notification's link would open "Page not found". All of P1.8 ships in one pull request, so this never reaches members.
+- **Tests:** `content.versions.test.ts` (4): moderators read both versions in order and the read is audited, members get 403, bad types 404; a frozen version survives the 90-day purge while others go; unused images go after 24 hours with their files, used ones stay; the mention notification links to the post and loses the link after the post is deleted. API unit 416, integration 404 pass.
+- **No public text.**
+- **Approved (D-348).**
+- **Actual LOC:** about 280 production lines (estimate ~280).
+
 ---
 
 ### PP1.8-S03 — Project updates API
+
+> **Split (D-349, 2026-11-12):** built as S05 (post, log, edit, delete; images, mentions, role, versions) and S06 (owners' and admins' removal with audit and notification, report option disabled until P1.11, link resolver).
 
 **1. Identity**
 - **Feature:** owners, admins and editors post dated progress updates (body ≤ 3,000, ≤ 4 images, mentions) on a project; viewers with full access read the log newest first; owners/admins edit or remove any update, editors edit or delete their own; each update records the author's role; posting bumps the project's `lastActivityAt`; edits are versioned like posts.
@@ -269,9 +303,26 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S05 notes (2026-11-12, the core of this section, split by D-349):**
+- **Built:** `POST /projects/:id/updates` (owners, admins and editors; the post rate limit; published projects only: archived → 409 `PROJECT_ARCHIVED`, draft → 409 `PROJECT_NOT_PUBLISHED`; a site member not on the team → 403; up to 4 of the author's own unused images; mentions with the same caps as posts; the first version stored; the project's last activity moved forward; `ProjectUpdatePosted`). `GET /projects/:id/updates?cursor=` (signed-in readers with the full project only, A-7; visitors 401, others the project's own 404 or 403 `PROJECT_PRIVATE`; newest first, 20 a page; updates from anyone the reader blocks or is blocked by left out). `PATCH …/updates/:updateId` (owners and admins any, editors their own while they are editors; every version kept with the editor's id; only new mentions recorded; `ProjectUpdateEdited`). `DELETE …/updates/:updateId` (the author, also after leaving the team; `ProjectUpdateDeleted`). Answers carry the project, the author's current role (`null` once they have left, A-3), images as 10-minute links, counts and `editedAt`.
+- **Migration `0009_p1_8_update_mentions`:** mentions can come from an update (`MentionSource` gains `project_update`). A new migration instead of changing 0008, so the local test database didn't need rebuilding.
+- **Bug found and fixed in S03:** editing only a post's text would have erased its links and images (the edit rules reused the create rules, whose lists default to empty). Edits now change only the fields sent (`editPostSchema`, new `editProjectUpdateSchema`); tests added for both (shared) and for posts (integration).
+- **Shared:** `UPDATE_NOT_FOUND` with its message; posts and updates now build their answers from one shared base.
+- **Tests:** `content.updates.test.ts` (6): owners and editors post, the log newest first with roles, last activity moved; non-team 403, archived and draft 409; visitors 401, invited-only 403, blocks hide updates; owners edit any, editors their own until demoted, every version kept; authors delete their own after leaving, role shown as gone, owners can't delete others' (S06). Shared 81, API unit 416, integration 411, web 349 pass.
+- **Actual LOC:** about 625 lines added and 38 removed (≈590 net), **over the 500 limit** (estimate ~380): the service and repository came out longer than estimated again, plus the edit fix and the migration. The founder chose to commit it as one (D-350); "We couldn’t find this update." approved.
+
+**S06 notes (2026-11-12, the rest of this section, split by D-349):**
+- **Built:** `DELETE …/updates/:updateId` now also lets owners and admins remove someone else's update (editors can't): it is marked `removed_by = project_team` and leaves the log, stays for moderators until P1.12's purge, is written to the audit log as `content.update.remove` (a member action, with the project and author), and `ProjectUpdateRemoved` tells the author with the new notification type `content.removed_by_owner`, linking to the project. Mentions in updates now notify (`mention.created` with the update as target). A `project_update` link resolver opens `/projects/<id>` while the reader may still see the update. `ProjectUpdateService.get` reads one update for those links.
+- **The "also report" option (A-4):** nothing in the API until P1.11 adds reports; the web form shows it disabled (UI slice).
+- **Tests:** `content.removal.test.ts` (3): the owner removes an editor's update (gone from the log, audited, the author told with a link to the project); admins remove too, editors can't remove others', a second removal is "not found"; a mention in an update notifies with the project link, which goes once the update is deleted. The S05 check that owners couldn't yet remove others' updates was dropped. Shared 81, API unit 416, integration 414, web 349 pass.
+- **Approved (D-351):** `content.removed_by_owner` "{{actor}} removed your update from {{target}}."
+- **Actual LOC:** about 95 lines added and 20 removed (≈75 net), well below 300: S05 had already built most of the groundwork.
+
 ---
 
 ### PP1.8-S04 — Comments and likes API
+
+> **Split (D-352, 2026-11-12):** built as S07 (comments: list, write, reply, edit, delete, owners' removal, blocks, notifications) and S08 (likes, likers list, like notifications).
 
 **1. Identity**
 - **Feature:** members comment on posts and project updates with one reply level (top-level oldest first; replies included with counts so newer ones can collapse), edit (labelled, versioned) and delete their comments, and post authors / project owners and admins remove comments in their space (hidden 30 days, audited, author notified, optional report). Members like and unlike posts and updates (idempotent, counters in the same transaction) and view block-aware, paginated likers lists. Notification handlers deliver comments, replies, likes (grouped by P1.4) and mentions.
@@ -327,9 +378,27 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S07 notes (2026-11-12, the comments half of this section, split by D-352):**
+- **Built:** `GET /comments?targetType=&targetId=&cursor=` (signed-in readers of the post or update: top comments oldest first, 20 a page, each with its reply count and first 3 replies) and `GET /comments/:id/replies`; `POST /comments` (the comment rate limit; on a post or an update the reader may see and not across a block with its author; a reply to a reply goes under the same top comment; mentions with the same caps; the first version stored; counters in the same transaction; `CommentCreated`); `PATCH /comments/:id` (the author; every version kept; only new mentions recorded); `DELETE /comments/:id` (the author; a placeholder with no text that keeps its replies; counters down); `POST /comments/:id/remove` (the post's author on their post; the project's owner or an admin on its updates; never their own; a placeholder, audited as `content.comment.remove`, `CommentRemoved`). Readers never see comments from someone in a block with them, except teammates on the project, whose comments come folded (`collapsed`). Notifications: a top comment tells the post's author, or the project's owner and admins for an update; a reply tells only the parent's author (A-6); mentions in comments notify with a link to the post or project; a removal tells the commenter with the new type `content.comment_removed`. A `comment` link resolver.
+- **Shared:** `createCommentSchema`, `COMMENT_TARGETS`; `CommentDto` gains `state` and `replies`; `COMMENT_NOT_FOUND`.
+- **Open question:** S05 hides updates by someone the reader blocks, for teammates too, so a teammate who blocked the update's author can't see it on their own project (or comment on it). Comments between blocked teammates are folded instead (P1.7). The founder chose to fold them for teammates too (D-353), built with S08.
+- **Tests:** `content.comments.test.ts` (7): order, first replies, one reply level, counters, visitors 401; edits with versions, others' edits 404, deletion leaves a placeholder with its replies; nothing on a post the reader can't see; notifications to the post's author once, to the parent's author only for replies, none for yourself; mentions link to the post; the post's author removes (placeholder, audit, commenter told); on updates the owner and admins are told and may remove, blocked teammates folded. Shared 81, API unit 416, integration 421, web 349 pass.
+- **Actual LOC:** about 705 lines added and 13 removed, **over the 500 limit** again (estimate ~480, already with the extra margin). The founder chose to commit it as one and aim API slices at about 300 by estimate from now on (D-353). Both texts approved (D-354).
+
+**S08 notes (2026-11-12, the likes half of this section, split by D-352):**
+- **Built:** `PUT` and `DELETE /likes/:targetType/:targetId` (verified members; posts, updates and comments the reader may see; both can be repeated: the primary key keeps one like per person, and the count moves only when a like was really added or removed, in the same transaction; `LikeCreated` / `LikeRemoved`). `GET /likes/:targetType/:targetId/users` (signed-in readers of the item; the new `likersList` rate limit, 60 an hour; newest first, 20 a page; nobody in a block with the reader; active members only). Notifications: a like tells the item's author (`like.created`, grouped by target while unread, P1.4; never for your own like); an unlike withdraws it. `CommentService.visible` checks a comment for likes.
+- **Teammates (D-353):** a teammate in a block with an update's author now sees that update folded (`collapsed: true`) on their own project, can open and like it, and comment on it; others still never see it. Readers outside the team who block the owner get the project's own "not found".
+- **Not added:** the plan's per-row connection and follow status in the likers list (each row has name and photo only); it can follow with the UI slice if needed.
+- **Tests:** `content.likes.test.ts` (5): repeated and parallel likes keep the count right, `likedByMe`; comments liked; nothing the reader can't see (blocked post, unknown id or type); like notifications grouped, none for yourself, withdrawn by unlikes; the likers list newest first without blocked people, visitors 401; a teammate sees the folded update and can like it, the blocked outsider gets 404. The rate-limit policy test lists `likersList`. Shared 81, API unit 416, integration 426, web 349 pass.
+- **No new public text.**
+- **Approved (D-354).**
+- **Actual LOC:** about 270 production lines (estimate ~320).
+
 ---
 
 ### PP1.8-S05 — Feed, activity, empty-feed picks and featured projects API
+
+> **Split (D-355, 2026-11-12):** built as S09 (home feed and its cache), S10 (activity, mention suggestions), S11 (picks), S12 (featured projects).
 
 **1. Identity**
 - **Feature:** `GET /feed` returns, newest first, posts by people the member follows (incl. themselves) and updates from projects they follow or belong to, filtered by project visibility, blocks and moderation, built from two keyset queries merged in memory, with cached ID lists invalidated immediately on relationship changes. `GET /users/:id/activity` returns a member's posts, updates and comments filtered by the viewer's access. `GET /users/mention-search` suggests mentionable members. `GET /feed/picks` returns empty-feed suggestions (rule-based members and projects, fallback "Active on AyoungVest", featured projects, opportunities through a port, and a `hide` flag at ≥ 5 follows/connections). Admins pin and unpin featured projects (audited; owner notified; owner opt-out).
@@ -388,9 +457,59 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S09 notes (2026-11-12, the home feed, split by D-355):**
+- **Built:** `GET /feed?cursor=` (signed-in members; 20 a page, newest first, never indexed): the member's own posts and those of people they follow, and updates from projects they follow or are on when they may see the full project. Built fresh on each request (no cache, D-356): followed people, followed and own projects (3 indexed queries), the visible projects filtered by the projects module, then two keyset queries (posts and updates, older than the cursor) merged in memory by a small pure function. Deleted, removed and moderated items are left out. Blocks are checked at read time: anything by someone in a block with the reader is dropped, except a teammate's update on the reader's own project, which comes folded (D-353); the cursor comes from the merged page, so dropping never shifts the pages. Answers are `{ kind: 'post', post }` or `{ kind: 'update', update }` with the same shapes as elsewhere (author, images as 10-minute links, counts, `likedByMe`).
+- **Not built (D-356):** the plan's cached follow lists and their invalidation handlers.
+- **Tests:** unit `feed-merge.test.ts` (2, one checks 50 random cases page by page against a plain sort); integration `content.feed.test.ts` (4): own and followed people's posts newest first, not strangers', deleted posts vanish, visitors 401; updates from followed and own projects only when fully visible (an invited-only project is left out even if followed); paging stays stable while a new post arrives; a blocked person's posts are gone and a blocked teammate's update is folded. Shared 81, API unit 418, integration 430, web 349 pass.
+- **No public text.**
+- **Approved (D-357).**
+- **Actual LOC:** about 235 production lines (estimate ~350, target ~300).
+
+**S10 notes (2026-11-12, activity and mention suggestions, split by D-355):**
+- **Built:** `GET /users/:id/activity?cursor=` (signed-in members, on a profile they may open (P1.3 rules), never across a block, unknown ids 404; never indexed): the member's posts, the updates they wrote on projects the reader may fully see, and their live comments on posts and updates the reader may see, merged newest first, 20 a page; comments come with a link to what they are on (`/posts/<id>` or `/projects/<id>`). `GET /users/mention-search?q=` (signed-in members; the new `mentionSearch` limit, 300 an hour, as typing sends a request per pause): up to 8 active members whose name starts with the text (any case, Ethiopic too), connections first, never the reader or anyone in a block with them.
+- **Approved (D-358),** including the `mentionSearch` limit of 300 an hour.
+- **Tests:** `content.activity.test.ts` (3): posts, updates and comments newest first, an invited-only update left out, a comment dropped once its post's author blocks the reader, the owner sees everything; visitors 401, unknown ids and blocked pairs 404; suggestions with connections first, Ethiopic names, never yourself or blocked people, empty text nothing. The rate-limit test lists `mentionSearch`. Shared 81, API unit 418, integration 433, web 349 pass.
+- **No public text.**
+- **Actual LOC:** about 325 production lines (estimate ~280).
+
+**S11 notes (2026-11-12, empty-feed picks, split by D-355):**
+- **Built:** `GET /feed/picks` (signed-in members; never indexed): `hide: true` once the member follows 5 or more people or projects; otherwise up to 5 members and 5 projects. Members: active and verified, sharing a sector or interest code with the member (interests use the sector codes), most recently active first. Projects: published at Public summary or Members level, visible to the member, sharing a sector (main or extra), most recently active first. When there are too few, "Active on AyoungVest" ones fill the rest (`fallback: true`). Never the member, their own projects, anything they follow, or anyone in a block with them (including projects of an owner in a block). `opportunities` from an `OpportunityPicksQuery` port, empty until P1.10. Featured projects come in S12.
+- **Change from the plan:** the plan cached picks per member for 5 minutes; they are built fresh each time instead (like the feed, D-356), so a pick disappears as soon as it is followed. Approved by the founder ("aa", then "aac"; D-359).
+- **Tests:** `content.picks.test.ts` (2): matching member and project first, then fallback ones; never the member's own, followed, blocked people or their projects, or invited-only projects; hidden at 5 follows. Shared 81, API unit 418, integration 435, web 349 pass.
+- **No public text** ("Active on AyoungVest" is the web's label, written with the UI slice).
+- **Actual LOC:** about 200 production lines (estimate ~250).
+
+**S12 notes (2026-11-13, featured projects, split by D-355):**
+- **Re-estimate:** about 270 production lines, so one slice (target ~300, D-353).
+- **Built:**
+  - Admin routes (admins only): `GET /admin/featured-projects` lists the pins, newest first, with `eligible: false` once a project stops qualifying. `PUT /admin/featured-projects/:projectId` pins a project. `DELETE …` unpins it.
+  - Pinning: only published, visible projects at Public summary level that haven't opted out (otherwise `409 NOT_FEATURABLE`). At most 10 (`409 FEATURED_FULL`, with the cap). `reviewAt` is set 30 days ahead. Pinning again renews `reviewAt` without notifying the owner again.
+  - Audit: pins and unpins are recorded (`project.featured.pin` / `unpin`).
+  - Notification: the owner gets the new type `project.featured` with no named actor ("The AyoungVest team").
+  - Owner opt-out: `PUT /projects/:id/feature-opt-out` with `{ optOut }`, owner only. Other team members get 403; anyone else gets 404. Opting out unpins the project. Both directions are audited as member actions (`project.featured.opt_out` / `opt_in`).
+  - Picks: a new `featured` list, newest pin first. It applies the same rules as the other picks (visible to the reader, not their own or followed, nobody in a block) and drops any project that no longer qualifies. Featured projects are not repeated among the other projects.
+- **Changes from the plan:**
+  - Featured projects come as their own `featured` list in the picks instead of a `featured: true` flag on projects, because the web shows them in their own labelled section.
+  - Opt-out takes `{ optOut: true | false }`, so an owner can opt back in.
+  - The 10-pin cap is checked under the project's lock. Two admins pinning different projects at the same moment could reach 11; this is accepted, and the admin list shows every pin.
+- **Tests:**
+  - `content.featured.test.ts` (3):
+    - Pin: audited, owner notified once, first in the picks and not repeated; renewing; unpin, and unpinning twice gives 404.
+    - Admins only; Members-level projects refused; unknown projects 404; cap of 10.
+    - Owner opt-out (unpins, audited, blocks pinning) and opt-in; non-team members 404; a project made Members-level drops out of the picks and shows `eligible: false`.
+  - `content.picks.test.ts` updated for `featured`.
+  - Shared 81, API unit 418, integration 438 pass; lint has 0 errors; depcruise is clean.
+- **Public text, approved (D-360):**
+  - Notification `project.featured`: "The AyoungVest team featured {{target}} for new members."
+  - Error `NOT_FEATURABLE`: "Only published projects shown at Public summary level, whose team hasn’t opted out, can be featured."
+  - Error `FEATURED_FULL`: "You can feature up to {{cap}} projects. Unpin one first."
+- **Actual LOC:** about 325 production lines (estimate ~270).
+
 ---
 
 ### PP1.8-S06 — Composer and post card
+
+> **Split (D-363, 2026-11-13):** built as S13 (composer) and S14 (post card, edit and delete dialogs).
 
 **1. Identity**
 - **Feature:** the composer (category select, 3,000-character counter, up to 4 images with upload progress, up to 5 links, mention input with search and cap feedback, posting-guidelines link, "Verify your email to continue" prompt) and the post card used everywhere (author, time, category, body with mention links, domain-only link cards with mismatch warnings, image grid via signed URLs, "Edited" label, menu with Edit, Delete and Report placeholder), plus the edit dialog.
@@ -436,9 +555,206 @@
 
 **10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
 
+**S13 notes (2026-11-13, composer, split by D-363):**
+- **Read first:** `docs/product/action-labels.md` §7 (approved "Post" and "Add image"), `voice-and-tone.md`, `empty-states.md` and `icon-mapping.md` (`image-plus`, `link-2`).
+- **Built:**
+  - `features/feed/components/Composer.tsx`:
+    - A text box with a live "{{used}} of {{max}} characters" counter, which counts what is sent, mention tokens included.
+    - A native category select with the 8 categories.
+    - Up to 4 images (JPEG, PNG or WebP under 10 MB), uploaded at once with a progress bar; each can be removed, and each failure is explained.
+    - Up to 5 links. Each shows the domain readers will see, and the encoded form too for look-alike (punycode) domains. Wrong addresses are explained next to the field.
+    - A Code of Conduct link (`/legal/conduct`).
+    - The verify-email prompt instead of "Post" for unverified members.
+    - Everything typed is kept on any error. Leaving the page with unsent text asks first. After posting, a toast says "Post published", and any mentions the server didn't link are explained (per post, daily limit, not allowed).
+  - `MentionInput.tsx`:
+    - Typing "@" and a letter lists up to 8 members, connections first, 250 ms after typing stops. Arrows, Enter, Tab and Escape work; it is an ARIA combobox and listbox.
+    - At 10 mentions it shows "Mention limit reached".
+    - The box shows "@Name", and only when sending does each picked name become the `@[Name](id)` token (`mention-text.ts`). Editing a picked name makes it plain text again.
+  - `api.ts`, `hooks.ts`, `keys.feed`, and the new `feed.json` strings (also loaded in the test helper).
+  - A "Posts" section in the dev component gallery, until the home feed page (plan S08) shows the composer.
+- **Tests:**
+  - `mention-text.test.ts` (4): tokens including Ethiopic names, edited names, the "@…" search, inserting a pick.
+  - `Composer.test.tsx` (4): required text and category with the typed text kept, posting and clearing; @mention suggestions and the token sent, plus the daily-limit notice; the punycode link note and the wrong-address error; the verify prompt for unverified members.
+  - Web 357 pass, lint has 0 errors, `tsc` is clean, and the gallery E2E passes on mobile and desktop (9, including the accessibility scan and the en-XA overflow check).
+- **Public text, approved (D-364):** the 28 strings in `packages/shared/locales/en/feed.json` ("Post" and "Add image" were already approved, D-216).
+- **Actual LOC:** about 590 production lines (estimate ~260), over the 500 limit. The composer's form markup took far more lines than estimated. Committed as one by the founder's choice (D-364).
+
+**S14 notes (2026-11-13, post card and dialogs, split by D-363):**
+- **Re-estimate:** about 440 lines with markup counted in full (D-364), so one slice.
+- **Built:**
+  - `PostCard.tsx`:
+    - The author's photo and name, linking to the profile.
+    - The relative time, with the full date on hover, and "Edited" when changed.
+    - The category badge.
+    - The text, with each kept mention as a link to the profile (Ethiopic names too). Line breaks are kept.
+    - Link cards and images, with a `children` slot for comments and likes (plan S07).
+  - The author's menu ("Post options") has Edit and Delete.
+  - `LinkCard.tsx`: the full domain, then the address. Opens in a new tab with `rel="noopener noreferrer nofollow ugc"`. A domain written with letters from another alphabet shows a warning with its encoded form.
+  - `MediaGrid.tsx`: one wide image or two columns; width and height set, lazy loading, and alt text "Image {{number}} of {{total}}".
+  - `EditPostDialog.tsx`: the text with mentions (turned back into "@Name") and the category. Links and images stay as they are. Counter, typed text kept on error.
+  - `DeletePostDialog.tsx`: a confirmation that names the item ("Delete post").
+  - `editPost`/`deletePost` calls and the `useChangePost` hook, which refreshes feed queries.
+  - A sample card in the dev gallery.
+- **Change from the plan:** no disabled "Report" item. The plan listed it as "Coming soon", but the no-dead-buttons rule (D-197, D-203; voice-and-tone §6) wins, as on profiles. Report arrives with P1.11.
+- **Tests:**
+  - `PostCard.test.tsx` (4): author, time, "Edited", category, mention links with an Ethiopic name, image alt and loading; link `rel`/`target` and the look-alike warning; editing keeps mention tokens and changes the category; deleting after the confirmation; no menu on someone else's post.
+  - `mention-text.test.ts` gains `fromBody`.
+  - Web 362 pass, lint has 0 errors, `tsc` is clean, and the gallery E2E passes (9, including the accessibility scan).
+- **Public text, approved (D-365):** 11 new strings under `post` in `feed.json`. Reused: "Edit", "Delete", "Cancel", "Save changes".
+- **Actual LOC:** about 410 production lines (estimate ~440).
+
+**S15 notes (2026-11-13, comments, split by D-366):**
+- **Built:**
+  - `CommentThread.tsx`: top comments oldest first, 20 at a time with "Show more comments", a skeleton while loading, and the approved empty state ("No comments yet", D-216), then the comment box.
+  - `CommentItem.tsx`:
+    - The author, the time and "Edited", with the text's mentions linking to profiles.
+    - Deleted and removed comments keep their place as a note (deleted / removed by the post's author / removed by the project team), so replies stay readable.
+    - A comment from someone the reader blocked is folded behind "Show comment".
+    - The author's menu has "Edit comment" (inline) and "Delete comment" (with a confirmation).
+    - The post's author can remove others' comments, as can a project owner or admin on an update (`canModerate` from the parent; the server checks again). This comes with a confirmation; the author is told.
+    - Top comments show their first 3 replies; "View N more replies" loads the rest.
+    - "Reply" opens a reply box; replies sit under their top comment (one level).
+  - `CommentForm.tsx`: new comment, reply or edit, with a 2,000-character counter and @mentions. Typed text is kept on error, the mention downgrade notes reuse the composer's text, and unverified members get the verify prompt.
+  - `MentionText.tsx`: mention rendering moved out of `PostCard` so posts and comments share it.
+  - Comment calls and hooks (`useComments`, `useReplies`, `useCommentActions`) and `keys.feed.comments`/`replies`.
+- **No "Also report to moderators" checkbox** until P1.11 (D-366).
+- **Tests:** `CommentThread.test.tsx` (5):
+  - Empty state, then a comment sent.
+  - First replies, "View 1 more reply" and a reply with `parentId`.
+  - Placeholders and the folded comment.
+  - The author edits (inline) and deletes.
+  - The post's author removes another's comment; no menu for others.
+- **Results:** web 367 pass. A first full run had one unrelated timing failure (the app-update prompt), which passed alone and on a full rerun. Lint has 0 errors and `tsc` is clean.
+- **Not in the gallery:** the thread needs a real post to load. Its end-to-end and accessibility checks come with the feed and post pages (plan S08).
+- **Public text, approved (D-367):** 22 new strings in `feed.json` (`comments.*`). "Comment", "Edit comment" and "Delete comment" (action-labels §7) and the empty state (D-216) were already approved.
+- **Actual LOC:** about 590 lines added (about 560 net, since about 30 lines moved out of `PostCard`); estimate ~470; over the 500 limit. The comment item (menu, two confirmations, inline edit, replies) took about 240 lines. Committed as one by the founder's choice (D-367).
+
+**S16 notes (2026-11-13, likes, split by D-366):**
+- **Found and fixed:** the plan's likers list (A-5) gives each row "the viewer's connection/follow status", but the S08 API left it out. `GET /likes/:type/:id/users` rows now carry `following` and `connected` (`LikerDto`), read in two queries per page. This is the same shape as the followers list (P1.5).
+- **Built:**
+  - `LikeButton.tsx`:
+    - Changes at once: the icon fills and the count moves. If saving fails (offline, for example), it goes back and shows the error message.
+    - Accessible name "Like" or "Remove like" (approved, action-labels §7); unverified members get the verify prompt.
+    - The count ("{{formatted}} like" / "likes", locale digits) opens the likers list.
+  - `LikersDialog.tsx`: "People who liked this", newest first, 20 at a time with "Show more". Each person links to their profile, with Connect (the P1.5 connect dialog) and Follow when the reader hasn't yet, and no buttons on the reader's own row. Following refreshes the list.
+  - The Like button sits under each post (`PostCard`) and each visible comment (`CommentItem`); updates get it with their card (plan S09).
+- **Tests:**
+  - API: `content.likes.test.ts` gains the `following`/`connected` flags test.
+  - Web: `LikeButton.test.tsx` (3): like and remove like with the count; going back offline; the likers list with Connect and Follow only where they apply, and Follow sent.
+  - Results: shared 81, API unit 418, integration 439, web 370 pass. Lint has 0 errors, depcruise is clean, and the gallery E2E passes (9, including the accessibility scan, now with the Like button).
+- **Public text, approved (D-368):** 3 new strings in `feed.json`: "{{formatted}} like", "{{formatted}} likes", "People who liked this". "Like" and "Remove like" were already approved.
+- **Actual LOC:** about 230 production lines (estimate ~180; the API addition wasn't in the estimate).
+
+**S17 notes (2026-11-13, home feed and post page, split by D-369):**
+- **Built:**
+  - `/home` (`HomeFeedPage`): replaces "Coming soon".
+    - The composer, then the feed newest first, 20 at a time. More load when the end of the list scrolls into view, or with "Show more".
+    - Card skeletons first; error with retry (`QueryBoundary`); loaded again when the member returns to the tab.
+    - An empty feed shows the approved empty state (D-216), without its "Find people" button until the picks (S18) give it somewhere to go.
+  - `UpdateCard` (minimal; the progress log comes in plan S09):
+    - A "Project update" badge with the project linked, then the author with their team role or "Former team member", the time and "Edited".
+    - Text, images, Like and comments.
+    - A teammate in a block with the author sees it folded behind "Show update" (D-353).
+    - Removing others' comments on updates happens from the progress log, where the reader's role is known.
+  - `ItemActions`: Like plus "Comment" or "{{formatted}} comments". It opens the comments on demand, so a feed page doesn't load 20 threads.
+  - `/posts/:id` (`PostPage`): the post with its comments open, never indexed.
+    - A visitor gets the same sign-in prompt whether the post exists or not; the post isn't even asked for. After signing in they come back.
+    - A member gets "Page not found" for a post they can't see.
+  - The post's time now links to its page, which is where notifications already point.
+  - Routes `post` and `postPath`/`projectPath`; hooks `useFeed`/`usePost`.
+- **Accessibility fix:** the E2E accessibility scan found a target under 24px. The slim link-style buttons (Reply, Show comment, View more replies, Show update) and the time link are now at least 24px.
+- **Tests:**
+  - `FeedPages.test.tsx` (6): feed with a post, an update and a folded update, plus "Show more"; empty state; comments on demand; the post page for a member; the visitor prompt with the return path and no post request; "Page not found" for a member.
+  - E2E `feed.spec.ts` (the plan's test): A follows B, B posts, A sees it at /home and comments, B finds the notification and it opens the post with the comment. Passes on phone and desktop with the accessibility scan.
+  - Other checks: web 376 pass, lint has 0 errors, and the specs that land on /home pass (routing, layouts, onboarding, shell, gallery; 53). The first combined E2E run had one text check time out under load; it passed on two reruns.
+- **Public text, approved (D-370):** 10 new strings in `feed.json` (`comments.count`, `update.*`, `page.*`). The empty feed text was already approved.
+- **Actual LOC:** about 370 production lines (estimate ~330).
+
+**S18 notes (2026-11-13, picks and featured, split by D-369):**
+- **Built:**
+  - `EmptyFeedPicks` on /home, under the composer. It is hidden once the member follows 5 or more (`hide`) or when there's nothing to suggest. It shows:
+    - "People you might follow", with Connect (the P1.5 dialog) and Follow.
+    - "Featured by the AyoungVest team", with the link "How we choose featured projects".
+    - "Projects you might follow", with Follow.
+    - "Active on AyoungVest" under the fill-in picks.
+    - Following one refreshes the picks and the feed.
+  - `/about/featured` (`FeaturedCriteriaPage`, open to everyone): how featured projects are chosen, ending with the required statement that being featured is not an endorsement, verification or investment recommendation (PRJ-14).
+  - Admin "Featured projects" (`/admin/featured`, admins only, in the section registry):
+    - The pins, newest first, with "Pinned … · Review by …", and "Not shown: no longer qualifies" when a project stops qualifying.
+    - Pin by pasting a project link or ID; unpin with one named button.
+    - The server's reasons appear in words (approved D-360), and text without an ID is caught first.
+- **Changes from the plan:**
+  - No links to People, Projects or Opportunities search, and no "Find people and projects" link once the picks are hidden: those pages don't exist yet (no dead links).
+  - The opportunities block waits for P1.10, which returns them.
+  - The criteria text lives in `feed.json` (loaded with the feed) rather than `common.json`.
+  - The owner's opt-out switch is S19 (D-371).
+- **Tests:**
+  - `PicksAndFeatured.test.tsx` (6): picks with the criteria link and a project followed; hidden at 5 follows; the criteria page for visitors with the not-an-endorsement statement; admin list, pin by link and unpin; the 10-pin message and the missing-ID check; members never reach the section.
+  - `sections.test.ts` and `router.test.tsx` (the admin nav lists Featured projects) updated.
+  - **Fixed an S17 test bug:** `feed.spec.ts` looked for "Following" when the admin already follows the member, but that button is named "Unfollow …". It passed only on a fresh account; now it accepts either state.
+  - Web 382 pass, lint has 0 errors, and the E2E specs for /home, layouts, routing, onboarding, shell and the gallery pass (54, with the accessibility scan).
+- **Public text, approved (D-372):** 11 strings in `feed.json` (`picks.*`, `about.featured.*`) and 14 in `admin.json` (`nav.featured`, `featured.*`). **Added to the counsel review list:** the criteria page (PRJ-14 wording).
+- **Actual LOC:** about 360 production lines (estimate ~330).
+
+**S19 notes (2026-11-13, owner opt-out switch, D-371):**
+- **Built:**
+  - The project data for editors now includes `featureOptOut` (record, repository, mapper, shared `ProjectDto`).
+  - In the project editor, the owner sees "Keep out of featured picks" (`FeatureOptOutToggle`), with a short explanation and the link "How we choose featured projects".
+  - Switching it on calls `PUT /projects/:id/feature-opt-out` (S12), which unpins at once and is audited. Switching it off lets the project be considered again. Admins, editors and members don't see the switch.
+- **Tests:**
+  - `FeatureOptOutToggle.test.tsx` (2): the owner turns it on and the choice is sent; others don't see it.
+  - `content.featured.test.ts`: the owner's project data shows `featureOptOut` after opting out.
+  - Results: lint has 0 errors, depcruise is clean, API unit 418 pass, web 384 pass, and the E2E specs for projects (17), join-project (11) and the feed pass.
+  - **Fixed an older test weakness:** in `join-project.spec.ts`, the phone and desktop runs share the admin account. When both ownership offers arrived together, the inbox had two "Accept ownership" buttons. The test now accepts the offer for its own project.
+  - **Local environment problem, not code:** the integration test that sends mail through Mailpit (`email.test.ts`, "delivers a message with HTML and text parts") fails on this machine; the other 438 integration tests pass. Mailpit answers inside its container, but Docker Desktop's port forwarding for 1025 hangs on the Windows side, and restarting or recreating the container didn't help. Restarting Docker Desktop should clear it. CI runs its own Mailpit.
+- **Public text, approved (D-373):** 3 strings in `projects.json` (`featured.*`).
+- **Actual LOC:** about 65 production lines (estimate ~90).
+
+**S20 notes (2026-11-13 to 2026-11-16, progress log, split by D-374):**
+- **Built:**
+  - `ProgressLog` on the project page, for readers with the full project once it is published:
+    - "Updates", newest first, 20 at a time, with "Show more".
+    - The approved empty state (empty-states row 9; its line only for the team).
+  - `UpdateComposer`: for owners, admins and editors of a published project.
+    - Up to 3,000 characters with @mentions and up to 4 images; "Post update" (approved).
+    - Mention notes as in the composer; typed text is kept on error.
+  - `UpdateMenu` on each update card, following the team rules (the server checks again):
+    - Edit: owners and admins any update, editors their own.
+    - Delete: authors their own.
+    - Remove: owners and admins, on someone else's update; the author is told.
+    - In the feed the viewer's role is known only for their own updates (`authorRole`).
+    - An archived log is read-only.
+  - Owners and admins can also remove comments on updates from the log.
+  - Shared pieces: `ImageAttachments` (moved out of the composer so updates reuse it; same behaviour) and `ConfirmDialog`.
+  - Update calls and hooks (`useUpdates`, `useUpdateActions`).
+- **Tests:**
+  - `ProgressLog.test.tsx` (4): the team posts and the empty state shows; members read without the box and archived logs are read-only; an owner edits or removes another's update; in the feed an editor edits and deletes their own.
+  - E2E `feed.spec.ts` (the plan's test): the owner posts an update on a published project, a follower sees it at /home, and the owner deletes it.
+  - Results (2026-11-16, after Docker Desktop restarted and the Mailpit port worked again): lint has 0 errors, depcruise is clean, integration 439 pass (the mail test included), web 388 pass, and projects E2E 17 pass.
+  - The new feed test passed once and once failed the accessibility scan (color contrast on phone, not reproduced in three debug runs). The likeliest cause is the "Update deleted" toast still fading in during the scan. The test now waits for that message, which also checks it, and then passed three runs in a row.
+- **Public text, approved (D-375):** 15 new strings under `updates` in `projects.json`. Already approved: "Post update" and the empty state.
+- **Actual LOC:** about 620 lines added (about 510 net; about 100 moved from the composer into `ImageAttachments`); estimate ~340. The menu with its edit dialog took about 155 lines. Committed as one by the founder's choice (D-375).
+
+**S21 notes (2026-11-16, profile Activity tab, split by D-374):**
+- **Built:** the profile Activity tab (`ActivityTab`) replaces "Coming soon".
+  - The member's posts (post cards), project updates (update cards) and comments, newest first, 20 at a time, with "Show more". The server leaves out what the reader may not see.
+  - A comment shows its text with "Commented on a post" or "Commented on a project update", linking to what it was on.
+  - Empty, the owner and other readers see their approved messages (empty-states rows 3 and 4, D-216).
+  - Visitors (public profiles) get a sign-in line instead; nothing is asked for.
+- **Tests:**
+  - `ActivityTab.test.tsx` (3): posts and comments with the comment's link; the two empty messages; visitors get the sign-in line and no request.
+  - E2E `feed.spec.ts` adds the plan's step: A opens B's profile and sees B's new post under Activity.
+  - `profile-view.spec.ts` expected "Coming soon" in the Activity tab; it now expects the owner's empty message.
+  - Results: web 391 pass, lint has 0 errors, and the feed and profile-view E2E pass (7, with the accessibility scan).
+- **Public text, approved (D-376):** 3 new strings in `profile.json` (`activity.*`). The empty messages were already approved.
+- **Actual LOC:** about 130 production lines (estimate ~150).
+- **P1.8 complete in code** with S21: 21 slices, stacked up to `slice/pp1.8-s21`.
+
 ---
 
 ### PP1.8-S07 — Comments and likes UI
+
+> **Split (D-366, 2026-11-13):** built as S15 (comments) and S16 (likes). The "Also report to moderators" checkbox waits for P1.11.
 
 **1. Identity**
 - **Feature:** under posts and updates, a comment thread (top-level oldest first; replies shown up to 3 with "View N replies"; reply form; edit, delete, and — for the post author or project team — remove with an optional "also report" step; placeholders for deleted/removed; collapsed "Comment from a blocked member" with expand), a like button with count, and a likers dialog (paginated, with Connect/Follow buttons).
@@ -487,6 +803,8 @@
 ---
 
 ### PP1.8-S08 — Feed page, post page and empty state
+
+> **Split (D-369, 2026-11-13):** built as S17 (home feed and post page) and S18 (empty-feed picks, featured criteria page, admin featured section).
 
 **1. Identity**
 - **Feature:** `/home` shows the composer and the feed (infinite scroll, skeletons, post and update cards with comments and likes, new-content refresh on focus) and, for new members, the empty-feed picks (members, projects, featured with its label and criteria link, opportunities when available, links to People, Projects and Opportunities; hidden at ≥ 5 follows with a "Find people and projects" link). `/posts/:id` shows a single post (visitor sign-in prompt identical for missing posts, return after sign-in; `noindex`). A criteria page explains featured picks. An admin "Featured projects" section manages pins.
@@ -541,6 +859,8 @@
 ---
 
 ### PP1.8-S09 — Project progress log and profile activity
+
+> **Split (D-374, 2026-11-13):** built as S20 (progress log) and S21 (Activity tab).
 
 **1. Identity**
 - **Feature:** the project page's Updates section shows the dated progress log (newest first, "Posted by Liya, editor", Edited label, comments and likes) with an update composer for owners, admins and editors, edit/delete for authors and remove for owners/admins (author notified, optional report). The profile Activity tab lists the member's posts, project updates and comments newest first, filtered by the viewer's access.
@@ -745,6 +1065,10 @@ No cycles.
 - **A-6:** replies notify only the parent comment's author and mentioned users (not the post author again), per your reply-notification rule; top-level comments notify the post author (or project owners/admins for updates).
 - **A-7:** project updates are visible only to viewers with full project access; visitors never see updates even on public-summary projects (plan proposal).
 - **A-8:** the purge of deleted and owner-removed content after 30 days is done by P1.12's retention job (plan §5.2 row), with the moderation hold respected; P1.8 only purges expired revisions and unattached media.
+
+**Answers (D-339, 2026-11-11):** sizing as P1.6 and P1.7: each slice is re-estimated when it starts and split if over 500 lines. A-1 to A-8 confirmed as written.
+
+**Split and categories (D-340, 2026-11-11):** the plan's S01 is built as **S01** (categories, limits, contracts, mention and link helpers) and **S02** (migration and rules); the plan's S02–S09 become S03–S10. Post categories: the plan's 8 (Progress update, Question, Insight, Event, Resource, Opportunity tip, Milestone, Call for collaboration).
 
 **Risks:**
 - **R-1:** fan-out-on-read with large follow lists (`IN` queries) may slow down for heavy users; mitigated by keyset pagination, cached ID lists and indexes; verified in P1.14 load tests (10k users, 200k posts).

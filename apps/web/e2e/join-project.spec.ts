@@ -237,7 +237,12 @@ test('accept an invitation from the inbox; the project shows on the profile; acc
   await confirmIfAsked(page, page.getByText(/^You offered ownership to /));
 
   await member.goto('/invitations');
-  await member.getByRole('button', { name: 'Accept ownership' }).click();
+  // Phone and desktop runs share this account: accept the offer for this run's project only.
+  await member
+    .getByRole('listitem')
+    .filter({ hasText: title })
+    .getByRole('button', { name: 'Accept ownership' })
+    .click();
   await confirmIfAsked(member, member.getByRole('link', { name: 'Edit project' }));
   await expect(member).toHaveURL(new RegExp(`${path}$`));
   await page.reload();

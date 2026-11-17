@@ -53,4 +53,18 @@ export const limits = deepFreeze({
     declineNoteMax: 200,
     contributionMax: 300,
   },
+  /**
+   * Posts, project updates and comments (PP1.8-S01, NET-05, NET-07, PRJ-08). Mention caps and
+   * retention periods are server config (MENTIONS_PER_ITEM, MENTIONS_PER_DAY, ...).
+   */
+  content: {
+    postMax: 3_000,
+    updateMax: 3_000,
+    commentMax: 2_000,
+    linksPerPost: 5,
+    linkUrlMax: 2_048,
+    imagesPerItem: 4,
+    imageBytesMax: 10 * 1024 * 1024,
+    featuredMax: 10,
+  },
 } as const);

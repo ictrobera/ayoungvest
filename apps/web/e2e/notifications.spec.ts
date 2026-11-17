@@ -24,7 +24,10 @@ test.describe('notifications', () => {
     await expect(page.getByText('E2E member and E2E profile liked this item.')).toBeVisible();
     await expect(page.getByText('Important')).toBeVisible();
 
+    // Since P1.8 the seeded comment is about a real post: opening it shows the post (PR #73).
     await page.getByText('E2E profile commented on this item.').click();
+    await expect(page).toHaveURL(/\/posts\/[0-9a-f-]{36}$/);
+    await page.goBack();
     await expect(page.getByText('Unread', { exact: true })).toHaveCount(2);
 
     await page.getByRole('button', { name: 'Mark all as read' }).click();

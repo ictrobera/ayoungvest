@@ -10,6 +10,7 @@ import {
   COUNTRIES,
   FIRST_COUNTRY,
   IMPACT_TAGS,
+  POST_CATEGORIES,
   LANGUAGE_PROFICIENCY,
   LOOKING_FOR,
   PROJECT_STAGES,
@@ -37,6 +38,7 @@ describe('controlled vocabularies', () => {
     ['projectStages', PROJECT_STAGES],
     ['supportNeeded', SUPPORT_NEEDED],
     ['impactTags', IMPACT_TAGS],
+    ['postCategories', POST_CATEGORIES],
   ] as const)('every %s code has an English label (T1)', (kind, codes) => {
     expect(codes.filter((code) => !labels[kind]?.[code])).toEqual([]);
     expect(Object.keys(labels[kind] ?? {}).sort()).toEqual([...codes].sort());
@@ -142,6 +144,7 @@ describe('isValidCode', () => {
       'projectStages',
       'supportNeeded',
       'impactTags',
+      'postCategories',
     ]);
   });
 });

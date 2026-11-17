@@ -1,5 +1,7 @@
 import type { Container } from '../container.js';
 import * as audit from '../modules/audit/index.js';
+import * as content from '../modules/content/index.js';
+import { registerContentNotifications } from '../modules/content/notifications.js';
 import * as identity from '../modules/identity/index.js';
 import * as network from '../modules/network/index.js';
 import { registerNetworkNotifications } from '../modules/network/notifications.js';
@@ -10,6 +12,12 @@ import { registerProjectNotifications } from '../modules/projects/notifications.
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
 import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
+import {
+  PURGE_REVISIONS_SCHEDULE,
+  UNATTACHED_MEDIA_SCHEDULE,
+  purgeRevisionsProcessor,
+  unattachedMediaProcessor,
+} from './content-cleanup.js';
 import { emailSendProcessor } from './email.send.js';
 import {
   NOTIFICATIONS_PURGE_SCHEDULE,
@@ -86,6 +94,28 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('teams.join-requests-maintenance', TEAMS_JOIN_MAINTENANCE_SCHEDULE, {});
+  // Daily content cleanup (PP1.8-S04): unused images, old versions.
+  const contentTables = content.contentRepository(container);
+  registry.process(
+    'content.cleanup-unattached-media',
+    unattachedMediaProcessor({
+      media: contentTables,
+      storage: container.storage,
+      logger: container.logger,
+      clock: container.clock,
+    }),
+  );
+  registry.schedule('content.cleanup-unattached-media', UNATTACHED_MEDIA_SCHEDULE, {});
+  registry.process(
+    'content.purge-revisions',
+    purgeRevisionsProcessor({
+      revisions: contentTables,
+      retentionDays: container.config.CONTENT_REVISION_RETENTION_DAYS,
+      logger: container.logger,
+      clock: container.clock,
+    }),
+  );
+  registry.schedule('content.purge-revisions', PURGE_REVISIONS_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
@@ -100,5 +130,6 @@ export function registerOutboxHandlers(
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03
   registerProjectNotifications(container); // PP1.6-S06
+  registerContentNotifications(container); // PP1.8-S04
   notifications.registerOutboxHandlers(registry, container);
 }

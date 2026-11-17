@@ -127,7 +127,7 @@ describe('routes for an admin', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Users', 'Audit log']);
+    ).toEqual(['Users', 'Audit log', 'Featured projects']);
   });
 });
 

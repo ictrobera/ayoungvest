@@ -1,0 +1,121 @@
+{
+  "addImage": "Add image",
+  "composer": {
+    "textLabel": "Your post",
+    "counter": "{{used}} of {{max}} characters",
+    "category": "Category",
+    "chooseCategory": "Choose a category",
+    "images": "Images",
+    "uploading": "Uploading {{name}}",
+    "removeImage": "Remove image {{name}}",
+    "imageType": "{{name}} isn’t a JPEG, PNG or WebP image.",
+    "imageTooLarge": "{{name}} is too large. Choose an image under 10 MB.",
+    "imageFailed": "{{name}} wasn’t added. {{reason}}",
+    "addLink": "Add link",
+    "linkLabel": "Link {{number}}",
+    "removeLink": "Remove link {{number}}",
+    "linkShowsAs": "Readers see this link as {{host}}.",
+    "linkShowsAsEncoded": "Readers see this link as {{host}} ({{ascii}}).",
+    "mentionSuggestions": "People to mention",
+    "mentionLimit": "Mention limit reached",
+    "downgraded": {
+      "overItemCap_one": "{{count}} mention wasn’t linked because a post can mention up to {{max}} people.",
+      "overItemCap_other": "{{count}} mentions weren’t linked because a post can mention up to {{max}} people.",
+      "overDailyCap_one": "{{count}} mention wasn’t linked because you reached today’s limit.",
+      "overDailyCap_other": "{{count}} mentions weren’t linked because you reached today’s limit.",
+      "notAllowed_one": "{{count}} mention wasn’t linked.",
+      "notAllowed_other": "{{count}} mentions weren’t linked."
+    },
+    "guidelines": "Code of Conduct",
+    "submit": "Post",
+    "posted": "Post published"
+  },
+  "post": {
+    "edited": "Edited",
+    "menu": "Post options",
+    "image": "Image {{number}} of {{total}}",
+    "otherAlphabet": "This address uses letters from another alphabet: {{ascii}}",
+    "opensNewTab": "(opens in a new tab)",
+    "editTitle": "Edit post",
+    "saved": "Post updated",
+    "deleteTitle": "Delete this post?",
+    "deleteText": "It will disappear from feeds and your profile. This can’t be undone.",
+    "deleteConfirm": "Delete post",
+    "deleted": "Post deleted"
+  },
+  "comment": "Comment",
+  "editComment": "Edit comment",
+  "deleteComment": "Delete comment",
+  "like": "Like",
+  "removeLike": "Remove like",
+  "empty": {
+    "comments": {
+      "title": "No comments yet",
+      "text": "Share a thought or ask a question."
+    },
+    "feed": {
+      "title": "Your feed is quiet for now",
+      "text": "Follow people and projects to see their posts and updates here."
+    }
+  },
+  "comments": {
+    "title": "Comments",
+    "label": "Your comment",
+    "replyLabel": "Your reply",
+    "editLabel": "Edit your comment",
+    "reply": "Reply",
+    "showMore": "Show more comments",
+    "viewReplies_one": "View {{count}} more reply",
+    "viewReplies_other": "View {{count}} more replies",
+    "deleted": "This comment was deleted.",
+    "removedByAuthor": "The post’s author removed this comment.",
+    "removedByTeam": "The project team removed this comment.",
+    "folded": "Comment from a member you blocked",
+    "show": "Show comment",
+    "menu": "Options for {{name}}’s comment",
+    "remove": "Remove comment",
+    "removeTitle": "Remove this comment?",
+    "removeText": "Its text will be hidden and its author will be told. Replies stay.",
+    "removeConfirm": "Remove comment",
+    "removedToast": "Comment removed",
+    "deleteTitle": "Delete this comment?",
+    "deleteText": "Its text will be hidden; replies stay. This can’t be undone.",
+    "deletedToast": "Comment deleted",
+    "count_one": "{{formatted}} comment",
+    "count_other": "{{formatted}} comments"
+  },
+  "likes": {
+    "count_one": "{{formatted}} like",
+    "count_other": "{{formatted}} likes",
+    "title": "People who liked this"
+  },
+  "update": {
+    "label": "Project update",
+    "formerMember": "Former team member",
+    "folded": "An update on {{project}} from a member you blocked",
+    "show": "Show update"
+  },
+  "page": {
+    "list": "Posts and updates",
+    "postTitle": "Post by {{name}}",
+    "signInTitle": "Sign in to see this post",
+    "signInText": "Posts are shared with AyoungVest members. Sign in to read this one."
+  },
+  "picks": {
+    "title": "Find people and projects",
+    "people": "People you might follow",
+    "projects": "Projects you might follow",
+    "featured": "Featured by the AyoungVest team",
+    "criteria": "How we choose featured projects",
+    "active": "Active on AyoungVest"
+  },
+  "about": {
+    "featured": {
+      "title": "How we choose featured projects",
+      "what": "New members see a few featured projects to help them get started. The AyoungVest team chooses them by hand.",
+      "how": "We look for project pages that are complete and clear, and for a mix of sectors and stages. Only projects shown at Public summary level can be featured, and a project’s owner can keep it out of featured picks at any time.",
+      "rotation": "We review each featured project every 30 days and change the selection regularly.",
+      "notEndorsement": "Being featured is not an endorsement, verification or investment recommendation by AyoungVest."
+    }
+  }
+}

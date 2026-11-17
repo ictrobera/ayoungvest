@@ -176,6 +176,8 @@ export type ProjectDto = Omit<ProjectSummaryDto, 'access'> & {
   following?: boolean;
   /** For editors only: the version of each section (D-295 A-3). */
   sectionVersions?: Record<ProjectSection, number>;
+  /** For editors only: kept out of featured picks by the owner (PP1.8-S19). */
+  featureOptOut?: boolean;
   /** D-g: whether the team takes join requests now (PP1.7-S08). */
   acceptingJoinRequests: boolean;
   /** The viewer's team permission, for teammates only (PP1.7-S08). */

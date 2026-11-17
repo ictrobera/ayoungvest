@@ -10,6 +10,7 @@ import admin from '../../../../packages/shared/locales/en/admin.json';
 import auth from '../../../../packages/shared/locales/en/auth.json';
 import common from '../../../../packages/shared/locales/en/common.json';
 import errors from '../../../../packages/shared/locales/en/errors.json';
+import feed from '../../../../packages/shared/locales/en/feed.json';
 import legal from '../../../../packages/shared/locales/en/legal.json';
 import network from '../../../../packages/shared/locales/en/network.json';
 import notifications from '../../../../packages/shared/locales/en/notifications.json';
@@ -48,6 +49,7 @@ export async function setupAppTest(): Promise<void> {
         en: {
           common,
           vocab,
+          feed,
           legal,
           errors,
           auth,

@@ -76,6 +76,12 @@ const schema = z.object({
   CONNECTION_DAILY_WINDOW_HOURS: count.default(24),
   CONNECTION_REQUEST_EXPIRY_DAYS: days.default(30),
   CONNECTION_DECLINE_COOLDOWN_DAYS: days.default(90),
+  // Posts, updates and comments (PP1.8-S01, NET-07): mention caps and how long old versions and
+  // removed content are kept.
+  MENTIONS_PER_ITEM: count.default(10),
+  MENTIONS_PER_DAY: count.default(50),
+  CONTENT_REVISION_RETENTION_DAYS: days.default(90),
+  REMOVED_CONTENT_HOLD_DAYS: days.default(30),
   // Project teams (PP1.7-S01, your P1.7 decisions D-b, D-c, D-e, D-h).
   TEAM_CAP: count.default(50),
   JOIN_REQUEST_EXPIRY_DAYS: days.default(30),
@@ -148,6 +154,10 @@ const EXPECTED: Record<Name, string> = {
   CONNECTION_DAILY_WINDOW_HOURS: 'a whole number of hours from 1 to 1000',
   CONNECTION_REQUEST_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',
   CONNECTION_DECLINE_COOLDOWN_DAYS: 'a whole number of days from 1 to 3650',
+  MENTIONS_PER_ITEM: 'a whole number from 1 to 1000',
+  MENTIONS_PER_DAY: 'a whole number from 1 to 1000',
+  CONTENT_REVISION_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  REMOVED_CONTENT_HOLD_DAYS: 'a whole number of days from 1 to 3650',
   TEAM_CAP: 'a whole number from 1 to 1000',
   JOIN_REQUEST_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',
   INVITATION_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',

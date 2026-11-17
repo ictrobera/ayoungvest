@@ -312,5 +312,34 @@
     "offer": "{{name}} offered you ownership of {{project}}.",
     "offerText": "You become the owner and {{name}} becomes an admin. You’ll be asked for your password.",
     "acceptOwnership": "Accept ownership"
+  },
+  "featured": {
+    "optOutLabel": "Keep out of featured picks",
+    "optOutHint": "The AyoungVest team sometimes features projects shown at Public summary level for new members. Turn this on to keep this project out; if it is featured now, it is removed at once.",
+    "criteria": "How we choose featured projects"
+  },
+  "postUpdate": "Post update",
+  "empty": {
+    "ownUpdates": {
+      "title": "No updates yet",
+      "text": "Share progress, lessons and next steps. Followers see them in their feed."
+    }
+  },
+  "updates": {
+    "title": "Updates",
+    "label": "New update",
+    "posted": "Update posted",
+    "menu": "Update options",
+    "editTitle": "Edit update",
+    "saved": "Update saved",
+    "deleteTitle": "Delete this update?",
+    "deleteText": "It will disappear from the log and from feeds. This can’t be undone.",
+    "deleteConfirm": "Delete update",
+    "deleted": "Update deleted",
+    "remove": "Remove update",
+    "removeTitle": "Remove this update?",
+    "removeText": "It will disappear from the log and from feeds, and its author will be told.",
+    "removeConfirm": "Remove update",
+    "removed": "Update removed"
   }
 }
