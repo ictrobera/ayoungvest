@@ -42,7 +42,7 @@ All ports are bound to `127.0.0.1` only, so other devices on your network can't 
 
 | Service | Purpose | Address | Credentials |
 |---|---|---|---|
-| `postgres` (17.11) | Databases `ayoungvest` (dev) and `ayoungvest_test` (integration tests) | `localhost:5432` | owner `ayoungvest` / `ayoungvest`; app role `app_user` / `ayoungvest` (created by `db:roles`) |
+| `postgres` (17.11) | Databases `ayoungvest` (dev) and `ayoungvest_test` (integration tests) | `localhost:5433` (D-388: 5432 is left to any PostgreSQL installed on the machine) | owner `ayoungvest` / `ayoungvest`; app role `app_user` / `ayoungvest` (created by `db:roles`) |
 | `redis` (7.4.11) | Cache, rate limits, job queues | `localhost:6379` | none |
 | `rustfs` (1.0.1) | S3-compatible object storage (replaces MinIO, D-150) | API `localhost:9000`, console <http://localhost:9001/rustfs/console/> | access key `ayoungvest-local`, secret `ayoungvest-local-secret` |
 | `storage-init` | One-shot: creates buckets `av-public` (anonymous read) and `av-private` (private), then exits 0 | — | — |
