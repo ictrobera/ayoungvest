@@ -75,17 +75,6 @@ export const emailInvitationSchema = z.object({
 export type EmailInvitationInput = z.input<typeof emailInvitationSchema>;
 export type EmailInvitationResultDto = { status: 'sent_if_eligible' };
 
-/**
- * Finding someone to invite until people search arrives in P1.9 (D-321, A-10): a full email
- * address finds any verified member; a name searches only the inviter's own connections.
- */
-export const inviteLookupSchema = z.union([
-  z.object({
-    email: z.string().trim().toLowerCase().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
-  }),
-  z.object({ name: z.string().trim().min(2).max(80) }),
-]);
-
 export const changePermissionSchema = z.object({ permission: z.enum(GRANTABLE_PERMISSIONS) });
 /** Each member writes their own role title and contribution (PRF-03). */
 export const contributionSchema = z.object({
@@ -184,8 +173,6 @@ export type TeamMemberDto = {
   contribution: string | null;
   joinedAt: string;
 };
-/** A-10, D-321: who an inviter may invite. */
-export type InviteCandidateDto = Person & { onTeam: boolean; invited: boolean };
 
 /** An open ownership offer (PP1.7-S06, D-c): for the owner's team page and the recipient's inbox. */
 export type OwnershipOfferDto = {

@@ -316,7 +316,6 @@ export function register(container: Container, router: Router): void {
     teamRoutes({
       team: teamService(container),
       publicUrl: (key) => container.storage.publicUrl(key),
-      lookupLimit: container.rateLimit('inviteLookup'),
       emailInviteLimit: container.rateLimit('emailInvite'),
     }),
   );

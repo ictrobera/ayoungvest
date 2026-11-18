@@ -1,9 +1,9 @@
 import type {
-  InviteCandidateDto,
   JoinRequestDto,
   JoinStatusDto,
   MyInvitationDto,
   OwnershipOfferDto,
+  PersonResultDto,
   ProjectDto,
   TeamInvitationDto,
   TeamMemberDto,
@@ -86,7 +86,7 @@ function open(
     requests?: JoinRequestDto[];
     answer?: () => Response;
     members?: TeamMemberDto[];
-    candidates?: InviteCandidateDto[];
+    people?: PersonResultDto[];
     invitations?: TeamInvitationDto[];
     offer?: OwnershipOfferDto | null;
     mine?: MyInvitationDto[];
@@ -128,7 +128,13 @@ function open(
     if (/\/(invitations|ownership-offers)\/[^/]+\/decline$/.test(url)) {
       return new Response(null, { status: 204 });
     }
-    if (url.includes('/invite-lookup')) return json(200, { data: options.candidates ?? [] });
+    if (url.includes('/search/people')) {
+      const people = options.people ?? [];
+      return json(200, { data: { data: people, total: people.length, page: 1 } });
+    }
+    if (url.endsWith('/invitations/by-email')) {
+      return json(202, { data: { status: 'sent_if_eligible' } });
+    }
     if (url.includes('/invitations?status=pending'))
       return json(200, { data: options.invitations ?? [] });
     if (url.includes('/invitations?status=history')) return json(200, { data: [] });
@@ -270,6 +276,18 @@ describe('[PRJ-10, PRJ-11, D-b] the requests panel', () => {
 
 // PP1.7-S09 (PRJ-11, PRJ-12, D-d, D-f): the Members tab.
 const person = (id: string, displayName: string) => ({ id, displayName, avatarUrl: null });
+/** A people search result (PP1.9-S09: the invite dialog finds members with people search). */
+const found = (userId: string, displayName: string): PersonResultDto => ({
+  userId,
+  displayName,
+  headline: null,
+  avatarUrl: null,
+  countryCode: null,
+  city: null,
+  languages: [],
+  matchedSkills: [],
+  connected: false,
+});
 const member = (
   id: string,
   name: string,
@@ -381,16 +399,16 @@ const INVITATION: TeamInvitationDto = {
 };
 
 describe('[PRJ-12, D-321] invitations', () => {
-  it('find by email, choose, pick a permission (Admin for the owner) and send', async () => {
+  it('find by name with people search, choose, pick a permission (Admin for the owner) and send', async () => {
     const { sent } = open(`/projects/${ID}/team?tab=invitations`, {
       project: { myPermission: 'owner', visibility: 'invited' },
-      candidates: [{ ...person('u-dawit', 'Dawit'), onTeam: false, invited: false }],
+      people: [found('u-dawit', 'Dawit')],
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }, SLOW));
     const dialog = await screen.findByRole('dialog', { name: 'Invite member' });
     expect(within(dialog).getByRole('link', { name: 'Read the IP notice' })).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Email address or name'), {
-      target: { value: 'dawit@example.com' },
+      target: { value: 'Daw' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }));
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Choose' }));
@@ -408,11 +426,41 @@ describe('[PRJ-12, D-321] invitations', () => {
     );
   });
 
+  it('[D-d] by email: the same answer whoever the address belongs to', async () => {
+    const { sent } = open(`/projects/${ID}/team?tab=invitations`, {
+      project: { myPermission: 'owner' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite member' }, SLOW));
+    const dialog = await screen.findByRole('dialog', { name: 'Invite member' });
+    const field = within(dialog).getByLabelText('Email address or name');
+    fireEvent.change(field, { target: { value: 'dawit@' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }));
+    expect(await within(dialog).findByText('Enter a valid email address.')).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'dawit@example.com' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Find' }));
+    expect(await within(dialog).findByText(/Inviting dawit@example\.com\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect(
+      await within(dialog).findByText(
+        'Invitation sent if this address belongs to an eligible AyoungVest member.',
+      ),
+    ).toBeTruthy();
+    expect(sent.at(-1)).toMatchObject({
+      method: 'POST',
+      body: { email: 'dawit@example.com', permission: 'member', roleTitle: '' },
+    });
+    expect(sent.at(-1)!.url).toContain('/invitations/by-email');
+    expect(within(dialog).queryByRole('button', { name: 'Send invitation' })).toBeNull();
+    // The footer's Cancel becomes Close (the dialog's own X is named Close too).
+    expect(within(dialog).getAllByRole('button', { name: 'Close' })).toHaveLength(2);
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
+
   it('admins: no Admin choice, no NDA tip on other levels, and no revoke for admin invitations', async () => {
     open(`/projects/${ID}/team?tab=invitations`, {
       project: { myPermission: 'admin' },
       invitations: [INVITATION],
-      candidates: [{ ...person('u-x', 'Xena'), onTeam: false, invited: false }],
+      people: [found('u-x', 'Xena')],
     });
     expect(await screen.findByText('Dawit', {}, SLOW)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Revoke invitation' })).toBeNull();

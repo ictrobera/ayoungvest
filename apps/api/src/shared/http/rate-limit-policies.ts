@@ -53,7 +53,6 @@ export const defaultRateLimitPolicies = {
   // Invitations by exact email (PP1.9-S05, D-d): 20 a day per inviter.
   emailInvite: [{ windowSec: 86_400, max: 20, keyBy: 'user' }],
   // Finding someone to invite to a project (PP1.7-S05, D-321 A-10): exact email or own connections.
-  inviteLookup: [{ windowSec: H, max: 30, keyBy: 'user' }],
   report: [{ windowSec: H, max: 20, keyBy: 'user' }],
   message: [{ windowSec: H, max: 120, keyBy: 'user' }], // + NET-12 (P2.3)
   ai: [{ windowSec: 60, max: 20, keyBy: 'user' }], // + AI-12 daily quota (P3.10)

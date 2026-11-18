@@ -1,6 +1,5 @@
 import type {
   GrantablePermission,
-  InviteCandidateDto,
   MyInvitationDto,
   TeamInvitationDto,
   TeamMemberDto,
@@ -29,7 +28,7 @@ import { capReached, team, teamCap, teammateDisplay } from '../domain/team.polic
 
 import type { ProjectRecord, ProjectRepository } from './ports.js';
 import type { ProjectService } from './project.service.js';
-import type { InvitationRow, Person, TeamMembersRepository } from './team-members-ports.js';
+import type { InvitationRow, TeamMembersRepository } from './team-members-ports.js';
 import type { TeamRepository } from './team-ports.js';
 
 // Invitations and team membership (PP1.7-S05, PRJ-11, PRJ-12, D-f, D-h, A-4, A-5, A-6, D-321).
@@ -58,7 +57,6 @@ declare module '../../../shared/application/events.js' {
 }
 
 const DAY_MS = 86_400_000;
-const LOOKUP_MAX = 20;
 
 export class TeamService {
   constructor(
@@ -160,34 +158,6 @@ export class TeamService {
     const project = await this.deps.projects.find(id);
     if (!project || project.deletedAt) throw new NotFoundError('PROJECT_NOT_FOUND');
     if (!team.viewJoinRequests(await this.permission(actor, id))) throw new ForbiddenError();
-  }
-
-  /** A-10, D-321: an exact email finds any verified member; a name searches my connections. */
-  async lookup(
-    actor: Actor,
-    id: string,
-    query: { email: string } | { name: string },
-    publicUrl: (key: string) => string,
-  ): Promise<InviteCandidateDto[]> {
-    const { members, projects } = this.deps;
-    await this.managers(actor, id);
-    const me = actor.userId!;
-    const found =
-      'email' in query
-        ? [await members.verifiedByEmail(query.email)].filter((p): p is Person => !!p)
-        : await members.connectionsNamed(me, query.name, LOOKUP_MAX);
-    const blocked = await this.deps.blocks.blockedIdsFor(me);
-    const people = found.filter((p) => p.id !== me && !blocked.has(p.id));
-    const since = this.ago(this.deps.rules.invitationExpiryDays);
-    return Promise.all(
-      people.map(async (p) => ({
-        id: p.id,
-        displayName: p.displayName,
-        avatarUrl: p.avatarKey ? publicUrl(p.avatarKey) : null,
-        onTeam: (await projects.memberships(p.id, [id])).has(id),
-        invited: (await projects.openInvitations(p.id, [id], since)).has(id),
-      })),
-    );
   }
 
   async invite(

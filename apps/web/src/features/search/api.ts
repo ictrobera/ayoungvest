@@ -12,5 +12,8 @@ const queryString = (params: SearchParams) => {
   return filled.length > 0 ? `?${new URLSearchParams(filled).toString()}` : '';
 };
 
-export const searchPeople = (params: SearchParams, signal: AbortSignal) =>
-  apiFetch<SearchPageDto<PersonResultDto>>(`/search/people${queryString(params)}`, { signal });
+export const searchPeople = (params: SearchParams, signal?: AbortSignal) =>
+  apiFetch<SearchPageDto<PersonResultDto>>(
+    `/search/people${queryString(params)}`,
+    signal ? { signal } : {},
+  );

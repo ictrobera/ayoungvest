@@ -73,6 +73,5 @@ export interface TeamMembersRepository {
   setHiddenOnProfile(projectId: string, userId: string, hidden: boolean): Promise<boolean>;
   /** Verified, active members only (A-10). */
   verifiedByEmail(emailNormalized: string): Promise<Person | null>;
-  connectionsNamed(userId: string, name: string, limit: number): Promise<Person[]>;
   isInvitable(userId: string): Promise<boolean>;
 }

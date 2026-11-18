@@ -23,7 +23,6 @@ const INVITATION = {
 } as const;
 const PERSON = { id: true, profile: { select: { displayName: true, avatarKey: true } } } as const;
 const LIST_MAX = 200;
-const CONNECTIONS_READ = 500;
 type PersonRow = { id: string; profile: { displayName: string; avatarKey: string | null } | null };
 const person = (u: PersonRow): Person => ({
   id: u.id,
@@ -224,32 +223,6 @@ export class PrismaTeamMembersRepository implements TeamMembersRepository {
       select: PERSON,
     });
     return row ? person(row) : null;
-  }
-
-  /**
-   * The inviter's connections whose name contains `name` (any case). Matched here rather than in
-   * SQL so it works the same on PostgreSQL and MySQL; up to 500 connections are read (D-321, A-10).
-   * People search (P1.9) replaces it.
-   */
-  async connectionsNamed(userId: string, name: string, limit: number) {
-    const ok = { status: 'active' as const, emailVerifiedAt: { not: null } };
-    const rows = await this.prisma.connection.findMany({
-      where: {
-        status: 'accepted',
-        OR: [
-          { requesterId: userId, addressee: ok },
-          { addresseeId: userId, requester: ok },
-        ],
-      },
-      take: CONNECTIONS_READ,
-      select: { requesterId: true, requester: { select: PERSON }, addressee: { select: PERSON } },
-    });
-    const needle = name.toLocaleLowerCase();
-    return rows
-      .map((r) => person(r.requesterId === userId ? r.addressee : r.requester))
-      .filter((p) => p.displayName.toLocaleLowerCase().includes(needle))
-      .sort((x, y) => x.displayName.localeCompare(y.displayName))
-      .slice(0, limit);
   }
 
   async isInvitable(userId: string) {

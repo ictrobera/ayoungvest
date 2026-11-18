@@ -1,7 +1,6 @@
 import {
   emailInvitationSchema,
   invitationSchema,
-  inviteLookupSchema,
   memberUpdateSchema,
   teamInvitationsQuerySchema,
 } from '@ayoungvest/shared';
@@ -31,22 +30,11 @@ const member = (raw: unknown) => uuid(raw, 'MEMBER_NOT_FOUND');
 export function teamRoutes(deps: {
   team: TeamService;
   publicUrl: (key: string) => string;
-  lookupLimit: RequestHandler[];
   emailInviteLimit: RequestHandler[];
 }): Router {
   const router = Router();
   const { team, publicUrl } = deps;
 
-  router.get(
-    '/projects/:id/invite-lookup',
-    requireAuth,
-    ...deps.lookupLimit,
-    validate({ query: inviteLookupSchema }),
-    async (req, res) => {
-      const query = req.valid.query as z.output<typeof inviteLookupSchema>;
-      ok(res, await team.lookup(req.actor, project(req.params.id), query, publicUrl));
-    },
-  );
   router.post(
     '/projects/:id/invitations',
     socialAction,
