@@ -321,6 +321,24 @@
 - **No public text.**
 - **Actual LOC:** about 346 code lines, 409 with comments (estimate ~330).
 
+**S07 notes (2026-11-18, web people search page, split by D-393):**
+- **Built:** Network › **Find people** (`/network?tab=find`), a fifth tab.
+  - A search box (accessible name "Search people"); the keyword applies 300 ms after typing stops.
+  - The keyword and the page are in the URL (`q`, `page`), so a search survives a reload and can be shared; a new keyword starts again at page 1. Without a keyword the API's own order applies (D-g).
+  - Result count ("2 people", "More than 500 people"), pages of 20 with Previous, Next and "Page 2 of 25".
+  - Cards (D-394): photo, name (opens the profile, where Connect and Follow are), headline, place, languages with levels, "Matching skills: …", and "Connected" for connections. No buttons on the cards.
+  - States through the standard boundary: loading, the approved empty state "No results" / "Try different words or remove some filters." (D-216), and errors. A search rate limit shows the search wording with the wait time ("Please wait 30 seconds and try again"); the shared error mapping now handles `SEARCH_RATE_LIMITED` with a wait time like `RATE_LIMITED`.
+  - The Connections empty state gets the approved "Find people" action (D-216), opening the new tab.
+  - The tab row scrolls on its own on narrow screens (five tabs are wider than a phone), not the page.
+- **Changes from the plan:**
+  - No separate rate-limit notice component: the standard error state shows the search wording.
+  - No `/search/people` redirect: the page lives in the Network tab only.
+  - `SortSelect` moves to S10 (only the Marketplace sorts).
+- **Tests:** `search.test.tsx` (4): results from the URL with every card field and one "Connected"; typing applies after it stops, keeps `tab`, drops `page`; "More than 500 people", Previous disabled on page 1, Next to page 2; the empty state, and the search wording with 30 seconds on a 429.
+  - Results: web 395 pass (62 files), type check and lint clean. E2E in Chrome: network, network-profile and layouts specs 25 pass, 8 skipped by design (phone runs of the specs that change accounts). The UC-02 spec comes with S08.
+- **New public text (for approval):** `search:people.label` "Search people", `search:people.placeholder` "Name, skill, role or place", `search:people.count` "{{count}} person" / "{{count}} people", `search:people.countMany` "More than 500 people", `search:people.matchedSkills` "Matching skills: {{skills}}", `search:pagination.label` "Pages", `search:pagination.previous` "Previous", `search:pagination.next` "Next", `search:pagination.page` "Page {{page}} of {{pages}}". Approved and newly added to the files: `network:findPeople` and `network:tabs.find` "Find people", `common:empty.search`.
+- **Actual LOC:** about 281 lines added, markup and comments included (estimate ~385).
+
 ### PP1.9-S03 — Project search and Marketplace API
 
 **1. Identity**
@@ -374,6 +392,8 @@
 ---
 
 ### PP1.9-S04 — Web people search and invite search
+
+> **Split (D-393, 2026-11-18):** built as S07 (people search page: keyword, results, cards, paging, states, rate-limit notice, "Find people" tab), S08 (filter panel: pickers, language minimum, "Open to co-found", active filter chips, `find-cofounder.spec.ts`) and S09 (invite dialog with real search and the blind email invite; removal of the temporary lookup). Plan S05 (Marketplace) becomes S10.
 
 **1. Identity**
 - **Feature:** a people search page (Network › "Find people") with keyword input (300 ms debounce), a filter panel (sheet on mobile) using the P1.3 pickers (skills, sectors, interests, roles, can-help-with, looking-for, country/city, languages with a minimum level that appears after choosing a language), an "Open to co-found" quick filter, active filter chips, shareable URL state, result cards (avatar, name, headline, location, languages with levels, matched skills, "Connected" label, Connect/Follow buttons), states and the rate-limit message. The P1.7 invite dialog switches to people search plus the blind exact-email invite.

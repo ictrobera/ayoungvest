@@ -22,6 +22,10 @@ export const keys = {
     user: (id: string) => ['admin', 'user', id] as const,
     featured: () => ['admin', 'featured'] as const,
   },
+  search: {
+    all: () => ['search'] as const,
+    people: (params: Record<string, string>) => ['search', 'people', params] as const,
+  },
   network: {
     all: () => ['network'] as const,
     status: (userId: string) => ['network', 'status', userId] as const,

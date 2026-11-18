@@ -1,0 +1,16 @@
+{
+  "people": {
+    "label": "Search people",
+    "placeholder": "Name, skill, role or place",
+    "count_one": "{{count}} person",
+    "count_other": "{{count}} people",
+    "countMany": "More than 500 people",
+    "matchedSkills": "Matching skills: {{skills}}"
+  },
+  "pagination": {
+    "label": "Pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}"
+  }
+}

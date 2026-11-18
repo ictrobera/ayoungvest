@@ -161,5 +161,11 @@
     "blockedSection": "Blocked members",
     "blockedDescription": "People you blocked, and unblocking them"
   },
-  "verifyToContinue": "Verify your email to continue."
+  "verifyToContinue": "Verify your email to continue.",
+  "empty": {
+    "search": {
+      "title": "No results",
+      "text": "Try different words or remove some filters."
+    }
+  }
 }
