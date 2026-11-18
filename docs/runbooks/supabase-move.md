@@ -114,10 +114,10 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
 
 ## 8. Order of the cut-over
 
-1. **Render export (safekeeping), one sitting:** in Render → `ayoungvest-db` → **Access control**,
-   add this PC's IP; run the export (Claude gives the command; it asks for the External URL without
-   showing it and writes an encrypted file to `C:\Users\Administrator\Documents\ayoungvest-backups\`);
-   then **remove the IP again the same day** (Claude reminds you).
+1. **Render export: skipped (D-390).** The Render database holds test data only and nothing is
+   copied. If an export is ever wanted before the Render database is deleted: add this PC's IP in
+   Render → `ayoungvest-db` → **Access control**, run `npm.cmd run db:remote -- export`, and remove
+   the IP the same day.
 2. Founder: §1–3, the two GitHub secrets (§7).
 3. Claude: ops PR (`render.yaml`, start script, `db-roles`, helpers, backup workflow, certificate,
    this runbook) → CI → the founder's OK → merge. The API keeps running on Render's database.
@@ -138,7 +138,7 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
 |---|---|---|
 | Mon 17 | Founder | §1–3; save the certificate; add the GitHub secrets. |
 | Mon 17–Tue 18 | Claude | Ops PR, CI; the founder's OK to merge. |
-| Tue 18 | Founder | Render export, then remove the IP the same day. |
-| Wed 19 | Both | §8.4–8.6: switch, migrate, `app_user`, seed, admin, smoke, verify. |
+| Tue 18 | Founder | GitHub secrets saved (08:10Z). Render export skipped (D-390). |
+| Wed 19 | Both | Merge PR #74 (approved), then §8.4–8.6: migrate, `app_user`, seed, admin, smoke, switch, verify. |
 | Thu 20 | Claude | Nightly backup and restore check green; report. |
 | By 24 | Founder | Delete the Render database. |
