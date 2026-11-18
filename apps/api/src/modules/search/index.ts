@@ -10,6 +10,7 @@ import { blockQuery, connectionQuery } from '../network/index.js';
 import { normalizeSkillName } from '../profiles/index.js';
 
 import { PeopleSearchService } from './application/people-search.service.js';
+import { ProjectSearchService } from './application/project-search.service.js';
 import { SearchAbuseLog } from './application/search-abuse.js';
 import { SearchIndexer, type EntityType } from './application/search-indexer.js';
 import { adminSearchAbuseRoutes } from './http/admin-search-abuse.routes.js';
@@ -18,8 +19,10 @@ import { searchRoutes } from './http/search.routes.js';
 import { englishLabels } from './infrastructure/english-labels.js';
 import { peopleSearchPg } from './infrastructure/people-search.pg.js';
 import { PrismaPersonCards } from './infrastructure/prisma-person-cards.js';
+import { PrismaProjectCards } from './infrastructure/prisma-project-cards.js';
 import { PrismaSearchAbuseRepository } from './infrastructure/prisma-search-abuse.repository.js';
 import { PrismaSearchSources } from './infrastructure/prisma-search-sources.js';
+import { projectSearchPg } from './infrastructure/project-search.pg.js';
 import { searchDocumentsPg } from './infrastructure/search-documents.pg.js';
 
 // Search module (PP1.9): the index of profiles and projects (S01), kept in step by events, with
@@ -96,6 +99,17 @@ export function peopleSearchService(container: Container): PeopleSearchService {
   });
 }
 
+/** Project search and the Marketplace (PP1.9-S06): members and visitors. */
+export function projectSearchService(container: Container): ProjectSearchService {
+  const blocks = blockQuery(container);
+  return new ProjectSearchService({
+    store: projectSearchPg(container.prisma),
+    cards: new PrismaProjectCards(container.prisma),
+    blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
+    skillKey: normalizeSkillName,
+  });
+}
+
 /** Events that change what a profile or project may be found by (PP1.9-S02). */
 const PROFILE_EVENTS = [
   'ProfileUpdated',
@@ -130,6 +144,7 @@ export function register(container: Container, router: Router): void {
   router.use(
     searchRoutes({
       people: peopleSearchService(container),
+      projects: projectSearchService(container),
       limit: searchLimit(container),
       publicUrl: (key) => container.storage.publicUrl(key),
     }),

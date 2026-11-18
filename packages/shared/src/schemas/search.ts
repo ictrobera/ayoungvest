@@ -84,3 +84,74 @@ export type SearchPageDto<T> = {
   total: number | '500+';
   page: number;
 };
+
+// Project search and the Marketplace (PP1.9-S06, PRJ-09, PRJ-06; D-b, D-c, D-f, A-5). Visitors
+// and members use it; visitors see Public summary projects only, by summary fields. Sorts newest,
+// most active and most followed page by cursor; relevance (the default with a keyword) by page,
+// at most 500 results.
+
+export const PROJECT_SORTS = ['relevance', 'newest', 'active', 'followed'] as const;
+export type ProjectSort = (typeof PROJECT_SORTS)[number];
+
+export const projectSearchQuerySchema = z
+  .object({
+    q: z.string().trim().max(100).optional(),
+    types: codes('projectTypes'),
+    stages: codes('projectStages'),
+    sectors: codes('sectors'),
+    supportNeeded: codes('supportNeeded'),
+    skills: z
+      .string()
+      .max(500)
+      .transform((value) => [
+        ...new Set(
+          value
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        ),
+      ])
+      .pipe(z.array(z.string().max(60)).max(20))
+      .optional(),
+    country: z
+      .string()
+      .refine((code) => isValidCode('countries', code), 'VOCAB_INVALID')
+      .optional(),
+    city: z.string().trim().max(100).optional(),
+    includeArchived: z.enum(['true', 'false']).optional(),
+    sort: z.enum(PROJECT_SORTS).optional(),
+    cursor: z.string().max(200).optional(),
+    page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
+  })
+  .strict();
+export type ProjectSearchQuery = z.output<typeof projectSearchQuerySchema>;
+
+/** What anyone, visitors included, may see of a found project: summary fields only. */
+export type ProjectResultDto = {
+  id: string;
+  title: string;
+  summary: string;
+  type: string;
+  stage: string;
+  primarySector: string;
+  extraSectors: string[];
+  countryCode: string | null;
+  city: string | null;
+  supportNeeded: string[];
+  publishedAt: string | null;
+  /** Archived projects show "Archived" and no join or support actions (D-c). */
+  archived: boolean;
+  /** Members only: the owner's name and the follower count. Never sent to visitors. */
+  owner?: { id: string; displayName: string };
+  followersCount?: number;
+  /** Members only, with a keyword: where it matched in text the card doesn't show. */
+  snippet?: { field: 'problem' | 'solution' | 'targetUsers'; text: string };
+};
+
+export type ProjectSearchPageDto = {
+  data: ProjectResultDto[];
+  total: number | '500+';
+  /** Relevance pages by number; the other sorts by cursor. */
+  page: number | null;
+  nextCursor: string | null;
+};

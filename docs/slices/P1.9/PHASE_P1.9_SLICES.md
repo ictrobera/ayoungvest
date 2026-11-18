@@ -301,6 +301,26 @@
 - **No new public text** (the web wording "Invitation sent if this address belongs to an eligible AyoungVest member" comes with S07; the daily limit uses the existing "Too many attempts" message).
 - **Actual LOC:** about 145 production lines (estimate ~160).
 
+**S06 notes (2026-11-18, project search and the Marketplace API, plan S03):**
+- **Built:** `GET /search/projects` (optional sign-in, the S02 search tiers; visitors per IP).
+  - **Visitors:** Public summary projects only, matched on summary fields only, and summary fields only in results: no owner or team names, no follower counts, no contacts, no snippet.
+  - **Members:** Public summary and Members projects, matched also on problem, solution and target users; never a project whose owner is in a block with them (either direction). Results add the owner's name, the follower count, and a snippet from problem, solution or target users when the keyword matched there.
+  - Invited, private, draft, deleted and moderated projects are never in the index (S01), so never in results.
+  - Archived only with `includeArchived=true`, marked `archived` (S08 hides join and support actions).
+  - Filters: types, stages, sectors (primary or extra), support needed, skills, country, city.
+  - Sorts: relevance (default with a keyword; pages of 20, at most 500, total "500+"), newest (default without), most active, most followed (cursor pages).
+  - The card builder keeps the hidden text separate from the summary, so it can only reach a snippet, never a visitor's result.
+- **Tests:** `search.projects.test.ts` (6):
+  - Visitors: only Public summary, no member fields, nothing found by a word that appears only in the problem; members find both levels and get the problem snippet.
+  - A block hides the owner's projects from that member (visitors unaffected).
+  - Archived only with "Include archived".
+  - Every filter, including an extra sector; an unknown code is 422.
+  - Most followed by cursor (22 projects, 20 + 2), newest and most active, relevance by page, a bad cursor is 422.
+  - An Ethiopic title found by the word and its first letter, by members and visitors (the same test string as the people search test).
+  - Results: shared 85, API unit 431, integration 466 pass. Lint has 0 errors; depcruise and the raw-SQL check are clean; no drift.
+- **No public text.**
+- **Actual LOC:** about 346 code lines, 409 with comments (estimate ~330).
+
 ### PP1.9-S03 — Project search and Marketplace API
 
 **1. Identity**
