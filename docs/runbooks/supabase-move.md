@@ -80,11 +80,11 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
 | Command | What it does |
 |---|---|
 | `npm.cmd run db:remote -- secrets` | Asks for the session pooler string **with [YOUR-PASSWORD] left in**, then the password (percent-encoded here), **tests the login**, then the backup passphrase twice; saves `BACKUP_DATABASE_URL` and `BACKUP_PASSPHRASE` in GitHub with `gh secret set`. Nothing printed, nothing on the clipboard. Every task that needs the owner asks the same way and tests the login. |
-| `npm run db:remote -- migrate` | Asks for the owner URL (session pooler). Runs our Prisma migrations on the new database, so the tables exist before `app_user`. |
-| `npm run db:remote -- roles` | Asks for the owner URL (session pooler). Creates `app_user` with a new random password, the grants (audit rows insert-only), and revokes `anon`/`authenticated`/`service_role`. Copies the finished `app_user` URL (transaction pooler) to the clipboard. Also answers R-1 (the owner may create roles). |
-| `npm run db:remote -- seed` | Reference data (the legal documents). |
-| `npm run db:remote -- account --admin` | Your verified admin account: asks for email, name and password (twice). Records the consents a sign-up records. Without `--admin`: a normal verified account (the colleagues, later). Refuses e2e test addresses. |
-| `npm run db:remote -- smoke` | Asks for the `app_user` URL. Read-only: correct login over SSL, parallel reads, a transaction, audit rows protected. |
+| `npm.cmd run db:remote -- migrate` | Asks for the owner URL (session pooler). Runs our Prisma migrations on the new database, so the tables exist before `app_user`. |
+| `npm.cmd run db:remote -- roles` | Asks for the owner URL (session pooler). Creates `app_user` with a new random password, the grants (audit rows insert-only), and revokes `anon`/`authenticated`/`service_role`. Runs the smoke check with the new login, then hands over the two Render values one at a time on the clipboard (kept out of Windows clipboard history): `DATABASE_URL` (`app_user`, transaction pooler) and `MIGRATION_DATABASE_URL` (owner, session pooler). After each, type `done` (a bare Enter or anything pasted there is ignored and never shown); the clipboard is then cleared, also on Ctrl+C or an error. Running it again makes a new `app_user` password. Also answers R-1 (the owner may create roles). |
+| `npm.cmd run db:remote -- seed` | Reference data (the legal documents). |
+| `npm.cmd run db:remote -- account --admin` | Your verified admin account: asks for email, name and password (twice). Records the consents a sign-up records. Without `--admin`: a normal verified account (the colleagues, later). Refuses e2e test addresses. |
+| `npm.cmd run db:remote -- smoke` | Also run by `roles`. On its own it asks for the `app_user` URL. Read-only: correct login over SSL, parallel reads, a transaction, audit rows protected. |
 
 ## 6. Secrets and `render.yaml`
 
@@ -121,11 +121,13 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
 2. Founder: §1–3, the two GitHub secrets (§7).
 3. Claude: ops PR (`render.yaml`, start script, `db-roles`, helpers, backup workflow, certificate,
    this runbook) → CI → the founder's OK → merge. The API keeps running on Render's database.
-4. On this PC, in your window: `npm run db:remote -- migrate`, then `-- roles` (the `app_user`
-   URL lands on your clipboard), then `-- seed`, `-- account --admin` and `-- smoke`.
-   Then Render → `ayoungvest-api` → **Environment**: paste the clipboard into `DATABASE_URL`,
-   set `MIGRATION_DATABASE_URL` to the owner URL (session pooler), **Save, rebuild and deploy**.
-   The start finds no pending migrations and serves from Supabase.
+4. On this PC, in your window, one step at a time (Claude waits for each result, D-390):
+   `npm.cmd run db:remote -- migrate`, then `-- seed`, then `-- account --admin`, then `-- roles`.
+   `roles` creates `app_user`, runs the smoke check, then hands over the two Render values one at a
+   time: the `app_user` URL for `DATABASE_URL`, then the owner URL for `MIGRATION_DATABASE_URL`.
+   For each, paste it in Render → `ayoungvest-api` → **Environment**, then type `done` in the
+   helper; it clears the clipboard. After both, Render saves and deploys (Claude gives the exact
+   click). The start finds no pending migrations and serves from Supabase.
 5. **Verify:** health shows the commit with `db: ok`, `redis: ok`; you sign in; the network pages
    work. Claude reports each check. Run the backup workflow by hand once; both jobs green.
 6. **Rollback:** put Render's old internal URL back into `DATABASE_URL`, remove

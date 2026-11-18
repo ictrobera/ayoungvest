@@ -91,6 +91,17 @@ describe('createLineReader', () => {
     expect(t.shown()).toBe('Email: a@b.et\n');
     t.reader.close();
     expect(t.input.raw).toBe(false);
+    expect(t.reader.isClosed()).toBe(true);
+  });
+
+  it('ignores a bare Enter at a confirmation prompt and never shows what was pasted there', async () => {
+    const t = fakeTerminal();
+    const answer = t.reader.read('> ');
+    t.type('\r'); // Enter by mistake: nothing happens
+    t.type('\r\n');
+    t.type('postgresql://app_user.x:secret@h:6543/postgres\r\n');
+    expect(await answer).toContain('secret'); // the caller compares it with "done" and drops it
+    expect(t.shown()).toBe('> \n');
   });
 });
 

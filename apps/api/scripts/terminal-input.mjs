@@ -93,6 +93,7 @@ export function createLineReader({ input, output, onCancel, now = () => Date.now
     },
     /** True when the last answer's paste had more lines after it (they were ignored). */
     droppedExtraLines: () => droppedAfterEnter,
+    isClosed: () => closed,
     close,
   };
 }

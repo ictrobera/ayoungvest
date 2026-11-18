@@ -42,6 +42,7 @@ import { createLineReader } from './terminal-input.mjs';
 const task = process.argv[2];
 const rest = process.argv.slice(3);
 const API_DIR = fileURLToPath(new URL('..', import.meta.url));
+const CA_FILE = join(API_DIR, 'certs', 'supabase-ca.crt');
 const REPO = 'ictrobera/ayoungvest';
 const TASKS = ['secrets', 'migrate', 'roles', 'seed', 'account', 'smoke', 'export', 'decrypt'];
 if (!TASKS.includes(task)) {
@@ -58,18 +59,30 @@ if (!stdin.isTTY) {
 
 // One reader for the whole run (D-389): nothing pasted is echoed or reaches the shell while the
 // helper runs, extra line breaks are ignored, and a wrong answer is asked again, not fatal.
-const reader = createLineReader({
-  input: stdin,
-  output: stdout,
-  onCancel: () => {
-    console.log('remote-db: cancelled. Nothing was saved.');
-    process.exit(130);
-  },
+// It is closed while another program runs (run) and opened again for the next question.
+let reader = null;
+function openReader() {
+  if (!reader || reader.isClosed()) {
+    reader = createLineReader({
+      input: stdin,
+      output: stdout,
+      onCancel: () => {
+        console.log('remote-db: cancelled.');
+        process.exit(130);
+      },
+    });
+  }
+  return reader;
+}
+const closeReader = () => reader?.close();
+let clipboardHoldsSecret = false;
+process.on('exit', () => {
+  closeReader();
+  if (clipboardHoldsSecret) clearClipboard(); // also after Ctrl+C or an error
 });
-process.on('exit', () => reader.close());
 
 const fail = (message) => {
-  reader.close();
+  closeReader();
   console.error(`remote-db: ${message}`);
   process.exit(1);
 };
@@ -83,9 +96,9 @@ const STOP =
  */
 async function askChecked(question, { echo = false, check = () => null } = {}) {
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const answer = (await reader.read(question, { echo })).trim();
+    const answer = (await openReader().read(question, { echo })).trim();
     if (!echo) console.log('  (received, not shown)');
-    if (reader.droppedExtraLines()) console.log('  (the extra pasted lines were ignored)');
+    if (openReader().droppedExtraLines()) console.log('  (the extra pasted lines were ignored)');
     const problem = check(answer);
     if (!problem) return answer;
     console.log(`  ${problem}`);
@@ -105,20 +118,74 @@ function parse(url, what) {
 }
 /** Runs a command with the given extra variables; its own output only. */
 function run(command, args, env) {
-  reader.close(); // all questions are answered; give the terminal back to the child process
+  closeReader(); // give the terminal to the other program while it runs
   const result = spawnSync(command, args, {
     stdio: 'inherit',
-    env: { ...process.env, ...env },
+    // Supabase's CA, so SSL is verified (sslmode=require means verify-full in pg).
+    env: { ...process.env, NODE_EXTRA_CA_CERTS: CA_FILE, ...env },
     shell: process.platform === 'win32',
   });
   if (result.status !== 0) fail(`${command} ${args.join(' ')} failed.`);
 }
+// The clipboard (D-390): on Windows, marked so clipboard history (Win+V) and cloud sync don't keep
+// it; the value reaches PowerShell through an environment variable, never the command line.
+const PS_SET = [
+  'Add-Type -AssemblyName System.Windows.Forms',
+  '$d = New-Object System.Windows.Forms.DataObject',
+  '$d.SetData([System.Windows.Forms.DataFormats]::UnicodeText, $env:AV_CLIP)',
+  "$d.SetData('CanIncludeInClipboardHistory', [System.IO.MemoryStream]::new([byte[]](0,0,0,0)))",
+  "$d.SetData('CanUploadToCloudClipboard', [System.IO.MemoryStream]::new([byte[]](0,0,0,0)))",
+  '[System.Windows.Forms.Clipboard]::SetDataObject($d, $true)',
+].join('; ');
+const PS_CLEAR =
+  'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()';
+function powershell(script, env = {}) {
+  return spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-STA', '-Command', script],
+    {
+      env: { ...process.env, ...env },
+      stdio: 'ignore',
+    },
+  ).status;
+}
 function copyToClipboard(text) {
-  const command =
-    process.platform === 'win32' ? 'clip' : process.platform === 'darwin' ? 'pbcopy' : 'xclip';
-  const args = process.platform === 'linux' ? ['-selection', 'clipboard'] : [];
-  const result = spawnSync(command, args, { input: text });
-  if (result.status !== 0) fail('could not copy to the clipboard.');
+  let status;
+  if (process.platform === 'win32') status = powershell(PS_SET, { AV_CLIP: text });
+  else {
+    const command = process.platform === 'darwin' ? 'pbcopy' : 'xclip';
+    const args = process.platform === 'linux' ? ['-selection', 'clipboard'] : [];
+    status = spawnSync(command, args, { input: text }).status;
+  }
+  if (status !== 0) fail('could not copy to the clipboard.');
+  clipboardHoldsSecret = true;
+}
+function clearClipboard() {
+  if (process.platform === 'win32') powershell(PS_CLEAR);
+  else {
+    const command = process.platform === 'darwin' ? 'pbcopy' : 'xclip';
+    const args = process.platform === 'linux' ? ['-selection', 'clipboard'] : [];
+    spawnSync(command, args, { input: '' });
+  }
+  clipboardHoldsSecret = false;
+}
+
+/**
+ * Puts one value on the clipboard and waits until the founder types "done" (D-390). A bare Enter
+ * does nothing; anything else typed or pasted here is ignored and never shown. Then the
+ * clipboard is cleared.
+ */
+async function handOver(value, what, where) {
+  copyToClipboard(value);
+  console.log(`\nOn your clipboard: ${what}.`);
+  console.log(`Paste it into ${where}, then type done here and press Enter.`);
+  for (;;) {
+    const answer = (await openReader().read('> ')).trim().toLowerCase();
+    if (answer === 'done') break;
+    console.log('  (ignored and not shown; type done when you have pasted it)');
+  }
+  clearClipboard();
+  console.log('  Clipboard cleared.');
 }
 
 // Encrypted files (export/decrypt): "AVX1" + salt (16) + IV (12) + tag (16) + AES-256-GCM data;
@@ -250,7 +317,7 @@ function checkOwnerLogin(url, password) {
     env: {
       ...process.env,
       CHECK_URL: url,
-      NODE_EXTRA_CA_CERTS: join(API_DIR, 'certs', 'supabase-ca.crt'),
+      NODE_EXTRA_CA_CERTS: CA_FILE,
     },
   });
   const out = String(result.stdout || '')
@@ -283,7 +350,7 @@ if (task === 'secrets') {
   );
   const again = await secret('The same backup passphrase again: ');
   if (again !== passphrase) fail('the two passphrases are different; nothing was saved.');
-  reader.close();
+  closeReader();
   const gh = (args, input) =>
     spawnSync('gh', args, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   if (gh(['auth', 'status']).status !== 0) {
@@ -322,10 +389,26 @@ if (task === 'roles') {
     MIGRATION_DATABASE_URL: ownerUrl,
     DATABASE_URL: app.toString(),
   });
-  copyToClipboard(app.toString());
+  // The smoke check right away, with the new login (so its URL never has to be pasted back).
+  run(
+    'npx',
+    ['tsx', '--conditions=development', '--env-file-if-exists=.env', 'src/scripts/db-smoke.ts'],
+    { DATABASE_URL: app.toString() },
+  );
+  // Both values for Render, one at a time (D-390). Save them in Render without deploying yet.
+  await handOver(
+    app.toString(),
+    'the app_user connection string (transaction pooler, 6543)',
+    'Render → ayoungvest-api → Environment → DATABASE_URL',
+  );
+  await handOver(
+    ownerUrl,
+    'the owner connection string (session pooler, 5432)',
+    'Render → ayoungvest-api → Environment → MIGRATION_DATABASE_URL',
+  );
   console.log(
-    'remote-db: the app_user connection string is on your clipboard. Paste it into Render ' +
-      '(ayoungvest-api → Environment → DATABASE_URL) now; the password is shown nowhere else.',
+    '\nDone. Both values are in Render (as you confirmed); the clipboard is empty. Running ' +
+      'roles again makes a new app_user password, so Render would need the new value.',
   );
   process.exit(0);
 }
