@@ -14,7 +14,8 @@ import type {
 // - Keyword: every word as a prefix in the member text (`'word':*`, so `ሀ` finds `ሀና`), or a
 //   close trigram match of the whole text typed (typos, partial words). Ranked by both.
 // - Filters: any value within a filter, every filter given. Languages with a minimum level
-//   match only people who stated a level at least that high.
+//   match only people who stated a level at least that high. "Open to co-found" (FD-5c) matches
+//   either co_founder in looking for or co_founding in can help with.
 
 const TAG_FILTERS = [
   ['sectors', 'sector'],
@@ -107,6 +108,11 @@ export const peopleSearchPg = (prisma: PrismaClient): PeopleSearchStore => ({
         : Prisma.empty;
       where.push(Prisma.sql`EXISTS (SELECT 1 FROM profile_languages l WHERE l.profile_id = p.user_id
         AND l.code = ANY(${filters.languages}::text[]) ${level})`);
+    }
+    if (filters.openToCofound) {
+      where.push(Prisma.sql`EXISTS (SELECT 1 FROM profile_tags t WHERE t.profile_id = p.user_id
+        AND ((t.kind = 'looking_for'::"ProfileTagKind" AND t.code = 'co_founder')
+          OR (t.kind = 'can_help_with'::"ProfileTagKind" AND t.code = 'co_founding')))`);
     }
     if (filters.country) where.push(Prisma.sql`p.country_code = ${filters.country}`);
     if (filters.city) where.push(Prisma.sql`lower(p.city) = ${filters.city}`);

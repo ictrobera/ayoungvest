@@ -1,5 +1,5 @@
 import type { PersonResultDto } from '@ayoungvest/shared';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -151,5 +151,68 @@ describe('Find people', () => {
         'You’re searching very quickly. Please wait 30 seconds and try again.',
       ),
     ).toBeTruthy();
+  });
+});
+
+// PP1.9-S08 (NET-09, UC-02; FD-5c): the quick filter, the panel, the chips and Clear filters.
+describe('Find people filters', () => {
+  const url = () => new URLSearchParams(screen.getByTestId('url').textContent ?? '');
+
+  it('"Open to co-found" toggles one filter, shown as a chip that removes it', async () => {
+    const queries = show('/network?tab=find&q=soil');
+    await screen.findByText('No results');
+    fireEvent.click(screen.getByRole('button', { name: 'Open to co-found' }));
+    await waitFor(() => expect(queries.at(-1)?.get('openToCofound')).toBe('true'));
+    expect(url().get('q')).toBe('soil');
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter: Open to co-found' }));
+    await waitFor(() => expect(url().get('openToCofound')).toBeNull());
+  });
+
+  it('the panel: a sector, and a minimum level only once a language is chosen', async () => {
+    const queries = show('/network?tab=find');
+    await screen.findByText('No results');
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filters' });
+    const sectors = within(panel).getByRole('group', { name: 'Sectors' });
+    fireEvent.click(within(sectors).getByRole('button', { name: 'Agriculture and food' }));
+    await waitFor(() => expect(queries.at(-1)?.get('sectors')).toBe('agritech'));
+
+    expect(within(panel).queryByLabelText('Minimum level')).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Amharic' }));
+    fireEvent.change(await within(panel).findByLabelText('Minimum level'), {
+      target: { value: 'fluent' },
+    });
+    await waitFor(() => expect(queries.at(-1)?.get('languageMinLevel')).toBe('fluent'));
+    expect(queries.at(-1)?.get('languages')).toBe('am');
+    // Removing the last language removes the level with it.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Amharic' }));
+    await waitFor(() => expect(url().get('languageMinLevel')).toBeNull());
+    expect(within(panel).queryByLabelText('Minimum level')).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Show results' }));
+    expect(
+      screen.getByRole('button', { name: 'Remove filter: Agriculture and food' }),
+    ).toBeTruthy();
+    // The panel renders every sector and role: slow in jsdom when all test files run at once.
+  }, 20_000);
+
+  it('chips for every chosen value; Clear filters keeps the keyword', async () => {
+    show(
+      '/network?tab=find&q=soil&sectors=agritech&languages=am&languageMinLevel=fluent&country=ET&city=Hawassa',
+    );
+    await screen.findByText('No results');
+    for (const label of [
+      'Agriculture and food',
+      'Amharic',
+      'At least Fluent',
+      'Ethiopia',
+      'Hawassa',
+    ])
+      expect(screen.getByRole('button', { name: `Remove filter: ${label}` })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filters (5)' })).toBeTruthy();
+    // The empty state offers Clear filters too; either one clears every filter.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!);
+    await waitFor(() => expect(url().toString()).toBe('tab=find&q=soil'));
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeTruthy();
   });
 });

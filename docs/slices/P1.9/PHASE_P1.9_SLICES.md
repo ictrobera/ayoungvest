@@ -339,6 +339,20 @@
 - **New public text (for approval):** `search:people.label` "Search people", `search:people.placeholder` "Name, skill, role or place", `search:people.count` "{{count}} person" / "{{count}} people", `search:people.countMany` "More than 500 people", `search:people.matchedSkills` "Matching skills: {{skills}}", `search:pagination.label` "Pages", `search:pagination.previous` "Previous", `search:pagination.next` "Next", `search:pagination.page` "Page {{page}} of {{pages}}". Approved and newly added to the files: `network:findPeople` and `network:tabs.find` "Find people", `common:empty.search`.
 - **Actual LOC:** about 281 lines added, markup and comments included (estimate ~385).
 
+**S08 notes (2026-11-18, people search filters, split by D-393):**
+- **Built:**
+  - **"Open to co-found"** beside the search box: one toggle (FD-5c). The API gets `openToCofound=true`, which matches either `co_founder` in looking for or `co_founding` in can help with. Before, filters could only be combined with AND, so this needed a small API addition (contract, service, query, MySQL note, one integration check).
+  - **Filters** button (with the number chosen, "Filters (3)") opening a side panel: skills, sectors, interests, roles, looking for, can help with, country, city or town, languages, using the existing pickers and the approved profile labels. Each change applies at once; the city after typing stops. "Clear filters" and "Show results" at the bottom.
+  - **Minimum level** appears only once a language is chosen ("Any level" or a proficiency) and goes away with the last language. The language picker got an option to hide its per-language level (`levels={false}`); the profile editor is unchanged.
+  - **Chips** for every chosen value under the search box, each removing itself, plus "Clear filters" (the keyword stays). They wrap on narrow screens.
+  - The empty state offers "Clear filters" when filters are on.
+  - Every filter is in the URL, like the keyword (S07).
+- **E2E (UC-02):** `find-cofounder.spec.ts`: sign in, Network › Find people, "Open to co-found", the skill "Soil science" in the panel, the match shows "Matching skills: Soil science", open the profile, Connect with a note, Pending. The e2e seed has two new accounts used only here (`e2e-cofound-seeker`, `e2e-cofounder`, the second looking for a co-founder with that skill) and now puts every seeded profile in the search index, as `search:reindex` does.
+- **Tests:** `search.test.tsx` +3 (quick filter and its chip; the panel: a sector, the minimum level only after a language and removed with it; chips for each value, Filters (5), Clear filters keeps the keyword); `search.people.test.ts` + the open-to-co-found case (either tag, combined with a sector).
+  - Results: shared 85, web 398, API unit 431, integration 466 pass. E2E locally in Chrome: 147 pass, 34 skipped by design; `find-cofounder.spec.ts` passes. 7 tests fail locally (admin roles, admin users, the admin routing and layout tests when run together, and the PWA install check, which Chrome refuses in a private window, `in-incognito`). The same 7 fail on main's code locally (checked in `D:/ayoung_wt/p12`), and each passes when run alone, so they are a local-run problem, not S08; main's CI is green. Lint has 0 errors; depcruise and the raw-SQL check are clean.
+- **New public text (for approval):** `search:filters.button` "Filters", `search:filters.buttonCount` "Filters ({{count}})", `search:filters.title` "Filters", `search:filters.description` (screen readers only) "Choose what the people you find should have in common.", `search:filters.show` "Show results", `search:filters.openToCofound` "Open to co-found", `search:filters.minLevel` "Minimum level", `search:filters.anyLevel` "Any level", `search:filters.minLevelChip` "At least {{level}}", `search:filters.remove` (screen readers) "Remove filter: {{label}}". Approved and newly added to the files: `common:search.clearFilters` "Clear filters" (D-216).
+- **Actual LOC:** about 417 lines added, markup included (443 counting the language picker's re-indent; estimate ~280).
+
 ### PP1.9-S03 — Project search and Marketplace API
 
 **1. Identity**

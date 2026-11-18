@@ -54,6 +54,8 @@ export const peopleSearchQuerySchema = z
       .refine((code) => isValidCode('countries', code), 'VOCAB_INVALID')
       .optional(),
     city: z.string().trim().max(100).optional(),
+    /** "Open to co-found" (FD-5c): looking for a co-founder, or offering co-founding. */
+    openToCofound: z.enum(['true', 'false']).optional(),
     page: z.coerce.number().int().min(1).max(MAX_PAGE).default(1),
   })
   .strict()

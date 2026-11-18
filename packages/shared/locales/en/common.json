@@ -167,5 +167,8 @@
       "title": "No results",
       "text": "Try different words or remove some filters."
     }
+  },
+  "search": {
+    "clearFilters": "Clear filters"
   }
 }

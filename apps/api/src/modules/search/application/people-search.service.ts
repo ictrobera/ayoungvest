@@ -25,6 +25,8 @@ export type PeopleFilters = {
   languageMinLevel: string | null;
   country: string | null;
   city: string | null;
+  /** "Open to co-found" (FD-5c): co_founder in looking for, or co_founding in can help with. */
+  openToCofound: boolean;
   /** Count at most this many (one more than the cap shows "500+"). */
   countCap: number;
 };
@@ -103,6 +105,7 @@ export class PeopleSearchService {
       languageMinLevel: query.languageMinLevel ?? null,
       country: query.country ?? null,
       city: query.city ? query.city.toLowerCase() : null,
+      openToCofound: query.openToCofound === 'true',
       countCap: SEARCH_RESULT_CAP + 1,
     };
     const [blocked, codes, connections] = await Promise.all([

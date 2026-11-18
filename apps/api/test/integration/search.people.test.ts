@@ -120,6 +120,13 @@ describe('[NET-09] people search', () => {
       country: 'KE',
     });
     expect(await names('lookingFor=co_founder')).toEqual(['Hanna']);
+    // UC-02 "Open to co-found" (FD-5c): co_founder in looking for, or co_founding in can help with.
+    await person({ name: 'Liya', tags: [{ kind: 'can_help_with', code: 'co_founding' }] });
+    expect(await names('openToCofound=true').then((n: string[]) => n.sort())).toEqual([
+      'Hanna',
+      'Liya',
+    ]);
+    expect(await names('openToCofound=true&sectors=agritech')).toEqual(['Hanna']);
     expect(await names('sectors=agritech')).toEqual(['Hanna']);
     expect(await names('interests=agritech')).toEqual(['Dawit']);
     expect(await names('sectors=agritech,fintech').then((n: string[]) => n.sort())).toEqual([
