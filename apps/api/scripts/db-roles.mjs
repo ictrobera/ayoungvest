@@ -30,12 +30,15 @@ const appUrl = process.env.DATABASE_URL;
 if (!ownerUrl || !appUrl) fail('MIGRATION_DATABASE_URL and DATABASE_URL must both be set.');
 const owner = new URL(ownerUrl);
 const app = new URL(appUrl);
-const appUser = decodeURIComponent(app.username);
-if (decodeURIComponent(owner.username) === appUser) {
+// Supabase's pooler logs in as "<role>.<project-ref>" (D-386); the role is the part before the dot.
+const roleOf = (url) => decodeURIComponent(url.username).split('.')[0];
+const appUser = roleOf(app);
+if (roleOf(owner) === appUser) {
   fail(`DATABASE_URL uses the owner role; it must use ${APP_ROLE} (see .env.example).`);
 }
 if (appUser !== APP_ROLE) fail(`DATABASE_URL must use the role ${APP_ROLE}, not "${appUser}".`);
-if (owner.host !== app.host || owner.pathname !== app.pathname) {
+// The poolers differ by port (session 5432, transaction 6543), so compare the host name only.
+if (owner.hostname !== app.hostname || owner.pathname !== app.pathname) {
   fail('MIGRATION_DATABASE_URL and DATABASE_URL must point at the same database.');
 }
 if (!LOCAL_HOSTS.has(owner.hostname) && !process.argv.includes('--allow-remote')) {
@@ -46,7 +49,7 @@ const client = new pg.Client({ connectionString: ownerUrl });
 await client.connect();
 try {
   const role = client.escapeIdentifier(APP_ROLE);
-  const ownerRole = client.escapeIdentifier(decodeURIComponent(owner.username));
+  const ownerRole = client.escapeIdentifier(roleOf(owner));
   const database = client.escapeIdentifier(decodeURIComponent(app.pathname.slice(1)));
   const password = client.escapeLiteral(decodeURIComponent(app.password));
   const exists = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [APP_ROLE]);
@@ -77,6 +80,28 @@ try {
     [['_prisma_migrations', ...PROTECTED.map((p) => p.table)]],
   );
   const present = new Set(tables.rows.map((r) => r.table_name));
+  // Supabase (D-386): its Data API roles (anon, authenticated and the service key's service_role) get nothing in our schema, now or later, even
+  // though the Data API is turned off (a second lock). Skipped where the roles don't exist.
+  const apiRoles = await client.query(
+    "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role') ORDER BY rolname",
+  );
+  if (apiRoles.rowCount > 0) {
+    const names = apiRoles.rows.map((r) => client.escapeIdentifier(r.rolname)).join(', ');
+    await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${names}`);
+    await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${names}`);
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerRole} IN SCHEMA public REVOKE ALL ON TABLES FROM ${names}`,
+    );
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerRole} IN SCHEMA public REVOKE ALL ON SEQUENCES FROM ${names}`,
+    );
+    await client.query(`REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM ${names}`);
+    await client.query(
+      `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerRole} IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM ${names}`,
+    );
+    // Not even the right to look into the schema.
+    await client.query(`REVOKE ALL ON SCHEMA public FROM ${names}`);
+  }
   // The app never needs the migration history.
   if (present.has('_prisma_migrations')) {
     await client.query(`REVOKE ALL ON "_prisma_migrations" FROM ${role}`);

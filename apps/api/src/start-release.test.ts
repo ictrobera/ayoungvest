@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error -- plain .mjs script without type declarations
-import { summarizeMigrateOutput } from '../scripts/start-release.mjs';
+import { dropOwnerLoginInPreview, summarizeMigrateOutput } from '../scripts/start-release.mjs';
 
 // The hosted start script logs migration names only, never Prisma's raw output (D-189).
 describe('summarizeMigrateOutput', () => {
@@ -36,5 +36,17 @@ Database error code: 42P07`;
   it('names a migration reported as failed earlier (P3009)', () => {
     const out = 'Error: P3009\nThe `0003_x` migration started at 2026-10-24 12:00:00 UTC failed';
     expect(summarizeMigrateOutput(out).failed).toEqual(['0003_x']);
+  });
+});
+
+// Previews copy the live variables; the owner login never stays in one (D-386).
+describe('dropOwnerLoginInPreview', () => {
+  it('removes MIGRATION_DATABASE_URL in a preview only', () => {
+    const preview = { IS_PULL_REQUEST: 'true', MIGRATION_DATABASE_URL: 'postgresql://owner@x/y' };
+    dropOwnerLoginInPreview(preview);
+    expect(preview).not.toHaveProperty('MIGRATION_DATABASE_URL');
+    const live = { MIGRATION_DATABASE_URL: 'postgresql://owner@x/y' };
+    dropOwnerLoginInPreview(live);
+    expect(live.MIGRATION_DATABASE_URL).toBe('postgresql://owner@x/y');
   });
 });
