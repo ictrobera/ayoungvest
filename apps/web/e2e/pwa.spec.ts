@@ -47,8 +47,10 @@ test.describe('service worker and install', () => {
     await context.setOffline(true);
     await page.goto('/projects');
     await expect(page.locator('#main')).toBeVisible();
-    await expect(page.getByRole('status')).toContainText("You're offline.");
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // The offline notice; the Marketplace (PP1.9-S10) has its own "Try again" for its results.
+    const notice = page.getByRole('status').filter({ hasText: "You're offline." });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole('button', { name: 'Try again' })).toBeVisible();
 
     const api = await page.evaluate(async () => {
       try {

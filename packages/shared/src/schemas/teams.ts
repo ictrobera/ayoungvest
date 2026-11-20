@@ -63,15 +63,17 @@ export const invitationSchema = z.object({
 export type InvitationInput = z.input<typeof invitationSchema>;
 
 /**
- * Finding someone to invite until people search arrives in P1.9 (D-321, A-10): a full email
- * address finds any verified member; a name searches only the inviter's own connections.
+ * Inviting by exact email (PP1.9-S05, your decision D-d): the answer is always the same
+ * ("Invitation sent if this address belongs to an eligible AyoungVest member"), so it never shows
+ * whether the address is registered. A matching eligible member gets the normal invitation.
  */
-export const inviteLookupSchema = z.union([
-  z.object({
-    email: z.string().trim().toLowerCase().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
-  }),
-  z.object({ name: z.string().trim().min(2).max(80) }),
-]);
+export const emailInvitationSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254, 'EMAIL_INVALID').pipe(z.email('EMAIL_INVALID')),
+  permission: z.enum(GRANTABLE_PERMISSIONS),
+  roleTitle: optional(t.roleTitleMax),
+});
+export type EmailInvitationInput = z.input<typeof emailInvitationSchema>;
+export type EmailInvitationResultDto = { status: 'sent_if_eligible' };
 
 export const changePermissionSchema = z.object({ permission: z.enum(GRANTABLE_PERMISSIONS) });
 /** Each member writes their own role title and contribution (PRF-03). */
@@ -171,8 +173,6 @@ export type TeamMemberDto = {
   contribution: string | null;
   joinedAt: string;
 };
-/** A-10, D-321: who an inviter may invite. */
-export type InviteCandidateDto = Person & { onTeam: boolean; invited: boolean };
 
 /** An open ownership offer (PP1.7-S06, D-c): for the owner's team page and the recipient's inbox. */
 export type OwnershipOfferDto = {

@@ -1,6 +1,6 @@
 import type {
+  EmailInvitationResultDto,
   GrantablePermission,
-  InviteCandidateDto,
   JoinRequestDto,
   JoinStatusDto,
   MyInvitationDto,
@@ -69,15 +69,17 @@ export const removeMember = (id: string, userId: string) =>
 
 // Invitations and ownership offers (PP1.7-S10, PRJ-12, D-c, D-321).
 
-export const lookupInvitees = (id: string, query: { email: string } | { name: string }) =>
-  apiFetch<InviteCandidateDto[]>(
-    `${base(id)}/invite-lookup?${new URLSearchParams(query).toString()}`,
-  );
-
 export const invite = (
   id: string,
   body: { inviteeId: string; permission: GrantablePermission; roleTitle: string },
 ) => apiFetch<{ id: string }>(`${base(id)}/invitations`, { method: 'POST', body });
+
+/** PP1.9-S05: always the same answer, whether or not the address belongs to an eligible member. */
+export const inviteByEmail = (
+  id: string,
+  body: { email: string; permission: GrantablePermission; roleTitle: string },
+) =>
+  apiFetch<EmailInvitationResultDto>(`${base(id)}/invitations/by-email`, { method: 'POST', body });
 
 export const listTeamInvitations = (id: string, status: 'pending' | 'history') =>
   apiFetch<TeamInvitationDto[]>(`${base(id)}/invitations?status=${status}`);

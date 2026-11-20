@@ -1,6 +1,6 @@
 import type {
   GrantablePermission,
-  InviteCandidateDto,
+  PersonResultDto,
   TeamInvitationDto,
   TeamPermission,
 } from '@ayoungvest/shared';
@@ -10,9 +10,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { invite, listTeamInvitations, lookupInvitees, revokeInvitation } from './api';
+import { invite, inviteByEmail, listTeamInvitations, revokeInvitation } from './api';
 
 import { ROUTES } from '@/app/routes';
+import { searchPeople } from '@/features/search/api';
 import { errorMessage } from '@/shared/api/error-messages';
 import { keys } from '@/shared/api/keys';
 import type { SkeletonVariant } from '@/shared/components/states/LoadingSkeleton';
@@ -25,9 +26,9 @@ import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group';
 
-// The Invitations tab (PP1.7-S10, PRJ-12, D-f, D-h, D-321, D-334): owners and admins invite people
-// found by a full email address or by name among their own connections; only the owner may invite
-// as admin. "Invited people" projects show the NDA tip with the IP notice. Pending invitations can
+// The Invitations tab (PP1.7-S10, PRJ-12, D-f, D-h, D-334): owners and admins invite members found
+// by name with people search (PP1.9-S09, NET-09), or by a full email address with the blind email
+// invite (PP1.9-S05, D-d), which always gives the same answer; only the owner may invite as admin. "Invited people" projects show the NDA tip with the IP notice. Pending invitations can
 // be revoked (admins: not the owner's admin invitations); the 90-day history follows.
 
 const LIST: SkeletonVariant = 'list';
@@ -35,6 +36,16 @@ const STATUSES = ['pending', 'history'] as const;
 const ALL: readonly GrantablePermission[] = ['admin', 'editor', 'member'];
 const ADMIN_LESS: readonly GrantablePermission[] = ['editor', 'member'];
 const ROLE_MAX = limits.team.roleTitleMax;
+/** Enough to tell an address from a name; the API checks it properly. */
+const looksLikeEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text);
+
+type Chosen =
+  { kind: 'member'; id: string; displayName: string } | { kind: 'email'; email: string };
+const memberChoice = (p: PersonResultDto): Chosen => ({
+  kind: 'member',
+  id: p.userId,
+  displayName: p.displayName,
+});
 
 function InviteDialog({
   projectId,
@@ -47,11 +58,12 @@ function InviteDialog({
   invitedOnly: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation(['projects', 'common', 'errors']);
+  const { t } = useTranslation(['projects', 'common', 'errors', 'auth']);
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
-  const [found, setFound] = useState<InviteCandidateDto[] | null>(null);
-  const [chosen, setChosen] = useState<InviteCandidateDto | null>(null);
+  const [found, setFound] = useState<PersonResultDto[] | null>(null);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [sentByEmail, setSentByEmail] = useState(false);
   const [permission, setPermission] = useState<GrantablePermission>('member');
   const [role, setRole] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -65,11 +77,13 @@ function InviteDialog({
     event.preventDefault();
     setProblem(null);
     const text = search.trim();
+    if (text.includes('@')) {
+      if (!looksLikeEmail(text)) return setProblem(t('auth:fieldErrors.EMAIL_INVALID'));
+      return setChosen({ kind: 'email', email: text });
+    }
     if (text.length < 2) return setProblem(t('projects:invite.tooShort'));
     try {
-      setFound(
-        await lookupInvitees(projectId, text.includes('@') ? { email: text } : { name: text }),
-      );
+      setFound((await searchPeople({ q: text })).data);
     } catch (error) {
       say(error);
     }
@@ -79,9 +93,14 @@ function InviteDialog({
     setBusy(true);
     setProblem(null);
     try {
-      await invite(projectId, { inviteeId: chosen.id, permission, roleTitle: role });
+      if (chosen.kind === 'member') {
+        await invite(projectId, { inviteeId: chosen.id, permission, roleTitle: role });
+      } else {
+        await inviteByEmail(projectId, { email: chosen.email, permission, roleTitle: role });
+      }
       await queryClient.invalidateQueries({ queryKey: keys.projects.invitationsAll(projectId) });
-      onClose();
+      if (chosen.kind === 'member') onClose();
+      else setSentByEmail(true);
     } catch (error) {
       say(error);
     } finally {
@@ -103,7 +122,11 @@ function InviteDialog({
             </Link>
           </p>
         )}
-        {!chosen ? (
+        {sentByEmail ? (
+          <p role="status" className="text-sm">
+            {t('projects:invite.emailSent')}
+          </p>
+        ) : !chosen ? (
           <form noValidate onSubmit={(event) => void find(event)} className="flex flex-col gap-2">
             <Label htmlFor="invite-search">{t('projects:invite.search')}</Label>
             <div className="flex gap-2">
@@ -125,19 +148,18 @@ function InviteDialog({
               <ul className="flex flex-col gap-1">
                 {found.map((p) => (
                   <li
-                    key={p.id}
+                    key={p.userId}
                     className="flex items-center justify-between gap-2 rounded-md border p-2"
                   >
-                    <span className="font-medium">{p.displayName}</span>
-                    {p.onTeam || p.invited ? (
-                      <span className="text-sm text-muted-foreground">
-                        {t(p.onTeam ? 'projects:invite.onTeam' : 'projects:invite.invited')}
-                      </span>
-                    ) : (
-                      <Button variant="outline" onClick={() => setChosen(p)}>
-                        {t('projects:invite.choose')}
-                      </Button>
-                    )}
+                    <span className="min-w-0 break-words">
+                      <span className="font-medium">{p.displayName}</span>
+                      {p.headline && (
+                        <span className="block text-sm text-muted-foreground">{p.headline}</span>
+                      )}
+                    </span>
+                    <Button variant="outline" onClick={() => setChosen(memberChoice(p))}>
+                      {t('projects:invite.choose')}
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -146,7 +168,9 @@ function InviteDialog({
         ) : (
           <div className="flex flex-col gap-3">
             <p className="text-sm">
-              {t('projects:invite.chosen', { name: chosen.displayName })}{' '}
+              {chosen.kind === 'member'
+                ? t('projects:invite.chosen', { name: chosen.displayName })
+                : t('projects:invite.chosenEmail', { email: chosen.email })}{' '}
               <button type="button" className="underline" onClick={() => setChosen(null)}>
                 {t('projects:invite.change')}
               </button>
@@ -182,9 +206,9 @@ function InviteDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            {t('common:actions.cancel')}
+            {t(sentByEmail ? 'common:actions.close' : 'common:actions.cancel')}
           </Button>
-          {chosen && (
+          {chosen && !sentByEmail && (
             <Button disabled={busy} onClick={() => void send()}>
               {t('projects:invite.send')}
             </Button>

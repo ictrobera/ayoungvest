@@ -164,7 +164,9 @@ export function createRateLimit(deps: RateLimitDeps): (policy: PolicyName) => Re
     const cached = cache.get(policy);
     if (cached) return cached;
     const handlers = rules.map((rule) => {
-      const prefix = `rl:${policy}:${rule.keyBy}:`;
+      // The window is part of the name so two rules with the same key (per minute and per hour,
+      // PP1.9-S03) keep separate counters.
+      const prefix = `rl:${policy}:${rule.keyBy}:${rule.windowSec}:`;
       const windowMs = rule.windowSec * 1_000;
       return expressRateLimit({
         windowMs,

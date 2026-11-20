@@ -34,7 +34,8 @@
     "connections": "Connections",
     "requests": "Requests",
     "following": "Following",
-    "followers": "Followers"
+    "followers": "Followers",
+    "find": "Find people"
   },
   "requests": {
     "incoming": "Received",
@@ -71,5 +72,6 @@
   "unblock": "Unblock",
   "unblockTitle": "Unblock {{name}}?",
   "unblockText": "{{name}} will be able to see your profile and contact you again. Your previous connection won’t be restored, and {{name}} won’t be notified.",
-  "unblockConfirm": "Unblock {{name}}"
+  "unblockConfirm": "Unblock {{name}}",
+  "findPeople": "Find people"
 }

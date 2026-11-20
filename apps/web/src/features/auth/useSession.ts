@@ -17,6 +17,17 @@ export function fetchSession(): Promise<Session> {
   return apiFetch<Session>('/auth/session');
 }
 
+/**
+ * `retryOnMount: false`: a failed session check (offline) isn't started again just because
+ * another component mounts. Otherwise the restart puts the session back to "pending", the
+ * layout shows its skeleton instead of the page, the page mounts again and the loop never ends
+ * (PP1.9-S10's Marketplace asks for the session itself). It still refreshes on reconnect.
+ */
 export function useSession() {
-  return useQuery({ queryKey: keys.session(), queryFn: fetchSession, staleTime: Infinity });
+  return useQuery({
+    queryKey: keys.session(),
+    queryFn: fetchSession,
+    staleTime: Infinity,
+    retryOnMount: false,
+  });
 }

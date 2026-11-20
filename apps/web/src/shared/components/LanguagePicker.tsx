@@ -23,11 +23,14 @@ export function LanguagePicker({
   value,
   onChange,
   max,
+  levels = true,
 }: {
   legend: string;
   value: readonly SpokenLanguage[];
   onChange: (languages: SpokenLanguage[]) => void;
   max: number;
+  /** False in search filters (PP1.9-S08): one minimum level applies to all, chosen separately. */
+  levels?: boolean;
 }) {
   const { t } = useTranslation(['profile', 'vocab']);
   const names = useDisplayNames();
@@ -106,32 +109,34 @@ export function LanguagePicker({
             return (
               <li key={code} className="flex flex-wrap items-center gap-2">
                 <span className="min-w-32 font-medium">{name}</span>
-                <select
-                  aria-label={t('profile:picker.languages.proficiency', { name })}
-                  value={proficiency ?? ''}
-                  onChange={(event) =>
-                    onChange(
-                      value.map((l) =>
-                        l.code === code
-                          ? {
-                              code,
-                              proficiency: (event.target.value ||
-                                null) as LanguageProficiency | null,
-                            }
-                          : l,
-                      ),
-                    )
-                  }
-                  data-size="default"
-                  className={cn(SELECT_TRIGGER_CLASS, 'bg-background')}
-                >
-                  <option value="">{t('profile:picker.languages.proficiencyNone')}</option>
-                  {LANGUAGE_PROFICIENCY.map((level) => (
-                    <option key={level} value={level}>
-                      {t(`vocab:proficiency.${level}`)}
-                    </option>
-                  ))}
-                </select>
+                {levels && (
+                  <select
+                    aria-label={t('profile:picker.languages.proficiency', { name })}
+                    value={proficiency ?? ''}
+                    onChange={(event) =>
+                      onChange(
+                        value.map((l) =>
+                          l.code === code
+                            ? {
+                                code,
+                                proficiency: (event.target.value ||
+                                  null) as LanguageProficiency | null,
+                              }
+                            : l,
+                        ),
+                      )
+                    }
+                    data-size="default"
+                    className={cn(SELECT_TRIGGER_CLASS, 'bg-background')}
+                  >
+                    <option value="">{t('profile:picker.languages.proficiencyNone')}</option>
+                    {LANGUAGE_PROFICIENCY.map((level) => (
+                      <option key={level} value={level}>
+                        {t(`vocab:proficiency.${level}`)}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <Button
                   type="button"
                   variant="ghost"

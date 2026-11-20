@@ -12,7 +12,13 @@ export const test = base.extend({
       .analyze();
     const blocking = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(
-      blocking.map((v) => `${v.id} (${v.impact}): ${v.help} — ${v.nodes.length} element(s)`),
+      // The elements too (selector and the start of their HTML), so a CI failure can be fixed
+      // from the log alone.
+      blocking.map(
+        (v) =>
+          `${v.id} (${v.impact}): ${v.help} — ${v.nodes.length} element(s): ` +
+          v.nodes.map((n) => `${n.target.join(' ')} ${n.html.slice(0, 160)}`).join(' | '),
+      ),
       'axe: serious or critical accessibility violations',
     ).toEqual([]);
   },

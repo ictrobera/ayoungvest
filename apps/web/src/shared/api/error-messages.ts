@@ -11,8 +11,12 @@ const KNOWN = new Set<string>([...Object.values(ErrorCode), 'NETWORK_ERROR', 'OF
 
 export function errorMessage(error: unknown): ErrorMessage {
   if (!isApiError(error) || !KNOWN.has(error.code)) return { key: 'errors:INTERNAL_ERROR' };
-  if (error.code === ErrorCode.RATE_LIMITED && error.retryAfterSec !== undefined) {
-    return { key: 'errors:RATE_LIMITED_RETRY', values: { count: error.retryAfterSec } };
+  // Rate limits with a wait time: "…try again in 30 seconds" (search has its own wording, S02).
+  if (
+    (error.code === ErrorCode.RATE_LIMITED || error.code === ErrorCode.SEARCH_RATE_LIMITED) &&
+    error.retryAfterSec !== undefined
+  ) {
+    return { key: `errors:${error.code}_RETRY`, values: { count: error.retryAfterSec } };
   }
   // Numeric details fill the message's values, e.g. TEAM_FULL's {{cap}} (PP1.7-S08).
   const numbers = Object.entries(error.details ?? {}).filter(

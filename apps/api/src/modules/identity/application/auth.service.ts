@@ -183,6 +183,10 @@ export class AuthService {
         throw new BadRequestError('TOKEN_INVALID'); // a concurrent request used it first
       }
       await this.deps.users.markVerified(account.id, now, tx);
+      await this.deps.events.publish(tx, {
+        type: 'EmailVerified',
+        payload: { userId: account.id },
+      });
       return this.deps.sessions.create(account.id, client, tx);
     });
     const user = await this.deps.sessions.sessionUser(account.id);
