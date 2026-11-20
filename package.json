@@ -46,6 +46,7 @@
     "vitest": "5.0.5"
   },
   "overrides": {
+    "effect": "3.22.2",
     "serialize-javascript": "7.1.4"
   }
 }
