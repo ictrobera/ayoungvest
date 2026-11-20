@@ -71,20 +71,28 @@ status: Approved (D-387). P1.8 merged and live first (481d02a). Ops branch chore
 
 ## 5. Helpers on this PC (in your own PowerShell window, not in Claude's terminal)
 
-All of them ask for connection strings and passwords **without showing them**, keep them in
-memory only, and print none. Run them from `D:\ayoung_wt\p12\apps\api` in PowerShell with **`npm.cmd`**
+**Run every command from `D:\ayoung_wt\p12\apps\api`** (not the repository root). The Supabase
+address is fixed in `apps/api/scripts/db-url.mjs` (D-399): each task first **shows the host, user
+and database** it will use (`aws-1-eu-central-1.pooler.supabase.com`, `postgres.<project-ref>` on
+5432, `postgres`), goes on only after you type `yes`, then asks for **one thing: the password**. SSL (D-400): URLs read by Node's pg use `sslmode=verify-full` with our CA; Prisma's migration engine and pg_dump use `require` (they don't understand verify-full yet),
+without showing it. Passwords stay in memory only and are never printed. PowerShell with **`npm.cmd`**
 (D-389): extra line breaks in a paste are ignored, the rest of a multi-line paste is dropped, a URL
 is refused at a password prompt and a password at a URL prompt (never shown), and a wrong answer
 is asked again (three tries). **If a helper stops, paste nothing more into that window.**
 
 | Command | What it does |
 |---|---|
-| `npm.cmd run db:remote -- secrets` | Asks for the session pooler string **with [YOUR-PASSWORD] left in**, then the password (percent-encoded here), **tests the login**, then the backup passphrase twice; saves `BACKUP_DATABASE_URL` and `BACKUP_PASSPHRASE` in GitHub with `gh secret set`. Nothing printed, nothing on the clipboard. Every task that needs the owner asks the same way and tests the login. |
-| `npm.cmd run db:remote -- migrate` | Asks for the owner URL (session pooler). Runs our Prisma migrations on the new database, so the tables exist before `app_user`. |
-| `npm.cmd run db:remote -- roles` | Asks for the owner URL (session pooler). Creates `app_user` with a new random password, the grants (audit rows insert-only), and revokes `anon`/`authenticated`/`service_role`. Runs the smoke check with the new login, then hands over the two Render values one at a time on the clipboard (kept out of Windows clipboard history): `DATABASE_URL` (`app_user`, transaction pooler) and `MIGRATION_DATABASE_URL` (owner, session pooler). After each, type `done` (a bare Enter or anything pasted there is ignored and never shown); the clipboard is then cleared, also on Ctrl+C or an error. Running it again makes a new `app_user` password. Also answers R-1 (the owner may create roles). |
+| `npm.cmd run db:remote -- secrets` | Shows the owner login to confirm, asks for the database password (percent-encoded here), **tests the login**, then the backup passphrase twice; saves `BACKUP_DATABASE_URL` and `BACKUP_PASSPHRASE` in GitHub with `gh secret set`. Nothing printed, nothing on the clipboard. Every task that needs the owner (migrate, roles, seed, account) asks the same way and tests the login once (repeated wrong passwords can get this PC's address blocked by Supabase for a while). |
+| `npm.cmd run db:remote -- migrate` | Asks for the owner password. Runs our Prisma migrations on the new database, so the tables exist before `app_user`. |
+| `npm.cmd run db:remote -- roles` | Asks for the owner password. Creates `app_user` with a new random password, the grants (audit rows insert-only), and revokes `anon`/`authenticated`/`service_role`. Runs the smoke check with the new login, then hands over the two Render values one at a time on the clipboard (kept out of Windows clipboard history): `DATABASE_URL` (`app_user`, transaction pooler) and `MIGRATION_DATABASE_URL` (owner, session pooler). After each, type `done` (a bare Enter or anything pasted there is ignored and never shown); the clipboard is then cleared, also on Ctrl+C or an error. Running it again makes a new `app_user` password. Also answers R-1 (the owner may create roles). |
+| `npm.cmd run db:remote -- owner-url` | Only the owner URL (session pooler, `sslmode=require`) on the clipboard again, for Render's `MIGRATION_DATABASE_URL`; `app_user` is not touched (D-401). Type `again` if a paste comes out empty, `done` when saved. |
+| `npm.cmd run db:remote -- signin` | The sign-in check while no web app is hosted (D-402): your AyoungVest email and password (not the database one), then sign in, session, profile, following, followers, admin user list, sign out on the live API. Prints status codes, your name and roles only. |
+| `npm.cmd run db:remote -- db-check` | Read-only (D-404): connections to Supabase by login, users-table reads, accounts and sessions; type `again` for a second snapshot after the live API has been used. Shows whether the live API reads Supabase. |
+| `npm.cmd run db:remote -- account-check` | Read-only (D-403): for one email, whether the account exists, its status, whether the email is confirmed, its roles and whether it has a password. |
+| `npm.cmd run db:remote -- account-password` | A new password for an existing account (twice, not shown; never the database password); its sessions end (D-403). |
 | `npm.cmd run db:remote -- seed` | Reference data (the legal documents). |
 | `npm.cmd run db:remote -- account --admin` | Your verified admin account: asks for email, name and password (twice). Records the consents a sign-up records. Without `--admin`: a normal verified account (the colleagues, later). Refuses e2e test addresses. |
-| `npm.cmd run db:remote -- smoke` | Also run by `roles`. On its own it asks for the `app_user` URL. Read-only: correct login over SSL, parallel reads, a transaction, audit rows protected. |
+| `npm.cmd run db:remote -- smoke` | Also run by `roles`. On its own it shows the `app_user` login (transaction pooler, 6543) and asks for the `app_user` password (the one in Render's `DATABASE_URL`). Read-only: correct login over SSL, parallel reads, a transaction, audit rows protected. |
 
 ## 6. Secrets and `render.yaml`
 
@@ -129,7 +137,7 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
    helper; it clears the clipboard. After both, Render saves and deploys (Claude gives the exact
    click). The start finds no pending migrations and serves from Supabase.
 5. **Verify:** health shows the commit with `db: ok`, `redis: ok`; you sign in; the network pages
-   work. Claude reports each check. Run the backup workflow by hand once; both jobs green.
+   work. Claude reports each check. Run the backup workflow by hand once; both jobs green. (D-412: the restore check drops Supabase's `pg_attver` column options, which standard PostgreSQL rejects.) **Render tip (D-409):** to replace a hidden value, reveal it with the eye first, clear it, paste, save; pasting into the dots doesn't take. Then reload and check the start of the value. Proof that the app reads Supabase: `db-check` shows app_user connections (D-404).
 6. **Rollback:** put Render's old internal URL back into `DATABASE_URL`, remove
    `MIGRATION_DATABASE_URL`, redeploy (the Render database still exists).
 7. When you're satisfied, **you delete the Render database** in the dashboard (before 2026-11-24).

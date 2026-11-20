@@ -1,7 +1,9 @@
 // Tasks on the hosted database from this PC (D-386, D-387): the founder runs this in their own
-// terminal. It asks for the owner connection string (Supabase "Session pooler", port 5432, with
-// [YOUR-PASSWORD] left in) and the database password, both without showing them; the password is
-// percent-encoded here, and the login is tested. Prompts are robust to pastes (D-389). Both stay in this process's memory only and go to one task:
+// terminal, from apps/api. The Supabase address and logins are fixed in db-url.mjs (not secrets);
+// each task shows the host, user and database it will use, asks to confirm, then asks for one
+// thing only: the password, without showing it (D-399). The password is percent-encoded here and
+// the login is tested once. Prompts are robust to pastes (D-389). It stays in this process's
+// memory only and goes to one task:
 //
 //   node scripts/remote-db.mjs secrets   tests the login, asks for a backup passphrase (twice) and
 //                                         saves the GitHub Actions secrets BACKUP_DATABASE_URL and
@@ -12,11 +14,13 @@
 //   node scripts/remote-db.mjs roles     create or update app_user with a new random password;
 //                                         the finished app_user URL (transaction pooler, 6543) is
 //                                         copied to the clipboard, never printed
+//   node scripts/remote-db.mjs owner-url  only the owner URL for Render's MIGRATION_DATABASE_URL,
+//                                         on the clipboard again (app_user is not touched)
 //   node scripts/remote-db.mjs seed      reference data (legal documents), npm run db:seed
 //   node scripts/remote-db.mjs account   a verified account, asking for email, name and password
 //                                         (add --admin for an admin); never an e2e test account
 //   node scripts/remote-db.mjs smoke     a read-only check of the app connection through the
-//                                         transaction pooler (asks for the app_user URL)
+//                                         transaction pooler (asks for the app_user password)
 //   node scripts/remote-db.mjs export    an encrypted pg_dump of another database (the Render one),
 //                                         to Documentsayoungvest-backups
 //   node scripts/remote-db.mjs decrypt <file>   opens such an export again
@@ -31,11 +35,14 @@ import { stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import {
+  APP_LOGIN,
   checkConnectionString,
   checkPassphrase,
   checkPassword,
-  checkPoolerTemplate,
-  withPassword,
+  describeLogin,
+  OWNER_LOGIN,
+  poolerUrl,
+  SSL,
 } from './db-url.mjs';
 import { createLineReader } from './terminal-input.mjs';
 
@@ -44,7 +51,21 @@ const rest = process.argv.slice(3);
 const API_DIR = fileURLToPath(new URL('..', import.meta.url));
 const CA_FILE = join(API_DIR, 'certs', 'supabase-ca.crt');
 const REPO = 'ictrobera/ayoungvest';
-const TASKS = ['secrets', 'migrate', 'roles', 'seed', 'account', 'smoke', 'export', 'decrypt'];
+const TASKS = [
+  'secrets',
+  'migrate',
+  'roles',
+  'owner-url',
+  'seed',
+  'account',
+  'smoke',
+  'export',
+  'decrypt',
+  'signin',
+  'db-check',
+  'account-check',
+  'account-password',
+];
 if (!TASKS.includes(task)) {
   console.error(`usage: node scripts/remote-db.mjs <${TASKS.join('|')}> [--admin]`);
   process.exit(2);
@@ -107,6 +128,28 @@ async function askChecked(question, { echo = false, check = () => null } = {}) {
 }
 const secret = (question, check) => askChecked(question, { check });
 const ask = (question) => askChecked(question, { echo: true });
+/** Shows where the helper will connect and goes on only after "yes" (D-399). */
+async function confirmLogin(login) {
+  console.log('This will connect to Supabase with:');
+  for (const line of describeLogin(login)) console.log(line);
+  const answer = (
+    await openReader().read('Is this right? Type yes and press Enter: ', { echo: true })
+  )
+    .trim()
+    .toLowerCase();
+  if (answer !== 'yes') fail('stopped; nothing was sent to Supabase.');
+}
+/** The password for a login, then the finished URL (nothing shown). */
+async function passwordUrl(login, question) {
+  await confirmLogin(login);
+  console.log('Paste with Ctrl+V or a right-click. Nothing you paste is shown.');
+  const password = await secret(question, checkPassword);
+  try {
+    return { password, url: poolerUrl(login, password) };
+  } catch (error) {
+    return fail(error.message);
+  }
+}
 function parse(url, what) {
   try {
     const parsed = new URL(url);
@@ -121,11 +164,61 @@ function run(command, args, env) {
   closeReader(); // give the terminal to the other program while it runs
   const result = spawnSync(command, args, {
     stdio: 'inherit',
-    // Supabase's CA, so SSL is verified (sslmode=require means verify-full in pg).
+    // Supabase's CA, so pg verifies the certificate (sslmode=verify-full, D-400).
     env: { ...process.env, NODE_EXTRA_CA_CERTS: CA_FILE, ...env },
     shell: process.platform === 'win32',
   });
   if (result.status !== 0) fail(`${command} ${args.join(' ')} failed.`);
+}
+/** Like run, but reports success instead of stopping the helper. */
+function tryRun(command, args, env) {
+  closeReader();
+  return (
+    spawnSync(command, args, {
+      stdio: 'inherit',
+      env: { ...process.env, NODE_EXTRA_CA_CERTS: CA_FILE, ...env },
+      shell: process.platform === 'win32',
+    }).status === 0
+  );
+}
+const SMOKE_WAIT_SEC = 60;
+const SMOKE_TRIES = 5;
+/**
+ * The smoke check with a new app_user password (D-407). Supabase's pooler may keep the old
+ * password for a while after ALTER ROLE, so a failed check is tried again every minute, five
+ * times, and then as often as the founder asks: the new password stays in this process (it is
+ * never shown, saved or changed again), so roles need not run twice.
+ */
+async function smokeUntilAccepted(appUrl) {
+  const smoke = () =>
+    tryRun(
+      'npx',
+      ['tsx', '--conditions=development', '--env-file-if-exists=.env', 'src/scripts/db-smoke.ts'],
+      { DATABASE_URL: appUrl },
+    );
+  for (;;) {
+    for (let attempt = 1; attempt <= SMOKE_TRIES; attempt += 1) {
+      if (smoke()) return;
+      if (attempt < SMOKE_TRIES) {
+        console.log(
+          `  The pooler hasn't accepted the new app_user password yet. Trying again in ` +
+            `${SMOKE_WAIT_SEC} s (${attempt + 1} of ${SMOKE_TRIES}); nothing was changed.`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, SMOKE_WAIT_SEC * 1000));
+      }
+    }
+    console.log(
+      `\nStill refused after ${SMOKE_TRIES} tries. Nothing went to Render. Type wait and press ` +
+        `Enter to try ${SMOKE_TRIES} more times with the same password, or quit to stop ` +
+        '(stopping means the next roles run makes another password).',
+    );
+    for (;;) {
+      const answer = (await openReader().read('> ')).trim().toLowerCase();
+      if (answer === 'wait') break;
+      if (answer === 'quit') fail('stopped before the smoke check passed; nothing went to Render.');
+      console.log('  (type wait or quit)');
+    }
+  }
 }
 // The clipboard (D-390): on Windows, marked so clipboard history (Win+V) and cloud sync don't keep
 // it; the value reaches PowerShell through an environment variable, never the command line.
@@ -135,8 +228,12 @@ const PS_SET = [
   '$d.SetData([System.Windows.Forms.DataFormats]::UnicodeText, $env:AV_CLIP)',
   "$d.SetData('CanIncludeInClipboardHistory', [System.IO.MemoryStream]::new([byte[]](0,0,0,0)))",
   "$d.SetData('CanUploadToCloudClipboard', [System.IO.MemoryStream]::new([byte[]](0,0,0,0)))",
-  '[System.Windows.Forms.Clipboard]::SetDataObject($d, $true)',
+  // Retries while another program (a browser, a clipboard tool) holds the clipboard.
+  '[System.Windows.Forms.Clipboard]::SetDataObject($d, $true, 20, 100)',
 ].join('; ');
+// Only the length of what is on the clipboard, to check the copy without reading it back here.
+const PS_LENGTH =
+  'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText().Length';
 const PS_CLEAR =
   'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::Clear()';
 function powershell(script, env = {}) {
@@ -149,10 +246,26 @@ function powershell(script, env = {}) {
     },
   ).status;
 }
+/** The clipboard's text length (Windows), or -1 when it can't be read. */
+function clipboardLength() {
+  const result = spawnSync(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-STA', '-Command', PS_LENGTH],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  const length = Number(String(result.stdout).trim());
+  return result.status === 0 && Number.isInteger(length) ? length : -1;
+}
 function copyToClipboard(text) {
   let status;
-  if (process.platform === 'win32') status = powershell(PS_SET, { AV_CLIP: text });
-  else {
+  if (process.platform === 'win32') {
+    // Copied, then checked by length (never read back); up to three tries.
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      status = powershell(PS_SET, { AV_CLIP: text });
+      if (status === 0 && clipboardLength() === text.length) break;
+      status = 1;
+    }
+  } else {
     const command = process.platform === 'darwin' ? 'pbcopy' : 'xclip';
     const args = process.platform === 'linux' ? ['-selection', 'clipboard'] : [];
     status = spawnSync(command, args, { input: text }).status;
@@ -179,10 +292,16 @@ async function handOver(value, what, where) {
   copyToClipboard(value);
   console.log(`\nOn your clipboard: ${what}.`);
   console.log(`Paste it into ${where}, then type done here and press Enter.`);
+  console.log('If the paste comes out empty, type again and press Enter to copy it once more.');
   for (;;) {
     const answer = (await openReader().read('> ')).trim().toLowerCase();
     if (answer === 'done') break;
-    console.log('  (ignored and not shown; type done when you have pasted it)');
+    if (answer === 'again') {
+      copyToClipboard(value);
+      console.log('  Copied again; paste it now.');
+      continue;
+    }
+    console.log('  (ignored and not shown; type done when you have pasted it, or again)');
   }
   clearClipboard();
   console.log('  Clipboard cleared.');
@@ -235,6 +354,61 @@ if (task === 'export') {
   process.exit(0);
 }
 
+if (task === 'signin') {
+  // The cut-over check "you sign in" (D-402) while no web app is hosted: signs in to the live API
+  // with your own account, reads what a member and an admin read, and signs out. Prints only
+  // status codes and your name and roles; the password goes to the API over HTTPS only.
+  const API = 'https://ayoungvest-api.onrender.com/api/v1';
+  const email = await ask('Your AyoungVest email: ');
+  const password = await secret('Your AyoungVest password (not the database one): ', (v) =>
+    v ? null : 'The password is empty.',
+  );
+  closeReader();
+  const call = async (method, path, { body, cookie, csrfToken } = {}) => {
+    const response = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const json = await response.json().catch(() => null);
+    return { status: response.status, json, setCookie: response.headers.getSetCookie() };
+  };
+  const signIn = await call('POST', '/auth/sign-in', { body: { email, password } });
+  console.log(`  sign in               ${signIn.status}`);
+  if (signIn.status !== 200) {
+    fail(
+      `sign-in was refused (${signIn.json?.error?.code ?? 'no code'}); nothing else was tried. ` +
+        'Check the email and password; repeated tries are rate limited.',
+    );
+  }
+  const cookie = signIn.setCookie
+    .map((c) => c.split(';')[0])
+    .filter((c) => c.startsWith('av_sid='))
+    .join('; ');
+  if (!cookie) fail('the API did not set a session cookie.');
+  const session = await call('GET', '/auth/session', { cookie });
+  const user = session.json?.data?.user;
+  console.log(
+    `  session               ${session.status}${user ? ` (${user.displayName ?? 'no name'}; roles: ${user.roles.join(', ')}; ${user.status})` : ''}`,
+  );
+  for (const path of ['/me/profile', '/me/following', '/me/followers', '/admin/users']) {
+    const read = await call('GET', path, { cookie });
+    console.log(`  GET ${path.padEnd(17)} ${read.status}`);
+  }
+  const out = await call('POST', '/auth/sign-out', {
+    cookie,
+    csrfToken: session.json?.data?.csrfToken ?? '',
+  });
+  console.log(`  sign out              ${out.status}`);
+  console.log('Done. Nothing was changed except one sign-in and sign-out on your account.');
+  process.exit(0);
+}
+
 if (task === 'decrypt') {
   // Opens an export from `export` again: node scripts/remote-db.mjs decrypt <file> → <file>.dump
   const file = rest[0];
@@ -261,11 +435,8 @@ if (task === 'decrypt') {
 }
 
 if (task === 'smoke') {
-  const appUrl = await secret(
-    'app_user connection string (Transaction pooler, 6543): ',
-    checkConnectionString,
-  );
-  parse(appUrl, 'app_user');
+  // The app_user password is the one in Render's DATABASE_URL (made by roles).
+  const { url: appUrl } = await passwordUrl(APP_LOGIN, 'app_user password: ');
   run(
     'npx',
     ['tsx', '--conditions=development', '--env-file-if-exists=.env', 'src/scripts/db-smoke.ts'],
@@ -276,27 +447,16 @@ if (task === 'smoke') {
   process.exit(0);
 }
 
-// The owner login: Supabase's "Session pooler" string with [YOUR-PASSWORD] left in it, then the
-// password on its own, percent-encoded here (special characters can't break the URL).
-console.log(
-  'Paste with Ctrl+V or a right-click. Nothing you paste is shown; extra line breaks are fine.',
+// The owner login through the session pooler: the address is fixed, only the password is asked.
+const { password: ownerPassword, url: ownerUrl } = await passwordUrl(
+  OWNER_LOGIN,
+  'Database password (from your password manager): ',
 );
-const template = await secret(
-  'Step 1 of 2. Session pooler connection string (port 5432, [YOUR-PASSWORD] still in it): ',
-  checkPoolerTemplate,
-);
-const ownerPassword = await secret(
-  'Step 2 of 2. Database password (from your password manager): ',
-  checkPassword,
-);
-let ownerUrl;
-try {
-  ownerUrl = withPassword(template, ownerPassword);
-} catch (error) {
-  fail(error.message);
-}
-const owner = parse(ownerUrl, 'owner');
 checkOwnerLogin(ownerUrl, ownerPassword);
+// The same login for readers that can't check the certificate yet (D-400): Prisma's migration
+// engine (migrate, and Render's MIGRATION_DATABASE_URL) and pg_dump (the backup secret).
+const ownerPrismaUrl = poolerUrl(OWNER_LOGIN, ownerPassword, SSL.prisma);
+const ownerLibpqUrl = poolerUrl(OWNER_LOGIN, ownerPassword, SSL.libpq);
 
 /**
  * Logs in once (SSL verified with Supabase's CA, apps/api/certs) and checks the role is the owner,
@@ -357,7 +517,7 @@ if (task === 'secrets') {
     fail('GitHub CLI is not signed in (gh auth login); nothing was saved.');
   }
   for (const [name, value] of [
-    ['BACKUP_DATABASE_URL', ownerUrl],
+    ['BACKUP_DATABASE_URL', ownerLibpqUrl],
     ['BACKUP_PASSPHRASE', passphrase],
   ]) {
     const set = gh(['secret', 'set', name, '--repo', REPO, '--app', 'actions'], value);
@@ -378,23 +538,14 @@ if (task === 'secrets') {
 
 if (task === 'roles') {
   // The app connects through the transaction pooler (6543) as app_user.<project-ref>.
-  const ref = decodeURIComponent(owner.username).split('.')[1];
-  const app = new URL(ownerUrl);
-  app.username = ref ? `app_user.${ref}` : 'app_user';
-  app.password = randomBytes(24).toString('base64url');
-  app.port = '6543';
-  app.searchParams.set('sslmode', 'require');
-  app.searchParams.set('pgbouncer', 'true');
+  const app = new URL(poolerUrl(APP_LOGIN, randomBytes(24).toString('base64url')));
   run('node', ['scripts/db-roles.mjs', '--allow-remote'], {
     MIGRATION_DATABASE_URL: ownerUrl,
     DATABASE_URL: app.toString(),
   });
-  // The smoke check right away, with the new login (so its URL never has to be pasted back).
-  run(
-    'npx',
-    ['tsx', '--conditions=development', '--env-file-if-exists=.env', 'src/scripts/db-smoke.ts'],
-    { DATABASE_URL: app.toString() },
-  );
+  // The smoke check with the new login (so its URL never has to be pasted back), tried again
+  // while the pooler still has the old password (D-407).
+  await smokeUntilAccepted(app.toString());
   // Both values for Render, one at a time (D-390). Save them in Render without deploying yet.
   await handOver(
     app.toString(),
@@ -402,7 +553,7 @@ if (task === 'roles') {
     'Render → ayoungvest-api → Environment → DATABASE_URL',
   );
   await handOver(
-    ownerUrl,
+    ownerPrismaUrl,
     'the owner connection string (session pooler, 5432)',
     'Render → ayoungvest-api → Environment → MIGRATION_DATABASE_URL',
   );
@@ -413,7 +564,18 @@ if (task === 'roles') {
   process.exit(0);
 }
 
-const env = { DATABASE_URL: ownerUrl, MIGRATION_DATABASE_URL: ownerUrl };
+if (task === 'owner-url') {
+  // Only the owner URL for Render, again (D-401): no roles, no new app_user password.
+  await handOver(
+    ownerPrismaUrl,
+    'the owner connection string (session pooler, 5432)',
+    'Render → ayoungvest-api → Environment → MIGRATION_DATABASE_URL',
+  );
+  console.log('Done. The clipboard is empty. app_user was not changed.');
+  process.exit(0);
+}
+
+const env = { DATABASE_URL: ownerUrl, MIGRATION_DATABASE_URL: ownerPrismaUrl };
 if (task === 'migrate') {
   run('npx', ['--no-install', 'prisma', 'migrate', 'deploy'], env);
   process.exit(0);
@@ -423,12 +585,55 @@ if (task === 'seed') {
   process.exit(0);
 }
 
+/** An account password: the sign-up length, and never the database password (D-403). */
+const accountPassword = (v) =>
+  v === ownerPassword
+    ? 'That is the database password. Use your AyoungVest account password here.'
+    : v.length >= 10 && v.length <= 128
+      ? null
+      : 'Use 10 to 128 characters.';
+const accountScript = (script, args, extra = {}) =>
+  run('npx', ['tsx', '--conditions=development', '--env-file-if-exists=.env', script, ...args], {
+    ...env,
+    ...extra,
+  });
+
+if (task === 'db-check') {
+  // Does the live API read this database? (D-404) A snapshot, then another after Claude has
+  // used the API; app_user connections and rising users counters mean yes. Read-only.
+  const snapshot = () => run('node', ['scripts/db-activity.mjs'], { DATABASE_URL: ownerUrl });
+  snapshot();
+  for (;;) {
+    console.log('\nTell Claude the lines above. When Claude says so, type again and press Enter');
+    console.log('(or type quit to stop).');
+    const answer = (await openReader().read('> ')).trim().toLowerCase();
+    if (answer === 'quit') break;
+    if (answer === 'again') snapshot();
+  }
+  process.exit(0);
+}
+if (task === 'account-check') {
+  // What sign-in looks at for one email (D-403): exists, status, email confirmed, roles.
+  const email = await ask('Email of the account: ');
+  accountScript('src/scripts/account-password.ts', ['--check', '--email', email]);
+  process.exit(0);
+}
+if (task === 'account-password') {
+  // A new password for an existing account (D-403); its sessions end.
+  const email = await ask('Email of the account: ');
+  const password = await secret('New AyoungVest password (10–128 characters): ', accountPassword);
+  const again = await secret('New password again: ');
+  if (password !== again) fail('the passwords are different; nothing was changed.');
+  accountScript('src/scripts/account-password.ts', ['--email', email], {
+    ACCOUNT_PASSWORD: password,
+  });
+  process.exit(0);
+}
+
 // task === 'account'
 const email = await ask('Email: ');
 const name = await ask('Display name: ');
-const password = await secret('Password (10–128 characters): ', (v) =>
-  v.length >= 10 && v.length <= 128 ? null : 'Use 10 to 128 characters.',
-);
+const password = await secret('Password (10–128 characters): ', accountPassword);
 const again = await secret('Password again: ');
 if (password !== again) fail('the passwords are different; nothing was created.');
 run(

@@ -1,5 +1,8 @@
+import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
+import { checkAccount, setAccountPassword } from '../../src/scripts/account-password.js';
 import { createAdmin } from '../../src/scripts/create-admin.js';
 import { REQUEUE_LIMIT, requeueOutbox } from '../../src/scripts/outbox-requeue.js';
 import { MAX_ATTEMPTS } from '../../src/shared/infrastructure/outbox.js';
@@ -9,7 +12,7 @@ import { createVerifiedUser } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.2-S02: the operator commands admin:create (T7) and outbox:requeue (D-180, D-252).
-const { container } = buildTestApp();
+const { app, container } = buildTestApp();
 const { prisma } = container;
 const deps = {
   prisma,
@@ -96,5 +99,49 @@ describe('outbox:requeue', () => {
       'not dead-lettered',
     );
     expect(await prisma.auditEvent.count()).toBe(0);
+  });
+});
+
+// D-403: what sign-in looks at for one email, and a new password that ends the sessions.
+describe('account-check and account-password', () => {
+  it('reports the state, changes nothing on a check, and sets a password that signs in', async () => {
+    const user = await createVerifiedUser(container, {
+      email: 'founder@example.com',
+      passwordHash: await new Argon2PasswordHasher().hash('the old passphrase'),
+    });
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    const state = await checkAccount(deps, ['--check', '--email', ' Founder@Example.com ']);
+    expect(state).toContain('status active');
+    expect(state).toContain('email confirmed');
+    expect(state).toContain('has a password');
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).passwordHash).toBe(
+      before.passwordHash,
+    );
+
+    const result = await setAccountPassword(
+      deps,
+      ['--email', 'founder@example.com'],
+      'a brand new passphrase',
+    );
+    expect(result).toContain('New password set');
+    expect(await prisma.session.count({ where: { userId: user.id } })).toBe(0);
+    const signIn = (password: string) =>
+      request(app)
+        .post('/api/v1/auth/sign-in')
+        .set('X-Forwarded-For', '203.0.113.60')
+        .send({ email: 'founder@example.com', password });
+    expect((await signIn('the old passphrase')).status).toBe(401);
+    expect((await signIn('a brand new passphrase')).status).toBe(200);
+  });
+
+  it('refuses an unknown email, a short password and the e2e accounts', async () => {
+    await expect(checkAccount(deps, ['--email', 'nobody@example.com'])).rejects.toThrow(
+      /no account/,
+    );
+    await createVerifiedUser(container, { email: 'short@example.com' });
+    await expect(
+      setAccountPassword(deps, ['--email', 'short@example.com'], 'short'),
+    ).rejects.toThrow(/10 to 128/);
+    await expect(checkAccount(deps, ['--email', 'e2e-member@example.com'])).rejects.toThrow(/e2e/);
   });
 });
