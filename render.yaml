@@ -100,8 +100,8 @@ services:
         value: '1025'
       - key: MAIL_FROM
         value: AyoungVest Preview <no-reply@preview-placeholder.invalid>
-      # The web app: Cloudflare Pages (D-414); set to its pages.dev address when it exists.
+      # The web app: Cloudflare Pages (D-414, D-416), until a domain is bought.
       - key: APP_ORIGIN
-        value: https://preview-placeholder.invalid
+        value: https://ayoungvest.pages.dev
       - key: API_ORIGIN
         value: https://ayoungvest-api.onrender.com
