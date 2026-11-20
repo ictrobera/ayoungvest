@@ -81,7 +81,7 @@ describe('the bell', () => {
       });
     });
     renderApp(<NotificationBell className="" />);
-    const bell = await screen.findByRole('link', { name: 'Notifications, 12 new' });
+    const bell = await screen.findByRole('link', { name: 'Notifications, 9+ new' });
     expect(bell.textContent).toContain('9+');
   });
 });

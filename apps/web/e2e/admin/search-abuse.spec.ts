@@ -16,7 +16,8 @@ test('the admin opens Search abuse from the console and sees the visitor by hash
     await page.goto('/admin/search-abuse');
   }
   await expect(page.getByRole('heading', { level: 1, name: 'Search abuse' })).toBeVisible();
-  const visitor = page.getByRole('listitem').filter({ hasText: 'Visitor e2eabuse' });
+  // The newest row: a reseeded local database keeps the rows of earlier hours.
+  const visitor = page.getByRole('listitem').filter({ hasText: 'Visitor e2eabuse' }).first();
   await expect(visitor).toBeVisible();
   await expect(visitor.getByText('Visitor limit')).toBeVisible();
   await expect(visitor.getByText(/^\d+ times?$/)).toBeVisible();
