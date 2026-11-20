@@ -25,6 +25,7 @@ export const keys = {
   search: {
     all: () => ['search'] as const,
     people: (params: Record<string, string>) => ['search', 'people', params] as const,
+    projects: (params: Record<string, string>) => ['search', 'projects', params] as const,
   },
   network: {
     all: () => ['network'] as const,

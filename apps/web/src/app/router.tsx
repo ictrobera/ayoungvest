@@ -115,7 +115,14 @@ export const routes: RouteObject[] = [
       {
         element: <AdaptiveLayout />,
         children: [
-          comingSoon(ROUTES.projects, 'common:nav.marketplace'),
+          // The Marketplace (PP1.9-S10): members and visitors browse and search projects.
+          {
+            path: ROUTES.projects,
+            lazy: () =>
+              import('@/features/search/pages/ProjectsBrowsePage').then((m) => ({
+                Component: m.ProjectsBrowsePage,
+              })),
+          },
           comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
           // Profiles (PP1.3-S11): visitors see public ones; the page picks what each viewer gets.
           {

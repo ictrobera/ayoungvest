@@ -67,3 +67,27 @@ Cloudflare Pages gives each deployment its branch (`CF_PAGES_BRANCH`), commit an
 - [Cloudflare Developer Platform service-specific terms](https://www.cloudflare.com/service-specific-terms-developer-platform/)
 - [Cloudflare Pages build configuration (deployment variables)](https://developers.cloudflare.com/pages/configuration/build-configuration/)
 - [Render article with bandwidth figures (secondary)](https://render.com/articles/how-much-does-cloud-application-hosting-cost-for-small-businesses)
+
+## Decision proposal (2026-11-20)
+
+Prices re-read on the official pages on 2026-11-20 (Cloudflare Workers pricing and Pages limits updated 2026-11-18/19; Vercel pricing shows no date). They match the 2026-10-26 figures above.
+
+### Recommendation: Cloudflare Pages (Free), production only at first
+- **Cost now: $0.** Static files are free and unlimited, with no bandwidth charge. The `/api` proxy is a Pages Function, billed as Workers: 100,000 requests a day free (10 ms CPU each). Workers Paid is $5 a month for the account, with 10 million requests included, then $0.30 per million.
+- **Why not Vercel Pro:** $20 per seat per month, and Hobby is personal and non-commercial only (Vercel's Hobby docs, read 2026-10-26). Its one advantage, per-PR previews with no extra work, isn't needed for the pilot.
+- **Why not Render static:** the fixed rewrites can't follow PR previews, the proxy behaviour isn't documented, and Hobby bandwidth is small.
+- **Matches earlier choices:** SRS v0.3 (D-215) lists Cloudflare Pages as under evaluation and Vercel as not chosen. The founder leaned this way on 2026-10-26.
+- **Previews later:** automatic preview deployments are switched off at first, so no preview can reach the live API (D-189). The GitHub Actions option (option 1 above, about ½ day) adds them when testers need them.
+
+### Work before colleagues can open it (one ops slice, estimated 300–400 lines)
+1. **A Pages Function for `/api`** to replace the Vercel middleware: it forwards to the API, keeps cookies first-party, sends `no-store`, and adds a secret header with the visitor's IP. The API trusts that IP only when the secret is present (D-196). Without this, every visitor would share Cloudflare's IP for the rate limits.
+2. **The link-preview tags** for `/u/:id` and `/projects/:id` (SI-03), which the Vercel middleware does today.
+3. **Settings:** Render's `APP_ORIGIN` becomes the Pages address, and the shared secret is set on both sides (the founder sets it in both dashboards).
+4. **Build settings** for the monorepo (root directory, build command, output `apps/web/dist`, the Functions folder), tested on a first deploy.
+
+### Not about hosting, but it also blocks a pilot (founder decisions)
+- **Sign-up shows "Coming soon" in production builds** until counsel's data-hosting wording replaces the placeholder (D-229, D-245). Until then, accounts can be made with `db:remote -- account`; they are created already verified.
+- **Email is a placeholder** until the Resend account exists (D-189): no verification, password reset or notification emails.
+- **File storage is a placeholder** until the Cloudflare R2 account exists: avatar and project file uploads fail.
+- **`APP_ENV` stays "preview"** until those accounts exist; switching it to production before go-live is in the plan.
+- **The legal pages** show only in dev and test builds until their published versions exist.

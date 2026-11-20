@@ -363,6 +363,18 @@
   - Results: shared 84 (the lookup's contract test removed), web 399, API unit 431, integration 463 (one Redis-unreachable timing test in `rate-limit.test.ts` failed in the full run and passes alone, 4 of 4), e2e for join-project, find-cofounder and projects 26 passed and 1 skipped. "Switched off, then a neutral decline" failed once in each full run, on desktop and then on mobile. It does not use the invite dialog, and it passed 6 of 6 alone (`--repeat-each=3`). This joins the known full-run failures on this PC; CI is the reference. Lint has 0 errors; depcruise and the raw-SQL check are clean.
 - **Public text (for approval):** changed `projects:invite.searchHint` "Search members by name, or use their full email address." (was "Use their full email address, or a name to search your connections."), changed `projects:invite.nobody` "No members found with that name." (was "No one found. Check the email address, or connect with them first."), new `projects:invite.chosenEmail` "Inviting {{email}}.", new `projects:invite.emailSent` "Invitation sent if this address belongs to an eligible AyoungVest member." (the wording in the plan and the S05 contract). Removed "Already on the team" and "Already invited".
 - **Actual LOC:** about 71 lines added and 127 removed (estimate ~130 added, ~120 removed).
+**S10 notes (2026-11-20, the Marketplace, split by D-398):**
+- **Built:** `/projects` is the Marketplace (`ProjectsBrowsePage`, replacing "Coming soon"), for members and visitors (PRJ-09, PRJ-06).
+  - A keyword (300 ms after typing stops), a filter panel (type, stage, sectors, support needed, skills needed, country, city) with chips, "Include archived" and a sort (Best match only with a keyword, Newest, Most active, Most followed), all in the URL.
+  - Results come 20 at a time with "Show more": by cursor for the sorts, by page for Best match, at most 500 ("More than 500 projects").
+  - **Cards** (`ProjectResultCard`): name (opens the project page), summary, type · stage · sectors · place, support needed. Members also see the owner and the follower count, and, with a keyword, the matched hidden-field text with the words marked. Visitors get "Sign up to connect with this team" (D-b). Archived cards show "Archived" and neither support needed nor the sign-up prompt (D-c).
+  - Empty state with Clear filters; the search wait message on a rate limit (shared error state).
+- **Shared with Find people:** the filter panel (`FilterSheet`) and the chip list (`FilterChipList`) now serve both pages; Find people behaves as before.
+- **Different from the plan:** one "Show more" list for every sort instead of numbered pages for relevance (simpler, and the same as the network lists); the support-needed line is hidden on archived cards as well as the prompts.
+- **Tests:** `marketplace.test.tsx` (7): visitor and archived cards, member owner/followers/marked snippet, the sort options and URL, Include archived and chips, Show more by cursor and by page, empty and rate-limit states. `e2e/marketplace.spec.ts`: UC-03 discovery (a member filters by a skill needed, opens the project, asks to join; desktop only) and visitor vs member results (only the Public summary project for the visitor, with the sign-up prompt and no follower count; both projects for the member).
+  - Results: web 406 (63 files), lint 0 errors, typecheck clean, depcruise and raw-SQL clean; e2e marketplace 4 passed and 1 skipped by design; find-cofounder and projects 18 passed, 1 skipped.
+- **Public text (for approval):** `search:projects.*`: "Search projects" (screen readers), placeholder "Name, summary, sector or place", "{{count}} project" / "{{count}} projects", "More than 500 projects", "Include archived", "Sort by", "Best match", "Newest", "Most active", "Most followed", "Choose what the projects you find should have in common." (screen readers), "Sign up to connect with this team". The page title reuses "Marketplace"; filter labels reuse the approved project form labels.
+- **Actual LOC:** about 640 production lines added and 47 removed (estimate ~500, D-398): over the 500 limit, mostly the page and the filter panel markup. Tests and docs not counted.
 
 ### PP1.9-S03 — Project search and Marketplace API
 
@@ -473,6 +485,8 @@
 ---
 
 ### PP1.9-S05 — Web Marketplace and admin search-abuse list
+
+> **Split (D-398, 2026-11-18):** re-estimated at ~650 lines; built as S10 (Marketplace: keyword, filters, sorts, Include archived, visitor and archived cards, UC-03 discovery e2e) and S11 (admin search-abuse list). The P1.9 PR follows S11.
 
 **1. Identity**
 - **Feature:** `/projects` becomes the Marketplace: members and visitors browse projects with keyword search, filters (type, stage, sector, location, support needed, skills needed), "Include archived", and sorts (newest, most active, most followed, relevance). Visitor cards show summary fields only and "Sign up to connect with this team"; archived cards show "Archived" without join or support-needed CTAs. A small admin page lists search-abuse logs for P1.11's actions.

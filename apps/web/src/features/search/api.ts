@@ -1,4 +1,4 @@
-import type { PersonResultDto, SearchPageDto } from '@ayoungvest/shared';
+import type { PersonResultDto, ProjectSearchPageDto, SearchPageDto } from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -15,5 +15,11 @@ const queryString = (params: SearchParams) => {
 export const searchPeople = (params: SearchParams, signal?: AbortSignal) =>
   apiFetch<SearchPageDto<PersonResultDto>>(
     `/search/people${queryString(params)}`,
+    signal ? { signal } : {},
+  );
+
+export const searchProjects = (params: SearchParams, signal?: AbortSignal) =>
+  apiFetch<ProjectSearchPageDto>(
+    `/search/projects${queryString(params)}`,
     signal ? { signal } : {},
   );

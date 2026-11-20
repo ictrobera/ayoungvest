@@ -14,9 +14,9 @@ import {
 import { useDisplayNames } from '@/shared/hooks/useDisplayNames';
 import { Button } from '@/shared/ui/button';
 
-// The chosen filters as chips under the search box (PP1.9-S08, NET-09). Each chip removes its own
-// value; "Clear filters" removes them all and keeps the keyword. Chips wrap, so long translations
-// never widen the page.
+// The chosen filters as chips under the search box (PP1.9-S08, NET-09; the Marketplace reuses the
+// list, S10). Each chip removes its own value; "Clear filters" removes them all and keeps the
+// keyword. Chips wrap, so long translations never widen the page.
 
 const VOCAB: Partial<Record<ListFilter, string>> = {
   sectors: 'sectors',
@@ -26,7 +26,7 @@ const VOCAB: Partial<Record<ListFilter, string>> = {
   canHelpWith: 'canHelpWith',
 };
 
-type Chip = { key: string; label: string; remove: Partial<PeopleState> };
+export type FilterChip<S> = { key: string; label: string; remove: Partial<S> };
 
 export function ActiveFilterChips({
   state,
@@ -44,7 +44,7 @@ export function ActiveFilterChips({
         ? names.language(value)
         : t(`vocab:${VOCAB[name]}.${value}`);
 
-  const chips: Chip[] = [
+  const chips: FilterChip<PeopleState>[] = [
     ...(state.openToCofound === ON
       ? [
           {
@@ -84,6 +84,19 @@ export function ActiveFilterChips({
       : []),
     ...(state.city ? [{ key: 'city', label: state.city, remove: { city: '' } }] : []),
   ];
+  return <FilterChipList chips={chips} update={update} onClear={() => update(cleared())} />;
+}
+
+export function FilterChipList<S>({
+  chips,
+  update,
+  onClear,
+}: {
+  chips: FilterChip<S>[];
+  update: (patch: Partial<S>) => void;
+  onClear: () => void;
+}) {
+  const { t } = useTranslation(['search', 'common']);
   if (chips.length === 0) return null;
 
   return (
@@ -105,7 +118,7 @@ export function ActiveFilterChips({
           </li>
         ))}
       </ul>
-      <Button type="button" variant="link" size="sm" onClick={() => update(cleared())}>
+      <Button type="button" variant="link" size="sm" onClick={onClear}>
         {t('common:search.clearFilters')}
       </Button>
     </div>

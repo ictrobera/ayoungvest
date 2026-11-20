@@ -24,5 +24,22 @@
     "anyLevel": "Any level",
     "minLevelChip": "At least {{level}}",
     "remove": "Remove filter: {{label}}"
+  },
+  "projects": {
+    "label": "Search projects",
+    "placeholder": "Name, summary, sector or place",
+    "count_one": "{{count}} project",
+    "count_other": "{{count}} projects",
+    "countMany": "More than 500 projects",
+    "includeArchived": "Include archived",
+    "sort": "Sort by",
+    "sorts": {
+      "relevance": "Best match",
+      "newest": "Newest",
+      "active": "Most active",
+      "followed": "Most followed"
+    },
+    "filtersDescription": "Choose what the projects you find should have in common.",
+    "signUp": "Sign up to connect with this team"
   }
 }

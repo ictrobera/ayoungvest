@@ -9,6 +9,7 @@ import { cleared, countFilters, ON, PEOPLE_PARAMS } from '../people-filters';
 import { useDebounced, useSearchState } from '../useSearchState';
 
 import { ActiveFilterChips } from './ActiveFilterChips';
+import { FilterSheet } from './FilterSheet';
 import { PeopleFilters } from './PeopleFilters';
 import { PersonResultCard } from './PersonResultCard';
 
@@ -17,14 +18,6 @@ import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { ToggleChip } from '@/shared/components/TagPicker';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '@/shared/ui/sheet';
 
 // Network › Find people (PP1.9-S07, NET-09, UI-03; D-393, D-394). A keyword (applied 300 ms after
 // typing stops) and pages of 20, both in the URL. Without a keyword the API orders people by what
@@ -37,8 +30,6 @@ export function FindPeople() {
   const inputId = useId();
   const [state, update] = useSearchState(PEOPLE_PARAMS);
   const [panelOpen, setPanelOpen] = useState(false);
-  // Clearing inside the panel also resets its own fields (the city box keeps typed text).
-  const [panelKey, setPanelKey] = useState(0);
   const filters = countFilters(state);
   const [text, setText] = useState(state.q);
   const keyword = useDebounced(text.trim());
@@ -89,35 +80,15 @@ export function FindPeople() {
         </Button>
       </div>
       <ActiveFilterChips state={state} update={update} />
-      <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
-        <SheetContent className="w-full sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle>{t('search:filters.title')}</SheetTitle>
-            <SheetDescription className="sr-only">
-              {t('search:filters.description')}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex-1 overflow-y-auto px-4">
-            <PeopleFilters key={panelKey} state={state} update={update} />
-          </div>
-          <SheetFooter className="flex-row flex-wrap justify-between">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={filters === 0}
-              onClick={() => {
-                update(cleared());
-                setPanelKey((key) => key + 1);
-              }}
-            >
-              {t('common:search.clearFilters')}
-            </Button>
-            <Button type="button" onClick={() => setPanelOpen(false)}>
-              {t('search:filters.show')}
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+      <FilterSheet
+        open={panelOpen}
+        onOpenChange={setPanelOpen}
+        description={t('search:filters.description')}
+        count={filters}
+        onClear={() => update(cleared())}
+      >
+        <PeopleFilters state={state} update={update} />
+      </FilterSheet>
       <QueryBoundary
         query={query}
         isEmpty={(data) => data.data.length === 0}
