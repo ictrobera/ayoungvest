@@ -97,10 +97,17 @@ jobs:
           file=$(ls "$RUNNER_TEMP"/in/*.gpg | head -1)
           printf '%s' "$PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
             --decrypt --output "$RUNNER_TEMP/restore.dump" "$file"
-          psql_() { docker run --rm --network host -e PGPASSWORD postgres:17.11 psql -h 127.0.0.1 -U restore -d restore -v ON_ERROR_STOP=1 "$@"; }
+          psql_() { docker run --rm -i --network host -e PGPASSWORD postgres:17.11 psql -h 127.0.0.1 -U restore -d restore -v ON_ERROR_STOP=1 "$@"; }
           psql_ -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
-          docker run --rm --network host -e PGPASSWORD -v "$RUNNER_TEMP:/b" postgres:17.11 \
-            pg_restore -h 127.0.0.1 -U restore -d restore --no-owner --no-privileges /b/restore.dump
+          # Supabase's PostgreSQL adds a column option standard PostgreSQL doesn't know
+          # ("ALTER TABLE ONLY … ALTER COLUMN … SET (pg_attver=…)"), which made pg_restore skip
+          # whole tables (D-412). So the dump goes through SQL without those lines; the public
+          # schema already exists here. Any other error stops the check (ON_ERROR_STOP).
+          docker run --rm -v "$RUNNER_TEMP:/b" postgres:17.11 \
+            pg_restore --no-owner --no-privileges -f - /b/restore.dump \
+            | sed -E -e '/^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$/d' \
+                -e 's/^CREATE SCHEMA public;$/CREATE SCHEMA IF NOT EXISTS public;/' \
+            | psql_ -q > /dev/null
           tables=$(psql_ -At -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")
           migrations=$(psql_ -At -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL')
           echo "Restored: $tables tables, $migrations migrations."

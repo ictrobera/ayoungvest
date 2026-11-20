@@ -3,11 +3,14 @@ import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
 
 import {
+  APP_LOGIN,
   checkConnectionString,
   checkPassphrase,
   checkPassword,
-  checkPoolerTemplate,
-  withPassword,
+  describeLogin,
+  OWNER_LOGIN,
+  poolerUrl,
+  SSL,
   // @ts-expect-error -- plain .mjs script without type declarations
 } from '../scripts/db-url.mjs';
 // @ts-expect-error -- plain .mjs script without type declarations
@@ -106,21 +109,6 @@ describe('createLineReader', () => {
 });
 
 describe('prompt checks', () => {
-  it('accepts the session pooler template and refuses a password or a filled-in URL', () => {
-    expect(checkPoolerTemplate(`  ${TEMPLATE}  `)).toBeNull();
-    const password = 'Xy7#kq!2';
-    const asPassword = checkPoolerTemplate(password);
-    expect(asPassword).toMatch(/looks like a password/);
-    expect(asPassword).not.toContain(password);
-    const filled = checkPoolerTemplate(TEMPLATE.replace('[YOUR-PASSWORD]', password));
-    expect(filled).toMatch(/already has a password/);
-    expect(filled).not.toContain(password);
-    expect(checkPoolerTemplate(TEMPLATE.replace(':5432/', ':6543/'))).toMatch(/Session pooler/);
-    expect(checkPoolerTemplate(TEMPLATE.replace('.pooler.supabase.com', '.example.com'))).toMatch(
-      /pooler address/,
-    );
-  });
-
   it('refuses a connection string at the password prompt', () => {
     expect(checkPassword('Xy7#kq!2')).toBeNull();
     expect(checkPassword(TEMPLATE)).toMatch(/connection string/);
@@ -136,11 +124,36 @@ describe('prompt checks', () => {
     expect(checkConnectionString('hunter2-password')).not.toContain('hunter2');
   });
 
-  it('percent-encodes any password into the template', () => {
+  it('[D-399] builds the owner URL from the fixed project settings, encoding any password', () => {
     const password = "p@ss:w/rd?#%&=+ !'()*äሀ";
-    const url = new URL(withPassword(TEMPLATE, password));
+    const url = new URL(poolerUrl(OWNER_LOGIN, password));
     expect(decodeURIComponent(url.password)).toBe(password);
+    expect(decodeURIComponent(url.username)).toBe('postgres.tlchybqnkmvesftadhhx');
+    expect(url.hostname).toBe('aws-1-eu-central-1.pooler.supabase.com');
     expect(url.port).toBe('5432');
-    expect(url.searchParams.get('sslmode')).toBe('require');
+    expect(url.pathname).toBe('/postgres');
+    expect(url.searchParams.get('sslmode')).toBe('verify-full');
+    expect(url.searchParams.has('pgbouncer')).toBe(false);
+    // Prisma's migration engine doesn't know verify-full (it would fall back to "prefer").
+    expect(new URL(poolerUrl(OWNER_LOGIN, 'x', SSL.prisma)).searchParams.get('sslmode')).toBe(
+      'require',
+    );
+    expect(() => poolerUrl(OWNER_LOGIN, '')).toThrow(/empty/);
+  });
+
+  it('[D-399] the app URL uses app_user on the transaction pooler', () => {
+    const url = new URL(poolerUrl(APP_LOGIN, 'x'));
+    expect(decodeURIComponent(url.username)).toBe('app_user.tlchybqnkmvesftadhhx');
+    expect(url.port).toBe('6543');
+    expect(url.searchParams.get('pgbouncer')).toBe('true');
+    expect(url.searchParams.get('sslmode')).toBe('verify-full');
+  });
+
+  it('[D-399] shows host, user and database to confirm, and no password', () => {
+    expect(describeLogin(OWNER_LOGIN)).toEqual([
+      '  host      aws-1-eu-central-1.pooler.supabase.com:5432',
+      '  user      postgres.tlchybqnkmvesftadhhx',
+      '  database  postgres',
+    ]);
   });
 });
