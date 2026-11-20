@@ -375,6 +375,15 @@
   - Results: web 406 (63 files), lint 0 errors, typecheck clean, depcruise and raw-SQL clean; e2e marketplace 4 passed and 1 skipped by design; find-cofounder and projects 18 passed, 1 skipped.
 - **Public text (for approval):** `search:projects.*`: "Search projects" (screen readers), placeholder "Name, summary, sector or place", "{{count}} project" / "{{count}} projects", "More than 500 projects", "Include archived", "Sort by", "Best match", "Newest", "Most active", "Most followed", "Choose what the projects you find should have in common." (screen readers), "Sign up to connect with this team". The page title reuses "Marketplace"; filter labels reuse the approved project form labels.
 - **Actual LOC:** about 640 production lines added and 47 removed (estimate ~500, D-398): over the 500 limit, mostly the page and the filter panel markup. Tests and docs not counted.
+**S11 notes (2026-11-20, the admin search-abuse list, split by D-398):**
+- **Built:** an admin-only console section "Search abuse" (`/admin/search-abuse`, after Featured projects in the navigation) over the existing API (`GET /admin/search-abuse`, S02): who reached a search limit, newest first, one row per account or hashed IP and hour, 50 at a time with "Show more".
+  - Each row: the account name linking to its admin user page, or "Visitor <code>" with the first 8 characters of the IP hash (raw IPs are never stored); the limit tier; how many times; the hour and the last hit.
+  - Read-only, as planned: the actions (an expiring IP block, a search restriction) come with P1.11. Empty state when no one reached a limit.
+  - Shared types `SearchAbuseRowDto` and `SearchAbusePageDto`; the API route is typed with them.
+- **Tests:** `SearchAbusePage.test.tsx` (3): account link and visitor code (the full hash never shown), tiers and counts, Show more by cursor, empty state; the sections and router tests list the new section. `e2e/admin/search-abuse.spec.ts`: the admin opens it from the console navigation and sees a seeded visitor row; a member gets no page. The e2e seed writes that one row directly (upserted), so no test has to exhaust a shared search limit (the plan suggested triggering the limit).
+  - Results: web 409 (64 files), lint 0 errors, typecheck clean, depcruise and raw-SQL clean; the abuse API integration test 4 passed; e2e 5 passed.
+- **Public text (for approval):** `admin:nav.searchAbuse` and `admin:searchAbuse.title` "Search abuse"; intro "Accounts and visitors who reached a search limit, newest first, one row per hour. Visitors appear only as a short code from their hashed IP address. Actions on these come later."; "Visitor {{code}}"; tiers "Visitor limit", "New account limit", "Member limit"; "{{count}} time" / "{{count}} times"; "Hour from {{time}}"; "Last: {{time}}"; empty "No one has reached a search limit".
+- **Actual LOC:** about 170 production lines (estimate ~170, D-398). Tests and the seed row not counted.
 
 ### PP1.9-S03 — Project search and Marketplace API
 

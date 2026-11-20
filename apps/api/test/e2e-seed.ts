@@ -168,6 +168,22 @@ try {
     },
   });
   await searchIndexer({ prisma, clock: systemClock }).reindex('profile', {});
+  // One visitor who reached the search limit (PP1.9-S11), for the admin's Search abuse page. The
+  // row is written directly so no test has to exhaust a shared limit. Upserted: the seed reruns.
+  const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+  await prisma.searchAbuseEvent.upsert({
+    where: { subjectKey_windowStart: { subjectKey: 'ip:e2eabuse0000', windowStart: hour } },
+    update: { hits: 2, lastHitAt: new Date() },
+    create: {
+      id: newId(),
+      subjectKey: 'ip:e2eabuse0000',
+      ipHash: 'e2eabuse0000',
+      tier: 'searchVisitor',
+      hits: 2,
+      windowStart: hour,
+      lastHitAt: new Date(),
+    },
+  });
   // Promotes the admin like `npm run admin:create` (PP1.2-S02): audited as system (PP1.2-S03 E2E).
   await adminUsersService({
     prisma,

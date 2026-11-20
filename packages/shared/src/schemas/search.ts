@@ -157,3 +157,22 @@ export type ProjectSearchPageDto = {
   page: number | null;
   nextCursor: string | null;
 };
+
+/**
+ * A row of the admin search-abuse list (PP1.9-S02, S11; D-e, D-i): one account or hashed IP that
+ * hit a search limit within one hour. Raw IPs are never stored or sent.
+ */
+export type SearchAbuseRowDto = {
+  id: string;
+  userId: string | null;
+  displayName: string | null;
+  ipHash: string | null;
+  /** The limit tier: searchVisitor, searchNewAccount or searchMember. */
+  tier: string;
+  hits: number;
+  /** The start of the hour the hits belong to. */
+  windowStart: string;
+  lastHitAt: string;
+};
+
+export type SearchAbusePageDto = { data: SearchAbuseRowDto[]; nextCursor: string | null };

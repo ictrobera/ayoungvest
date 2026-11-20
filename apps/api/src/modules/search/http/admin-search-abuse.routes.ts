@@ -1,3 +1,4 @@
+import type { SearchAbuseRowDto } from '@ayoungvest/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 
@@ -8,7 +9,7 @@ import { decodeCursor, encodeCursor, page } from '../../../shared/http/respond.j
 import type { SearchAbuseLog } from '../application/search-abuse.js';
 
 // GET /admin/search-abuse (PP1.9-S02, D-e, D-i): who hit the search limits, newest first, 50 at a
-// time, for admins only (S06 shows it; P1.11 acts on it). IPs appear only as hashes.
+// time, for admins only (S11 shows it; P1.11 acts on it). IPs appear only as hashes.
 
 const PAGE = 50;
 const query = z.object({ cursor: z.string().max(200).optional() });
@@ -27,7 +28,7 @@ export function adminSearchAbuseRoutes(abuse: SearchAbuseLog): Router {
       const last = rows.length > PAGE ? rows[PAGE - 1] : undefined;
       page(
         res,
-        rows.slice(0, PAGE).map((r) => ({
+        rows.slice(0, PAGE).map((r): SearchAbuseRowDto => ({
           ...r,
           windowStart: r.windowStart.toISOString(),
           lastHitAt: r.lastHitAt.toISOString(),

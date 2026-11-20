@@ -344,6 +344,13 @@ export const routes: RouteObject[] = [
                                 (m) => ({ Component: m.FeaturedProjectsPage }),
                               ),
                           },
+                          {
+                            path: ROUTES.adminSearchAbuse,
+                            lazy: () =>
+                              import('@/features/admin/search-abuse/SearchAbusePage').then(
+                                (m) => ({ Component: m.SearchAbusePage }),
+                              ),
+                          },
                         ],
                       },
                       { path: '*', element: <NotFoundPage /> },

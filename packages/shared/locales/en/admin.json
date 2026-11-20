@@ -7,7 +7,8 @@
     "opportunities": "Opportunities",
     "metrics": "Metrics",
     "settings": "Settings",
-    "featured": "Featured projects"
+    "featured": "Featured projects",
+    "searchAbuse": "Search abuse"
   },
   "home": {
     "emptyTitle": "No admin sections yet",
@@ -138,5 +139,20 @@
     "dates": "Pinned {{pinned}} · Review by {{review}}",
     "notEligible": "Not shown: no longer qualifies",
     "empty": "No featured projects"
+  },
+  "searchAbuse": {
+    "title": "Search abuse",
+    "intro": "Accounts and visitors who reached a search limit, newest first, one row per hour. Visitors appear only as a short code from their hashed IP address. Actions on these come later.",
+    "visitor": "Visitor {{code}}",
+    "tiers": {
+      "searchVisitor": "Visitor limit",
+      "searchNewAccount": "New account limit",
+      "searchMember": "Member limit"
+    },
+    "hits_one": "{{count}} time",
+    "hits_other": "{{count}} times",
+    "hour": "Hour from {{time}}",
+    "lastHit": "Last: {{time}}",
+    "empty": "No one has reached a search limit"
   }
 }
