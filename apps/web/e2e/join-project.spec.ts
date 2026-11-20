@@ -153,7 +153,7 @@ test('members: the owner changes a role; the member edits their part and leaves'
   await member.context().close();
 });
 
-// Invitations and the ownership offer (PP1.7-S10, PRJ-12, D-c, D-321): the owner invites by email
+// Invitations and the ownership offer (PP1.7-S10, PRJ-12, D-c; PP1.9-S09): the owner invites by email
 // and revokes; then offers ownership to a teammate, confirming the password, and cancels.
 test('invite by email and revoke; offer ownership with the password, then cancel', async ({
   page,
@@ -164,10 +164,14 @@ test('invite by email and revoke; offer ownership with the password, then cancel
   await page.getByRole('button', { name: 'Invite member' }).click();
   const invite = page.getByRole('dialog', { name: 'Invite member' });
   await invite.getByLabel('Email address or name').fill(E2E_EMAIL.admin);
+  // An address skips the list: the blind email invite (PP1.9-S09, D-d) gives one answer for all.
   await invite.getByRole('button', { name: 'Find' }).click();
-  await invite.getByRole('button', { name: 'Choose' }).click();
   await invite.getByRole('radio', { name: /^Editor/ }).click();
   await invite.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(
+    invite.getByText('Invitation sent if this address belongs to an eligible AyoungVest member.'),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
   const pending = page.getByRole('listitem').filter({ hasText: 'Editor' });
   await pending.getByRole('button', { name: 'Revoke invitation' }).click();
   await expect(page.getByText('Revoked')).toBeVisible();
@@ -205,10 +209,10 @@ test('accept an invitation from the inbox; the project shows on the profile; acc
   const invite = page.getByRole('dialog', { name: 'Invite member' });
   await invite.getByLabel('Email address or name').fill(E2E_EMAIL.admin);
   await invite.getByRole('button', { name: 'Find' }).click();
-  await invite.getByRole('button', { name: 'Choose' }).click();
   await invite.getByRole('radio', { name: /^Editor/ }).click();
   await invite.getByLabel('Role (optional)').fill('Hardware lead');
   await invite.getByRole('button', { name: 'Send invitation' }).click();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Revoke invitation' })).toBeVisible();
 
   const context = await browser.newContext();

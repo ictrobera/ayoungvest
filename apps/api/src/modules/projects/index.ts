@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
@@ -34,6 +36,7 @@ import { teamSettingsRoutes } from './http/team-settings.routes.js';
 import { teamRoutes } from './http/team.routes.js';
 import { documentInspector } from './infrastructure/document-validator.js';
 import { englishLabels } from './infrastructure/english-labels.js';
+import { PrismaEmailInviteLog } from './infrastructure/prisma-email-invite-log.js';
 import { PrismaOwnershipRepository } from './infrastructure/prisma-ownership.repository.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
 import { PrismaTeamMembersRepository } from './infrastructure/prisma-team-members.repository.js';
@@ -174,6 +177,21 @@ export function teamService(container: Container): TeamService {
     newId,
     rules: teamRules(container),
     defaultCap: container.config.TEAM_CAP,
+    inviteLog: emailInviteLog(container),
+  });
+}
+
+/** Email-invite attempts (PP1.9-S05, A-4), for the invite and the daily purge. */
+export function emailInviteLog(container: Container): PrismaEmailInviteLog {
+  return new PrismaEmailInviteLog(container.prisma, {
+    // An HMAC with the rate-limit secret and its own label: no raw email, no new secret.
+    hash: (email) =>
+      createHmac('sha256', container.config.RATE_LIMIT_PEPPER)
+        .update(`email-invite:${email}`)
+        .digest('hex')
+        .slice(0, 32),
+    newId,
+    clock: container.clock,
   });
 }
 
@@ -298,7 +316,7 @@ export function register(container: Container, router: Router): void {
     teamRoutes({
       team: teamService(container),
       publicUrl: (key) => container.storage.publicUrl(key),
-      lookupLimit: container.rateLimit('inviteLookup'),
+      emailInviteLimit: container.rateLimit('emailInvite'),
     }),
   );
   router.use(

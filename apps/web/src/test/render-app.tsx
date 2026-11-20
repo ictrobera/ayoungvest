@@ -17,6 +17,7 @@ import notifications from '../../../../packages/shared/locales/en/notifications.
 import onboarding from '../../../../packages/shared/locales/en/onboarding.json';
 import profile from '../../../../packages/shared/locales/en/profile.json';
 import projects from '../../../../packages/shared/locales/en/projects.json';
+import search from '../../../../packages/shared/locales/en/search.json';
 import vocab from '../../../../packages/shared/locales/en/vocab.json';
 import { ThemeProvider } from '../shared/theme/ThemeProvider';
 
@@ -59,6 +60,7 @@ export async function setupAppTest(): Promise<void> {
           onboarding,
           notifications,
           network,
+          search,
         },
       },
       defaultNS: 'common',

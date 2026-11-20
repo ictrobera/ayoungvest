@@ -265,12 +265,10 @@
     "open": "Invite member",
     "title": "Invite member",
     "search": "Email address or name",
-    "searchHint": "Use their full email address, or a name to search your connections.",
+    "searchHint": "Search members by name, or use their full email address.",
     "find": "Find",
     "tooShort": "Type at least 2 characters.",
-    "nobody": "No one found. Check the email address, or connect with them first.",
-    "onTeam": "Already on the team",
-    "invited": "Already invited",
+    "nobody": "No members found with that name.",
     "choose": "Choose",
     "chosen": "Inviting {{name}}.",
     "change": "Choose someone else",
@@ -287,7 +285,9 @@
       "declined": "Declined",
       "revoked": "Revoked",
       "expired": "Expired"
-    }
+    },
+    "chosenEmail": "Inviting {{email}}.",
+    "emailSent": "Invitation sent if this address belongs to an eligible AyoungVest member."
   },
   "ownership": {
     "offer": "Offer ownership",

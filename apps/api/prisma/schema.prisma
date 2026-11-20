@@ -1030,3 +1030,82 @@ model FeaturedProject {
 
   @@map("featured_projects")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Search (PP1.9-S01, NET-09, PRJ-09, PERF-03, SRS §7.2): one document per searchable profile or
+// project, with text for two audiences. `publicText` is what visitors may match (summary fields of
+// public items only); `memberText` adds what members may see. The tsvectors are written by the
+// upsert (`to_tsvector('simple', …)`), and trigram indexes catch partial and Ethiopic matches.
+// PostgreSQL-only parts live in search-documents.pg.ts; search.mysql.md describes the MySQL form.
+
+enum SearchEntityType {
+  profile
+  project
+}
+
+/// The smallest audience allowed to find the entity.
+enum SearchAudience {
+  public
+  members
+}
+
+model SearchDocument {
+  entityType   SearchEntityType         @map("entity_type")
+  entityId     String                   @map("entity_id")
+  audience     SearchAudience
+  publicText   String                   @default("") @map("public_text")
+  memberText   String                   @default("") @map("member_text")
+  tsvPublic    Unsupported("tsvector")? @map("tsv_public")
+  tsvMember    Unsupported("tsvector")? @map("tsv_member")
+  /// Project sort keys (newest, most active, most followed); empty for profiles.
+  sortNewest   DateTime?                @map("sort_newest")
+  sortActive   DateTime?                @map("sort_active")
+  sortFollowed Int                      @default(0) @map("sort_followed")
+  archived     Boolean                  @default(false)
+  updatedAt    DateTime                 @map("updated_at")
+
+  @@id([entityType, entityId])
+  @@index([tsvPublic], type: Gin)
+  @@index([tsvMember], type: Gin)
+  @@index([publicText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([memberText(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@index([entityType, sortNewest])
+  @@index([entityType, sortActive])
+  @@index([entityType, sortFollowed])
+  @@map("search_documents")
+}
+
+/// Repeated search rate-limit hits (PP1.9-S02, D-e, D-i): one row per account or hashed IP per
+/// hour, for admins and P1.11's actions. Never a raw IP. Purged after SEARCH_ABUSE_RETENTION_DAYS.
+model SearchAbuseEvent {
+  id          String   @id
+  /// "user:<id>" or "ip:<hash>": who hit the limit.
+  subjectKey  String   @map("subject_key")
+  userId      String?  @map("user_id")
+  ipHash      String?  @map("ip_hash")
+  tier        String
+  hits        Int      @default(1)
+  windowStart DateTime @map("window_start")
+  lastHitAt   DateTime @map("last_hit_at")
+
+  @@unique([subjectKey, windowStart])
+  @@index([lastHitAt, id])
+  @@index([windowStart])
+  @@map("search_abuse_events")
+}
+
+/// Invitations by exact email (PP1.9-S05, D-d, A-4): every attempt, with the email as an HMAC
+/// only, whether it matched an eligible member, and when. Admins only; purged after
+/// EMAIL_INVITE_LOG_RETENTION_DAYS.
+model EmailInviteAttempt {
+  id        String   @id
+  inviterId String   @map("inviter_id")
+  projectId String   @map("project_id")
+  emailHash String   @map("email_hash")
+  matched   Boolean
+  createdAt DateTime @map("created_at")
+
+  @@index([inviterId, createdAt])
+  @@index([createdAt])
+  @@map("email_invite_attempts")
+}

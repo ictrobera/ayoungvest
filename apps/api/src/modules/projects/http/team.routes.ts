@@ -1,6 +1,6 @@
 import {
+  emailInvitationSchema,
   invitationSchema,
-  inviteLookupSchema,
   memberUpdateSchema,
   teamInvitationsQuerySchema,
 } from '@ayoungvest/shared';
@@ -30,21 +30,11 @@ const member = (raw: unknown) => uuid(raw, 'MEMBER_NOT_FOUND');
 export function teamRoutes(deps: {
   team: TeamService;
   publicUrl: (key: string) => string;
-  lookupLimit: RequestHandler[];
+  emailInviteLimit: RequestHandler[];
 }): Router {
   const router = Router();
   const { team, publicUrl } = deps;
 
-  router.get(
-    '/projects/:id/invite-lookup',
-    requireAuth,
-    ...deps.lookupLimit,
-    validate({ query: inviteLookupSchema }),
-    async (req, res) => {
-      const query = req.valid.query as z.output<typeof inviteLookupSchema>;
-      ok(res, await team.lookup(req.actor, project(req.params.id), query, publicUrl));
-    },
-  );
   router.post(
     '/projects/:id/invitations',
     socialAction,
@@ -52,6 +42,23 @@ export function teamRoutes(deps: {
     async (req, res) => {
       const body = req.valid.body as z.output<typeof invitationSchema>;
       created(res, await team.invite(req.actor, project(req.params.id), body));
+    },
+  );
+  // Invite by exact email (PP1.9-S05, D-d): always 202 with the same answer.
+  router.post(
+    '/projects/:id/invitations/by-email',
+    socialAction,
+    ...deps.emailInviteLimit,
+    validate({ body: emailInvitationSchema }),
+    async (req, res) => {
+      const body = req.valid.body as z.output<typeof emailInvitationSchema>;
+      res.status(202).json({
+        data: await team.inviteByEmail(req.actor, project(req.params.id), {
+          email: body.email,
+          permission: body.permission,
+          roleTitle: body.roleTitle ?? null,
+        }),
+      });
     },
   );
   router.get(

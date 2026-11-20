@@ -14,6 +14,7 @@ import * as notifications from './notifications/index.js';
 import * as profiles from './profiles/index.js';
 import * as projects from './projects/index.js';
 import { registerProjectNotifications } from './projects/notifications.js';
+import * as search from './search/index.js';
 
 // Every module exports `register(container, router)` from its index.ts; the router is mounted at
 // /api/v1. Modules register in this order (plan M0.2 "Integration"); identity comes first so its
@@ -37,5 +38,7 @@ export const modules: readonly Module[] = [
   content,
   // Links in post notifications (PP1.8-S04); outside the content index to avoid a cycle.
   { register: (container) => registerContentNotifications(container) },
+  // Search (PP1.9).
+  search,
   health,
 ];

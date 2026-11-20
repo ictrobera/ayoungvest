@@ -95,6 +95,12 @@ const schema = z.object({
   MENTIONS_PER_DAY: count.default(50),
   CONTENT_REVISION_RETENTION_DAYS: days.default(90),
   REMOVED_CONTENT_HOLD_DAYS: days.default(30),
+  // Search (PP1.9-S02, your decisions D-e, D-i): accounts this young use the stricter search limits;
+  // search abuse records are kept this long.
+  SEARCH_NEW_ACCOUNT_DAYS: days.default(7),
+  SEARCH_ABUSE_RETENTION_DAYS: days.default(90),
+  // Email-invite attempts (PP1.9-S05, A-4): kept this long, with hashed emails only.
+  EMAIL_INVITE_LOG_RETENTION_DAYS: days.default(90),
   // Project teams (PP1.7-S01, your P1.7 decisions D-b, D-c, D-e, D-h).
   TEAM_CAP: count.default(50),
   JOIN_REQUEST_EXPIRY_DAYS: days.default(30),
@@ -171,6 +177,9 @@ const EXPECTED: Record<Name, string> = {
   MENTIONS_PER_ITEM: 'a whole number from 1 to 1000',
   MENTIONS_PER_DAY: 'a whole number from 1 to 1000',
   CONTENT_REVISION_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  SEARCH_NEW_ACCOUNT_DAYS: 'a whole number of days from 1 to 3650',
+  SEARCH_ABUSE_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  EMAIL_INVITE_LOG_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   REMOVED_CONTENT_HOLD_DAYS: 'a whole number of days from 1 to 3650',
   TEAM_CAP: 'a whole number from 1 to 1000',
   JOIN_REQUEST_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',

@@ -71,6 +71,8 @@
 
 ### PP1.9-S01 — Search index, rate-limit tiers and abuse log
 
+> **Split (D-378, 2026-11-16):** built as S01 (the index: migration, normalization, document builders, upsert/delete, reindex command) and S02 (event handlers and jobs, follower-count refresh, rate-limit tiers, abuse log). The later slices shift by one: plan S02 → S03, S03 → S04, S04 → S05, S05 → S06.
+
 **1. Identity**
 - **Feature:** a portable search index (`search_documents`) holding normalized text for profiles and projects in two audiences — public text (summary fields only) and member text (adds fields members may see) — with PostgreSQL full-text (`simple` config) and trigram indexes for Ethiopic and partial matching; an indexer driven by outbox events plus a full reindex CLI; tiered rate-limit policies for search (members, new accounts, visitors); and an abuse log of repeated limit hits with hashed IPs and 90-day retention.
 - **Value:** NET-09/PRJ-09 foundation, SRS §7.2, PERF-03, your leak-prevention and anti-scraping decisions.
@@ -137,7 +139,50 @@
 
 ---
 
+**S01 notes (2026-11-16, the search index, split by D-378):**
+- **Built:**
+  - Migration `0010_p1_9_search`: `CREATE EXTENSION IF NOT EXISTS pg_trgm` (hand-written) plus the generated table. `search_documents` has primary key (entity type, entity id), the audience, `public_text` and `member_text`, tsvectors written by the upsert, project sort keys and `archived`. Indexes: GIN on both tsvectors, trigram GIN on both texts, B-tree on the sort keys. The Prisma model declares all of it, so `db:drift` shows no difference.
+  - `normalizeSearchText` (shared): NFKC, lowercase, punctuation and symbols to spaces except a hyphen, apostrophe or period inside a word; Ethiopic letters kept and Ethiopic punctuation dropped.
+  - `documents.ts`: the rule set for who may find what (see the D-f decision and A-1). Visitors match summary fields of public items; members also match problem, solution and target users; bios, evidence and team names are never included. Invited-only, private, draft, deleted and hidden items, and suspended or unverified accounts, get no document.
+  - `SearchIndexer`: index one entity (write, or delete when no longer searchable).
+  - `searchDocumentsPg`: bound-parameter raw SQL, with `search-documents.mysql.md` for the MySQL form.
+  - `PrismaSearchSources`, English labels, and `npm run search:reindex -- [--entity …] [--after <id>]`.
+- **Change from the plan:** `normalizeSkillName` keeps its own key. Making it delegate to search normalization would strip punctuation and change existing skill keys ("C++" → "c").
+- **Deploy note:** the migration enables `pg_trgm`, a trusted extension that the database owner may create; Render's PostgreSQL supports it.
+- **Tests:**
+  - `normalize.test.ts` (4) and `documents.test.ts` (13): per-audience text, hidden fields never public, every ineligible case.
+  - `search.index.test.ts` (4, real PostgreSQL): an Ethiopic name found by the word and its first letter; members-only profiles found by members only, and suspended accounts leave the index; visitors never match problem text and evidence is never indexed; private leaves the index; reindex rebuilds and repeats without change.
+  - Shared 85, API unit 431, integration 443 pass. Lint has 0 errors, depcruise is clean, and the raw-SQL check is clean.
+- **No public text.**
+- **Actual LOC:** about 380 hand-written production lines (estimate ~300; the generated migration SQL isn't counted).
+
+**S02 notes (2026-11-16, sync, rate limits and abuse log, split by D-378):**
+- **Built:**
+  - Outbox handlers re-index one entity per event. Profiles: `ProfileUpdated`, `ProfileVisibilityChanged`, the new `EmailVerified` (published when the email link is used) and `PasswordChanged` (a reset also confirms the email). Projects: published, updated, unpublished, visibility changed, archived, unarchived, deleted, restored.
+  - `search.refresh-sort-keys` every 5 minutes copies changed follower counts and last-activity times into project documents (A-3).
+  - Rate-limit policies `searchMember` (60/min, 600/h), `searchNewAccount` (20/min, 200/h, for accounts younger than `SEARCH_NEW_ACCOUNT_DAYS` = 7) and `searchVisitor` (20/min, 200/h per IP). They can be overridden like every policy.
+  - `searchLimit(container)` picks the tier and answers a hit with 429 `SEARCH_RATE_LIMITED` (with the retry time).
+  - Each hit adds to `search_abuse_events` (migration `0011`), one row per account or hashed IP per hour. Logging never delays the answer.
+  - `GET /admin/search-abuse` (admins, newest first, 50 a page, with names for accounts).
+  - `search.purge-abuse` daily after `SEARCH_ABUSE_RETENTION_DAYS` (90).
+- **Changes from the plan:**
+  - Events re-index directly in the outbox handler (retried by the outbox) instead of queuing a separate `search.index` job: the same idempotent work, one step fewer.
+  - The IP hash is an HMAC with the existing rate-limit secret and a search-specific label instead of a new `IP_HASH_SALT`, so no new hosted secret is needed.
+  - `UserStatusChanged` and account deletion arrive with P1.11 and P1.12; until then suspended and deleted accounts are left out when the index is read or rebuilt (A-2).
+- **Tests:**
+  - `search.sync.test.ts` (4):
+    - A project made private leaves the index after its event, and a verified email brings a profile in.
+    - The follower refresh changes one document, then none.
+    - The tiers: members 3, new accounts 1 and visitors 1 per IP with the test limits; 429 with `SEARCH_RATE_LIMITED` and `Retry-After`.
+    - One abuse row per subject and hour, visitors as a 32-character hash only; admins list the log (members 403); the purge removes rows past 90 days.
+  - `rate-limit.test.ts` lists the new policies.
+  - Shared 85, API unit 431, integration 447 pass. Lint has 0 errors, depcruise is clean, and the raw-SQL check is clean.
+- **Public text, approved (D-381):** 3 error strings: "You’re searching very quickly. Please wait a moment and try again." and the versions with the seconds ("…Please wait {{count}} second(s) and try again."). They follow your D-e wording.
+- **Actual LOC:** about 360 production lines (estimate ~330).
+
 ### PP1.9-S02 — People search API and blind email invites
+
+> **Split (D-382, 2026-11-16):** built as S03 (search with keyword and filters), S04 (ordering without a keyword, Connected label, snippets) and S05 (blind email invite, removal of the temporary lookup). Later plan slices: project search S06, web people search S07, web Marketplace S08.
 
 **1. Identity**
 - **Feature:** `GET /search/people` returns active, verified members whose profiles the searcher can see (members-only included for members), excluding self and blocked users, matched by keyword (full-text + trigram, Ethiopic-safe) and filters (skills, sectors, interests, country, city, languages with an optional minimum level, roles, "can help with", "looking for"), ordered by relevance (with keyword) or by your relevance signals with a daily-stable shuffle (without), with a "Connected" label and visible-field snippets. A blind `POST /projects/:id/invitations/by-email` lets team owners/admins invite an exact email with a constant response.
@@ -197,6 +242,149 @@
 
 ---
 
+**S03 notes (2026-11-16, people search with keyword and filters, split by D-382):**
+- **Built:** `GET /search/people`. It is for signed-in members only (visitors 401), sits behind the tiered search limit (S02), and is never indexed.
+  - **Query parameters:** `q`, `skills`, `sectors`, `interests`, `roles`, `canHelpWith`, `lookingFor`, `languages` with an optional `languageMinLevel`, `country`, `city`, `page` (1–25).
+  - Filter values are comma-separated codes checked against the vocabularies (422 otherwise; a minimum level without a language is also 422). Within a filter any value matches; every filter given must match.
+  - **Keyword:** every word as a prefix in the member text (`'word':*`, so `ሀ` finds `ሀና`), or a close trigram match of the whole text. Ranked by both; then recently active.
+  - **Eligibility:** checked again at query time (active, verified, not deleted, A-2). Never the searcher or anyone in a block with them, in either direction. Never by email.
+  - **Language minimum:** matches only stated levels at least that high.
+  - **Results:** 20 a page, at most 500; the total reads "500+" above 500 (A-5).
+  - **Result card:** name, headline, photo, country and city, languages with levels, and the searched skills the person has. Never the email or bio.
+  - Files: `people-search.pg.ts` (with `people-search.mysql.md`), `PeopleSearchService`, `PrismaPersonCards`, shared `peopleSearchQuerySchema` and DTOs.
+- **Found and fixed in shared code:** the rate limiter named its Redis counters by policy and key type only. The search tiers have two rules with the same key type (per minute, per hour), so both rules shared one counter and the library refused the request as "counted twice". The counter name now includes the rule's window: `rl:<policy>:<keyBy>:<windowSec>:`. Existing counters start fresh after deploy; no other code depends on the format (`rate-limit.test.ts` updated).
+- Checked first: PostgreSQL here splits Ethiopic names into words, and prefix queries and trigrams work for Ethiopic.
+- **Tests:** `search.people.test.ts` (6):
+  - Visitors 401; Ethiopic by name and first letter; partial Latin names; never yourself.
+  - Blocks in both directions.
+  - Every filter alone and combined, incl. UC-02 `lookingFor=co_founder`; matched skills; no email in results.
+  - The language minimum (fluent passes, basic and unstated don't).
+  - 422 for unknown codes, a minimum without a language, and page 26.
+  - 505 people: 20 a page, page 25 full, total "500+".
+  - Results: shared 85, API unit 431, integration 453 pass. Lint has 0 errors; depcruise and the raw-SQL check are clean.
+- **No public text.**
+- **Actual LOC:** about 315 production lines (estimate ~300).
+
+**S04 notes (2026-11-16, people ordering and the Connected label, split by D-382):**
+- **Built:**
+  - Without a keyword, the order uses only your D-g signals:
+    1. how many of the chosen filter values the person matches (tags, skills, languages);
+    2. sectors and interests shared with the searcher;
+    3. mutual connections;
+    4. the day they were last active;
+    5. then a daily shuffle among equal scores (md5 of searcher, person and the UTC day), the same all day and different the next.
+  - "Last active" counts by day so that people active the same day are equal and get shuffled; by the exact time, the shuffle would almost never apply.
+  - With a keyword: best match first, then the day last active, then the same shuffle.
+  - Each result has `connected` (shown as "Connected" in S07); connections are never left out.
+  - The searcher's codes and connections come from `profile_tags` and `connectionQuery` (block-aware).
+- **Change from the plan:** no snippets in people results. A person's search text is the card itself (name, headline, place, skills, tag labels), stored in lowercase, so a snippet would repeat the card less readably. Snippets stay for project search (S06), where a keyword can match text the card doesn't show (problem, solution, target users).
+- **Tests:** `search.people-order.test.ts` (3):
+  - More matched values first, then shared sectors, then mutual connections.
+  - Connections labelled and still listed.
+  - Twelve equal people keep their order on repeated calls and get a different shuffle the next day (fake clock).
+  - Results: shared 85, API unit 431, integration 456 pass. Lint has 0 errors; depcruise and the raw-SQL check are clean.
+- **No public text.**
+- **Actual LOC:** about 95 production lines (estimate ~160; no snippets).
+
+**S05 notes (2026-11-16, blind email invite, split by D-382):**
+- **Built:** `POST /projects/:id/invitations/by-email` (`socialAction`, policy `emailInvite` 20 a day per inviter, body `{ email, permission, roleTitle? }`). It always answers 202 `{ status: 'sent_if_eligible' }`.
+  - The inviter's own rights come first: owner or admin, who may grant admin, and the project not archived. So a refusal never depends on the address.
+  - Then a verified, active member with that exact email (case ignored) gets the normal P1.7 invitation, with all its rules: not the inviter, no block either way, not on the team, nothing open, team not full. Anyone else gets nothing.
+  - Every attempt goes to `email_invite_attempts` (migration `0012`) with the email as a 32-character HMAC (rate-limit secret plus its own label, no new secret), the inviter, the project and whether it matched. Admins only (database); purged daily after `EMAIL_INVITE_LOG_RETENTION_DAYS` (90, A-4).
+- **Change from the plan, sequencing:** P1.7's temporary invite lookup stays until S07. The web invite dialog still uses it, and S07 replaces the dialog with people search and this email invite, so the lookup is removed there with the web change. Until then the lookup's exact-email path still shows a match, as approved in P1.7 (D-321).
+- **Tests:** `projects.email-invite.test.ts` (4):
+  - An eligible member invited, with a hashed log and no address.
+  - Nobody, unverified, blocked, already on the team and yourself all get the identical answer and no invitation.
+  - Editors get 403 before any lookup (nothing logged); the 21st attempt in a day gets 429.
+  - The 90-day purge.
+  - Results: shared 85, API unit 431, integration 460 pass. Lint has 0 errors, depcruise and the raw-SQL check are clean, no drift.
+- **No new public text** (the web wording "Invitation sent if this address belongs to an eligible AyoungVest member" comes with S07; the daily limit uses the existing "Too many attempts" message).
+- **Actual LOC:** about 145 production lines (estimate ~160).
+
+**S06 notes (2026-11-18, project search and the Marketplace API, plan S03):**
+- **Built:** `GET /search/projects` (optional sign-in, the S02 search tiers; visitors per IP).
+  - **Visitors:** Public summary projects only, matched on summary fields only, and summary fields only in results: no owner or team names, no follower counts, no contacts, no snippet.
+  - **Members:** Public summary and Members projects, matched also on problem, solution and target users; never a project whose owner is in a block with them (either direction). Results add the owner's name, the follower count, and a snippet from problem, solution or target users when the keyword matched there.
+  - Invited, private, draft, deleted and moderated projects are never in the index (S01), so never in results.
+  - Archived only with `includeArchived=true`, marked `archived` (S08 hides join and support actions).
+  - Filters: types, stages, sectors (primary or extra), support needed, skills, country, city.
+  - Sorts: relevance (default with a keyword; pages of 20, at most 500, total "500+"), newest (default without), most active, most followed (cursor pages).
+  - The card builder keeps the hidden text separate from the summary, so it can only reach a snippet, never a visitor's result.
+- **Tests:** `search.projects.test.ts` (6):
+  - Visitors: only Public summary, no member fields, nothing found by a word that appears only in the problem; members find both levels and get the problem snippet.
+  - A block hides the owner's projects from that member (visitors unaffected).
+  - Archived only with "Include archived".
+  - Every filter, including an extra sector; an unknown code is 422.
+  - Most followed by cursor (22 projects, 20 + 2), newest and most active, relevance by page, a bad cursor is 422.
+  - An Ethiopic title found by the word and its first letter, by members and visitors (the same test string as the people search test).
+  - Results: shared 85, API unit 431, integration 466 pass. Lint has 0 errors; depcruise and the raw-SQL check are clean; no drift.
+- **No public text.**
+- **Actual LOC:** about 346 code lines, 409 with comments (estimate ~330).
+
+**S07 notes (2026-11-18, web people search page, split by D-393):**
+- **Built:** Network › **Find people** (`/network?tab=find`), a fifth tab.
+  - A search box (accessible name "Search people"); the keyword applies 300 ms after typing stops.
+  - The keyword and the page are in the URL (`q`, `page`), so a search survives a reload and can be shared; a new keyword starts again at page 1. Without a keyword the API's own order applies (D-g).
+  - Result count ("2 people", "More than 500 people"), pages of 20 with Previous, Next and "Page 2 of 25".
+  - Cards (D-394): photo, name (opens the profile, where Connect and Follow are), headline, place, languages with levels, "Matching skills: …", and "Connected" for connections. No buttons on the cards.
+  - States through the standard boundary: loading, the approved empty state "No results" / "Try different words or remove some filters." (D-216), and errors. A search rate limit shows the search wording with the wait time ("Please wait 30 seconds and try again"); the shared error mapping now handles `SEARCH_RATE_LIMITED` with a wait time like `RATE_LIMITED`.
+  - The Connections empty state gets the approved "Find people" action (D-216), opening the new tab.
+  - The tab row scrolls on its own on narrow screens (five tabs are wider than a phone), not the page.
+- **Changes from the plan:**
+  - No separate rate-limit notice component: the standard error state shows the search wording.
+  - No `/search/people` redirect: the page lives in the Network tab only.
+  - `SortSelect` moves to S10 (only the Marketplace sorts).
+- **Tests:** `search.test.tsx` (4): results from the URL with every card field and one "Connected"; typing applies after it stops, keeps `tab`, drops `page`; "More than 500 people", Previous disabled on page 1, Next to page 2; the empty state, and the search wording with 30 seconds on a 429.
+  - Results: web 395 pass (62 files), type check and lint clean. E2E in Chrome: network, network-profile and layouts specs 25 pass, 8 skipped by design (phone runs of the specs that change accounts). The UC-02 spec comes with S08.
+- **New public text (for approval):** `search:people.label` "Search people", `search:people.placeholder` "Name, skill, role or place", `search:people.count` "{{count}} person" / "{{count}} people", `search:people.countMany` "More than 500 people", `search:people.matchedSkills` "Matching skills: {{skills}}", `search:pagination.label` "Pages", `search:pagination.previous` "Previous", `search:pagination.next` "Next", `search:pagination.page` "Page {{page}} of {{pages}}". Approved and newly added to the files: `network:findPeople` and `network:tabs.find` "Find people", `common:empty.search`.
+- **Actual LOC:** about 281 lines added, markup and comments included (estimate ~385).
+
+**S08 notes (2026-11-18, people search filters, split by D-393):**
+- **Built:**
+  - **"Open to co-found"** beside the search box: one toggle (FD-5c). The API gets `openToCofound=true`, which matches either `co_founder` in looking for or `co_founding` in can help with. Before, filters could only be combined with AND, so this needed a small API addition (contract, service, query, MySQL note, one integration check).
+  - **Filters** button (with the number chosen, "Filters (3)") opening a side panel: skills, sectors, interests, roles, looking for, can help with, country, city or town, languages, using the existing pickers and the approved profile labels. Each change applies at once; the city after typing stops. "Clear filters" and "Show results" at the bottom.
+  - **Minimum level** appears only once a language is chosen ("Any level" or a proficiency) and goes away with the last language. The language picker got an option to hide its per-language level (`levels={false}`); the profile editor is unchanged.
+  - **Chips** for every chosen value under the search box, each removing itself, plus "Clear filters" (the keyword stays). They wrap on narrow screens.
+  - The empty state offers "Clear filters" when filters are on.
+  - Every filter is in the URL, like the keyword (S07).
+- **E2E (UC-02):** `find-cofounder.spec.ts`: sign in, Network › Find people, "Open to co-found", the skill "Soil science" in the panel, the match shows "Matching skills: Soil science", open the profile, Connect with a note, Pending. The e2e seed has two new accounts used only here (`e2e-cofound-seeker`, `e2e-cofounder`, the second looking for a co-founder with that skill) and now puts every seeded profile in the search index, as `search:reindex` does.
+- **Tests:** `search.test.tsx` +3 (quick filter and its chip; the panel: a sector, the minimum level only after a language and removed with it; chips for each value, Filters (5), Clear filters keeps the keyword); `search.people.test.ts` + the open-to-co-found case (either tag, combined with a sector).
+  - Results: shared 85, web 398, API unit 431, integration 466 pass. E2E locally in Chrome: 147 pass, 34 skipped by design; `find-cofounder.spec.ts` passes. 7 tests fail locally (admin roles, admin users, the admin routing and layout tests when run together, and the PWA install check, which Chrome refuses in a private window, `in-incognito`). The same 7 fail on main's code locally (checked in `D:/ayoung_wt/p12`), and each passes when run alone, so they are a local-run problem, not S08; main's CI is green. Lint has 0 errors; depcruise and the raw-SQL check are clean.
+- **New public text (for approval):** `search:filters.button` "Filters", `search:filters.buttonCount` "Filters ({{count}})", `search:filters.title` "Filters", `search:filters.description` (screen readers only) "Choose what the people you find should have in common.", `search:filters.show` "Show results", `search:filters.openToCofound` "Open to co-found", `search:filters.minLevel` "Minimum level", `search:filters.anyLevel` "Any level", `search:filters.minLevelChip` "At least {{level}}", `search:filters.remove` (screen readers) "Remove filter: {{label}}". Approved and newly added to the files: `common:search.clearFilters` "Clear filters" (D-216).
+- **Actual LOC:** about 417 lines added, markup included (443 counting the language picker's re-indent; estimate ~280).
+
+**S09 notes (2026-11-18, the invite dialog and removal of the temporary lookup, split by D-393):**
+- **Built:** the project team's "Invite member" dialog uses search instead of P1.7's temporary lookup.
+  - **A name** (two characters or more) searches members with people search (S03): every eligible member, not only your connections; blocked people never appear. Each result shows the name, the headline and "Choose".
+  - **An email address** goes straight to the permission step ("Inviting dawit@example.com."); sending uses the blind email invite (S05, D-d), which always answers "Invitation sent if this address belongs to an eligible AyoungVest member." The dialog then stays open with that message and Cancel becomes Close. A malformed address shows the approved "Enter a valid email address."
+  - Someone already on the team or already invited is no longer flagged in the list; choosing them shows the invite's own error, as before.
+- **Removed:** `GET /projects/:id/invite-lookup` with its service method, the connections-by-name repository query, the `inviteLookup` rate-limit policy, `inviteLookupSchema` and `InviteCandidateDto`, the web call, the strings "Already on the team" and "Already invited", and the lookup's integration and contract tests (D-321's interim lookup, D-385).
+- **Tests:** `Team.test.tsx`: by name through people search (choose, Admin for the owner, send); by email (a malformed address refused; the constant answer; the request goes to `invitations/by-email`; Close replaces Cancel). `join-project.spec.ts`: both invite flows updated (email skips "Choose"; the answer is shown, then the dialog closes).
+  - Results: shared 84 (the lookup's contract test removed), web 399, API unit 431, integration 463 (one Redis-unreachable timing test in `rate-limit.test.ts` failed in the full run and passes alone, 4 of 4), e2e for join-project, find-cofounder and projects 26 passed and 1 skipped. "Switched off, then a neutral decline" failed once in each full run, on desktop and then on mobile. It does not use the invite dialog, and it passed 6 of 6 alone (`--repeat-each=3`). This joins the known full-run failures on this PC; CI is the reference. Lint has 0 errors; depcruise and the raw-SQL check are clean.
+- **Public text (for approval):** changed `projects:invite.searchHint` "Search members by name, or use their full email address." (was "Use their full email address, or a name to search your connections."), changed `projects:invite.nobody` "No members found with that name." (was "No one found. Check the email address, or connect with them first."), new `projects:invite.chosenEmail` "Inviting {{email}}.", new `projects:invite.emailSent` "Invitation sent if this address belongs to an eligible AyoungVest member." (the wording in the plan and the S05 contract). Removed "Already on the team" and "Already invited".
+- **Actual LOC:** about 71 lines added and 127 removed (estimate ~130 added, ~120 removed).
+**S10 notes (2026-11-20, the Marketplace, split by D-398):**
+- **Built:** `/projects` is the Marketplace (`ProjectsBrowsePage`, replacing "Coming soon"), for members and visitors (PRJ-09, PRJ-06).
+  - A keyword (300 ms after typing stops), a filter panel (type, stage, sectors, support needed, skills needed, country, city) with chips, "Include archived" and a sort (Best match only with a keyword, Newest, Most active, Most followed), all in the URL.
+  - Results come 20 at a time with "Show more": by cursor for the sorts, by page for Best match, at most 500 ("More than 500 projects").
+  - **Cards** (`ProjectResultCard`): name (opens the project page), summary, type · stage · sectors · place, support needed. Members also see the owner and the follower count, and, with a keyword, the matched hidden-field text with the words marked. Visitors get "Sign up to connect with this team" (D-b). Archived cards show "Archived" and neither support needed nor the sign-up prompt (D-c).
+  - Empty state with Clear filters; the search wait message on a rate limit (shared error state).
+- **Shared with Find people:** the filter panel (`FilterSheet`) and the chip list (`FilterChipList`) now serve both pages; Find people behaves as before.
+- **Different from the plan:** one "Show more" list for every sort instead of numbered pages for relevance (simpler, and the same as the network lists); the support-needed line is hidden on archived cards as well as the prompts.
+- **Tests:** `marketplace.test.tsx` (7): visitor and archived cards, member owner/followers/marked snippet, the sort options and URL, Include archived and chips, Show more by cursor and by page, empty and rate-limit states. `e2e/marketplace.spec.ts`: UC-03 discovery (a member filters by a skill needed, opens the project, asks to join; desktop only) and visitor vs member results (only the Public summary project for the visitor, with the sign-up prompt and no follower count; both projects for the member).
+  - Results: web 406 (63 files), lint 0 errors, typecheck clean, depcruise and raw-SQL clean; e2e marketplace 4 passed and 1 skipped by design; find-cofounder and projects 18 passed, 1 skipped.
+- **Public text (for approval):** `search:projects.*`: "Search projects" (screen readers), placeholder "Name, summary, sector or place", "{{count}} project" / "{{count}} projects", "More than 500 projects", "Include archived", "Sort by", "Best match", "Newest", "Most active", "Most followed", "Choose what the projects you find should have in common." (screen readers), "Sign up to connect with this team". The page title reuses "Marketplace"; filter labels reuse the approved project form labels.
+- **Actual LOC:** about 640 production lines added and 47 removed (estimate ~500, D-398): over the 500 limit, mostly the page and the filter panel markup. Tests and docs not counted.
+**S11 notes (2026-11-20, the admin search-abuse list, split by D-398):**
+- **Built:** an admin-only console section "Search abuse" (`/admin/search-abuse`, after Featured projects in the navigation) over the existing API (`GET /admin/search-abuse`, S02): who reached a search limit, newest first, one row per account or hashed IP and hour, 50 at a time with "Show more".
+  - Each row: the account name linking to its admin user page, or "Visitor <code>" with the first 8 characters of the IP hash (raw IPs are never stored); the limit tier; how many times; the hour and the last hit.
+  - Read-only, as planned: the actions (an expiring IP block, a search restriction) come with P1.11. Empty state when no one reached a limit.
+  - Shared types `SearchAbuseRowDto` and `SearchAbusePageDto`; the API route is typed with them.
+- **Tests:** `SearchAbusePage.test.tsx` (3): account link and visitor code (the full hash never shown), tiers and counts, Show more by cursor, empty state; the sections and router tests list the new section. `e2e/admin/search-abuse.spec.ts`: the admin opens it from the console navigation and sees a seeded visitor row; a member gets no page. The e2e seed writes that one row directly (upserted), so no test has to exhaust a shared search limit (the plan suggested triggering the limit).
+  - Results: web 409 (64 files), lint 0 errors, typecheck clean, depcruise and raw-SQL clean; the abuse API integration test 4 passed; e2e 5 passed.
+- **Public text (for approval):** `admin:nav.searchAbuse` and `admin:searchAbuse.title` "Search abuse"; intro "Accounts and visitors who reached a search limit, newest first, one row per hour. Visitors appear only as a short code from their hashed IP address. Actions on these come later."; "Visitor {{code}}"; tiers "Visitor limit", "New account limit", "Member limit"; "{{count}} time" / "{{count}} times"; "Hour from {{time}}"; "Last: {{time}}"; empty "No one has reached a search limit".
+- **Actual LOC:** about 170 production lines (estimate ~170, D-398). Tests and the seed row not counted.
+
 ### PP1.9-S03 — Project search and Marketplace API
 
 **1. Identity**
@@ -251,6 +439,8 @@
 
 ### PP1.9-S04 — Web people search and invite search
 
+> **Split (D-393, 2026-11-18):** built as S07 (people search page: keyword, results, cards, paging, states, rate-limit notice, "Find people" tab), S08 (filter panel: pickers, language minimum, "Open to co-found", active filter chips, `find-cofounder.spec.ts`) and S09 (invite dialog with real search and the blind email invite; removal of the temporary lookup). Plan S05 (Marketplace) becomes S10.
+
 **1. Identity**
 - **Feature:** a people search page (Network › "Find people") with keyword input (300 ms debounce), a filter panel (sheet on mobile) using the P1.3 pickers (skills, sectors, interests, roles, can-help-with, looking-for, country/city, languages with a minimum level that appears after choosing a language), an "Open to co-found" quick filter, active filter chips, shareable URL state, result cards (avatar, name, headline, location, languages with levels, matched skills, "Connected" label, Connect/Follow buttons), states and the rate-limit message. The P1.7 invite dialog switches to people search plus the blind exact-email invite.
 - **Value:** NET-09 and UC-02 in the UI; P1.7 commitment.
@@ -304,6 +494,8 @@
 ---
 
 ### PP1.9-S05 — Web Marketplace and admin search-abuse list
+
+> **Split (D-398, 2026-11-18):** re-estimated at ~650 lines; built as S10 (Marketplace: keyword, filters, sorts, Include archived, visitor and archived cards, UC-03 discovery e2e) and S11 (admin search-abuse list). The P1.9 PR follows S11.
 
 **1. Identity**
 - **Feature:** `/projects` becomes the Marketplace: members and visitors browse projects with keyword search, filters (type, stage, sector, location, support needed, skills needed), "Include archived", and sorts (newest, most active, most followed, relevance). Visitor cards show summary fields only and "Sign up to connect with this team"; archived cards show "Archived" without join or support-needed CTAs. A small admin page lists search-abuse logs for P1.11's actions.
@@ -478,7 +670,7 @@ No cycles. **Order:** S01 → S02 → S03 → S04 → S05. **Parallel:** S02 ‖
 
 **Gaps:** **G-1** opportunity search (P1.10); **G-2** IP blocking and account search restriction (P1.11); **G-3** email invitations to non-members (later phase); **G-4** post search (not in R1).
 
-**Unresolved questions:** none block S01–S05. A-1 to A-5 are open for your confirmation.
+**Unresolved questions:** none block S01–S05. **A-1 to A-5 confirmed by the founder (D-377, 2026-11-16).**
 
 ---
 

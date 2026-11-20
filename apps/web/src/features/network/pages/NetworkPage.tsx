@@ -1,7 +1,7 @@
-import { InboxIcon, UsersIcon } from 'lucide-react';
+import { InboxIcon, SearchIcon, UsersIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { listConnections, listRequests, removeConnection } from '../api';
 import { FollowersList, FollowingList } from '../components/FollowLists';
@@ -11,6 +11,7 @@ import { ShowMore } from '../components/ShowMore';
 import { useNetworkAction, usePaged } from '../hooks';
 
 import { useSession } from '@/features/auth/useSession';
+import { FindPeople } from '@/features/search/components/FindPeople';
 import { keys } from '@/shared/api/keys';
 import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
@@ -27,9 +28,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs';
 
 // /network (PP1.5-S07, NET-01, NET-02, D-291): Connections (with Remove, after a confirmation)
 // and Requests (received, then sent). The tab is in the URL (?tab=requests), so notification
-// links open the right one. Following and Followers (S08).
+// links open the right one. Following and Followers (S08). Find people (PP1.9-S07, NET-09): people
+// search, ?tab=find; its keyword and page are in the URL too.
 
-const TABS = ['connections', 'requests', 'following', 'followers'] as const;
+const TABS = ['connections', 'requests', 'following', 'followers', 'find'] as const;
 type Tab = (typeof TABS)[number];
 const DIRECTIONS = ['incoming', 'outgoing'] as const;
 
@@ -46,6 +48,14 @@ function Connections({ userId }: { userId: string }) {
         icon: UsersIcon,
         title: t('network:empty.connections.title'),
         description: t('network:empty.connections.text'),
+        action: (
+          <Button asChild>
+            <Link to="?tab=find">
+              <SearchIcon aria-hidden />
+              {t('network:findPeople')}
+            </Link>
+          </Button>
+        ),
       }}
     >
       {(data) => (
@@ -144,7 +154,8 @@ export function NetworkPage() {
       <PageMeta title={t('common:nav.network')} />
       <h1 className="text-2xl font-semibold tracking-tight">{t('common:nav.network')}</h1>
       <Tabs value={tab} onValueChange={(next) => setParams({ tab: next }, { replace: true })}>
-        <TabsList>
+        {/* Five tabs are wider than a phone: the row scrolls on its own, not the page. */}
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           {TABS.map((name) => (
             <TabsTrigger key={name} value={name}>
               {t(`network:tabs.${name}`)}
@@ -164,6 +175,9 @@ export function NetworkPage() {
         </TabsContent>
         <TabsContent value={TABS[3]} className="mt-4">
           <FollowersList />
+        </TabsContent>
+        <TabsContent value={TABS[4]} className="mt-4">
+          <FindPeople />
         </TabsContent>
       </Tabs>
     </section>

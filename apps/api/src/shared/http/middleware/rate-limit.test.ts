@@ -196,7 +196,20 @@ describe('rate-limit policies (D-187, D-188)', () => {
       connectionsList: [{ windowSec: 3600, max: 60, keyBy: 'user' }], // PP1.5-S04 (A-6)
       likersList: [{ windowSec: 3600, max: 60, keyBy: 'user' }], // PP1.8-S08 (A-5)
       mentionSearch: [{ windowSec: 3600, max: 300, keyBy: 'user' }], // PP1.8-S10
-      inviteLookup: [{ windowSec: 3600, max: 30, keyBy: 'user' }], // PP1.7-S05 (A-10)
+      // PP1.9-S02 (D-e): search tiers.
+      searchMember: [
+        { windowSec: 60, max: 60, keyBy: 'user' },
+        { windowSec: 3600, max: 600, keyBy: 'user' },
+      ],
+      searchNewAccount: [
+        { windowSec: 60, max: 20, keyBy: 'user' },
+        { windowSec: 3600, max: 200, keyBy: 'user' },
+      ],
+      searchVisitor: [
+        { windowSec: 60, max: 20, keyBy: 'ip' },
+        { windowSec: 3600, max: 200, keyBy: 'ip' },
+      ],
+      emailInvite: [{ windowSec: 86_400, max: 20, keyBy: 'user' }], // PP1.9-S05 (D-d)
       report: [{ windowSec: 3600, max: 20, keyBy: 'user' }],
       message: [{ windowSec: 3600, max: 120, keyBy: 'user' }],
       ai: [{ windowSec: 60, max: 20, keyBy: 'user' }],

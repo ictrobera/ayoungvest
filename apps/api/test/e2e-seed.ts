@@ -3,6 +3,7 @@ import { adminUsersService } from '../src/modules/admin/index.js';
 import { Argon2PasswordHasher } from '../src/modules/identity/infrastructure/argon2.hasher.js';
 import { seedLegalDocuments } from '../src/modules/identity/infrastructure/legal-documents.seed.js';
 import { PrismaDisplayNames } from '../src/modules/identity/infrastructure/prisma-display-names.js';
+import { searchIndexer } from '../src/modules/search/index.js';
 import { systemClock } from '../src/shared/domain/clock.js';
 import { createIdGenerator } from '../src/shared/domain/ids.js';
 import { createLogger } from '../src/shared/infrastructure/logger.js';
@@ -45,6 +46,10 @@ export const E2E_ACCOUNTS = {
   // Request and accept through the bell and the Network page in the network spec (PP1.5-S07) only.
   networkA: { email: 'e2e-network-a@example.com', verified: true, roles: ['member'] },
   networkB: { email: 'e2e-network-b@example.com', verified: true, roles: ['member'] },
+  // UC-02 in the find-cofounder spec (PP1.9-S08) only: the seeker searches and asks the co-founder,
+  // who is open to co-found and has the skill searched for.
+  cofoundSeeker: { email: 'e2e-cofound-seeker@example.com', verified: true, roles: ['member'] },
+  cofounder: { email: 'e2e-cofounder@example.com', verified: true, roles: ['member'] },
   // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
   // their specs expect. Each is used by one onboarding test only.
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },
@@ -141,6 +146,44 @@ try {
       },
     });
   }
+  // The co-founder for UC-02 (PP1.9-S08): looking for a co-founder, with one skill. Then every
+  // seeded profile goes into the search index, as the reindex command does (PP1.9-S01).
+  const cofounder = await idOf(E2E_ACCOUNTS.cofounder.email);
+  await prisma.profile.update({
+    where: { userId: cofounder },
+    data: {
+      headline: 'Building irrigation tools',
+      tags: { create: [{ kind: 'looking_for', code: 'co_founder' }] },
+      skills: {
+        create: {
+          position: 0,
+          skill: {
+            connectOrCreate: {
+              where: { nameNormalized: 'soil science' },
+              create: { id: newId(), name: 'Soil science', nameNormalized: 'soil science' },
+            },
+          },
+        },
+      },
+    },
+  });
+  await searchIndexer({ prisma, clock: systemClock }).reindex('profile', {});
+  // One visitor who reached the search limit (PP1.9-S11), for the admin's Search abuse page. The
+  // row is written directly so no test has to exhaust a shared limit. Upserted: the seed reruns.
+  const hour = new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000);
+  await prisma.searchAbuseEvent.upsert({
+    where: { subjectKey_windowStart: { subjectKey: 'ip:e2eabuse0000', windowStart: hour } },
+    update: { hits: 2, lastHitAt: new Date() },
+    create: {
+      id: newId(),
+      subjectKey: 'ip:e2eabuse0000',
+      ipHash: 'e2eabuse0000',
+      tier: 'searchVisitor',
+      hits: 2,
+      windowStart: hour,
+      lastHitAt: new Date(),
+    },
+  });
   // Promotes the admin like `npm run admin:create` (PP1.2-S02): audited as system (PP1.2-S03 E2E).
   await adminUsersService({
     prisma,

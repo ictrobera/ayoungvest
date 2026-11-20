@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  declineJoinSchema,
-  invitationSchema,
-  inviteLookupSchema,
-  joinRequestSchema,
-} from './teams.js';
+import { declineJoinSchema, invitationSchema, joinRequestSchema } from './teams.js';
 
 // PP1.7-S01 (PRJ-10, PRJ-12, A-1, D-321): the team contracts.
 
@@ -33,14 +28,5 @@ describe('team contracts', () => {
     expect(invitationSchema.safeParse({ inviteeId: 'u1', permission: 'owner' }).success).toBe(
       false,
     );
-  });
-
-  it('[D-321, A-10] the invite lookup takes a full email address or a name', () => {
-    expect(inviteLookupSchema.parse({ email: ' Abebe@Example.com ' })).toEqual({
-      email: 'abebe@example.com',
-    });
-    expect(inviteLookupSchema.safeParse({ email: 'abebe@' }).success).toBe(false);
-    expect(inviteLookupSchema.parse({ name: 'Ab' })).toEqual({ name: 'Ab' });
-    expect(inviteLookupSchema.safeParse({ name: 'A' }).success).toBe(false);
   });
 });

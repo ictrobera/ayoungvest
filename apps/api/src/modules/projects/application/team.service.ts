@@ -1,6 +1,5 @@
 import type {
   GrantablePermission,
-  InviteCandidateDto,
   MyInvitationDto,
   TeamInvitationDto,
   TeamMemberDto,
@@ -9,7 +8,12 @@ import type {
 import type { EventPublisher, Tx, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../../shared/domain/errors.js';
+import {
+  ConflictError,
+  DomainError,
+  ForbiddenError,
+  NotFoundError,
+} from '../../../shared/domain/errors.js';
 import type { AuditService } from '../../audit/index.js';
 import type { CachedBlockQuery } from '../../network/index.js';
 import type { Permission } from '../domain/project.policy.js';
@@ -24,7 +28,7 @@ import { capReached, team, teamCap, teammateDisplay } from '../domain/team.polic
 
 import type { ProjectRecord, ProjectRepository } from './ports.js';
 import type { ProjectService } from './project.service.js';
-import type { InvitationRow, Person, TeamMembersRepository } from './team-members-ports.js';
+import type { InvitationRow, TeamMembersRepository } from './team-members-ports.js';
 import type { TeamRepository } from './team-ports.js';
 
 // Invitations and team membership (PP1.7-S05, PRJ-11, PRJ-12, D-f, D-h, A-4, A-5, A-6, D-321).
@@ -53,7 +57,6 @@ declare module '../../../shared/application/events.js' {
 }
 
 const DAY_MS = 86_400_000;
-const LOOKUP_MAX = 20;
 
 export class TeamService {
   constructor(
@@ -70,8 +73,58 @@ export class TeamService {
       newId: () => string;
       rules: TeamItemRules;
       defaultCap: number;
+      /** Email-invite attempts (PP1.9-S05, A-4): the email only as a hash. */
+      inviteLog: {
+        record(entry: {
+          inviterId: string;
+          projectId: string;
+          email: string;
+          matched: boolean;
+        }): Promise<void>;
+      };
     },
   ) {}
+
+  /**
+   * Invite by exact email (PP1.9-S05, your decision D-d). The inviter's own rights (owner or admin,
+   * and who may grant admin) and the project's state are checked first, so a refusal never
+   * depends on the address. Then: a verified, active member who isn't the inviter, isn't in a block
+   * with them, isn't on the team and has nothing open gets the normal invitation; anyone else,
+   * nothing. The answer is the same either way, and every attempt is logged.
+   */
+  async inviteByEmail(
+    actor: Actor,
+    id: string,
+    input: { email: string; permission: GrantablePermission; roleTitle: string | null },
+  ): Promise<{ status: 'sent_if_eligible' }> {
+    await this.managers(actor, id);
+    if (!team.invite(await this.permission(actor, id), input.permission))
+      throw new ForbiddenError();
+    const project = await this.deps.projects.find(id);
+    if (project?.status === 'archived') throw new ConflictError('PROJECT_ARCHIVED');
+    const person = await this.deps.members.verifiedByEmail(input.email);
+    let matched = false;
+    if (person) {
+      try {
+        await this.invite(actor, id, {
+          inviteeId: person.id,
+          permission: input.permission,
+          roleTitle: input.roleTitle,
+        });
+        matched = true;
+      } catch (error) {
+        // Not eligible (self, blocked, on the team, invited, asked, team full): say nothing.
+        if (!(error instanceof DomainError)) throw error;
+      }
+    }
+    await this.deps.inviteLog.record({
+      inviterId: actor.userId!,
+      projectId: id,
+      email: input.email,
+      matched,
+    });
+    return { status: 'sent_if_eligible' };
+  }
 
   private ago(days: number) {
     return new Date(this.deps.clock.now().getTime() - days * DAY_MS);
@@ -105,34 +158,6 @@ export class TeamService {
     const project = await this.deps.projects.find(id);
     if (!project || project.deletedAt) throw new NotFoundError('PROJECT_NOT_FOUND');
     if (!team.viewJoinRequests(await this.permission(actor, id))) throw new ForbiddenError();
-  }
-
-  /** A-10, D-321: an exact email finds any verified member; a name searches my connections. */
-  async lookup(
-    actor: Actor,
-    id: string,
-    query: { email: string } | { name: string },
-    publicUrl: (key: string) => string,
-  ): Promise<InviteCandidateDto[]> {
-    const { members, projects } = this.deps;
-    await this.managers(actor, id);
-    const me = actor.userId!;
-    const found =
-      'email' in query
-        ? [await members.verifiedByEmail(query.email)].filter((p): p is Person => !!p)
-        : await members.connectionsNamed(me, query.name, LOOKUP_MAX);
-    const blocked = await this.deps.blocks.blockedIdsFor(me);
-    const people = found.filter((p) => p.id !== me && !blocked.has(p.id));
-    const since = this.ago(this.deps.rules.invitationExpiryDays);
-    return Promise.all(
-      people.map(async (p) => ({
-        id: p.id,
-        displayName: p.displayName,
-        avatarUrl: p.avatarKey ? publicUrl(p.avatarKey) : null,
-        onTeam: (await projects.memberships(p.id, [id])).has(id),
-        invited: (await projects.openInvitations(p.id, [id], since)).has(id),
-      })),
-    );
   }
 
   async invite(

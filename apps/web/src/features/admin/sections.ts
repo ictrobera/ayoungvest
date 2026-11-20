@@ -41,6 +41,14 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     roles: ['admin'],
     available: true,
   },
+  // Search abuse (PP1.9-S11, D-e): who hit the search limits; P1.11 adds actions.
+  {
+    id: 'searchAbuse',
+    labelKey: 'admin:nav.searchAbuse',
+    path: '/admin/search-abuse',
+    roles: ['admin'],
+    available: true,
+  },
   {
     id: 'moderation',
     labelKey: 'admin:nav.moderation',

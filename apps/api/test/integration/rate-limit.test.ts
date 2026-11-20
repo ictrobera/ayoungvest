@@ -47,7 +47,8 @@ describe('rateLimit middleware (real Redis)', () => {
 
     const keys = await admin.keys('rl:*');
     expect(keys.length).toBeGreaterThan(0);
-    expect(keys.every((k) => /^rl:health:ip:ip:[0-9a-f]{32}$/.test(k))).toBe(true);
+    // The rule window is part of the name (PP1.9-S03): rl:<policy>:<keyBy>:<windowSec>:…
+    expect(keys.every((k) => /^rl:health:ip:60:ip:[0-9a-f]{32}$/.test(k))).toBe(true);
     expect(keys.join(' ')).not.toMatch(/127\.0\.0\.1|::1|198\.51/);
     await one.container.lifecycle.shutdown();
     await two.container.lifecycle.shutdown();
