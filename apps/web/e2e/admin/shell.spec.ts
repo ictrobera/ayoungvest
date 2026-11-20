@@ -5,15 +5,20 @@ import { openAs } from '../support/accounts';
 // D-254). The seed promotes the e2e admin through the audited admin:create path, so the log has an
 // entry.
 
-test('admin: /admin opens Users; the nav has Users, Audit log and Featured projects', async ({
+test('admin: /admin opens Users; the nav has Users, Audit log, Featured projects and Search abuse', async ({
   page,
 }) => {
   await openAs(page, 'admin', '/admin');
   await expect(page).toHaveURL(/\/admin\/users$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Users');
   const nav = page.getByRole('navigation', { name: 'Admin sections' });
-  // Featured projects joined the console in PP1.8-S18.
-  await expect(nav.getByRole('link')).toHaveText(['Users', 'Audit log', 'Featured projects']);
+  // Featured projects joined the console in PP1.8-S18, Search abuse in PP1.9-S11.
+  await expect(nav.getByRole('link')).toHaveText([
+    'Users',
+    'Audit log',
+    'Featured projects',
+    'Search abuse',
+  ]);
 });
 
 test('admin: the audit log shows the bootstrap entry', async ({ page }) => {
