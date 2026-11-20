@@ -5,7 +5,7 @@ import { keys } from './keys';
 import { queryClient } from './query-client';
 
 // The API client (PM0.3-S07, plan §1.6/§2.1). The browser always calls `/api/*` on its own origin
-// (Vite proxy locally, Vercel middleware when deployed), so session cookies stay first-party.
+// (Vite proxy locally, the Cloudflare Pages Function when deployed, D-416), so session cookies stay first-party.
 
 const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

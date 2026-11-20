@@ -108,21 +108,36 @@ Before P1.1 starts, set these up (the founder does it; secrets go only into the 
 
 Then set `APP_ENV=production` (placeholders are refused from then on) and check `/api/v1/health` → 200.
 
-## 8. Web app and the same-site `/api` proxy (PM0.3-S07, not deployed yet)
+## 8. Web app on Cloudflare Pages and the same-site `/api` relay (D-414, D-416)
 
 The browser always calls `/api/*` on the web app's own origin, so session cookies stay first-party (plan §1.6).
 
 - **Local:** the Vite dev and preview servers forward `/api` to the API on `http://localhost:3000` (`apps/web/vite.config.ts`). Start the API (`npm run dev:api -w @ayoungvest/api`) and the web app (`npm run dev -w @ayoungvest/web`); `http://localhost:5173/api/v1/health/live` answers from the API.
-- **Hosted (pending the hosting decision, D-156/D-200):** `apps/web/middleware.ts` is Vercel Routing Middleware for `/api/:path*`.
-  - On a PR preview (`VERCEL_ENV=preview` with `VERCEL_GIT_PULL_REQUEST_ID`), it forwards to `API_PREVIEW_ORIGIN_TEMPLATE` with `{pr}` replaced (default `https://ayoungvest-api-pr-{pr}.onrender.com`). Otherwise it forwards to `API_ORIGIN`.
-  - With no origin configured, it answers 502 with the error envelope (`UPSTREAM_UNAVAILABLE`).
-  - These are server-side Vercel project variables, never `VITE_*`.
-  - `vercel.json` keeps the SPA fallback for everything except `/api/` and disables rewrite caching for `/api`.
-- **When hosting is set up, verify:**
-  1. On a PR preview, `fetch('/api/v1/health')` in the browser console returns that PR API's health JSON.
-  2. A cookie set by the API is first-party (listed under the web origin).
-  3. Measure the `X-Forwarded-For` hop count again before the TRUST_PROXY fix (D-196, D-200). Proxied and direct requests will differ, so see `docs/hosting/web-hosting-comparison.md` for the shared-secret approach.
-- **Options compared:** `docs/hosting/web-hosting-comparison.md` (Vercel Pro, Cloudflare Pages, Render static site).
+- **Hosted: Cloudflare Pages (Free), production only.** Automatic preview deployments are off (D-414), so no preview reaches the live API (D-189). Per-PR previews come later, through GitHub Actions.
+  - **Pages Functions** live in `functions/` at the repository root, the project's root directory. The logic is in `apps/web/edge/edge.ts`, with unit tests:
+    - `functions/api/[[path]].ts` relays `/api/*` to `API_ORIGIN`, with the method, headers (cookies included) and body. Redirects are passed back, not followed, and answers are sent with `Cache-Control: no-store` unless the API set one. With no origin configured, it answers 502 with the error envelope (`UPSTREAM_UNAVAILABLE`).
+    - `functions/u/[id].ts` and `functions/projects/[id].ts` add the link-preview tags for public profiles and Public summary projects, and `noindex` for everything else. Other single-segment project paths (`/projects/new`, `/projects/mine`) go to the app.
+  - `apps/web/public/_routes.json` runs Functions only for `/api/*`, `/u/*` and `/projects/*`. Everything else is a static file, which is free and doesn't count towards the 100,000 Function requests a day. Unknown paths get the app (Pages' default single-page fallback).
+  - **Visitor IP (D-196):** the relay sends `X-AV-Proxy-Secret` (the Pages variable `WEB_PROXY_SECRET`) and `X-AV-Client-IP` (from Cloudflare's `CF-Connecting-IP`).
+    - The API uses that IP only when the secret matches one of `WEB_PROXY_SECRETS` (constant-time). It removes both headers before anything logs them.
+    - Without a match, Render's own chain (`TRUST_PROXY`) decides, as before. A browser's own copies of these headers are dropped by the relay.
+    - **Rotation:** add the new secret to Render's `WEB_PROXY_SECRETS` (`new,old`), deploy, change the Pages variable, then remove the old one.
+  - **Settings** (server-side only, never `VITE_*`):
+
+    | Where | Key | Value |
+    |---|---|---|
+    | Cloudflare Pages → Settings → Variables (production, encrypted) | `API_ORIGIN` | `https://ayoungvest-api.onrender.com` |
+    | Cloudflare Pages (encrypted) | `WEB_PROXY_SECRET` | a generated secret of 40+ characters, from Bitwarden |
+    | Render → ayoungvest-api → Environment | `WEB_PROXY_SECRETS` | the same secret |
+    | Render → ayoungvest-api → Environment | `APP_ORIGIN` | `https://<project>.pages.dev` |
+
+  - **Build settings** (Cloudflare Pages → the project → Settings → Build): root directory empty (the repository root), build command `npm run build -w @ayoungvest/shared && npm run build -w @ayoungvest/web`, output directory `apps/web/dist`. Node comes from `.nvmrc`. Dependencies are installed by Pages; check the first build log that it ran `npm ci` at the root.
+- **After the first deploy, verify:**
+  1. `https://<project>.pages.dev/api/v1/health` returns the API's health JSON, version included.
+  2. After signing in, the session cookie is listed under the pages.dev origin, not the API's.
+  3. The API's request log for that sign-in shows a shortened visitor IP, not a Render or Cloudflare address.
+  4. `/u/<id>` of a public profile has its `og:title` in the page source; `/projects/new` opens the app.
+- **Options compared:** `docs/hosting/web-hosting-comparison.md`.
 
 ## 9. Service worker (PWA) and its kill switch (PM0.3-S09, D-205)
 

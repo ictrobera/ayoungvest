@@ -13,8 +13,8 @@
     "vite.config.ts",
     "pwa-assets.config.ts",
     "playwright.config.ts",
-    "middleware.ts",
-    "middleware.test.ts",
+    "edge/**/*.ts",
+    "../../functions/**/*.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts"
   ]

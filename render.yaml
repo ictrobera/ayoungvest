@@ -52,6 +52,10 @@ services:
         sync: false
       - key: MIGRATION_DATABASE_URL
         sync: false
+      # The web app's /api relay (Cloudflare Pages Function, D-416): the secret it sends with the
+      # visitor's IP, comma-separated for rotation. Set by the founder in the dashboard, never in Git.
+      - key: WEB_PROXY_SECRETS
+        sync: false
       # Supabase's public root certificate (apps/api/certs), so SSL is verified (D-386).
       - key: NODE_EXTRA_CA_CERTS
         value: /opt/render/project/src/apps/api/certs/supabase-ca.crt
@@ -96,7 +100,7 @@ services:
         value: '1025'
       - key: MAIL_FROM
         value: AyoungVest Preview <no-reply@preview-placeholder.invalid>
-      # The web app isn't deployed yet (Vercel deferred, D-156).
+      # The web app: Cloudflare Pages (D-414); set to its pages.dev address when it exists.
       - key: APP_ORIGIN
         value: https://preview-placeholder.invalid
       - key: API_ORIGIN

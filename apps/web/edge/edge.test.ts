@@ -2,61 +2,97 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  config,
+  CLIENT_IP_HEADER,
   escapeHtml,
   profilePage,
   projectPage,
+  PROXY_SECRET_HEADER,
   proxyToApi,
   upstreamOrigin,
-} from './middleware';
+} from './edge';
 
-// Vercel Routing Middleware (PM0.3-S07): origin selection, rewrite target and the 502 fallback.
+// The web app's edge code (PM0.3-S07; Cloudflare Pages Functions since D-416): the API origin,
+// the /api relay with its secret visitor-IP headers, and the link-preview pages.
 
-const PROD = { VERCEL_ENV: 'production', API_ORIGIN: 'https://ayoungvest-api.onrender.com' };
-const rewriteTarget = (response: Response) => response.headers.get('x-middleware-rewrite');
+const PROD = { API_ORIGIN: 'https://ayoungvest-api.onrender.com' };
+const SECRET = 's'.repeat(40);
+const index = (html: string) => () => Promise.resolve(new Response(html));
 
 describe('upstreamOrigin', () => {
-  it('production uses API_ORIGIN', () => {
-    expect(upstreamOrigin(PROD)).toBe('https://ayoungvest-api.onrender.com');
-  });
-
-  it('a PR preview uses its Render PR API (template or default)', () => {
-    expect(upstreamOrigin({ VERCEL_ENV: 'preview', VERCEL_GIT_PULL_REQUEST_ID: '44' })).toBe(
-      'https://ayoungvest-api-pr-44.onrender.com',
+  it('uses API_ORIGIN, as an origin', () => {
+    expect(upstreamOrigin({ API_ORIGIN: 'https://ayoungvest-api.onrender.com/x/' })).toBe(
+      'https://ayoungvest-api.onrender.com',
     );
-    expect(
-      upstreamOrigin({
-        VERCEL_ENV: 'preview',
-        VERCEL_GIT_PULL_REQUEST_ID: '7',
-        API_PREVIEW_ORIGIN_TEMPLATE: 'https://api-pr-{pr}.example.com',
-      }),
-    ).toBe('https://api-pr-7.example.com');
   });
 
-  it('a preview without a PR (branch deployment) falls back to API_ORIGIN', () => {
-    expect(upstreamOrigin({ ...PROD, VERCEL_ENV: 'preview' })).toBe(PROD.API_ORIGIN);
-  });
-
-  it('rejects a non-numeric PR id, a missing origin and a non-http origin', () => {
-    expect(
-      upstreamOrigin({ VERCEL_ENV: 'preview', VERCEL_GIT_PULL_REQUEST_ID: '1.evil.com' }),
-    ).toBeNull();
-    expect(upstreamOrigin({ VERCEL_ENV: 'production' })).toBeNull();
+  it('rejects a missing origin and a non-http origin', () => {
+    expect(upstreamOrigin({})).toBeNull();
     expect(upstreamOrigin({ API_ORIGIN: 'javascript:alert(1)' })).toBeNull();
     expect(upstreamOrigin({ API_ORIGIN: 'not a url' })).toBeNull();
   });
 });
 
-describe('proxyToApi', () => {
-  it('rewrites to the upstream with the path and query preserved', () => {
-    const response = proxyToApi(new Request('https://web.example/api/v1/projects?limit=5'), PROD);
-    expect(rewriteTarget(response)).toBe(
-      'https://ayoungvest-api.onrender.com/api/v1/projects?limit=5',
-    );
+describe('[D-416] proxyToApi', () => {
+  function upstream(answer = () => new Response('{}', { status: 200 })) {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const impl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push({ url: String(input), init: init ?? {} });
+      return answer();
+    }) as typeof fetch;
+    return { impl, seen };
+  }
+
+  it('relays method, path, query, cookies and body, with the secret and the visitor IP', async () => {
+    const { impl, seen } = upstream();
+    const request = new Request('https://web.example/api/v1/projects?limit=5', {
+      method: 'POST',
+      headers: { Cookie: 'av_sid=abc', 'Content-Type': 'application/json', 'X-CSRF-Token': 't' },
+      body: '{"a":1}',
+    });
+    await proxyToApi(request, { ...PROD, WEB_PROXY_SECRET: SECRET }, '196.188.1.20', impl);
+    const [call] = seen;
+    expect(call?.url).toBe('https://ayoungvest-api.onrender.com/api/v1/projects?limit=5');
+    expect(call?.init.method).toBe('POST');
+    expect(call?.init.redirect).toBe('manual');
+    const headers = new Headers(call?.init.headers);
+    expect(headers.get('cookie')).toBe('av_sid=abc');
+    expect(headers.get('x-csrf-token')).toBe('t');
+    expect(headers.get(PROXY_SECRET_HEADER)).toBe(SECRET);
+    expect(headers.get(CLIENT_IP_HEADER)).toBe('196.188.1.20');
+    expect(await new Response(call?.init.body).text()).toBe('{"a":1}');
+  });
+
+  it("drops a browser's own relay headers, host and the platform's headers", async () => {
+    const { impl, seen } = upstream();
+    const request = new Request('https://web.example/api/v1/health', {
+      headers: {
+        [PROXY_SECRET_HEADER]: 'forged',
+        [CLIENT_IP_HEADER]: '1.2.3.4',
+        'CF-Connecting-IP': '196.188.1.20',
+      },
+    });
+    await proxyToApi(request, PROD, '196.188.1.20', impl);
+    const headers = new Headers(seen[0]?.init.headers);
+    expect(headers.get(PROXY_SECRET_HEADER)).toBeNull(); // no secret configured: none sent
+    expect(headers.get(CLIENT_IP_HEADER)).toBeNull();
+    expect(headers.get('cf-connecting-ip')).toBeNull();
+    expect(headers.get('host')).toBeNull();
+    expect(seen[0]?.init.body).toBeUndefined();
+  });
+
+  it('passes the answer back (cookies included) and keeps it out of caches', async () => {
+    const answer = new Response('{"data":1}', { status: 201 });
+    answer.headers.append('Set-Cookie', 'av_sid=new; HttpOnly; Secure; Path=/');
+    const { impl } = upstream(() => answer);
+    const res = await proxyToApi(new Request('https://web.example/api/v1/x'), PROD, null, impl);
+    expect(res.status).toBe(201);
+    expect(res.headers.get('set-cookie')).toContain('av_sid=new');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.text()).toBe('{"data":1}');
   });
 
   it('answers 502 with the error envelope when no origin is configured', async () => {
-    const response = proxyToApi(new Request('https://web.example/api/v1/health'), {});
+    const response = await proxyToApi(new Request('https://web.example/api/v1/health'), {}, null);
     expect(response.status).toBe(502);
     const body = (await response.json()) as { error: { code: string; requestId: string } };
     expect(body.error.code).toBe('UPSTREAM_UNAVAILABLE');
@@ -98,7 +134,7 @@ describe('profilePage', () => {
         },
       }),
     );
-    const res = await profilePage(request(), PROD, impl);
+    const res = await profilePage(request(), PROD, index(INDEX), impl);
     const html = await res.text();
     expect(calls).toContain(`${PROD.API_ORIGIN}/api/v1/profiles/${ID}/meta`);
     expect(res.headers.get('x-robots-tag')).toBeNull();
@@ -119,7 +155,7 @@ describe('profilePage', () => {
     const { impl } = fakeFetch(() =>
       json({ data: { indexable: true, name: 'Tigist', headline: null, avatarUrl: null } }),
     );
-    const html = await (await profilePage(request(), PROD, impl)).text();
+    const html = await (await profilePage(request(), PROD, index(INDEX), impl)).text();
     expect(html).toContain('<meta property="og:description" content="Default description." />');
     expect(html).not.toContain('og:image');
   });
@@ -130,7 +166,7 @@ describe('profilePage', () => {
     ['a network failure', () => Promise.reject(new TypeError('fetch failed'))],
   ])('%s: the generic tags and noindex', async (_case, onMeta) => {
     const { impl } = fakeFetch(onMeta);
-    const res = await profilePage(request(), PROD, impl);
+    const res = await profilePage(request(), PROD, index(INDEX), impl);
     expect(res.status).toBe(200);
     expect(res.headers.get('x-robots-tag')).toBe('noindex');
     expect(await res.text()).toBe(INDEX);
@@ -144,7 +180,7 @@ describe('profilePage', () => {
         }),
     );
     const started = Date.now();
-    const res = await profilePage(request(), PROD, impl);
+    const res = await profilePage(request(), PROD, index(INDEX), impl);
     expect(Date.now() - started).toBeLessThan(2_500);
     expect(res.headers.get('x-robots-tag')).toBe('noindex');
   });
@@ -155,14 +191,10 @@ describe('profilePage', () => {
       [request(), {}],
     ] as const) {
       const { impl, calls } = fakeFetch(() => json({ data: { indexable: true } }));
-      const res = await profilePage(req, env, impl);
+      const res = await profilePage(req, env, index(INDEX), impl);
       expect(calls.filter((c) => c.includes('/meta'))).toEqual([]);
       expect(res.headers.get('x-robots-tag')).toBe('noindex');
     }
-  });
-
-  it('the matcher covers /u/ and project pages as well as /api', () => {
-    expect(config.matcher).toEqual(['/api/:path*', '/u/:path*', '/projects/:id([0-9a-fA-F-]{36})']);
   });
 });
 
@@ -195,7 +227,7 @@ describe('projectPage (PP1.6-S08)', () => {
         imageUrl: image,
       }),
     );
-    const res = await projectPage(request(), PROD, impl);
+    const res = await projectPage(request(), PROD, index(INDEX), impl);
     const html = await res.text();
     expect(calls).toContain(`${PROD.API_ORIGIN}/api/v1/projects/${ID}/meta`);
     expect(res.headers.get('x-robots-tag')).toBeNull();
@@ -211,7 +243,7 @@ describe('projectPage (PP1.6-S08)', () => {
     ['not previewable', () => json({ indexable: false })],
     ['an API error', () => new Response('nope', { status: 500 })],
   ])('%s: the generic tags and noindex', async (_case, meta) => {
-    const res = await projectPage(request(), PROD, fakeFetch(meta).impl);
+    const res = await projectPage(request(), PROD, index(INDEX), fakeFetch(meta).impl);
     expect(res.headers.get('x-robots-tag')).toBe('noindex');
     expect(await res.text()).toBe(INDEX);
   });
