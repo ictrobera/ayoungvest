@@ -99,6 +99,18 @@ describe('loadConfig', () => {
     expect(loadConfig({ ...valid(), S3_FORCE_PATH_STYLE: '0' }).S3_FORCE_PATH_STYLE).toBe(false);
   });
 
+  it('[D-416] WEB_PROXY_SECRETS: empty by default, a comma list, each at least 32 characters', () => {
+    expect(loadConfig(valid()).WEB_PROXY_SECRETS).toEqual([]);
+    const two = `${'a'.repeat(32)}, ${'b'.repeat(40)}`;
+    expect(loadConfig({ ...valid(), WEB_PROXY_SECRETS: two }).WEB_PROXY_SECRETS).toEqual([
+      'a'.repeat(32),
+      'b'.repeat(40),
+    ]);
+    const short = errorOf({ ...valid(), WEB_PROXY_SECRETS: 'too-short' }).message;
+    expect(short).toContain('WEB_PROXY_SECRETS');
+    expect(short).not.toContain('too-short');
+  });
+
   it('defaults WORKER_MODE to separate and accepts in-process', () => {
     expect(loadConfig(valid()).WORKER_MODE).toBe('separate');
     expect(loadConfig({ ...valid(), WORKER_MODE: 'in-process' }).WORKER_MODE).toBe('in-process');

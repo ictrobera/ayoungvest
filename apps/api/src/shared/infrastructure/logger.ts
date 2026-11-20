@@ -9,6 +9,7 @@ export const REDACT_PATHS = [
   'req.headers.cookie',
   'req.headers.authorization',
   'req.headers["x-csrf-token"]',
+  'req.headers["x-av-proxy-secret"]', // the web relay's secret (D-416); also removed earlier
   'res.headers["set-cookie"]',
   ...atDepths('password'),
   ...atDepths('newPassword'),

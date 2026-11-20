@@ -86,6 +86,15 @@ describe('preview mode (IS_PULL_REQUEST=true, D-189/D-190)', () => {
     expect(a.SESSION_SECRET).not.toBe(a.RATE_LIMIT_PEPPER);
   });
 
+  it("[D-416] never trusts the live web relay's secret", () => {
+    const config = loadConfig({
+      ...live,
+      WEB_PROXY_SECRETS: 'w'.repeat(40),
+      IS_PULL_REQUEST: 'true',
+    });
+    expect(config.WEB_PROXY_SECRETS).toEqual([]);
+  });
+
   it('leaves the live service alone when IS_PULL_REQUEST is not "true"', () => {
     const config = loadConfig(live);
     expect(config.PREVIEW_MODE).toBe(false);

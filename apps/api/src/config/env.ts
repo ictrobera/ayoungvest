@@ -56,8 +56,21 @@ const schema = z.object({
   APP_ORIGIN: urlWith('http:', 'https:').transform((origin) => origin.replace(/\/+$/, '')),
   API_ORIGIN: urlWith('http:', 'https:'),
   PORT: port,
-  // Number of proxies in front of the API (Render, Vercel rewrite); 0 locally (PM0.2-S04).
+  // Number of proxies in front of the API (Render; the web relay is handled by WEB_PROXY_SECRETS); 0 locally (PM0.2-S04).
   TRUST_PROXY: z.string().regex(/^\d+$/).transform(Number).default(0),
+  // The web app's /api relay (Cloudflare Pages Function, D-196, D-416): it sends one of these
+  // secrets with the visitor's IP. Comma-separated, so a new one can be added before the old one
+  // goes (rotation). Empty: the relay's IP header is never trusted.
+  WEB_PROXY_SECRETS: z
+    .string()
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().min(32))),
   // How long notifications are kept (PP1.4-S01, D-e, PRIV-01); moderation notices longer.
   NOTIFICATIONS_RETENTION_DAYS: days.default(90),
   MODERATION_NOTICE_RETENTION_DAYS: days.default(365),
@@ -145,6 +158,7 @@ const EXPECTED: Record<Name, string> = {
   API_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   PORT: 'an integer port 1-65535',
   TRUST_PROXY: 'a whole number of proxy hops (0 or more)',
+  WEB_PROXY_SECRETS: 'empty, or comma-separated secrets of at least 32 characters each',
   NOTIFICATIONS_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   MODERATION_NOTICE_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   PROJECT_RESTORE_DAYS: 'a whole number of days from 1 to 3650',
