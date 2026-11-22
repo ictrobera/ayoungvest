@@ -14,6 +14,7 @@ export * from './schemas/projects.js';
 export * from './schemas/teams.js';
 export * from './schemas/content.js';
 export * from './schemas/search.js';
+export * from './schemas/opportunities.js';
 export * from './content/mentions.js';
 export * from './content/links.js';
 export * from './text/normalize.js';

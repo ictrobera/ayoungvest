@@ -4,7 +4,16 @@
 **Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
 **Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.9/` (planned, **not built**; their slice specs are the baseline).
 **Slice ID format:** `PP1.10-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
-**Status:** planning only. No code has been written.
+**Status:** in progress (D-422). A-1 to A-9 confirmed by the founder on 2026-11-22. S01 is split in two: **S01a** (vocabularies, contracts, migration, seed templates) and **S01b** (the domain rules: deadlines and time zones, source URLs and domains, publish rules, key-field changes, field views).
+
+**PP1.10-S01a (2026-11-22, branch `slice/pp1.10-s01a`):**
+- Vocab `opportunityTypes` (10), `geographyRegions` (11, A-1), `checkMethods` (4) with English labels; `isGeographyCode` (region lowercase or ISO country uppercase).
+- `limits.opportunity` (description 1,500, full text 10,000, long text 3,000, URL 2,048, list caps, source limits).
+- `schemas/opportunities.ts`: statuses, verification, review states, permitted uses, spot-check results; `UNCONFIRMABLE_FIELDS`; `opportunityFieldsSchema` (OPP-01 shape, exactly one of deadline + zone and rolling; empty optional text = null for "Not stated by source"); `localDeadlineSchema` (date or date and time, no offset); `timeZoneSchema` (IANA Region/City or UTC: `Intl` alone accepts "EAT" and offsets); `opportunitySourceSchema` and `sourceDomainSchema`; `FieldView`.
+- Migration `0013_p1_10_opportunities` (generated): sources, source domains (domain is the key: one source per domain, A-3), opportunities, verifications, tags (geography, sector, stage), saved; `SearchEntityType` gains `opportunity` (indexed in S04). Curator ids are plain columns (records stay when an account goes, P1.12); a source with listings can't be deleted; a listing takes its tags, verifications and saves; an account takes its saves. No CHECK constraints (none in the repo); the rules are in S01b's domain.
+- Seed templates for the founder and colleagues: `apps/api/prisma/seed/opportunities.template.csv`, `opportunity-sources.template.csv` and the guide `docs/runbooks/opportunity-seed-guide.md`. Change from the plan: no `date_only` column; a deadline without a time means the end of that day. Added `check_method`, `check_note` (A-6) and `collected_by`.
+- Tests: shared schema and vocab tests; `opportunities.schema.test.ts` (6, PostgreSQL). Production lines: about 460 hand-written plus 165 generated SQL.
+- New English labels approved by the founder ("aac", D-192): the 10 types, 11 regions, 4 check methods.
 
 ---
 

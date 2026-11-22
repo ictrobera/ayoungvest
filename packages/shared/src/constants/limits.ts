@@ -67,4 +67,22 @@ export const limits = deepFreeze({
     imageBytesMax: 10 * 1024 * 1024,
     featuredMax: 10,
   },
+  /**
+   * Opportunity Hub (PP1.10-S01a, OPP-01, C-6, LEG-05): the description stays a summary
+   * (1,500 characters) unless the source permits full text (fullTextMax).
+   */
+  opportunity: {
+    titleMax: 200,
+    organizationMax: 200,
+    descriptionMax: 1_500,
+    fullTextMax: 10_000,
+    longTextMax: 3_000, // eligibility, benefits, requirements
+    urlMax: 2_048,
+    geographiesMax: 30,
+    sectorsMax: 10,
+    stagesMax: 9,
+    reasonMax: 300, // duplicate "save anyway", hide/unhide
+    checkNoteMax: 500,
+    source: { nameMax: 200, domainsMax: 10, domainMax: 253, termsNoteMax: 1_000 },
+  },
 } as const);

@@ -6,13 +6,16 @@ import { limits } from '../constants/limits.js';
 import {
   ALL_LANGUAGES,
   CAN_HELP_WITH,
+  CHECK_METHODS,
   COMMON_LANGUAGES,
   COUNTRIES,
   FIRST_COUNTRY,
+  GEOGRAPHY_REGIONS,
   IMPACT_TAGS,
   POST_CATEGORIES,
   LANGUAGE_PROFICIENCY,
   LOOKING_FOR,
+  OPPORTUNITY_TYPES,
   PROJECT_STAGES,
   PROJECT_TYPES,
   ROLES,
@@ -20,6 +23,7 @@ import {
   SUPPORT_NEEDED,
   VOCAB_KINDS,
   countryName,
+  isGeographyCode,
   isValidCode,
   languageName,
 } from './index.js';
@@ -39,6 +43,9 @@ describe('controlled vocabularies', () => {
     ['supportNeeded', SUPPORT_NEEDED],
     ['impactTags', IMPACT_TAGS],
     ['postCategories', POST_CATEGORIES],
+    ['opportunityTypes', OPPORTUNITY_TYPES],
+    ['geographyRegions', GEOGRAPHY_REGIONS],
+    ['checkMethods', CHECK_METHODS],
   ] as const)('every %s code has an English label (T1)', (kind, codes) => {
     expect(codes.filter((code) => !labels[kind]?.[code])).toEqual([]);
     expect(Object.keys(labels[kind] ?? {}).sort()).toEqual([...codes].sort());
@@ -54,6 +61,9 @@ describe('controlled vocabularies', () => {
       PROJECT_STAGES,
       SUPPORT_NEEDED,
       IMPACT_TAGS,
+      OPPORTUNITY_TYPES,
+      GEOGRAPHY_REGIONS,
+      CHECK_METHODS,
     ]) {
       expect(new Set(codes).size).toBe(codes.length);
       for (const code of codes) expect(code).toMatch(/^[a-z][a-z0-9_]*$/);
@@ -74,6 +84,28 @@ describe('controlled vocabularies', () => {
     expect(IMPACT_TAGS).toHaveLength(17);
     expect(PROJECT_STAGES[0]).toBe('exploring_problem');
     expect(labels.supportNeeded?.investment_interest).toBe('Interest from investors');
+  });
+});
+
+describe('opportunity vocabularies (PP1.10-S01a, A-1)', () => {
+  it('has the planned types, regions and check methods', () => {
+    expect(OPPORTUNITY_TYPES).toHaveLength(10);
+    expect(OPPORTUNITY_TYPES).toContain('incubator');
+    expect(GEOGRAPHY_REGIONS[0]).toBe('global');
+    expect(GEOGRAPHY_REGIONS).toHaveLength(11);
+    expect(CHECK_METHODS).toEqual([
+      'official_source_page',
+      'contacted_organization',
+      'partner_submitted',
+      'other',
+    ]);
+  });
+
+  it('eligible geography is a region (lowercase) or an ISO country (uppercase)', () => {
+    for (const code of ['global', 'east_africa', 'ET', 'KE'])
+      expect(isGeographyCode(code)).toBe(true);
+    for (const code of ['et', 'EAST_AFRICA', 'Global', 'XX', ''])
+      expect(isGeographyCode(code)).toBe(false);
   });
 });
 
@@ -145,6 +177,9 @@ describe('isValidCode', () => {
       'supportNeeded',
       'impactTags',
       'postCategories',
+      'opportunityTypes',
+      'geographyRegions',
+      'checkMethods',
     ]);
   });
 });

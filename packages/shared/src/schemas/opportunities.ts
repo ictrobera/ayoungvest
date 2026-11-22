@@ -1,0 +1,182 @@
+import { z } from 'zod';
+
+import { limits } from '../constants/limits.js';
+import { isGeographyCode, isValidCode, type VocabKind } from '../vocab/index.js';
+
+// Opportunity Hub contracts (PP1.10-S01a; OPP-01–04, C-6, LEG-05; D-422). The rules that need
+// the database or the clock (publishing, the source's domains, deadlines as UTC instants,
+// key-field changes) live in the API's domain (S01b); these schemas check the shape only.
+
+const o = limits.opportunity;
+
+export const OPPORTUNITY_STATUSES = ['draft', 'open', 'closed', 'archived'] as const;
+export type OpportunityStatus = (typeof OPPORTUNITY_STATUSES)[number];
+export const VERIFICATION_STATUSES = ['verified', 'unverified'] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+/** `under_review` is set by P1.11's report rules (3 distinct reporters). */
+export const REVIEW_STATES = ['normal', 'under_review'] as const;
+export type ReviewState = (typeof REVIEW_STATES)[number];
+/** What a source's terms allow (C-6, LEG-05). Only the first two may publish. */
+export const PERMITTED_USES = [
+  'link_and_summary',
+  'full_text_permitted',
+  'unknown',
+  'not_permitted',
+] as const;
+export type PermittedUse = (typeof PERMITTED_USES)[number];
+export const SPOT_CHECK_RESULTS = ['pass', 'fail'] as const;
+export type SpotCheckResult = (typeof SPOT_CHECK_RESULTS)[number];
+
+/** Fields a curator may mark "Unconfirmed — check the source" (OPP-04). */
+export const UNCONFIRMABLE_FIELDS = [
+  'deadline',
+  'eligibleGeography',
+  'eligibility',
+  'benefits',
+  'requirements',
+  'applicationUrl',
+  'publicationDate',
+] as const;
+export type UnconfirmableField = (typeof UNCONFIRMABLE_FIELDS)[number];
+
+const required = (max: number) => z.string().trim().min(1, 'REQUIRED').max(max, 'TOO_LONG');
+/** Optional text: trimmed; empty means "not stated by source" (null). */
+const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, 'TOO_LONG')
+    .transform((value) => value || null)
+    .nullable();
+const unique = <T>(list: T[]) => new Set(list).size === list.length;
+const codes = (kind: VocabKind, max: number) =>
+  z
+    .array(z.string().refine((value) => isValidCode(kind, value), 'VOCAB_INVALID'))
+    .min(1, 'REQUIRED')
+    .max(max, `limit:${kind}:${max}`)
+    .refine(unique, 'DUPLICATE');
+export const httpsUrlSchema = z
+  .string()
+  .trim()
+  .max(o.urlMax, 'TOO_LONG')
+  .refine(
+    (value) => /^https?:\/\/[^\s/?#.]+(\.[^\s/?#.]+)+(:\d+)?([/?#]\S*)?$/i.test(value),
+    'URL_INVALID',
+  );
+
+/** An IANA time zone the runtime knows, e.g. `Africa/Addis_Ababa`. */
+export const timeZoneSchema = z
+  .string()
+  .max(64)
+  .refine((zone) => {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: zone });
+      // Region/City names only (plus UTC): Intl also accepts abbreviations like "EAT" and offsets.
+      return /^(UTC|[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+)$/.test(zone);
+    } catch {
+      return false;
+    }
+  }, 'TIMEZONE_INVALID');
+
+/**
+ * The deadline as the source states it, in its own time zone: a date (`2026-12-15`, meaning the
+ * end of that day) or a date and time (`2026-12-15T17:00`). S01b turns it into a UTC instant.
+ */
+export const localDeadlineSchema = z
+  .string()
+  .regex(
+    /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(T([01]\d|2[0-3]):[0-5]\d)?$/,
+    'DATE_INVALID',
+  );
+const isoDate = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'DATE_INVALID');
+
+/** OPP-01: the listing's fields. Exactly one of a deadline (with its time zone) and rolling. */
+export const opportunityFieldsSchema = z
+  .object({
+    title: required(o.titleMax),
+    organizationName: required(o.organizationMax),
+    type: z.string().refine((value) => isValidCode('opportunityTypes', value), 'VOCAB_INVALID'),
+    sourceId: z.string().min(1).nullable().default(null),
+    sourceUrl: httpsUrlSchema,
+    applicationUrl: httpsUrlSchema.nullable().default(null),
+    eligibleGeography: z
+      .array(z.string().refine(isGeographyCode, 'VOCAB_INVALID'))
+      .min(1, 'REQUIRED')
+      .max(o.geographiesMax, `limit:geography:${o.geographiesMax}`)
+      .refine(unique, 'DUPLICATE'),
+    sectors: codes('sectors', o.sectorsMax),
+    stages: codes('projectStages', o.stagesMax),
+    rolling: z.boolean().default(false),
+    deadline: localDeadlineSchema.nullable().default(null),
+    deadlineTimezone: timeZoneSchema.nullable().default(null),
+    publicationDate: isoDate.nullable().default(null),
+    // The length rule depends on the source (1,500 unless full text is permitted): S01b.
+    description: text(o.fullTextMax).default(null),
+    eligibility: text(o.longTextMax).default(null),
+    benefits: text(o.longTextMax).default(null),
+    requirements: text(o.longTextMax).default(null),
+    unconfirmedFields: z
+      .array(z.enum(UNCONFIRMABLE_FIELDS))
+      .refine(unique, 'DUPLICATE')
+      .default([]),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.rolling) {
+      if (value.deadline !== null || value.deadlineTimezone !== null) {
+        ctx.addIssue({ code: 'custom', path: ['deadline'], message: 'ROLLING_WITH_DEADLINE' });
+      }
+      if (value.unconfirmedFields.includes('deadline')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['unconfirmedFields'],
+          message: 'ROLLING_WITH_DEADLINE',
+        });
+      }
+    } else {
+      if (value.deadline === null) {
+        ctx.addIssue({ code: 'custom', path: ['deadline'], message: 'REQUIRED' });
+      }
+      if (value.deadline !== null && value.deadlineTimezone === null) {
+        ctx.addIssue({ code: 'custom', path: ['deadlineTimezone'], message: 'REQUIRED' });
+      }
+    }
+  });
+export type OpportunityFieldsInput = z.input<typeof opportunityFieldsSchema>;
+export type OpportunityFields = z.output<typeof opportunityFieldsSchema>;
+
+/** A domain as registered for a source: lowercase host, no scheme, port, path or `www.`. */
+export const sourceDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(o.source.domainMax, 'TOO_LONG')
+  .refine(
+    (value) =>
+      !value.startsWith('www.') &&
+      /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value),
+    'DOMAIN_INVALID',
+  );
+
+/** C-6, LEG-05: a source with its domains and what its terms permit. */
+export const opportunitySourceSchema = z
+  .object({
+    name: required(o.source.nameMax),
+    domains: z
+      .array(sourceDomainSchema)
+      .min(1, 'REQUIRED')
+      .max(o.source.domainsMax, `limit:domains:${o.source.domainsMax}`)
+      .refine(unique, 'DUPLICATE'),
+    permittedUse: z.enum(PERMITTED_USES),
+    termsUrl: httpsUrlSchema.nullable().default(null),
+    termsNote: text(o.source.termsNoteMax).default(null),
+    termsCheckedAt: isoDate.nullable().default(null),
+  })
+  .strict();
+export type OpportunitySourceInput = z.input<typeof opportunitySourceSchema>;
+
+/** OPP-04: how a field is shown: its value, "Not stated by source" or "Unconfirmed". */
+export type FieldView<T> =
+  | { state: 'stated'; value: T }
+  | { state: 'unconfirmed'; value: T }
+  | { state: 'not_stated'; value: null };

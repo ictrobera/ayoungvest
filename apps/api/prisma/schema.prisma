@@ -112,6 +112,7 @@ model User {
   comments            Comment[]
   likes               Like[]
   mentionsReceived    Mention[]
+  savedOpportunities  SavedOpportunity[]
 
   @@map("users")
 }
@@ -1041,6 +1042,8 @@ model FeaturedProject {
 enum SearchEntityType {
   profile
   project
+  /// PP1.10 (S04 indexes them).
+  opportunity
 }
 
 /// The smallest audience allowed to find the entity.
@@ -1108,4 +1111,170 @@ model EmailInviteAttempt {
   @@index([inviterId, createdAt])
   @@index([createdAt])
   @@map("email_invite_attempts")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Opportunity Hub (PP1.10-S01a; OPP-01–07, C-6, LEG-05; D-422). Curator and creator ids are
+// plain columns, not foreign keys: the record of who curated stays when an account goes (P1.12).
+
+enum OpportunityStatus {
+  draft
+  open
+  closed
+  archived
+}
+
+enum VerificationStatus {
+  verified
+  unverified
+}
+
+/// `under_review` comes from P1.11's report rules (3 distinct reporters).
+enum OpportunityReviewState {
+  normal
+  under_review
+}
+
+/// What a source's terms allow (C-6, LEG-05); only link_and_summary and full_text_permitted
+/// may publish.
+enum PermittedUse {
+  link_and_summary
+  full_text_permitted
+  unknown
+  not_permitted
+}
+
+enum OpportunityTagKind {
+  geography
+  sector
+  stage
+}
+
+enum SpotCheckResult {
+  pass
+  fail
+}
+
+/// A website or organization listings come from, with what its terms permit (LEG-05 evidence).
+model OpportunitySource {
+  id             String                    @id
+  name           String
+  permittedUse   PermittedUse              @default(unknown) @map("permitted_use")
+  termsUrl       String?                   @map("terms_url")
+  termsNote      String?                   @map("terms_note")
+  termsCheckedAt DateTime?                 @map("terms_checked_at") @db.Date
+  createdBy      String                    @map("created_by")
+  createdAt      DateTime                  @map("created_at")
+  updatedAt      DateTime                  @updatedAt @map("updated_at")
+  domains        OpportunitySourceDomain[]
+  opportunities  Opportunity[]
+
+  @@map("opportunity_sources")
+}
+
+/// A domain belongs to exactly one source (A-3); a listing's source URL must be on one of them.
+model OpportunitySourceDomain {
+  domain   String            @id
+  sourceId String            @map("source_id")
+  source   OpportunitySource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceId])
+  @@map("opportunity_source_domains")
+}
+
+model Opportunity {
+  id                  String                    @id
+  title               String
+  organizationName    String                    @map("organization_name")
+  /// Linked to an organization page in P2.8.
+  organizationId      String?                   @map("organization_id")
+  type                String
+  /// Required to publish; drafts may have none.
+  sourceId            String?                   @map("source_id")
+  sourceUrl           String                    @map("source_url")
+  /// For duplicate warnings among open and draft listings (S02).
+  sourceUrlNormalized String                    @map("source_url_normalized")
+  applicationUrl      String?                   @map("application_url")
+  description         String?
+  eligibility         String?
+  benefits            String?
+  requirements        String?
+  /// The UTC instant; date-only deadlines are 23:59:59 in the source's zone.
+  deadlineAt          DateTime?                 @map("deadline_at")
+  deadlineTimezone    String?                   @map("deadline_timezone")
+  deadlineDateOnly    Boolean                   @default(false) @map("deadline_date_only")
+  isRolling           Boolean                   @default(false) @map("is_rolling")
+  publicationDate     DateTime?                 @map("publication_date") @db.Date
+  verificationStatus  VerificationStatus        @default(unverified) @map("verification_status")
+  verifiedAt          DateTime?                 @map("verified_at")
+  verifiedBy          String?                   @map("verified_by")
+  status              OpportunityStatus         @default(draft)
+  reviewState         OpportunityReviewState    @default(normal) @map("review_state")
+  hidden              Boolean                   @default(false)
+  hiddenReason        String?                   @map("hidden_reason")
+  hiddenAt            DateTime?                 @map("hidden_at")
+  hiddenBy            String?                   @map("hidden_by")
+  /// OPP-04: field names shown as "Unconfirmed — check the source".
+  unconfirmedFields   Json                      @default("[]") @map("unconfirmed_fields")
+  lastCheckedAt       DateTime                  @map("last_checked_at")
+  lastCheckedBy       String                    @map("last_checked_by")
+  closedAt            DateTime?                 @map("closed_at")
+  createdBy           String                    @map("created_by")
+  updatedBy           String                    @map("updated_by")
+  createdAt           DateTime                  @map("created_at")
+  updatedAt           DateTime                  @updatedAt @map("updated_at")
+  source              OpportunitySource?        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  tags                OpportunityTag[]
+  verifications       OpportunityVerification[]
+  saves               SavedOpportunity[]
+
+  @@index([status, deadlineAt])
+  @@index([type])
+  @@index([sourceUrlNormalized, status])
+  @@index([hidden, reviewState])
+  @@index([sourceId])
+  @@map("opportunities")
+}
+
+/// Every verification (method and note), with an admin's spot check (S03).
+model OpportunityVerification {
+  id              String           @id
+  opportunityId   String           @map("opportunity_id")
+  curatorId       String           @map("curator_id")
+  method          String
+  note            String
+  createdAt       DateTime         @map("created_at")
+  spotCheckResult SpotCheckResult? @map("spot_check_result")
+  spotCheckedBy   String?          @map("spot_checked_by")
+  spotCheckedAt   DateTime?        @map("spot_checked_at")
+  opportunity     Opportunity      @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([opportunityId, createdAt])
+  @@index([curatorId, createdAt])
+  @@map("opportunity_verifications")
+}
+
+/// Eligible geography (regions and countries), sectors and stages, for filters.
+model OpportunityTag {
+  opportunityId String             @map("opportunity_id")
+  kind          OpportunityTagKind
+  code          String
+  opportunity   Opportunity        @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, kind, code])
+  @@index([kind, code])
+  @@map("opportunity_tags")
+}
+
+/// OPP-06: a member's private bookmark (A-5).
+model SavedOpportunity {
+  userId        String      @map("user_id")
+  opportunityId String      @map("opportunity_id")
+  createdAt     DateTime    @map("created_at")
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([userId, opportunityId])
+  @@index([userId, createdAt])
+  @@map("saved_opportunities")
 }
