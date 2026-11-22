@@ -1,0 +1,97 @@
+import type {
+  DuplicateMatchDto,
+  OpportunityStatus,
+  ReviewState,
+  VerificationStatus,
+} from '@ayoungvest/shared';
+
+import type { Tx } from '../../../shared/application/ports.js';
+import type { Actor } from '../../../shared/domain/actor.js';
+
+// Opportunity Hub ports (PP1.10-S02a). The service works on these shapes; Prisma lives in
+// infrastructure/.
+
+/** What a curator writes: the fields as stored (deadline as a UTC instant). */
+export type ListingData = {
+  title: string;
+  organizationName: string;
+  type: string;
+  sourceId: string | null;
+  sourceUrl: string;
+  sourceUrlNormalized: string;
+  applicationUrl: string | null;
+  description: string | null;
+  eligibility: string | null;
+  benefits: string | null;
+  requirements: string | null;
+  deadlineAt: Date | null;
+  deadlineTimezone: string | null;
+  deadlineDateOnly: boolean;
+  isRolling: boolean;
+  /** `YYYY-MM-DD`. */
+  publicationDate: string | null;
+  unconfirmedFields: string[];
+  eligibleGeography: string[];
+  sectors: string[];
+  stages: string[];
+};
+
+export type ListingRecord = ListingData & {
+  id: string;
+  status: OpportunityStatus;
+  verificationStatus: VerificationStatus;
+  verifiedAt: Date | null;
+  reviewState: ReviewState;
+  hidden: boolean;
+  lastCheckedAt: Date;
+  closedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type CurationFilter = {
+  status?: OpportunityStatus | undefined;
+  verification?: VerificationStatus | undefined;
+  reviewState?: ReviewState | undefined;
+  hidden?: boolean | undefined;
+  /** Open listings last checked before this time. */
+  checkedBefore?: Date | undefined;
+  q?: string | undefined;
+};
+
+export interface ListingRepository {
+  find(tx: Tx | null, id: string): Promise<ListingRecord | null>;
+  /** Open and draft listings with this normalized source URL, other than `exceptId`. */
+  duplicates(tx: Tx, normalizedUrl: string, exceptId: string | null): Promise<DuplicateMatchDto[]>;
+  sourceExists(tx: Tx, sourceId: string): Promise<boolean>;
+  create(tx: Tx, id: string, data: ListingData, by: string, at: Date): Promise<void>;
+  /** Replaces the fields and tags; `resetVerification` makes the listing unverified. */
+  update(
+    tx: Tx,
+    id: string,
+    data: ListingData,
+    by: string,
+    options: { resetVerification: boolean },
+  ): Promise<void>;
+  markChecked(tx: Tx, id: string, by: string, at: Date): Promise<void>;
+  /** Newest change first; `after` is the last row of the previous page. */
+  list(
+    filter: CurationFilter,
+    after: { at: Date; id: string } | null,
+    limit: number,
+  ): Promise<ListingRecord[]>;
+}
+
+export type Audit = {
+  record(
+    tx: Tx,
+    entry: {
+      actor: Actor;
+      action: string;
+      targetType: string;
+      targetId: string;
+      reason?: string;
+      metadata?: Record<string, unknown>;
+    },
+  ): Promise<unknown>;
+};

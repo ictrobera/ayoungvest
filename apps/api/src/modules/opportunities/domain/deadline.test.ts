@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { deadlineLabel, isOpen, localDate, toUtcInstant } from './deadline.js';
+import { deadlineLabel, isOpen, localDate, toLocalDeadline, toUtcInstant } from './deadline.js';
 
 // Deadlines and time zones (PP1.10-S01b, OPP-03, plan T3, D-422): stored as a UTC instant plus the
 // source's zone; date-only means 23:59:59 there; days remaining are calendar days for the viewer.
@@ -39,6 +39,19 @@ describe('toUtcInstant', () => {
     expect(toUtcInstant('2027-03-28T01:30', 'Europe/London').at).toEqual(
       at('2027-03-28T01:30:00Z'),
     );
+  });
+});
+
+describe('toLocalDeadline', () => {
+  it('gives back what was entered', () => {
+    for (const [local, zone] of [
+      ['2026-11-30', 'Africa/Addis_Ababa'],
+      ['2027-07-15T12:00', 'Europe/London'],
+      ['2027-01-15T09:30', 'America/New_York'],
+    ] as const) {
+      const { at, dateOnly } = toUtcInstant(local, zone);
+      expect(toLocalDeadline(at, zone, dateOnly)).toBe(local);
+    }
   });
 });
 

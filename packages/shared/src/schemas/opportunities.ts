@@ -180,3 +180,48 @@ export type FieldView<T> =
   | { state: 'stated'; value: T }
   | { state: 'unconfirmed'; value: T }
   | { state: 'not_stated'; value: null };
+
+// Curation (PP1.10-S02a): create and edit send every field; a duplicate source URL among open
+// and draft listings needs a short reason to save anyway (D-422, stored in the audit log).
+
+const overrideReason = z
+  .string()
+  .trim()
+  .min(5, 'TOO_SHORT')
+  .max(o.reasonMax, 'TOO_LONG')
+  .optional();
+
+export const curationSaveSchema = z
+  .object({ fields: opportunityFieldsSchema, duplicateOverrideReason: overrideReason })
+  .strict();
+export type CurationSaveInput = z.input<typeof curationSaveSchema>;
+
+export const curationListQuerySchema = z.object({
+  status: z.enum(OPPORTUNITY_STATUSES).optional(),
+  verification: z.enum(VERIFICATION_STATUSES).optional(),
+  reviewState: z.enum(REVIEW_STATES).optional(),
+  hidden: z.enum(['true', 'false']).optional(),
+  /** Open listings not checked against their source for 30 days. */
+  stale: z.enum(['true', 'false']).optional(),
+  q: z.string().trim().max(100).optional(),
+  cursor: z.string().max(200).optional(),
+});
+
+/** A listing as curators see it: every field, plus its state. */
+export type CurationOpportunityDto = OpportunityFields & {
+  id: string;
+  status: OpportunityStatus;
+  verificationStatus: VerificationStatus;
+  verifiedAt: string | null;
+  reviewState: ReviewState;
+  hidden: boolean;
+  /** The deadline as a UTC instant (the form shows `deadline` in `deadlineTimezone`). */
+  deadlineAt: string | null;
+  lastCheckedAt: string;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** 409 DUPLICATE_SOURCE_URL: the open and draft listings with the same source URL. */
+export type DuplicateMatchDto = { id: string; title: string; status: OpportunityStatus };

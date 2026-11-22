@@ -115,3 +115,9 @@ export function deadlineLabel(
     DAY_MS;
   return { kind: 'days_left', days: Math.max(1, Math.round(days)) };
 }
+
+/** The stored deadline back in the form it was entered: `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`. */
+export function toLocalDeadline(at: Date, zone: string, dateOnly: boolean): string {
+  const wall = new Date(wallTimeMs(at.getTime(), zone)).toISOString();
+  return dateOnly ? wall.slice(0, 10) : wall.slice(0, 16);
+}

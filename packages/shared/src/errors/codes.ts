@@ -90,6 +90,10 @@ export const ErrorCode = {
   // Featured projects (PP1.8-S12).
   NOT_FEATURABLE: 'NOT_FEATURABLE',
   FEATURED_FULL: 'FEATURED_FULL',
+  // Opportunity Hub curation (PP1.10-S02a).
+  OPPORTUNITY_NOT_FOUND: 'OPPORTUNITY_NOT_FOUND',
+  SOURCE_NOT_FOUND: 'SOURCE_NOT_FOUND',
+  DUPLICATE_SOURCE_URL: 'DUPLICATE_SOURCE_URL',
   // The web app's /api relay, when the API's host answers instead of the API (D-421).
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
