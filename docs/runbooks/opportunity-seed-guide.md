@@ -77,3 +77,13 @@ Multiple values in one cell are separated by `|` with no spaces: `agritech|finte
 6. **Hand over:** export both sheets as CSV (UTF-8) and give them to me. I run the import as a dry run first and send you the list of problems, row by row.
 
 About 15–20 minutes per listing: 200 listings is roughly 50–65 hours, so about three to five weeks for three people working part-time.
+
+## 5. Running the import (for the operator)
+
+From `apps/api`, with the database the import should go to configured in `.env`:
+
+```
+npm run opportunities:import -- --file opportunities.csv --sources opportunity-sources.csv --curator <curator email>
+```
+
+This is a **dry run**: it prints every problem as `error listings row 7: …` (row numbers as in the sheet, the header is row 1) and saves nothing. Fix the sheet and run it again until there are no errors. Then add `--commit`: the sources are registered (a source with the same name is reused), and every valid listing is created, published and, when marked verified with a method and note, verified, as that curator. The worker adds them to the search afterwards. Running it twice imports nothing twice: the second run finds every link already used.

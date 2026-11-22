@@ -27,7 +27,9 @@
 
 **PP1.10-S04a (2026-11-22, branch `slice/pp1.10-s04`, D-428):** S04 split (~675): S04a here; S04b saved, preference, picks, close job. `hub.service.ts` (index, search, detail, mapping), `opportunity-search.pg.ts` (+ `.mysql.md`), `hub.routes.ts`; outbox handlers on seven listing events; `OpportunityUpdated` on edits; the worker now wires the S03a notification. Geography filters match exact codes (a country filter doesn't yet include regions or Global: to decide with S06). 9 integration tests (`opportunities.public.test.ts`). About 420 code lines. Committed `472d81e`.
 
-**PP1.10-S04b (2026-11-22, branch `slice/pp1.10-s04b`, D-429):** `saved.service.ts` (saved, preference, picks), `prisma-saved.repository.ts`, `saved.routes.ts`, job `jobs/opportunities-close.ts` (every 15 minutes) with `closeExpired` in the lifecycle service; the P1.8 picks now come from the Hub. 7 integration tests (`opportunities.saved.test.ts`). About 295 code lines.
+**PP1.10-S04b (2026-11-22, branch `slice/pp1.10-s04b`, D-429):** `saved.service.ts` (saved, preference, picks), `prisma-saved.repository.ts`, `saved.routes.ts`, job `jobs/opportunities-close.ts` (every 15 minutes) with `closeExpired` in the lifecycle service; the P1.8 picks now come from the Hub. 7 integration tests (`opportunities.saved.test.ts`). About 295 code lines. Committed `7f37208`.
+
+**PP1.10-S05a (2026-11-22, branch `slice/pp1.10-s05`, D-430, D-431):** S05 split: S05a the import here, S05b previews and the sitemap. `application/import.service.ts` (`planImport`, `commitImport`), `scripts/opportunities-import.ts`, factory `opportunityImport`; csv-parse 7.0.3 (devDependency, exact). Operator steps in the seed guide §5. 3 integration tests (`opportunities.import.test.ts`). About 317 code lines.
 
 ---
 

@@ -28,7 +28,12 @@ import { PrismaVerificationRepository } from './infrastructure/prisma-verificati
 // verification (S03), the public hub (S04). The rules are in domain/. Other modules use only
 // what is exported here.
 
-export function curationService(container: Container): CurationService {
+/** What the curation services need: also built by the import command, without HTTP or Redis. */
+export type CoreDeps = Pick<Container, 'prisma' | 'tx' | 'events' | 'clock' | 'displayNames'> & {
+  config: Pick<Container['config'], 'REQUIRE_SECOND_CURATOR'>;
+};
+
+export function curationService(container: CoreDeps): CurationService {
   return new CurationService({
     listings: new PrismaListingRepository(container.prisma),
     audit: auditService(container),
@@ -39,7 +44,7 @@ export function curationService(container: Container): CurationService {
   });
 }
 
-export function listingLifecycleService(container: Container): ListingLifecycleService {
+export function listingLifecycleService(container: CoreDeps): ListingLifecycleService {
   return new ListingLifecycleService({
     listings: new PrismaListingRepository(container.prisma),
     audit: auditService(container),
@@ -49,7 +54,7 @@ export function listingLifecycleService(container: Container): ListingLifecycleS
   });
 }
 
-export function sourcesService(container: Container): SourcesService {
+export function sourcesService(container: CoreDeps): SourcesService {
   return new SourcesService({
     sources: new PrismaSourceRepository(container.prisma),
     audit: auditService(container),
@@ -60,7 +65,7 @@ export function sourcesService(container: Container): SourcesService {
   });
 }
 
-export function verificationService(container: Container): VerificationService {
+export function verificationService(container: CoreDeps): VerificationService {
   return new VerificationService({
     verifications: new PrismaVerificationRepository(container.prisma),
     audit: auditService(container),
@@ -111,6 +116,53 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
     registry.on(type, (event) => hub.index(event.payload.opportunityId));
   }
 }
+
+/** The seed import (S05a): what the command needs, from a database connection. */
+export function opportunityImport(deps: CoreDeps) {
+  return {
+    sources: sourcesService(deps),
+    curation: curationService(deps),
+    lifecycle: listingLifecycleService(deps),
+    verification: verificationService(deps),
+    lookup: {
+      sources: async () => {
+        const rows = await deps.prisma.opportunitySource.findMany({ include: { domains: true } });
+        return new Map(
+          rows.map((r) => [
+            r.name.toLowerCase(),
+            { id: r.id, permittedUse: r.permittedUse, domains: r.domains.map((d) => d.domain) },
+          ]),
+        );
+      },
+      usedUrls: async () =>
+        new Set(
+          (
+            await deps.prisma.opportunity.findMany({
+              where: { status: { in: ['open', 'draft'] } },
+              select: { sourceUrlNormalized: true },
+            })
+          ).map((r) => r.sourceUrlNormalized),
+        ),
+    },
+    sourceIdByName: async (name: string) =>
+      (
+        await deps.prisma.opportunitySource.findFirst({
+          where: { name: { equals: name, mode: 'insensitive' } },
+          select: { id: true },
+        })
+      )?.id ?? null,
+    setLastChecked: async (id: string, at: Date) => {
+      await deps.prisma.opportunity.update({ where: { id }, data: { lastCheckedAt: at } });
+    },
+  };
+}
+
+export {
+  planImport,
+  commitImport,
+  type Row,
+  type ImportPlan,
+} from './application/import.service.js';
 
 export function register(container: Container, router: Router): void {
   const curation = curationService(container);

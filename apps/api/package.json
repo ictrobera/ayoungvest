@@ -28,7 +28,8 @@
     "outbox:status": "tsx --conditions=development --env-file-if-exists=.env src/scripts/outbox-status.ts",
     "outbox:requeue": "tsx --conditions=development --env-file-if-exists=.env src/scripts/outbox-requeue.ts",
     "search:reindex": "tsx --conditions=development --env-file-if-exists=.env src/scripts/search-reindex.ts",
-    "admin:create": "tsx --conditions=development --env-file-if-exists=.env src/scripts/create-admin.ts"
+    "admin:create": "tsx --conditions=development --env-file-if-exists=.env src/scripts/create-admin.ts",
+    "opportunities:import": "tsx --conditions=development --env-file-if-exists=.env src/scripts/opportunities-import.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1156.0",
@@ -60,6 +61,7 @@
     "@types/node": "24.19.2",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
+    "csv-parse": "7.0.3",
     "prisma": "7.10.1",
     "supertest": "7.3.1",
     "tsx": "4.23.15",
