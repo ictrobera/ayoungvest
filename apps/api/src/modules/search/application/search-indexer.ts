@@ -45,6 +45,8 @@ export class SearchIndexer {
 
   /** Writes or deletes one entity's document. Returns whether it is searchable now. */
   async index(entityType: EntityType, entityId: string): Promise<boolean> {
+    // Opportunities are indexed by their own module (PP1.10-S04a), with this store.
+    if (entityType === 'opportunity') throw new Error('index opportunities in their module');
     const { sources, store, labels, clock } = this.deps;
     const doc =
       entityType === 'profile'

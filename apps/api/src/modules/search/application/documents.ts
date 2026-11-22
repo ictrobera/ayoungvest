@@ -15,7 +15,8 @@ export type Audience = 'public' | 'members';
 export type Labels = (group: string, code: string) => string;
 
 export type SearchDocument = {
-  entityType: 'profile' | 'project';
+  /** Opportunities are built by the opportunities module (PP1.10-S04a). */
+  entityType: 'profile' | 'project' | 'opportunity';
   entityId: string;
   audience: Audience;
   publicText: string;

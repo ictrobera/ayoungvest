@@ -138,5 +138,36 @@
     "opportunity_tip": "Opportunity tip",
     "milestone": "Milestone",
     "call_for_collaboration": "Call for collaboration"
+  },
+  "opportunityTypes": {
+    "grant": "Grant",
+    "competition": "Competition",
+    "accelerator": "Accelerator",
+    "incubator": "Incubator",
+    "training": "Training",
+    "tender": "Tender",
+    "research_call": "Research call",
+    "fellowship": "Fellowship",
+    "event": "Event",
+    "program": "Program"
+  },
+  "geographyRegions": {
+    "global": "Global",
+    "africa": "Africa",
+    "east_africa": "East Africa",
+    "west_africa": "West Africa",
+    "north_africa": "North Africa",
+    "southern_africa": "Southern Africa",
+    "central_africa": "Central Africa",
+    "europe": "Europe",
+    "asia": "Asia",
+    "americas": "Americas",
+    "middle_east": "Middle East"
+  },
+  "checkMethods": {
+    "official_source_page": "Official source page",
+    "contacted_organization": "Contacted the organization",
+    "partner_submitted": "Submitted by a partner",
+    "other": "Other"
   }
 }

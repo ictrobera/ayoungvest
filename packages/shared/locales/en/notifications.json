@@ -46,6 +46,7 @@
     "project.ownership_offer_expired": "The ownership offer for {{target}} expired without an answer.",
     "content.removed_by_owner": "{{actor}} removed your update from {{target}}.",
     "content.comment_removed": "{{actor}} removed your comment on {{target}}.",
-    "project.featured": "The AyoungVest team featured {{target}} for new members."
+    "project.featured": "The AyoungVest team featured {{target}} for new members.",
+    "opportunity.source_not_permitted": "{{actor}} marked the source {{target}} as not permitted. Its open listings went back to drafts."
   }
 }

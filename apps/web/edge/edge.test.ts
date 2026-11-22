@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CLIENT_IP_HEADER,
   escapeHtml,
+  opportunitiesSitemap,
+  opportunityPage,
   profilePage,
   projectPage,
   PROXY_SECRET_HEADER,
@@ -303,6 +305,95 @@ describe('projectPage (PP1.6-S08)', () => {
     const res = await projectPage(request(), PROD, index(INDEX), fakeFetch(meta).impl);
     expect(res.headers.get('x-robots-tag')).toBe('noindex');
     expect(await res.text()).toBe(INDEX);
+  });
+});
+
+// Hub listings (PP1.10-S05b, D-422): indexable, preview only (noindex) or generic (noindex).
+describe('opportunityPage (PP1.10-S05b)', () => {
+  const ID = '01234567-89ab-7def-8123-456789abcdef';
+  const INDEX =
+    '<html><head><!--av:meta:start--><title>AyoungVest</title>' +
+    '<meta name="description" content="Default description." /><!--av:meta:end--></head></html>';
+  const request = () => new Request(`https://app.example.com/opportunities/${ID}`);
+  const meta = (body: unknown) => {
+    const calls: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      calls.push(String(input));
+      return new Response(JSON.stringify({ data: body }));
+    }) as typeof fetch;
+    return { impl, calls };
+  };
+  const preview = {
+    title: 'Green <Seed> Grant',
+    organizationName: 'Example & Co',
+    type: 'Grant',
+    deadline: 'Deadline: 31 Jan 2027 (end of day, EAT)',
+    verification: 'Verified by curators on 25 Nov 2026',
+    description: 'Seed funding for farmers.',
+    imageUrl: 'https://app.example.com/og-default.png',
+  };
+
+  it('an open verified listing gets escaped tags, a canonical link and may be indexed', async () => {
+    const { impl, calls } = meta({ preview: 'indexable', ...preview });
+    const res = await opportunityPage(request(), PROD, index(INDEX), impl);
+    const html = await res.text();
+    expect(calls).toEqual([`${PROD.API_ORIGIN}/api/v1/opportunities/${ID}/meta`]);
+    expect(res.headers.get('x-robots-tag')).toBeNull();
+    expect(html).toContain('<title>Green &lt;Seed&gt; Grant — AyoungVest</title>');
+    expect(html).toContain(
+      '<meta property="og:description" content="Example &amp; Co · Grant · Deadline: 31 Jan 2027 (end of day, EAT) · Verified by curators on 25 Nov 2026 Seed funding for farmers." />',
+    );
+    expect(html).toContain(
+      `<link rel="canonical" href="https://app.example.com/opportunities/${ID}" />`,
+    );
+  });
+
+  it('an open unverified listing keeps its preview but is noindex', async () => {
+    const res = await opportunityPage(
+      request(),
+      PROD,
+      index(INDEX),
+      meta({
+        preview: 'preview_only',
+        ...preview,
+        verification: 'Not yet verified — check the official source before applying.',
+      }).impl,
+    );
+    expect(res.headers.get('x-robots-tag')).toBe('noindex');
+    expect(await res.text()).toContain(
+      'Not yet verified — check the official source before applying.',
+    );
+  });
+
+  it('anything else gets the generic tags and noindex', async () => {
+    const res = await opportunityPage(
+      request(),
+      PROD,
+      index(INDEX),
+      meta({ preview: 'none' }).impl,
+    );
+    expect(res.headers.get('x-robots-tag')).toBe('noindex');
+    expect(await res.text()).toContain('<title>AyoungVest</title>');
+  });
+});
+
+describe('opportunitiesSitemap (A-7, D-430)', () => {
+  it("relays the API's sitemap", async () => {
+    const seen: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      seen.push(String(input));
+      return new Response('<urlset/>', {
+        headers: { 'Content-Type': 'application/xml', 'Cache-Control': 'public, max-age=3600' },
+      });
+    }) as typeof fetch;
+    const res = await opportunitiesSitemap(
+      new Request('https://app.example.com/sitemap-opportunities.xml'),
+      PROD,
+      impl,
+    );
+    expect(seen).toEqual([`${PROD.API_ORIGIN}/api/v1/sitemaps/opportunities.xml`]);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=3600');
+    expect(await res.text()).toBe('<urlset/>');
   });
 });
 

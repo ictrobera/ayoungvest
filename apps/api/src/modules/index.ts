@@ -11,6 +11,8 @@ import * as identity from './identity/index.js';
 import * as network from './network/index.js';
 import { registerNetworkNotifications } from './network/notifications.js';
 import * as notifications from './notifications/index.js';
+import * as opportunities from './opportunities/index.js';
+import { registerOpportunityNotifications } from './opportunities/notifications.js';
 import * as profiles from './profiles/index.js';
 import * as projects from './projects/index.js';
 import { registerProjectNotifications } from './projects/notifications.js';
@@ -40,5 +42,9 @@ export const modules: readonly Module[] = [
   { register: (container) => registerContentNotifications(container) },
   // Search (PP1.9).
   search,
+  // Opportunity Hub (PP1.10).
+  opportunities,
+  // Links in opportunity notifications (PP1.10-S03a); outside the index to avoid a cycle.
+  { register: (container) => registerOpportunityNotifications(container) },
   health,
 ];

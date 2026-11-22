@@ -143,6 +143,23 @@ type ProfileMeta =
   | { indexable: true; name: string; headline: string | null; avatarUrl: string | null }
   | { indexable: false };
 
+type OpportunityMeta =
+  | {
+      preview: 'indexable' | 'preview_only';
+      title: string;
+      organizationName: string;
+      type: string;
+      deadline: string;
+      verification: string;
+      description: string | null;
+      imageUrl: string;
+    }
+  | { preview: 'none' };
+
+type MetaKind = 'profiles' | 'projects' | 'opportunities';
+/** The tags to inject; `index: false` keeps the preview but adds `noindex` (PP1.10-S05b). */
+type Tags = string | { block: string; index: boolean } | null;
+
 const META_TIMEOUT_MS = 1_000;
 const BLOCK = /<!--av:meta:start-->[\s\S]*?<!--av:meta:end-->/;
 export const isUuid = (id: string) => /^[0-9a-fA-F-]{36}$/.test(id);
@@ -159,7 +176,7 @@ export function escapeHtml(text: string): string {
 
 /** The preview data, or null when the API is slow, down or not configured. */
 async function fetchMeta<T>(
-  kind: 'profiles' | 'projects',
+  kind: MetaKind,
   id: string,
   env: EdgeEnv,
   fetchImpl: typeof fetch,
@@ -217,6 +234,30 @@ function projectTags(meta: ProjectMeta & { indexable: true }, pageUrl: string) {
   ].join('\n    ');
 }
 
+/**
+ * The tags for a listing (PP1.10-S05b, D-422): title, organization, type, deadline and the
+ * verification label, then the start of the description; the canonical URL is the listing page.
+ */
+function opportunityTags(
+  meta: OpportunityMeta & { preview: 'indexable' | 'preview_only' },
+  pageUrl: string,
+) {
+  const title = escapeHtml(`${meta.title} — AyoungVest`);
+  const facts = [meta.organizationName, meta.type, meta.deadline, meta.verification];
+  const description = escapeHtml([facts.join(' · '), meta.description].filter(Boolean).join(' '));
+  return [
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}" />`,
+    `<link rel="canonical" href="${escapeHtml(pageUrl)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:url" content="${escapeHtml(pageUrl)}" />`,
+    `<meta property="og:image" content="${escapeHtml(meta.imageUrl)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+  ].join('\n    ');
+}
+
 /** Loads the app's index.html (on Cloudflare: the ASSETS binding). */
 export type LoadIndex = () => Promise<Response>;
 
@@ -253,14 +294,49 @@ export function projectPage(
   );
 }
 
+/**
+ * `/opportunities/:id` (PP1.10-S05b, D-422): open verified listings get tags and may be indexed;
+ * open unverified ones get tags ("Not yet verified") but `noindex`; everything else the generic
+ * tags and `noindex`.
+ */
+export function opportunityPage(
+  request: Request,
+  env: EdgeEnv,
+  loadIndex: LoadIndex,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  return taggedPage<OpportunityMeta>(
+    request,
+    env,
+    loadIndex,
+    fetchImpl,
+    'opportunities',
+    (meta, pageUrl) =>
+      meta.preview === 'none'
+        ? null
+        : { block: opportunityTags(meta, pageUrl), index: meta.preview === 'indexable' },
+  );
+}
+
+/** `/sitemap-opportunities.xml` (A-7, D-430): the API's sitemap, until it moves to R2. */
+export function opportunitiesSitemap(
+  request: Request,
+  env: EdgeEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  const url = new URL(request.url);
+  url.pathname = '/api/v1/sitemaps/opportunities.xml';
+  return proxyToApi(new Request(url, { method: 'GET' }), env, null, fetchImpl);
+}
+
 /** index.html with the page's tags, or the generic ones and `noindex` (indexing fails closed). */
 async function taggedPage<T>(
   request: Request,
   env: EdgeEnv,
   loadIndex: LoadIndex,
   fetchImpl: typeof fetch,
-  kind: 'profiles' | 'projects',
-  tags: (meta: T, pageUrl: string, fallback: string) => string | null,
+  kind: MetaKind,
+  tags: (meta: T, pageUrl: string, fallback: string) => Tags,
 ): Promise<Response> {
   const url = new URL(request.url);
   const id = url.pathname.split('/')[2] ?? '';
@@ -268,8 +344,9 @@ async function taggedPage<T>(
   let html = await page.text();
   const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
   const fallback = /<meta\s+name="description"\s+content="([^"]*)"/.exec(html)?.[1] ?? '';
-  const block = meta ? tags(meta, `${url.origin}${url.pathname}`, fallback) : null;
-  if (block) html = html.replace(BLOCK, block);
-  else headers.set('X-Robots-Tag', 'noindex');
+  const result = meta ? tags(meta, `${url.origin}${url.pathname}`, fallback) : null;
+  const tagged = typeof result === 'string' ? { block: result, index: true } : result;
+  if (tagged) html = html.replace(BLOCK, tagged.block);
+  if (!tagged?.index) headers.set('X-Robots-Tag', 'noindex');
   return new Response(html, { status: page.ok ? 200 : page.status, headers });
 }
