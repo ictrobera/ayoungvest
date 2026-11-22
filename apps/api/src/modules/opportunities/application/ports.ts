@@ -1,6 +1,7 @@
 import type {
   DuplicateMatchDto,
   OpportunityStatus,
+  PermittedUse,
   ReviewState,
   VerificationStatus,
 } from '@ayoungvest/shared';
@@ -44,6 +45,8 @@ export type ListingRecord = ListingData & {
   verifiedAt: Date | null;
   reviewState: ReviewState;
   hidden: boolean;
+  /** What the source permits; null without a source (S04a: full text or a summary). */
+  sourcePermittedUse: PermittedUse | null;
   lastCheckedAt: Date;
   closedAt: Date | null;
   createdAt: Date;
@@ -62,6 +65,8 @@ export type CurationFilter = {
 
 export interface ListingRepository {
   find(tx: Tx | null, id: string): Promise<ListingRecord | null>;
+  /** In the order of `ids`; missing ones are left out. */
+  findMany(ids: readonly string[]): Promise<ListingRecord[]>;
   /** Open and draft listings with this normalized source URL, other than `exceptId`. */
   duplicates(tx: Tx, normalizedUrl: string, exceptId: string | null): Promise<DuplicateMatchDto[]>;
   sourceExists(tx: Tx, sourceId: string): Promise<boolean>;

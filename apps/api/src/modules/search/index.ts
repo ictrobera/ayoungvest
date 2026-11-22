@@ -30,6 +30,8 @@ import { searchDocumentsPg } from './infrastructure/search-documents.pg.js';
 // Other modules use only what is exported here.
 
 export type { EntityType } from './application/search-indexer.js';
+export type { SearchDocument } from './application/documents.js';
+export { englishLabels } from './infrastructure/english-labels.js';
 
 /** The indexer; needs only the database and a clock (also used by the reindex command). */
 export function searchIndexer(deps: { prisma: PrismaClient; clock: { now(): Date } }) {

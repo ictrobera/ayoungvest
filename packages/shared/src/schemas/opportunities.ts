@@ -6,6 +6,7 @@ import {
   isGeographyCode,
   isValidCode,
   type CheckMethod,
+  type OpportunityType,
   type VocabKind,
 } from '../vocab/index.js';
 
@@ -284,4 +285,86 @@ export type VerificationRowDto = {
   note: string;
   createdAt: string;
   spotCheck: { result: SpotCheckResult; at: string } | null;
+};
+
+// The public Hub (PP1.10-S04a; OPP-02–05; D-422). Filters come as comma-separated codes; every
+// filter given must match, any value within one. Pages of 20, at most 500 (as people search).
+
+const codeList = (valid: (code: string) => boolean) =>
+  z
+    .string()
+    .max(500)
+    .transform((value) => [
+      ...new Set(
+        value
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean),
+      ),
+    ])
+    .pipe(z.array(z.string().refine(valid, 'VOCAB_INVALID')).max(20))
+    .optional();
+
+export const OPPORTUNITY_STATUS_FILTERS = ['open', 'closed', 'all'] as const;
+
+export const publicOpportunityQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  types: codeList((code) => isValidCode('opportunityTypes', code)),
+  sectors: codeList((code) => isValidCode('sectors', code)),
+  stages: codeList((code) => isValidCode('projectStages', code)),
+  geographies: codeList(isGeographyCode),
+  /** Confirmed deadlines within this many days (rolling and unconfirmed ones are left out). */
+  deadlineWithinDays: z.coerce.number().int().min(1).max(366).optional(),
+  status: z.enum(OPPORTUNITY_STATUS_FILTERS).default('open'),
+  verifiedOnly: z.enum(['true', 'false']).optional(),
+  /** The viewer's time zone, for the deadline label; an unknown one falls back to Addis Ababa. */
+  tz: z.string().max(64).optional(),
+  page: z.coerce.number().int().min(1).max(25).default(1),
+});
+export type PublicOpportunityQuery = z.output<typeof publicOpportunityQuerySchema>;
+
+/** The deadline label, worked out for the viewer's zone (S01b). */
+export type DeadlineLabelDto =
+  | { kind: 'rolling' }
+  | { kind: 'closed' }
+  | { kind: 'deadline_unconfirmed' }
+  | { kind: 'closes_in_hours'; hours: number; today: boolean }
+  | { kind: 'days_left'; days: number };
+
+/** A card in the Hub. `status` is what readers see: past its deadline a listing is closed. */
+export type OpportunitySummaryDto = {
+  id: string;
+  title: string;
+  organizationName: string;
+  type: OpportunityType;
+  eligibleGeography: FieldView<string[]>;
+  sectors: string[];
+  stages: string[];
+  status: 'open' | 'closed';
+  deadline: {
+    /** UTC instant; null when rolling. */
+    at: string | null;
+    timezone: string | null;
+    dateOnly: boolean;
+    unconfirmed: boolean;
+    label: DeadlineLabelDto;
+  };
+  verification: { verified: boolean; verifiedAt: string | null };
+  /** The "Under review" badge (P1.11). */
+  underReview: boolean;
+  lastCheckedAt: string;
+};
+
+/** The listing page: every field as stated, unconfirmed or not stated (OPP-04). */
+export type OpportunityDto = OpportunitySummaryDto & {
+  sourceUrl: string;
+  applicationUrl: FieldView<string>;
+  description: FieldView<string>;
+  eligibility: FieldView<string>;
+  benefits: FieldView<string>;
+  requirements: FieldView<string>;
+  publicationDate: FieldView<string>;
+  /** The source permits reusing its full text; otherwise the description is a summary. */
+  fullTextPermitted: boolean;
+  closedAt: string | null;
 };

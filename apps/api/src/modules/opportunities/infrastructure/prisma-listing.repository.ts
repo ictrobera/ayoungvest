@@ -1,4 +1,4 @@
-import type { DuplicateMatchDto, OpportunityStatus } from '@ayoungvest/shared';
+import type { DuplicateMatchDto, OpportunityStatus, PermittedUse } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
@@ -16,7 +16,10 @@ import type { PublishSource } from '../domain/publish-rules.js';
 type Db = ReturnType<typeof asPrismaTx> | PrismaClient;
 type Row = Awaited<ReturnType<PrismaClient['opportunity']['findUniqueOrThrow']>> & {
   tags: { kind: 'geography' | 'sector' | 'stage'; code: string }[];
+  source: { permittedUse: PermittedUse } | null;
 };
+
+const INCLUDE = { tags: true, source: { select: { permittedUse: true } } } as const;
 
 const dateOnly = (value: string | null) => (value ? new Date(`${value}T00:00:00Z`) : null);
 
@@ -53,6 +56,7 @@ function toRecord(row: Row): ListingRecord {
     verifiedAt: row.verifiedAt,
     reviewState: row.reviewState,
     hidden: row.hidden,
+    sourcePermittedUse: row.source?.permittedUse ?? null,
     lastCheckedAt: row.lastCheckedAt,
     closedAt: row.closedAt,
     createdAt: row.createdAt,
@@ -84,9 +88,18 @@ export class PrismaListingRepository implements ListingRepository {
   async find(tx: Tx | null, id: string): Promise<ListingRecord | null> {
     const row = await this.db(tx).opportunity.findUnique({
       where: { id },
-      include: { tags: true },
+      include: INCLUDE,
     });
     return row ? toRecord(row) : null;
+  }
+
+  async findMany(ids: readonly string[]): Promise<ListingRecord[]> {
+    const rows = await this.prisma.opportunity.findMany({
+      where: { id: { in: [...ids] } },
+      include: INCLUDE,
+    });
+    const byId = new Map(rows.map((row) => [row.id, toRecord(row)]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   }
 
   async duplicates(
@@ -225,7 +238,7 @@ export class PrismaListingRepository implements ListingRepository {
             }
           : {}),
       },
-      include: { tags: true },
+      include: INCLUDE,
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });

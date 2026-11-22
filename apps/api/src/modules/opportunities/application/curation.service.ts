@@ -5,7 +5,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../../shared/application/errors.js';
-import type { TransactionRunner } from '../../../shared/application/ports.js';
+import type { EventPublisher, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
 import { toLocalDeadline, toUtcInstant } from '../domain/deadline.js';
@@ -25,7 +25,14 @@ import type {
 // time. A source URL already used by an open or draft listing needs a reason to save anyway
 // (kept in the audit log). Editing a key field of a verified listing makes it unverified again;
 // marking fields unconfirmed or confirmed is audited one by one. Publishing and the other state
-// changes come in S02b; source registration is enforced at publishing.
+// changes come in S02b; source registration is enforced at publishing. An edit is published as
+// OpportunityUpdated, so the search index follows it (S04a).
+
+declare module '../../../shared/application/events.js' {
+  interface DomainEventMap {
+    OpportunityUpdated: { opportunityId: string };
+  }
+}
 
 const STALE_DAYS = 30;
 
@@ -101,6 +108,7 @@ export class CurationService {
       listings: ListingRepository;
       audit: Audit;
       tx: TransactionRunner;
+      events: EventPublisher;
       clock: Clock;
       newId: () => string;
     },
@@ -193,6 +201,10 @@ export class CurationService {
           metadata: { field },
         });
       }
+      await this.deps.events.publish(t, {
+        type: 'OpportunityUpdated',
+        payload: { opportunityId: before.id },
+      });
       return before.id;
     });
   }

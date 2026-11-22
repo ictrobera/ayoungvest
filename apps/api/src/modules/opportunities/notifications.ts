@@ -4,6 +4,9 @@ import { registerNotificationHandler, registerTargetResolver } from '../notifica
 // Opportunity notifications (PP1.10-S03a, C-6): when a curator marks a source as not permitted,
 // the other curators are told, linking to the sources register (curators only).
 
+// Resolvers may be set again; mappers only once (the API and the worker both call this).
+let mappersRegistered = false;
+
 export function registerOpportunityNotifications(container: Container): void {
   const { prisma } = container;
   registerTargetResolver('opportunity_source', async (ids, viewerId) => {
@@ -24,6 +27,8 @@ export function registerOpportunityNotifications(container: Container): void {
       }),
     );
   });
+  if (mappersRegistered) return;
+  mappersRegistered = true;
   registerNotificationHandler('OpportunitySourceNotPermitted', async ({ payload: p }) => {
     const curators = await prisma.userRole.findMany({
       where: { role: 'curator', userId: { not: p.actorId } },
