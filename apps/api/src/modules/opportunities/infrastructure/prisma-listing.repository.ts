@@ -1,4 +1,4 @@
-import type { DuplicateMatchDto } from '@ayoungvest/shared';
+import type { DuplicateMatchDto, OpportunityStatus } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
@@ -8,6 +8,7 @@ import type {
   ListingRecord,
   ListingRepository,
 } from '../application/ports.js';
+import type { PublishSource } from '../domain/publish-rules.js';
 
 // Listings in Prisma (PP1.10-S02a). Eligible geography, sectors and stages live in
 // opportunity_tags; they are replaced whole on every save.
@@ -150,6 +151,42 @@ export class PrismaListingRepository implements ListingRepository {
     await asPrismaTx(tx).opportunity.update({
       where: { id },
       data: { lastCheckedAt: at, lastCheckedBy: by },
+    });
+  }
+
+  async source(tx: Tx, sourceId: string): Promise<PublishSource | null> {
+    const row = await asPrismaTx(tx).opportunitySource.findUnique({
+      where: { id: sourceId },
+      include: { domains: true },
+    });
+    return row
+      ? { permittedUse: row.permittedUse, domains: row.domains.map((d) => d.domain) }
+      : null;
+  }
+
+  async setStatus(
+    tx: Tx,
+    id: string,
+    status: OpportunityStatus,
+    by: string,
+    closedAt: Date | null,
+  ): Promise<void> {
+    await asPrismaTx(tx).opportunity.update({
+      where: { id },
+      data: { status, updatedBy: by, ...(closedAt ? { closedAt } : {}) },
+    });
+  }
+
+  async setHidden(
+    tx: Tx,
+    id: string,
+    hide: { reason: string; by: string; at: Date } | null,
+  ): Promise<void> {
+    await asPrismaTx(tx).opportunity.update({
+      where: { id },
+      data: hide
+        ? { hidden: true, hiddenReason: hide.reason, hiddenBy: hide.by, hiddenAt: hide.at }
+        : { hidden: false, hiddenReason: null, hiddenBy: null, hiddenAt: null },
     });
   }
 

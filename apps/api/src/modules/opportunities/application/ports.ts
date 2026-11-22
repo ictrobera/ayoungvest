@@ -7,6 +7,7 @@ import type {
 
 import type { Tx } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
+import type { PublishSource } from '../domain/publish-rules.js';
 
 // Opportunity Hub ports (PP1.10-S02a). The service works on these shapes; Prisma lives in
 // infrastructure/.
@@ -74,6 +75,22 @@ export interface ListingRepository {
     options: { resetVerification: boolean },
   ): Promise<void>;
   markChecked(tx: Tx, id: string, by: string, at: Date): Promise<void>;
+  /** What publishing needs to know about a source (S02b). */
+  source(tx: Tx, sourceId: string): Promise<PublishSource | null>;
+  /** `closedAt` is set when closing and kept otherwise. */
+  setStatus(
+    tx: Tx,
+    id: string,
+    status: OpportunityStatus,
+    by: string,
+    closedAt: Date | null,
+  ): Promise<void>;
+  /** null shows the listing again. */
+  setHidden(
+    tx: Tx,
+    id: string,
+    hide: { reason: string; by: string; at: Date } | null,
+  ): Promise<void>;
   /** Newest change first; `after` is the last row of the previous page. */
   list(
     filter: CurationFilter,

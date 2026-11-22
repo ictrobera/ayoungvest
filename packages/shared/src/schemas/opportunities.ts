@@ -225,3 +225,8 @@ export type CurationOpportunityDto = OpportunityFields & {
 
 /** 409 DUPLICATE_SOURCE_URL: the open and draft listings with the same source URL. */
 export type DuplicateMatchDto = { id: string; title: string; status: OpportunityStatus };
+
+/** Hide and unhide (PP1.10-S02b): a reason is always required and audited. */
+export const curationReasonSchema = z
+  .object({ reason: z.string().trim().min(5, 'TOO_SHORT').max(o.reasonMax, 'TOO_LONG') })
+  .strict();
