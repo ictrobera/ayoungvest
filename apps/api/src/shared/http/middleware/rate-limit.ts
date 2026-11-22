@@ -173,6 +173,10 @@ export function createRateLimit(deps: RateLimitDeps): (policy: PolicyName) => Re
         limit: rule.max,
         standardHeaders: 'draft-8',
         legacyHeaders: false,
+        // A server error (5xx) gives the attempt back, so a failing API never locks anyone out;
+        // wrong passwords (401), our own 429s and other 4xx still count (D-421).
+        skipFailedRequests: true,
+        requestWasSuccessful: (_req, res) => res.statusCode < 500,
         keyGenerator: (req) => keyFor(req, rule, policy),
         store: new ResilientStore(
           () => deps.createStore(prefix, windowMs),

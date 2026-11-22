@@ -26,9 +26,11 @@ Health checks: Render checks `GET /api/v1/health/live` (process alive). `GET /ap
 - **Migrations must be backward-compatible** (add first, remove later): if a deploy fails after its migration ran, the previous version keeps serving on the new schema.
 - The free plan has no pre-deploy step. Revisit when moving to a paid plan or running more than one API instance (D-189).
 
-## 3. Pull-request previews (no data, by design)
+## 3. Pull-request previews (off since D-421)
 
-Every PR gets a preview of the API (`previews.generation: automatic`). A preview **copies all env vars of the live service**, including the database URL and secrets. Render sets `IS_PULL_REQUEST=true` on previews, and the API then:
+**Off** (`previews.generation: off`, D-421): on the free plan every preview is one more free web service drawing on the workspace's 750 free instance hours a month, and the keep-alive (`ops/keepalive/README.md`) needs about 744 of them for the live API. If Render runs out, it suspends every free service until the 1st. Turning them back on needs the founder's decision, normally after the API moves to a paid plan. CI's jobs (unit, integration, e2e) still run on every PR.
+
+What follows is how previews behave when they're on. A preview **copies all env vars of the live service**, including the database URL and secrets. Render sets `IS_PULL_REQUEST=true` on previews, and the API then:
 
 - replaces the database, Redis, S3, SMTP/Resend and Sentry settings with obvious placeholders;
 - replaces `SESSION_SECRET` and `RATE_LIMIT_PEPPER` with fresh random values (never logged);

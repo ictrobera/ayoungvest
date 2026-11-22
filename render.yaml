@@ -6,8 +6,8 @@
 # Before any real users: durable database with backups, persistent Redis and a paid worker, with a
 # cost estimate first (D-178/D-189 revisit trigger).
 #
-# PR previews copy this service's env vars, including the database URL and secrets. The API
-# detects them (Render sets IS_PULL_REQUEST=true) and replaces every live credential with a
+# PR previews are off (D-421). If they come back: they copy this service's env vars, including
+# the database URL and secrets. The API detects them (Render sets IS_PULL_REQUEST=true) and replaces every live credential with a
 # placeholder or a fresh random value, so previews never touch live data (D-189, D-190).
 services:
   - type: keyvalue
@@ -30,8 +30,10 @@ services:
     # Liveness only (D-179): a DB/Redis outage must not make Render restart a working API.
     healthCheckPath: /api/v1/health/live
     autoDeployTrigger: checksPass
+    # Off since D-421: each PR preview is another free web service using the workspace's 750 free
+    # instance hours, and the keep-alive (ops/keepalive) needs about 744 of them for this one.
     previews:
-      generation: automatic
+      generation: off
     envVars:
       # APP_ENV stays "preview" until the R2, Resend and Sentry accounts exist (D-189): it allows
       # the placeholders below. Switch to "production" before P1.1 goes live.
