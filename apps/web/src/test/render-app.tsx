@@ -15,6 +15,7 @@ import legal from '../../../../packages/shared/locales/en/legal.json';
 import network from '../../../../packages/shared/locales/en/network.json';
 import notifications from '../../../../packages/shared/locales/en/notifications.json';
 import onboarding from '../../../../packages/shared/locales/en/onboarding.json';
+import opportunities from '../../../../packages/shared/locales/en/opportunities.json';
 import profile from '../../../../packages/shared/locales/en/profile.json';
 import projects from '../../../../packages/shared/locales/en/projects.json';
 import search from '../../../../packages/shared/locales/en/search.json';
@@ -61,6 +62,7 @@ export async function setupAppTest(): Promise<void> {
           notifications,
           network,
           search,
+          opportunities,
         },
       },
       defaultNS: 'common',

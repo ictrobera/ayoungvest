@@ -28,6 +28,11 @@ export const keys = {
     people: (params: Record<string, string>) => ['search', 'people', params] as const,
     projects: (params: Record<string, string>) => ['search', 'projects', params] as const,
   },
+  // The Opportunity Hub (PP1.10-S06).
+  opportunities: {
+    all: () => ['opportunities'] as const,
+    list: (params: Record<string, string>) => ['opportunities', 'list', params] as const,
+  },
   network: {
     all: () => ['network'] as const,
     status: (userId: string) => ['network', 'status', userId] as const,

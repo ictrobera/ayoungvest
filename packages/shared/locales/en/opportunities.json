@@ -1,0 +1,41 @@
+{
+  "includeClosed": "Include closed",
+  "hub": {
+    "label": "Search opportunities",
+    "placeholder": "Search by title, organization or topic",
+    "filtersDescription": "Show opportunities of these types, sectors, stages and places.",
+    "count_one": "{{count}} opportunity",
+    "count_other": "{{count}} opportunities",
+    "countMany": "More than 500 opportunities"
+  },
+  "filters": {
+    "types": "Type",
+    "sectors": "Sector",
+    "stages": "Stage",
+    "regions": "Region",
+    "country": "Country",
+    "verifiedOnly": "Verified only",
+    "within": "Closes within",
+    "anyTime": "Any time",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "withinDays_one": "Closes within {{count}} day",
+    "withinDays_other": "Closes within {{count}} days"
+  },
+  "deadline": {
+    "rolling": "Rolling deadline",
+    "closed": "Closed",
+    "unconfirmed": "Deadline unconfirmed",
+    "today": "Closes today",
+    "hours_one": "Closes in {{count}} hour",
+    "hours_other": "Closes in {{count}} hours",
+    "days_one": "{{count}} day left",
+    "days_other": "{{count}} days left"
+  },
+  "empty": {
+    "hub": {
+      "title": "No open opportunities right now",
+      "text": "New opportunities will appear here once they’re added and checked."
+    }
+  }
+}

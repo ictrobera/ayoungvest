@@ -123,7 +123,14 @@ export const routes: RouteObject[] = [
                 Component: m.ProjectsBrowsePage,
               })),
           },
-          comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
+          {
+            // The Opportunity Hub (PP1.10-S06a), open to visitors.
+            path: ROUTES.opportunities,
+            lazy: () =>
+              import('@/features/opportunities/pages/OpportunitiesPage').then((m) => ({
+                Component: m.OpportunitiesPage,
+              })),
+          },
           // Profiles (PP1.3-S11): visitors see public ones; the page picks what each viewer gets.
           {
             path: ROUTES.userProfile,
