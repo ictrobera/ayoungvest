@@ -37,5 +37,21 @@
       "title": "No open opportunities right now",
       "text": "New opportunities will appear here once they’re added and checked."
     }
+  },
+  "labels": {
+    "verified": "Verified by curators on {{date}}",
+    "unverified": "Not yet verified — check the official source before applying.",
+    "deadlineEndOfDay": "Deadline: {{date}} (end of day, {{zone}})",
+    "deadlineAt": "Deadline: {{date}}, {{time}} {{zone}}",
+    "yourTime": "Your time: {{date}}, {{time}}",
+    "notStated": "Not stated by source",
+    "unconfirmed": "Unconfirmed — check the source",
+    "lastChecked": "Last checked: {{date}}",
+    "underReview": "Under review",
+    "eligible": "Who can apply"
+  },
+  "preference": {
+    "label": "Include unverified opportunities in my suggestions",
+    "hint": "Search always shows both. This only adds unverified opportunities to the suggestions on your home feed."
   }
 }

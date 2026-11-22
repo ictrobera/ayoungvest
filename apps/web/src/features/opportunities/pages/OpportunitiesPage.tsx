@@ -10,6 +10,7 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { searchOpportunities, viewerTimeZone } from '../api';
+import { IncludeUnverifiedToggle } from '../components/IncludeUnverifiedToggle';
 import { OpportunityCard } from '../components/OpportunityCard';
 import { OpportunityFilterChips, OpportunityFilters } from '../components/OpportunityFilters';
 import {
@@ -130,6 +131,7 @@ export function OpportunitiesPage() {
         </div>
       </div>
       <OpportunityFilterChips state={state} update={update} />
+      <IncludeUnverifiedToggle />
       <FilterSheet
         open={panelOpen}
         onOpenChange={setPanelOpen}

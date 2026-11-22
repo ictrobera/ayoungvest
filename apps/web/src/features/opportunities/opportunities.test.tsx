@@ -75,6 +75,56 @@ function show(path: string, answer: (q: URLSearchParams) => Response = () => jso
   return queries;
 }
 
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const cardOf = async () =>
+  (await screen.findByRole('heading', { name: 'Green Seed Grant' })).closest('li')!;
+
+describe('the labels on a card (S06b, D-422)', () => {
+  it('verified: who checked it and when; who can apply; last checked', async () => {
+    show('/opportunities', () => json(200, page([listing()])));
+    const card = await cardOf();
+    expect(within(card).getByText('Verified by curators on Nov 25, 2026')).toBeTruthy();
+    expect(within(card).getByText('East Africa')).toBeTruthy();
+    expect(within(card).getByText('Last checked: Nov 25, 2026')).toBeTruthy();
+  });
+
+  it('unverified, unconfirmed geography, closed and under review', async () => {
+    const closed = listing({
+      verification: { verified: false, verifiedAt: null },
+      eligibleGeography: { state: 'unconfirmed', value: ['ET'] },
+      status: 'closed',
+      underReview: true,
+    });
+    show('/opportunities', () => json(200, page([closed])));
+    const card = await cardOf();
+    expect(
+      within(card).getByText('Not yet verified — check the official source before applying.'),
+    ).toBeTruthy();
+    expect(within(card).getByText('Ethiopia')).toBeTruthy();
+    expect(within(card).getByText('Unconfirmed — check the source')).toBeTruthy();
+    expect(within(card).getByText('Under review')).toBeTruthy();
+    expect(within(card).getByText('Closed')).toBeTruthy();
+  });
+
+  it("the deadline in the source's zone (end of day), and the reader's time when it differs", async () => {
+    const other = zone === 'America/New_York' ? 'Asia/Tokyo' : 'America/New_York';
+    show('/opportunities', () =>
+      json(200, page([listing({ deadline: { ...listing().deadline, timezone: other } })])),
+    );
+    const card = await cardOf();
+    expect(within(card).getByText(/^Deadline: .+ \(end of day, .+\)$/)).toBeTruthy();
+    expect(within(card).getByText(/^Your time: /)).toBeTruthy();
+  });
+
+  it("no 'your time' line when the reader is in the source's zone", async () => {
+    const same = { ...listing().deadline, timezone: zone, dateOnly: false };
+    show('/opportunities', () => json(200, page([listing({ deadline: same })])));
+    const card = await cardOf();
+    expect(within(card).getByText(/^Deadline: .+, \d{2}:\d{2} /)).toBeTruthy();
+    expect(within(card).queryByText(/^Your time: /)).toBeNull();
+  });
+});
+
 describe('the Hub', () => {
   it('shows each listing with its organization, type and deadline label, linking to it', async () => {
     show('/opportunities', () => json(200, page([listing()])));
@@ -83,7 +133,7 @@ describe('the Hub', () => {
       '/opportunities/0190a000-0000-7000-8000-000000000001',
     );
     expect(within(card).getByText('Example Foundation · Grant')).toBeTruthy();
-    expect(within(card).getByText('12 days left')).toBeTruthy();
+    expect(within(card).getByText('· 12 days left')).toBeTruthy();
     expect(screen.getByText('1 opportunity')).toBeTruthy();
   });
 
@@ -98,7 +148,10 @@ describe('the Hub', () => {
     show('/opportunities', () =>
       json(200, page([listing({ deadline: { ...listing().deadline, label } })])),
     );
-    expect(await screen.findByText(text)).toBeTruthy();
+    // After the deadline itself ("Deadline: … · 1 day left"), or alone when rolling.
+    expect(
+      await screen.findByText((content) => content === text || content === `· ${text}`),
+    ).toBeTruthy();
   });
 
   it('sends the time zone, and the toggles and deadline window as API filters, kept in the URL', async () => {
@@ -138,5 +191,42 @@ describe('the Hub', () => {
     // One on the chips, one in the empty state.
     fireEvent.click(screen.getAllByRole('button', { name: 'Clear filters' }).at(-1)!);
     expect(await screen.findByText('No open opportunities right now')).toBeTruthy();
+  });
+});
+
+describe('"Include unverified" (S06b, D-422)', () => {
+  it('members turn it on; it is saved at once', async () => {
+    const saved: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = new URL(String(input), 'http://x');
+      if (url.pathname.endsWith('/auth/session')) return json(200, { data: sessionFor('member') });
+      if (url.pathname.endsWith('/me/preferences/opportunities')) {
+        if (init?.method === 'PUT') {
+          saved.push(JSON.parse(String(init.body)));
+          return json(200, { data: { includeUnverified: true } });
+        }
+        return json(200, { data: { includeUnverified: false } });
+      }
+      return json(200, page([]));
+    });
+    renderApp(
+      <Routes>
+        <Route path={ROUTES.opportunities} element={<OpportunitiesPage />} />
+      </Routes>,
+      { path: '/opportunities' },
+    );
+    const toggle = await screen.findByRole('switch', {
+      name: 'Include unverified opportunities in my suggestions',
+    });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(saved).toEqual([{ includeUnverified: true }]));
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+  });
+
+  it('visitors get no toggle', async () => {
+    show('/opportunities');
+    await screen.findByText('No open opportunities right now');
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 });

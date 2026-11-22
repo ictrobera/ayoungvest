@@ -33,7 +33,9 @@
 
 **PP1.10-S05b (2026-11-22, branch `slice/pp1.10-s05b`, D-432):** `application/meta.service.ts`, `http/meta.routes.ts`; edge `opportunityPage` and `opportunitiesSitemap` (the tag helper now supports "tags but noindex"); `functions/opportunities/[id].ts`, `functions/sitemap-opportunities.xml.ts`; `_routes.json`. 4 integration tests (`opportunities.meta.test.ts`) and 4 edge tests. About 300 code lines. **The P1.10 API is complete** (S01a–S05b); next the web slices S06–S09. Committed `e239e09`; opened as PR #84 (D-433).
 
-**PP1.10-S06a (2026-11-22, branch `slice/pp1.10-s06`, D-434):** S06 split (~650): S06a the Hub list here, S06b the card labels and the include-unverified toggle. `features/opportunities/`: `opportunity-filters.ts`, `api.ts`, `pages/OpportunitiesPage.tsx`, `components/OpportunityFilters.tsx`, `components/OpportunityCard.tsx` (with `useDeadlineText`); `opportunities.json`; route, query keys, `opportunityPath`; the test setup loads the new namespace. 10 component tests (`opportunities.test.tsx`). About 440 lines with texts.
+**PP1.10-S06a (2026-11-22, branch `slice/pp1.10-s06`, D-434):** S06 split (~650): S06a the Hub list here, S06b the card labels and the include-unverified toggle. `features/opportunities/`: `opportunity-filters.ts`, `api.ts`, `pages/OpportunitiesPage.tsx`, `components/OpportunityFilters.tsx`, `components/OpportunityCard.tsx` (with `useDeadlineText`); `opportunities.json`; route, query keys, `opportunityPath`; the test setup loads the new namespace. 10 component tests (`opportunities.test.tsx`). About 440 lines with texts. Committed `a4a8f00`.
+
+**PP1.10-S06b (2026-11-22, branch `slice/pp1.10-s06b`, D-436):** `components/ListingLabels.tsx` (labels shared with S07), `components/IncludeUnverifiedToggle.tsx`, the card with every label, preference calls and key. 16 component tests in all. About 250 lines.
 
 ---
 

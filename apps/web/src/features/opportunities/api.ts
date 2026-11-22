@@ -1,4 +1,8 @@
-import type { OpportunitySummaryDto, SearchPageDto } from '@ayoungvest/shared';
+import type {
+  OpportunityPreferencesDto,
+  OpportunitySummaryDto,
+  SearchPageDto,
+} from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -18,3 +22,9 @@ export const searchOpportunities = (params: Record<string, string>, signal?: Abo
 
 /** The browser's time zone, for deadline labels ("3 days left" counts the viewer's days). */
 export const viewerTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export const getOpportunityPreferences = () =>
+  apiFetch<OpportunityPreferencesDto>('/me/preferences/opportunities');
+
+export const setOpportunityPreferences = (body: OpportunityPreferencesDto) =>
+  apiFetch<OpportunityPreferencesDto>('/me/preferences/opportunities', { method: 'PUT', body });
