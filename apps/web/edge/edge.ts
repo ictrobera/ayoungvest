@@ -38,6 +38,36 @@ const unavailable = () =>
     { status: 502 },
   );
 
+/**
+ * The API can't be reached, or its host answered in its place (D-421): Render's router says
+ * "Too Many Requests" in plain text when a free instance can't wake up, and its Cloudflare layer
+ * may answer with an HTML challenge page. The app gets a JSON 503 it can explain instead.
+ */
+export const SERVICE_UNAVAILABLE_RETRY_SEC = 30;
+const serviceUnavailable = (upstreamStatus: number | null) =>
+  Response.json(
+    {
+      error: {
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'The API is starting up or unavailable',
+        ...(upstreamStatus === null ? {} : { details: { upstreamStatus } }),
+        requestId: crypto.randomUUID(),
+      },
+    },
+    {
+      status: 503,
+      headers: {
+        'Retry-After': String(SERVICE_UNAVAILABLE_RETRY_SEC),
+        'Cache-Control': 'no-store',
+      },
+    },
+  );
+
+/** A 429 or 5xx that isn't the API's own JSON error came from the host, not from the API. */
+const fromHost = (upstream: Response) =>
+  (upstream.status === 429 || upstream.status >= 500) &&
+  !(upstream.headers.get('content-type') ?? '').includes('application/json');
+
 // Never forwarded: connection-level headers, the platform's own, and anything a browser could
 // send to pretend to be the relay.
 const DROPPED = new Set([
@@ -78,12 +108,21 @@ export async function proxyToApi(
     headers.set(CLIENT_IP_HEADER, clientIp);
   }
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
-  const upstream = await fetchImpl(new URL(`${pathname}${search}`, origin), {
-    method: request.method,
-    headers,
-    redirect: 'manual',
-    ...(hasBody ? { body: request.body } : {}),
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetchImpl(new URL(`${pathname}${search}`, origin), {
+      method: request.method,
+      headers,
+      redirect: 'manual',
+      ...(hasBody ? { body: request.body } : {}),
+    });
+  } catch {
+    return serviceUnavailable(null);
+  }
+  if (fromHost(upstream)) {
+    await upstream.body?.cancel();
+    return serviceUnavailable(upstream.status);
+  }
   const response = new Response(upstream.body, upstream);
   if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
   return response;

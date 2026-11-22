@@ -78,6 +78,7 @@
   "COMMENT_NOT_FOUND": "We couldn’t find this comment.",
   "UPDATE_NOT_FOUND": "We couldn’t find this update.",
   "POST_NOT_FOUND": "We couldn’t find this post.",
+  "SERVICE_UNAVAILABLE": "AyoungVest is starting up or briefly unavailable. Please try again in a minute.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
   "OFFLINE": "You're offline. Check your connection and try again."

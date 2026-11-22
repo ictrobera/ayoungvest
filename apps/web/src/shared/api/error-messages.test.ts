@@ -34,6 +34,10 @@ describe('error messages', () => {
     expect(errorMessageKey(new ApiError('UPSTREAM_UNAVAILABLE', 502, 'x'))).toBe(
       'errors:INTERNAL_ERROR',
     );
+    // The relay's answer while the API's host can't serve it (D-421).
+    expect(
+      errorMessageKey(new ApiError('SERVICE_UNAVAILABLE', 503, 'x', { upstreamStatus: 429 })),
+    ).toBe('errors:SERVICE_UNAVAILABLE');
     expect(errorMessageKey(new Error('boom'))).toBe('errors:INTERNAL_ERROR');
     expect(errorMessageKey(new NetworkError(false))).toBe('errors:NETWORK_ERROR');
     expect(errorMessageKey(new NetworkError(true))).toBe('errors:OFFLINE');

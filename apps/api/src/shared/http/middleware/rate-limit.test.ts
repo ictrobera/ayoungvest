@@ -97,6 +97,32 @@ describe('rateLimit (memory store)', () => {
     expect((await request(app).post('/t').send({ email: 'other@example.com' })).status).toBe(200);
   });
 
+  it('signIn: server errors give the attempt back; wrong passwords (401) still count (D-421)', async () => {
+    let status = 500;
+    const reply: RequestHandler = (_req, res, next) => {
+      if (status === 200) return next();
+      res.status(status).json({ error: { code: 'X' } });
+    };
+    const { rateLimit } = setup();
+    const app = express()
+      .use(express.json())
+      .use(valid)
+      .post('/t', ...rateLimit('signIn'), reply, (_req, res) => {
+        res.json({ ok: true });
+      })
+      .use(
+        errorHandler({
+          logger: pino({ level: 'silent' }),
+          errorReporter: { captureException: () => {}, flush: async () => {} },
+        }),
+      );
+    const send = () => request(app).post('/t').send({ email: 'abebe@example.com' });
+    for (let i = 0; i < 15; i += 1) expect((await send()).status).toBe(500);
+    status = 401;
+    for (let i = 0; i < 10; i += 1) expect((await send()).status).toBe(401);
+    expect((await send()).status).toBe(429);
+  });
+
   it('passwordForgot: the IP rule trips across different emails', async () => {
     const app = setup().app('passwordForgot', [valid]);
     for (let i = 0; i < 20; i += 1) {

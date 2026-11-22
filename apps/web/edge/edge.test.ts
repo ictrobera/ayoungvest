@@ -8,6 +8,7 @@ import {
   projectPage,
   PROXY_SECRET_HEADER,
   proxyToApi,
+  SERVICE_UNAVAILABLE_RETRY_SEC,
   upstreamOrigin,
 } from './edge';
 
@@ -89,6 +90,62 @@ describe('[D-416] proxyToApi', () => {
     expect(res.headers.get('set-cookie')).toContain('av_sid=new');
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.text()).toBe('{"data":1}');
+  });
+
+  describe('[D-421] the host answering instead of the API', () => {
+    const relay = (answer: () => Response) =>
+      proxyToApi(
+        new Request('https://web.example/api/v1/auth/sign-in'),
+        PROD,
+        null,
+        upstream(answer).impl,
+      );
+    const expect503 = async (res: Response, upstreamStatus?: number) => {
+      expect(res.status).toBe(503);
+      expect(res.headers.get('retry-after')).toBe(String(SERVICE_UNAVAILABLE_RETRY_SEC));
+      expect(res.headers.get('cache-control')).toBe('no-store');
+      const body = (await res.json()) as { error: { code: string; details?: unknown } };
+      expect(body.error.code).toBe('SERVICE_UNAVAILABLE');
+      expect(body.error.details).toEqual(
+        upstreamStatus === undefined ? undefined : { upstreamStatus },
+      );
+    };
+
+    it("turns Render's plain-text 429 and an HTML challenge page into a JSON 503", async () => {
+      const hibernating = () =>
+        new Response('Too Many Requests', {
+          status: 429,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'x-render-routing': 'hibernate-rate-limited',
+          },
+        });
+      await expect503(await relay(hibernating), 429);
+      const challenge = () =>
+        new Response('<!DOCTYPE html><title>Just a moment...</title>', {
+          status: 503,
+          headers: { 'Content-Type': 'text/html; charset=UTF-8', 'Cf-Mitigated': 'challenge' },
+        });
+      await expect503(await relay(challenge), 503);
+    });
+
+    it('answers 503 when the API cannot be reached', async () => {
+      await expect503(
+        await relay(() => {
+          throw new TypeError('fetch failed');
+        }),
+      );
+    });
+
+    it("passes the API's own JSON errors through, 429 and 500 included", async () => {
+      for (const status of [429, 500]) {
+        const res = await relay(() =>
+          Response.json({ error: { code: 'RATE_LIMITED' } }, { status }),
+        );
+        expect(res.status).toBe(status);
+        expect(((await res.json()) as { error: { code: string } }).error.code).toBe('RATE_LIMITED');
+      }
+    });
   });
 
   it('answers 502 with the error envelope when no origin is configured', async () => {
