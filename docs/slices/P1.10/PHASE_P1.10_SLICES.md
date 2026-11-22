@@ -13,7 +13,9 @@
 - Migration `0013_p1_10_opportunities` (generated): sources, source domains (domain is the key: one source per domain, A-3), opportunities, verifications, tags (geography, sector, stage), saved; `SearchEntityType` gains `opportunity` (indexed in S04). Curator ids are plain columns (records stay when an account goes, P1.12); a source with listings can't be deleted; a listing takes its tags, verifications and saves; an account takes its saves. No CHECK constraints (none in the repo); the rules are in S01b's domain.
 - Seed templates for the founder and colleagues: `apps/api/prisma/seed/opportunities.template.csv`, `opportunity-sources.template.csv` and the guide `docs/runbooks/opportunity-seed-guide.md`. Change from the plan: no `date_only` column; a deadline without a time means the end of that day. Added `check_method`, `check_note` (A-6) and `collected_by`.
 - Tests: shared schema and vocab tests; `opportunities.schema.test.ts` (6, PostgreSQL). Production lines: about 460 hand-written plus 165 generated SQL.
-- New English labels approved by the founder ("aac", D-192): the 10 types, 11 regions, 4 check methods.
+- New English labels approved by the founder ("aac", D-192): the 10 types, 11 regions, 4 check methods. Committed `582d602` (D-423).
+
+**PP1.10-S01b (2026-11-22, branch `slice/pp1.10-s01b`, stacked on S01a):** domain rules in `apps/api/src/modules/opportunities/domain/`: `deadline.ts` (`toUtcInstant`, `localDate`, `isOpen`, `deadlineLabel`: rolling, closed, deadline unconfirmed, closes in hours with a `today` flag, days left in the viewer's calendar), `source-url.ts` (`normalizeSourceUrl`, `domainMatches`, `hostOf`), `publish-rules.ts` (`checkPublish` lists every problem; `descriptionLimit`), `key-fields.ts` (`isKeyFieldChange`), `not-stated.ts` (`fieldView`). 33 unit tests (Addis Ababa, Nairobi, London and New York across DST, a skipped wall time, look-alike domains). About 280 production lines. The module index and its registration come with S02, the first routes.
 
 ---
 
