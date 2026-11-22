@@ -230,3 +230,20 @@ export type DuplicateMatchDto = { id: string; title: string; status: Opportunity
 export const curationReasonSchema = z
   .object({ reason: z.string().trim().min(5, 'TOO_SHORT').max(o.reasonMax, 'TOO_LONG') })
   .strict();
+
+/** A source as curators see it (PP1.10-S03a). */
+export type OpportunitySourceDto = {
+  id: string;
+  name: string;
+  domains: string[];
+  permittedUse: PermittedUse;
+  termsUrl: string | null;
+  termsNote: string | null;
+  termsCheckedAt: string | null;
+  /** Listings that use this source, any state. */
+  listingCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const sourceListQuerySchema = z.object({ q: z.string().trim().max(100).optional() });

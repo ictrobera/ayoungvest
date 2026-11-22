@@ -38,6 +38,9 @@ export const NOTIFICATION_TYPES = [
   'content.comment_removed',
   // The AyoungVest team featured your project in new members' picks (PP1.8-S12).
   'project.featured',
+  // A curator marked an opportunity source as not permitted; its open listings went back to
+  // drafts (PP1.10-S03a, C-6). To the other curators.
+  'opportunity.source_not_permitted',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

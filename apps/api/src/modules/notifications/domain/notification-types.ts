@@ -60,6 +60,7 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'content.removed_by_owner': plain,
   'content.comment_removed': plain,
   'project.featured': plain,
+  'opportunity.source_not_permitted': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */
