@@ -81,6 +81,8 @@
   "OPPORTUNITY_NOT_PUBLISHABLE": "This listing can’t be published yet. Fix the problems listed and try again.",
   "OPPORTUNITY_STATE_CONFLICT": "This listing has changed in the meantime. Reload it and try again.",
   "SOURCE_DOMAIN_TAKEN": "A domain you entered already belongs to another source. A domain can belong to one source only.",
+  "SECOND_CURATOR_REQUIRED": "Another curator must verify this listing, because you created or last edited it.",
+  "VERIFICATION_NOT_FOUND": "We couldn’t find this verification.",
   "COMMENT_NOT_FOUND": "We couldn’t find this comment.",
   "UPDATE_NOT_FOUND": "We couldn’t find this update.",
   "POST_NOT_FOUND": "We couldn’t find this post.",

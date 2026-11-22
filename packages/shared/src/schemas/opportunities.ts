@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 import { limits } from '../constants/limits.js';
-import { isGeographyCode, isValidCode, type VocabKind } from '../vocab/index.js';
+import {
+  CHECK_METHODS,
+  isGeographyCode,
+  isValidCode,
+  type CheckMethod,
+  type VocabKind,
+} from '../vocab/index.js';
 
 // Opportunity Hub contracts (PP1.10-S01a; OPP-01–04, C-6, LEG-05; D-422). The rules that need
 // the database or the clock (publishing, the source's domains, deadlines as UTC instants,
@@ -247,3 +253,35 @@ export type OpportunitySourceDto = {
 };
 
 export const sourceListQuerySchema = z.object({ q: z.string().trim().max(100).optional() });
+
+// Verification (PP1.10-S03b, D-422): a check method and a short note; admins spot-check.
+
+export const verifySchema = z
+  .object({
+    method: z.enum(CHECK_METHODS),
+    note: z.string().trim().min(5, 'TOO_SHORT').max(o.checkNoteMax, 'TOO_LONG'),
+  })
+  .strict();
+
+export const spotCheckSchema = z
+  .object({
+    result: z.enum(SPOT_CHECK_RESULTS),
+    note: z.string().trim().max(o.checkNoteMax, 'TOO_LONG').optional(),
+  })
+  .strict();
+
+export const verificationListQuerySchema = z.object({
+  curatorId: z.string().uuid().optional(),
+  cursor: z.string().max(200).optional(),
+});
+
+/** A row of the admin verifications list. */
+export type VerificationRowDto = {
+  id: string;
+  opportunity: { id: string; title: string };
+  curator: { id: string; displayName: string | null };
+  method: CheckMethod;
+  note: string;
+  createdAt: string;
+  spotCheck: { result: SpotCheckResult; at: string } | null;
+};
