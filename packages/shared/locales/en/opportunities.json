@@ -53,5 +53,21 @@
   "preference": {
     "label": "Include unverified opportunities in my suggestions",
     "hint": "Search always shows both. This only adds unverified opportunities to the suggestions on your home feed."
+  },
+  "save": "Save",
+  "saved": "Saved",
+  "unsave": "Remove from saved",
+  "viewSource": "View source",
+  "applyOnSite": "Apply on their site",
+  "detail": {
+    "about": "About",
+    "readFull": "Read the full details on the official source",
+    "eligibility": "Eligibility",
+    "benefits": "Benefits",
+    "requirements": "Requirements",
+    "sectorsStages": "Sectors and stages",
+    "published": "Published",
+    "closedTitle": "This opportunity is closed",
+    "closedText": "It no longer takes applications. Its details and the link to its source stay here."
   }
 }

@@ -33,6 +33,8 @@ export const keys = {
     all: () => ['opportunities'] as const,
     list: (params: Record<string, string>) => ['opportunities', 'list', params] as const,
     preferences: () => ['opportunities', 'preferences'] as const,
+    detail: (id: string) => ['opportunities', 'detail', id] as const,
+    saved: () => ['opportunities', 'saved'] as const,
   },
   network: {
     all: () => ['network'] as const,

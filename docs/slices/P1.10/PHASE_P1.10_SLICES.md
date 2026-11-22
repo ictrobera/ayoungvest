@@ -35,7 +35,9 @@
 
 **PP1.10-S06a (2026-11-22, branch `slice/pp1.10-s06`, D-434):** S06 split (~650): S06a the Hub list here, S06b the card labels and the include-unverified toggle. `features/opportunities/`: `opportunity-filters.ts`, `api.ts`, `pages/OpportunitiesPage.tsx`, `components/OpportunityFilters.tsx`, `components/OpportunityCard.tsx` (with `useDeadlineText`); `opportunities.json`; route, query keys, `opportunityPath`; the test setup loads the new namespace. 10 component tests (`opportunities.test.tsx`). About 440 lines with texts. Committed `a4a8f00`.
 
-**PP1.10-S06b (2026-11-22, branch `slice/pp1.10-s06b`, D-436):** `components/ListingLabels.tsx` (labels shared with S07), `components/IncludeUnverifiedToggle.tsx`, the card with every label, preference calls and key. 16 component tests in all. About 250 lines.
+**PP1.10-S06b (2026-11-22, branch `slice/pp1.10-s06b`, D-436):** `components/ListingLabels.tsx` (labels shared with S07), `components/IncludeUnverifiedToggle.tsx`, the card with every label, preference calls and key. 16 component tests in all. About 250 lines. Committed `957d584`.
+
+**PP1.10-S07a (2026-11-22, branch `slice/pp1.10-s07`, D-437):** S07 split: S07a here, S07b the Saved page, the Preferences toggle and the empty-feed E2E. `pages/OpportunityPage.tsx`, `components/SaveButton.tsx`, route `/opportunities/:id`, listing and saved-list calls and keys; e2e seed listings; `e2e/opportunity-save.spec.ts`. 6 component tests (`opportunity-page.test.tsx`). About 250 lines.
 
 ---
 

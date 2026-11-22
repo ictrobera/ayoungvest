@@ -1,6 +1,8 @@
 import type {
+  OpportunityDto,
   OpportunityPreferencesDto,
   OpportunitySummaryDto,
+  SavedOpportunityDto,
   SearchPageDto,
 } from '@ayoungvest/shared';
 
@@ -28,3 +30,19 @@ export const getOpportunityPreferences = () =>
 
 export const setOpportunityPreferences = (body: OpportunityPreferencesDto) =>
   apiFetch<OpportunityPreferencesDto>('/me/preferences/opportunities', { method: 'PUT', body });
+
+export const getOpportunity = (id: string) =>
+  apiFetch<OpportunityDto>(
+    `/opportunities/${encodeURIComponent(id)}${queryString({ tz: viewerTimeZone() })}`,
+  );
+
+export const getSavedOpportunities = () =>
+  apiFetch<SavedOpportunityDto[]>(
+    `/me/saved-opportunities${queryString({ tz: viewerTimeZone() })}`,
+  );
+
+export const saveOpportunity = (id: string) =>
+  apiFetch<void>(`/me/saved-opportunities/${encodeURIComponent(id)}`, { method: 'PUT' });
+
+export const unsaveOpportunity = (id: string) =>
+  apiFetch<void>(`/me/saved-opportunities/${encodeURIComponent(id)}`, { method: 'DELETE' });

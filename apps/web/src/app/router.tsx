@@ -131,6 +131,14 @@ export const routes: RouteObject[] = [
                 Component: m.OpportunitiesPage,
               })),
           },
+          {
+            // One listing (PP1.10-S07a), open to visitors.
+            path: `${ROUTES.opportunities}/:id`,
+            lazy: () =>
+              import('@/features/opportunities/pages/OpportunityPage').then((m) => ({
+                Component: m.OpportunityPage,
+              })),
+          },
           // Profiles (PP1.3-S11): visitors see public ones; the page picks what each viewer gets.
           {
             path: ROUTES.userProfile,
