@@ -384,3 +384,21 @@ export type OpportunityPreferencesDto = z.output<typeof opportunityPreferencesSc
 
 /** A pick in a new member's empty feed (P1.8 commitment). */
 export type OpportunityPickDto = { id: string; title: string };
+
+/**
+ * Link-preview data for `/opportunities/:id` (PP1.10-S05b, D-422): `indexable` (open, verified,
+ * not under review), `preview_only` (open, unverified: tags but noindex) or `none` (generic tags,
+ * noindex). The texts are English, as in the index.
+ */
+export type OpportunityMetaDto =
+  | {
+      preview: 'indexable' | 'preview_only';
+      title: string;
+      organizationName: string;
+      type: string;
+      deadline: string;
+      verification: string;
+      description: string | null;
+      imageUrl: string;
+    }
+  | { preview: 'none' };

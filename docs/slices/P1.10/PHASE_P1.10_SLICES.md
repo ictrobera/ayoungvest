@@ -29,7 +29,9 @@
 
 **PP1.10-S04b (2026-11-22, branch `slice/pp1.10-s04b`, D-429):** `saved.service.ts` (saved, preference, picks), `prisma-saved.repository.ts`, `saved.routes.ts`, job `jobs/opportunities-close.ts` (every 15 minutes) with `closeExpired` in the lifecycle service; the P1.8 picks now come from the Hub. 7 integration tests (`opportunities.saved.test.ts`). About 295 code lines. Committed `7f37208`.
 
-**PP1.10-S05a (2026-11-22, branch `slice/pp1.10-s05`, D-430, D-431):** S05 split: S05a the import here, S05b previews and the sitemap. `application/import.service.ts` (`planImport`, `commitImport`), `scripts/opportunities-import.ts`, factory `opportunityImport`; csv-parse 7.0.3 (devDependency, exact). Operator steps in the seed guide §5. 3 integration tests (`opportunities.import.test.ts`). About 317 code lines.
+**PP1.10-S05a (2026-11-22, branch `slice/pp1.10-s05`, D-430, D-431):** S05 split: S05a the import here, S05b previews and the sitemap. `application/import.service.ts` (`planImport`, `commitImport`), `scripts/opportunities-import.ts`, factory `opportunityImport`; csv-parse 7.0.3 (devDependency, exact). Operator steps in the seed guide §5. 3 integration tests (`opportunities.import.test.ts`). About 317 code lines. Committed `4c42433`.
+
+**PP1.10-S05b (2026-11-22, branch `slice/pp1.10-s05b`, D-432):** `application/meta.service.ts`, `http/meta.routes.ts`; edge `opportunityPage` and `opportunitiesSitemap` (the tag helper now supports "tags but noindex"); `functions/opportunities/[id].ts`, `functions/sitemap-opportunities.xml.ts`; `_routes.json`. 4 integration tests (`opportunities.meta.test.ts`) and 4 edge tests. About 300 code lines. **The P1.10 API is complete** (S01a–S05b); next the web slices S06–S09.
 
 ---
 

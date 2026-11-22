@@ -9,12 +9,14 @@ import { englishLabels, searchLimit, searchStore } from '../search/index.js';
 import { CurationService } from './application/curation.service.js';
 import { HubService } from './application/hub.service.js';
 import { ListingLifecycleService } from './application/listing-lifecycle.service.js';
+import { OpportunityMetaService } from './application/meta.service.js';
 import { SavedService } from './application/saved.service.js';
 import { SourcesService } from './application/sources.service.js';
 import { VerificationService } from './application/verification.service.js';
 import { curationRoutes } from './http/curation.routes.js';
 import { hubRoutes } from './http/hub.routes.js';
 import { lifecycleRoutes } from './http/lifecycle.routes.js';
+import { metaRoutes } from './http/meta.routes.js';
 import { savedRoutes } from './http/saved.routes.js';
 import { sourcesRoutes } from './http/sources.routes.js';
 import { verificationRoutes } from './http/verification.routes.js';
@@ -99,6 +101,30 @@ export function savedService(container: Container): SavedService {
   });
 }
 
+/** Link previews and the sitemap (S05b). */
+export function opportunityMetaService(container: Container): OpportunityMetaService {
+  return new OpportunityMetaService({
+    listings: new PrismaListingRepository(container.prisma),
+    labels: englishLabels,
+    clock: container.clock,
+    defaultImageUrl: `${container.config.APP_ORIGIN}/og-default.png`,
+    appOrigin: container.config.APP_ORIGIN,
+    indexable: async (now, limit) =>
+      container.prisma.opportunity.findMany({
+        where: {
+          status: 'open',
+          hidden: false,
+          reviewState: 'normal',
+          verificationStatus: 'verified',
+          OR: [{ isRolling: true }, { deadlineAt: { gt: now } }],
+        },
+        select: { id: true, updatedAt: true },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        take: limit,
+      }),
+  });
+}
+
 /** Events after which a listing's search document is written again or removed (S04a). */
 const INDEX_EVENTS = [
   'OpportunityUpdated',
@@ -170,6 +196,8 @@ export function register(container: Container, router: Router): void {
   router.use(lifecycleRoutes({ lifecycle: listingLifecycleService(container), curation }));
   router.use(sourcesRoutes(sourcesService(container)));
   router.use(verificationRoutes({ verification: verificationService(container), curation }));
+  // Before the Hub routes, so /opportunities/:id/meta is never taken for a listing id.
+  router.use(metaRoutes(opportunityMetaService(container)));
   router.use(hubRoutes({ hub: hubService(container), limit: searchLimit(container) }));
   router.use(savedRoutes(savedService(container)));
 }
