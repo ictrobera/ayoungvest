@@ -368,3 +368,19 @@ export type OpportunityDto = OpportunitySummaryDto & {
   fullTextPermitted: boolean;
   closedAt: string | null;
 };
+
+// Saved listings and the "Include unverified" preference (PP1.10-S04b; OPP-06; D-422 A-5, A-8).
+
+/** A saved listing: the card, or "No longer available" once it isn't public (A-8). */
+export type SavedOpportunityDto =
+  | { id: string; available: true; savedAt: string; listing: OpportunitySummaryDto }
+  | { id: string; available: false; savedAt: string };
+
+export const savedListQuerySchema = z.object({ tz: z.string().max(64).optional() });
+
+/** Off by default: picks show verified listings only; search always shows both. */
+export const opportunityPreferencesSchema = z.object({ includeUnverified: z.boolean() }).strict();
+export type OpportunityPreferencesDto = z.output<typeof opportunityPreferencesSchema>;
+
+/** A pick in a new member's empty feed (P1.8 commitment). */
+export type OpportunityPickDto = { id: string; title: string };

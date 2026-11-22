@@ -95,6 +95,32 @@ export class ListingLifecycleService {
     });
   }
 
+  /**
+   * OPP-03(b): the 15-minute job closes open listings whose deadline has passed (UTC instants
+   * only; rolling ones never), audited as the system, each with an event (index, previews).
+   * Returns how many it closed; a big backlog is worked off over several runs.
+   */
+  async closeExpired(limit = 200): Promise<number> {
+    const { listings, audit, events, clock } = this.deps;
+    const now = clock.now();
+    const ids = await listings.expiredOpen(now, limit);
+    if (ids.length === 0) return 0;
+    await this.deps.tx.run(async (t) => {
+      await listings.closeExpired(t, ids, now);
+      for (const id of ids) {
+        await audit.record(t, {
+          actor: 'system',
+          action: 'opportunity.listing.close',
+          targetType: 'opportunity',
+          targetId: id,
+          metadata: { from: 'open', reason: 'deadline_passed' },
+        });
+        await events.publish(t, { type: 'OpportunityClosed', payload: { opportunityId: id } });
+      }
+    });
+    return ids.length;
+  }
+
   /** Hides a listing from everyone but curators, or shows it again; the reason is audited. */
   async setHidden(actor: Actor, id: string, hidden: boolean, reason: string): Promise<void> {
     const { listings, audit, events, clock } = this.deps;

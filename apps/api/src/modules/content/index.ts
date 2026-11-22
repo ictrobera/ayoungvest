@@ -5,6 +5,7 @@ import { NotFoundError } from '../../shared/domain/errors.js';
 import { newId } from '../../shared/domain/ids.js';
 import { auditService } from '../audit/index.js';
 import { blockQuery } from '../network/index.js';
+import { savedService } from '../opportunities/index.js';
 import { profileGuard } from '../profiles/index.js';
 import {
   imageProcessor,
@@ -18,7 +19,7 @@ import { CommentService } from './application/comment.service.js';
 import { FeaturedService } from './application/featured.service.js';
 import { FeedService } from './application/feed.service.js';
 import { LikeService } from './application/like.service.js';
-import { noOpportunityPicks, PicksService } from './application/picks.service.js';
+import { PicksService } from './application/picks.service.js';
 import { PostService } from './application/post.service.js';
 import { ProjectUpdateService } from './application/project-update.service.js';
 import { RevisionService } from './application/revisions.service.js';
@@ -292,7 +293,7 @@ export function register(container: Container, router: Router): void {
         visibleProjectIds: (reader, ids) =>
           projectVisibilityQuery(container).visibleProjectIds(reader, ids),
         blockedIdsFor: (userId) => blockQuery(container).blockedIdsFor(userId),
-        opportunities: noOpportunityPicks, // until P1.10
+        opportunities: savedService(container), // the Hub's picks (PP1.10-S04b)
       }),
       publicUrl: (key) => container.storage.publicUrl(key),
       present: async (viewerId, items) => {

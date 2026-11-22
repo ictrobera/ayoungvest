@@ -26,6 +26,10 @@ import {
   NOTIFICATIONS_PURGE_SCHEDULE,
   notificationsPurgeProcessor,
 } from './notifications-purge.js';
+import {
+  OPPORTUNITIES_CLOSE_SCHEDULE,
+  opportunitiesCloseProcessor,
+} from './opportunities-close.js';
 import { PROJECTS_PURGE_SCHEDULE, projectsPurgeProcessor } from './projects-purge.js';
 import type { JobRegistry } from './registry.js';
 import {
@@ -94,6 +98,15 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('projects.purge', PROJECTS_PURGE_SCHEDULE, {});
+  // Every 15 minutes: Hub listings past their deadline close (PP1.10-S04b, OPP-03).
+  registry.process(
+    'opportunities.close-expired',
+    opportunitiesCloseProcessor({
+      lifecycle: opportunities.listingLifecycleService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('opportunities.close-expired', OPPORTUNITIES_CLOSE_SCHEDULE, {});
   // Daily join-request reminders, expiry notices and cleanup (PP1.7-S04, D-e).
   registry.process(
     'teams.join-requests-maintenance',

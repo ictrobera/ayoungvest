@@ -9,15 +9,18 @@ import { englishLabels, searchLimit, searchStore } from '../search/index.js';
 import { CurationService } from './application/curation.service.js';
 import { HubService } from './application/hub.service.js';
 import { ListingLifecycleService } from './application/listing-lifecycle.service.js';
+import { SavedService } from './application/saved.service.js';
 import { SourcesService } from './application/sources.service.js';
 import { VerificationService } from './application/verification.service.js';
 import { curationRoutes } from './http/curation.routes.js';
 import { hubRoutes } from './http/hub.routes.js';
 import { lifecycleRoutes } from './http/lifecycle.routes.js';
+import { savedRoutes } from './http/saved.routes.js';
 import { sourcesRoutes } from './http/sources.routes.js';
 import { verificationRoutes } from './http/verification.routes.js';
 import { opportunitySearchPg } from './infrastructure/opportunity-search.pg.js';
 import { PrismaListingRepository } from './infrastructure/prisma-listing.repository.js';
+import { PrismaSavedRepository } from './infrastructure/prisma-saved.repository.js';
 import { PrismaSourceRepository } from './infrastructure/prisma-source.repository.js';
 import { PrismaVerificationRepository } from './infrastructure/prisma-verification.repository.js';
 
@@ -80,6 +83,17 @@ export function hubService(container: Container): HubService {
   });
 }
 
+export type { ListingLifecycleService } from './application/listing-lifecycle.service.js';
+
+/** Saved listings, the preference and the empty-feed picks (S04b; picks implement P1.8's port). */
+export function savedService(container: Container): SavedService {
+  return new SavedService({
+    saved: new PrismaSavedRepository(container.prisma),
+    listings: new PrismaListingRepository(container.prisma),
+    clock: container.clock,
+  });
+}
+
 /** Events after which a listing's search document is written again or removed (S04a). */
 const INDEX_EVENTS = [
   'OpportunityUpdated',
@@ -105,4 +119,5 @@ export function register(container: Container, router: Router): void {
   router.use(sourcesRoutes(sourcesService(container)));
   router.use(verificationRoutes({ verification: verificationService(container), curation }));
   router.use(hubRoutes({ hub: hubService(container), limit: searchLimit(container) }));
+  router.use(savedRoutes(savedService(container)));
 }

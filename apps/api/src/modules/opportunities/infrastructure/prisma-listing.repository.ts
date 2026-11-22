@@ -190,6 +190,23 @@ export class PrismaListingRepository implements ListingRepository {
     });
   }
 
+  async expiredOpen(now: Date, limit: number): Promise<string[]> {
+    const rows = await this.prisma.opportunity.findMany({
+      where: { status: 'open', isRolling: false, deadlineAt: { lte: now } },
+      select: { id: true },
+      orderBy: [{ deadlineAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((r) => r.id);
+  }
+
+  async closeExpired(tx: Tx, ids: readonly string[], at: Date): Promise<void> {
+    await asPrismaTx(tx).opportunity.updateMany({
+      where: { id: { in: [...ids] }, status: 'open' },
+      data: { status: 'closed', closedAt: at },
+    });
+  }
+
   async setHidden(
     tx: Tx,
     id: string,

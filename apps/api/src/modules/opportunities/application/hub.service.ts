@@ -162,7 +162,7 @@ export class HubService {
   }
 }
 
-function toSummary(row: ListingRecord, zone: string, now: Date): OpportunitySummaryDto {
+export function toSummary(row: ListingRecord, zone: string, now: Date): OpportunitySummaryDto {
   const unconfirmed = (field: string) => row.unconfirmedFields.includes(field);
   return {
     id: row.id,

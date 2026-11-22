@@ -25,7 +25,9 @@
 
 **PP1.10-S03b (2026-11-22, branch `slice/pp1.10-s03b`, D-427):** `verification.service.ts`, `prisma-verification.repository.ts`, `verification.routes.ts`; config `REQUIRE_SECOND_CURATOR` (default false, in `.env.example`). Verify with method and note (kept; latest date on the listing; also counts as checked), unverify with a reason, admin list by curator and spot checks. 8 integration tests (`opportunities.verification.test.ts`, with a second app built with the setting on). About 400 code lines. **S03 complete.** Committed `8b8bca6`.
 
-**PP1.10-S04a (2026-11-22, branch `slice/pp1.10-s04`, D-428):** S04 split (~675): S04a here; S04b saved, preference, picks, close job. `hub.service.ts` (index, search, detail, mapping), `opportunity-search.pg.ts` (+ `.mysql.md`), `hub.routes.ts`; outbox handlers on seven listing events; `OpportunityUpdated` on edits; the worker now wires the S03a notification. Geography filters match exact codes (a country filter doesn't yet include regions or Global: to decide with S06). 9 integration tests (`opportunities.public.test.ts`). About 420 code lines.
+**PP1.10-S04a (2026-11-22, branch `slice/pp1.10-s04`, D-428):** S04 split (~675): S04a here; S04b saved, preference, picks, close job. `hub.service.ts` (index, search, detail, mapping), `opportunity-search.pg.ts` (+ `.mysql.md`), `hub.routes.ts`; outbox handlers on seven listing events; `OpportunityUpdated` on edits; the worker now wires the S03a notification. Geography filters match exact codes (a country filter doesn't yet include regions or Global: to decide with S06). 9 integration tests (`opportunities.public.test.ts`). About 420 code lines. Committed `472d81e`.
+
+**PP1.10-S04b (2026-11-22, branch `slice/pp1.10-s04b`, D-429):** `saved.service.ts` (saved, preference, picks), `prisma-saved.repository.ts`, `saved.routes.ts`, job `jobs/opportunities-close.ts` (every 15 minutes) with `closeExpired` in the lifecycle service; the P1.8 picks now come from the Hub. 7 integration tests (`opportunities.saved.test.ts`). About 295 code lines.
 
 ---
 

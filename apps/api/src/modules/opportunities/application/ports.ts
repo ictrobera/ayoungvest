@@ -90,6 +90,10 @@ export interface ListingRepository {
     by: string,
     closedAt: Date | null,
   ): Promise<void>;
+  /** Open, non-rolling listings whose deadline has passed, oldest deadline first (S04b). */
+  expiredOpen(now: Date, limit: number): Promise<string[]>;
+  /** Closes them, keeping who last edited each one. */
+  closeExpired(tx: Tx, ids: readonly string[], at: Date): Promise<void>;
   /** null shows the listing again. */
   setHidden(
     tx: Tx,
@@ -108,7 +112,8 @@ export type Audit = {
   record(
     tx: Tx,
     entry: {
-      actor: Actor;
+      /** 'system' for the close job (S04b). */
+      actor: Actor | 'system';
       action: string;
       targetType: string;
       targetId: string;
