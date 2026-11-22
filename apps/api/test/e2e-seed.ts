@@ -54,6 +54,9 @@ export const E2E_ACCOUNTS = {
   cofounder: { email: 'e2e-cofounder@example.com', verified: true, roles: ['member'] },
   // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
   // their specs expect. Each is used by one onboarding test only.
+  // Sees opportunity picks in its empty feed and turns on "Include unverified" in the
+  // empty-feed spec (PP1.10-S07b) only; its sector is agritech.
+  picks: { email: 'e2e-picks@example.com', verified: true, roles: ['member'] },
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },
   onboardingSkip: { email: 'e2e-onboarding-skip@example.com', verified: true, roles: ['member'] },
 } as const;
@@ -193,8 +196,11 @@ try {
     displayNames: new PrismaDisplayNames(prisma),
     clock: systemClock,
   }).bootstrapAdmin(E2E_ACCOUNTS.admin.email);
-  // Two Hub listings (PP1.10-S07a), published by the admin through the curation services: one
-  // verified, one not. They reach the search index through the outbox, as projects do. The seed
+  await prisma.profileTag.create({
+    data: { profileId: await idOf(E2E_ACCOUNTS.picks.email), kind: 'sector', code: 'agritech' },
+  });
+  // Three Hub listings (PP1.10-S07a, S07b), published by the admin through the curation services: one
+  // verified, two not. They reach the search index through the outbox, as projects do. The seed
   // reruns, so earlier listings and sources are removed first (test database only).
   await prisma.opportunity.deleteMany({});
   await prisma.opportunitySource.deleteMany({});
@@ -230,6 +236,7 @@ try {
       { sectors: ['water_sanitation'], stages: ['mvp'], type: 'fellowship' },
       false,
     ],
+    ['E2E Farm Training', { sectors: ['agritech'], stages: ['idea'], type: 'training' }, false],
   ] as const) {
     const id = await hub.curation.save(curator, null, {
       fields: {

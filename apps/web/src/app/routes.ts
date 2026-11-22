@@ -14,6 +14,7 @@ export const ROUTES = {
   project: '/projects/:id',
   post: '/posts/:id',
   opportunities: '/opportunities',
+  savedOpportunities: '/opportunities/saved',
   notifications: '/notifications',
   profile: '/profile',
   userProfile: '/u/:param',

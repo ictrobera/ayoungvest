@@ -192,6 +192,15 @@ export const routes: RouteObject[] = [
               {
                 element: <AppLayout />,
                 children: [
+                  // Saved opportunities (PP1.10-S07b): the member's own (a static path wins over
+                  // /opportunities/:id).
+                  {
+                    path: ROUTES.savedOpportunities,
+                    lazy: () =>
+                      import('@/features/opportunities/pages/SavedOpportunitiesPage').then((m) => ({
+                        Component: m.SavedOpportunitiesPage,
+                      })),
+                  },
                   // The home feed (PP1.8-S17).
                   {
                     path: ROUTES.home,

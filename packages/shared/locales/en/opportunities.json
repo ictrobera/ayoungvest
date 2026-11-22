@@ -36,6 +36,10 @@
     "hub": {
       "title": "No open opportunities right now",
       "text": "New opportunities will appear here once they’re added and checked."
+    },
+    "saved": {
+      "title": "No saved opportunities yet",
+      "text": "Save opportunities that fit your goals to keep track of their deadlines here."
     }
   },
   "labels": {
@@ -69,5 +73,11 @@
     "published": "Published",
     "closedTitle": "This opportunity is closed",
     "closedText": "It no longer takes applications. Its details and the link to its source stay here."
+  },
+  "explore": "Explore opportunities",
+  "savedPage": {
+    "title": "Saved opportunities",
+    "unavailable": "No longer available",
+    "link": "Saved opportunities"
   }
 }

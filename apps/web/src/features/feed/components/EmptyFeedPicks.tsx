@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 
 import { usePicks } from '../hooks';
 
-import { projectPath, ROUTES } from '@/app/routes';
+import { opportunityPath, projectPath, ROUTES } from '@/app/routes';
 import { follow } from '@/features/network/api';
 import { ConnectDialog } from '@/features/network/components/ConnectDialog';
 import { PersonRow } from '@/features/network/components/PersonRow';
@@ -19,8 +19,8 @@ import { showToast } from '@/shared/ui/toast';
 // Picks for a new member (PP1.8-S18, NET-06, PRJ-14; D-355): people and projects that share their
 // sectors or interests ("Active on AyoungVest" when they're filling in), and the projects
 // featured by the AyoungVest team, with a link to how they're chosen. Hidden once the member
-// follows 5 or more. Following one refreshes the picks and the feed. Opportunities join with
-// P1.10; links to people and project search come when those pages exist (no dead links).
+// follows 5 or more. Following one refreshes the picks and the feed. Opportunities (PP1.10-S07b):
+// up to 3 open listings in their sectors, verified only unless they include unverified ones.
 
 const USER = 'user';
 const PROJECT = 'project';
@@ -48,7 +48,7 @@ function ProjectRow({ project, onFollow }: { project: Project; onFollow: () => v
 }
 
 export function EmptyFeedPicks() {
-  const { t } = useTranslation(['feed', 'network', 'errors']);
+  const { t } = useTranslation(['feed', 'network', 'errors', 'common']);
   const picks = usePicks();
   const queryClient = useQueryClient();
   const [connecting, setConnecting] = useState<{ id: string; name: string } | null>(null);
@@ -63,8 +63,8 @@ export function EmptyFeedPicks() {
   });
   const data = picks.data;
   if (!data || data.hide) return null;
-  const { members, featured, projects } = data;
-  if (members.length + featured.length + projects.length === 0) return null;
+  const { members, featured, projects, opportunities } = data;
+  if (members.length + featured.length + projects.length + opportunities.length === 0) return null;
 
   return (
     <section aria-labelledby="picks-title" className="flex flex-col gap-4 rounded-lg border p-4">
@@ -135,6 +135,23 @@ export function EmptyFeedPicks() {
                 project={p}
                 onFollow={() => followOne.mutate({ kind: PROJECT, id: p.id })}
               />
+            ))}
+          </ul>
+        </div>
+      )}
+      {opportunities.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="font-medium">{t('common:nav.opportunities')}</h3>
+          <ul className="flex flex-col gap-2">
+            {opportunities.map((o) => (
+              <li key={o.id} className="rounded-md border p-3">
+                <Link
+                  to={opportunityPath(o.id)}
+                  className="font-medium break-words hover:underline"
+                >
+                  {o.title}
+                </Link>
+              </li>
             ))}
           </ul>
         </div>

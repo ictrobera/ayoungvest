@@ -5,9 +5,10 @@ import {
   type SearchPageDto,
 } from '@ayoungvest/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { CompassIcon, ListFilterIcon, SearchIcon, SearchXIcon } from 'lucide-react';
+import { BookmarkIcon, CompassIcon, ListFilterIcon, SearchIcon, SearchXIcon } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import { searchOpportunities, viewerTimeZone } from '../api';
 import { IncludeUnverifiedToggle } from '../components/IncludeUnverifiedToggle';
@@ -22,6 +23,8 @@ import {
   toApiParams,
 } from '../opportunity-filters';
 
+import { ROUTES } from '@/app/routes';
+import { useSession } from '@/features/auth/useSession';
 import { ShowMore } from '@/features/network/components/ShowMore';
 import { FilterSheet } from '@/features/search/components/FilterSheet';
 import { useDebounced, useSearchState } from '@/features/search/useSearchState';
@@ -30,7 +33,7 @@ import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { ToggleChip } from '@/shared/components/TagPicker';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
+import { Button, buttonVariants } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { SELECT_TRIGGER_CLASS } from '@/shared/ui/select-trigger-class';
 
@@ -62,6 +65,7 @@ export function OpportunitiesPage() {
     if (keyword !== state.q) update({ q: keyword });
   }, [keyword, state.q, update]);
   const [timeZone] = useState(viewerTimeZone);
+  const signedIn = !!useSession().data?.user;
 
   const query = useInfiniteQuery({
     queryKey: keys.opportunities.list({ ...state, tz: timeZone }),
@@ -78,7 +82,15 @@ export function OpportunitiesPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <PageMeta title={t('common:nav.opportunities')} />
-      <h1 className="text-2xl font-semibold tracking-tight">{t('common:nav.opportunities')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t('common:nav.opportunities')}</h1>
+        {signedIn && (
+          <Link to={ROUTES.savedOpportunities} className={buttonVariants({ variant: 'outline' })}>
+            <BookmarkIcon aria-hidden />
+            {t('opportunities:savedPage.link')}
+          </Link>
+        )}
+      </div>
       <form role="search" className="relative" onSubmit={(event) => event.preventDefault()}>
         <label htmlFor={inputId} className="sr-only">
           {t('opportunities:hub.label')}
