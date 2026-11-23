@@ -39,7 +39,9 @@
 
 **PP1.10-S07a (2026-11-22, branch `slice/pp1.10-s07`, D-437):** S07 split: S07a here, S07b the Saved page, the Preferences toggle and the empty-feed E2E. `pages/OpportunityPage.tsx`, `components/SaveButton.tsx`, route `/opportunities/:id`, listing and saved-list calls and keys; e2e seed listings; `e2e/opportunity-save.spec.ts`. 6 component tests (`opportunity-page.test.tsx`). About 250 lines. Committed `a8b2d6f`.
 
-**PP1.10-S07b (2026-11-22, branch `slice/pp1.10-s07b`, D-438):** `pages/SavedOpportunitiesPage.tsx` (route behind sign-in), the Hub's "Saved opportunities" link, the toggle in `PreferencesPage`, opportunity picks in `EmptyFeedPicks`; e2e seed account `picks` and "E2E Farm Training"; `e2e/empty-feed-opportunities.spec.ts`. 2 component tests (`saved-page.test.tsx`). About 150 lines. **S07 complete.**
+**PP1.10-S07b (2026-11-22, branch `slice/pp1.10-s07b`, D-438):** `pages/SavedOpportunitiesPage.tsx` (route behind sign-in), the Hub's "Saved opportunities" link, the toggle in `PreferencesPage`, opportunity picks in `EmptyFeedPicks`; e2e seed account `picks` and "E2E Farm Training"; `e2e/empty-feed-opportunities.spec.ts`. 2 component tests (`saved-page.test.tsx`). About 150 lines. **S07 complete.** Committed `d26730d`.
+
+**PP1.10-S08a (2026-11-23, branch `slice/pp1.10-s08`, D-439):** S08 split in three (~800): S08a the section and the list here; S08b the form; S08c the actions, inline sources and the E2E. `features/admin/curation/{api.ts, pages/CurationListPage.tsx}`, section on (`CURATION_ROLES`), route, key, `admin:curation` texts; section, router and admin-shell E2E tests list Opportunities. 2 component tests (`curation-list.test.tsx`). About 300 lines.
 
 ---
 

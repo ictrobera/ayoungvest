@@ -10,7 +10,7 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
 
-import { ADMIN_ONLY, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
+import { ADMIN_ONLY, CURATION_ROLES, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
 import { signInPath } from '@/features/auth/next-path';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
@@ -347,6 +347,19 @@ export const routes: RouteObject[] = [
                                 (m) => ({
                                   Component: m.AdminUserDetailPage,
                                 }),
+                              ),
+                          },
+                        ],
+                      },
+                      {
+                        // The Opportunity Hub console (PP1.10-S08): curators and admins.
+                        element: <RequireRole roles={CURATION_ROLES} bare />,
+                        children: [
+                          {
+                            path: ROUTES.adminOpportunities,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/CurationListPage').then(
+                                (m) => ({ Component: m.CurationListPage }),
                               ),
                           },
                         ],

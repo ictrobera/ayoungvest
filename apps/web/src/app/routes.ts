@@ -41,6 +41,7 @@ export const ROUTES = {
   adminUser: '/admin/users/:id',
   adminFeatured: '/admin/featured',
   adminSearchAbuse: '/admin/search-abuse',
+  adminOpportunities: '/admin/opportunities',
 } as const;
 
 /** The editor of one project (PP1.6-S09). */
