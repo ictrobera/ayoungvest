@@ -55,12 +55,14 @@ test.describe('role editor', () => {
       page.getByRole('row').filter({ hasText: 'runs the opportunity desk' }).first(),
     ).toContainText('E2E admin');
 
-    // The new curator: the console opens with no sections yet; Users stays "Page not found".
+    // The new curator: the console opens on Opportunities, their section since PP1.10-S08;
+    // Users stays "Page not found".
     const context = await browser.newContext();
     const curator = await context.newPage();
     await signInThroughPage(curator, E2E_EMAIL.roles);
     await curator.goto('/admin');
-    await expect(curator.getByText('No admin sections yet')).toBeVisible();
+    await expect(curator).toHaveURL(/\/admin\/opportunities$/);
+    await expect(curator.getByRole('heading', { level: 1 })).toHaveText('Opportunities');
     await curator.goto('/admin/users');
     await expect(curator.getByRole('heading', { level: 1 })).toHaveText('Page not found');
     await context.close();

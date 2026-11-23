@@ -26,7 +26,8 @@ test('admin: /admin opens Users; the nav has Users, Audit log, Featured projects
 });
 
 test('admin: the audit log shows the bootstrap entry', async ({ page }) => {
-  await openAs(page, 'admin', '/admin/audit');
+  // Filtered to role changes: the seed's Hub entries (PP1.10) would push it off the first page.
+  await openAs(page, 'admin', '/admin/audit?action=user.roles.set');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Audit log');
   const row = page.getByRole('row').filter({ hasText: 'bootstrap first admin' }).first();
   await expect(row).toContainText('System');
