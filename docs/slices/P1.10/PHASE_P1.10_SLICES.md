@@ -49,7 +49,9 @@
 
 **PP1.10-S09a (2026-11-23, branch `slice/pp1.10-s09`, D-442):** S09 split up front (S09a Sources page, S09b verify and unverify, S09c Verifications admin). `pages/SourcesPage.tsx`, `components/SourceDialog.tsx` (was InlineSourceDialog; adds editing and the not-permitted confirmation), `updateSource`, route before `/:id`, console section "Sources". 2 component tests (`sources-page.test.tsx`). About 215 lines. Committed `3e83fb9`.
 
-**PP1.10-S09b (2026-11-23, branch `slice/pp1.10-s09b`, D-443):** `components/VerificationActions.tsx` on the edit page, verify and unverify calls; the curator E2E verifies. 3 component tests (`verification.test.tsx`). About 180 lines.
+**PP1.10-S09b (2026-11-23, branch `slice/pp1.10-s09b`, D-443):** `components/VerificationActions.tsx` on the edit page, verify and unverify calls; the curator E2E verifies. 3 component tests (`verification.test.tsx`). About 180 lines. Committed `8ad92d4`.
+
+**PP1.10-S09c (2026-11-23, branch `slice/pp1.10-s09c`, D-444):** `pages/VerificationsPage.tsx` with the spot-check dialog, admin-only route and section, calls and key; the curator E2E spot-checks. 3 component tests (`verifications-page.test.tsx`). About 240 lines. **S09 complete: P1.10 complete in code** (API S01a–S05b merged as PR #84; web S06a–S09c to one PR).
 
 ---
 

@@ -133,6 +133,7 @@ describe('routes for an admin', () => {
       'Featured projects',
       'Search abuse',
       'Opportunities',
+      'Verifications',
       'Sources',
     ]);
   });

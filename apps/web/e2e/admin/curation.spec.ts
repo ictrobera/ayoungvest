@@ -86,6 +86,22 @@ test.describe('curator console', () => {
     await show.getByRole('button', { name: 'Show again' }).click();
     await expect(page.getByRole('button', { name: 'Hide' })).toBeVisible();
 
+    // S09c: the admin spot-checks the verification on the Verifications page.
+    const editPage = page.url();
+    await page
+      .getByRole('navigation', { name: 'Admin sections' })
+      .getByRole('link', { name: 'Verifications' })
+      .click();
+    const item = page.getByRole('listitem').filter({ hasText: 'E2E Curated Grant' }).first();
+    await item.getByRole('button', { name: 'Spot-check' }).click();
+    await page
+      .getByRole('dialog', { name: 'Spot-check this verification' })
+      .getByRole('button', { name: 'Checks out' })
+      .click();
+    await expect(page.getByText('Spot check recorded.')).toBeVisible();
+    await expect(item.getByText(/^Spot check passed on /)).toBeVisible();
+
+    await page.goto(editPage);
     await page.getByRole('button', { name: 'Archive' }).click();
     await expect(page.getByText('Listing archived.')).toBeVisible();
   });

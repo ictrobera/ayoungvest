@@ -404,6 +404,14 @@ export const routes: RouteObject[] = [
                               ),
                           },
                           {
+                            // Verifications and spot checks (PP1.10-S09c), admins only.
+                            path: ROUTES.adminVerifications,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/VerificationsPage').then(
+                                (m) => ({ Component: m.VerificationsPage }),
+                              ),
+                          },
+                          {
                             path: ROUTES.adminSearchAbuse,
                             lazy: () =>
                               import('@/features/admin/search-abuse/SearchAbusePage').then((m) => ({

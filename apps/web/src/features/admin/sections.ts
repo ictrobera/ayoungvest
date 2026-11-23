@@ -66,6 +66,14 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     // The Opportunity Hub console (PP1.10-S08).
     available: true,
   },
+  // Verifications and spot checks (PP1.10-S09c), admins only.
+  {
+    id: 'verifications',
+    labelKey: 'admin:nav.verifications',
+    path: '/admin/opportunities/verifications',
+    roles: ['admin'],
+    available: true,
+  },
   // Its sources register (PP1.10-S09a, C-6).
   {
     id: 'sources',

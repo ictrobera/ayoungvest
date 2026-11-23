@@ -2,6 +2,7 @@ import type {
   CurationOpportunityDto,
   CurationSaveInput,
   OpportunitySourceDto,
+  VerificationRowDto,
 } from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
@@ -70,4 +71,18 @@ export const unverifyListing = (id: string, reason: string) =>
   apiFetch<CurationOpportunityDto>(`/curation/opportunities/${encodeURIComponent(id)}/unverify`, {
     method: 'POST',
     body: { reason },
+  });
+
+// Admin verifications and spot checks (PP1.10-S09c; the API is PP1.10-S03b).
+export type VerificationPage = { data: VerificationRowDto[]; nextCursor: string | null };
+
+export const listVerifications = (curatorId: string, cursor?: string) =>
+  apiFetch<VerificationPage>(
+    `/admin/opportunity-verifications${queryString({ curatorId, ...(cursor ? { cursor } : {}) })}`,
+  );
+
+export const spotCheck = (id: string, body: { result: 'pass' | 'fail'; note?: string }) =>
+  apiFetch<void>(`/admin/opportunity-verifications/${encodeURIComponent(id)}/spot-check`, {
+    method: 'POST',
+    body,
   });

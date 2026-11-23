@@ -9,7 +9,8 @@
     "settings": "Settings",
     "featured": "Featured projects",
     "searchAbuse": "Search abuse",
-    "sources": "Sources"
+    "sources": "Sources",
+    "verifications": "Verifications"
   },
   "home": {
     "emptyTitle": "No admin sections yet",

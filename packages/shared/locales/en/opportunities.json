@@ -199,5 +199,25 @@
     "unverifyText": "The listing shows as not verified again. The reason is kept in the audit log.",
     "done": "Listing verified.",
     "removed": "Verification removed."
+  },
+  "spotCheck": {
+    "intro": "Every verification, newest first: who checked a listing, how and what they noted. Spot-check some to keep the labels trustworthy.",
+    "curator": "Curator",
+    "everyone": "Everyone",
+    "noName": "Former curator",
+    "by": "{{name}} on {{date}}: {{method}}",
+    "action": "Spot-check",
+    "title": "Spot-check this verification",
+    "text": "Open “{{title}}” and its source, check the fields, then record what you found. The result is kept in the audit log.",
+    "note": "Note (optional)",
+    "pass": "Checks out",
+    "fail": "Doesn’t check out",
+    "done": "Spot check recorded.",
+    "result": {
+      "pass": "Spot check passed on {{date}}",
+      "fail": "Spot check failed on {{date}}"
+    },
+    "emptyTitle": "No verifications yet",
+    "emptyText": "Verifications appear here once curators verify listings."
   }
 }

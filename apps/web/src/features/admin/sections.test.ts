@@ -14,6 +14,7 @@ describe('visibleSections', () => {
       'featured',
       'searchAbuse',
       'opportunities',
+      'verifications',
       'sources',
     ]);
     expect(ids(['member', 'moderator'])).toEqual(['users']);
@@ -32,6 +33,7 @@ describe('visibleSections', () => {
       'searchAbuse',
       'moderation',
       'opportunities',
+      'verifications',
       'sources',
       'metrics',
       'settings',

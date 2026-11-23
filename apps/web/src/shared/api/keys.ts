@@ -25,6 +25,7 @@ export const keys = {
     curation: (filters: Record<string, string>) => ['admin', 'curation', filters] as const,
     curationListing: (id: string) => ['admin', 'curation-listing', id] as const,
     sources: () => ['admin', 'sources'] as const,
+    verifications: (curatorId: string) => ['admin', 'verifications', curatorId] as const,
   },
   search: {
     all: () => ['search'] as const,
