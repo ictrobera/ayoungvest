@@ -363,6 +363,14 @@ export const routes: RouteObject[] = [
                               ),
                           },
                           {
+                            // Before /:id, so "sources" is never read as a listing.
+                            path: ROUTES.adminSources,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/SourcesPage').then((m) => ({
+                                Component: m.SourcesPage,
+                              })),
+                          },
+                          {
                             path: `${ROUTES.adminOpportunities}/new`,
                             lazy: () =>
                               import('@/features/admin/curation/pages/CurationEditPage').then(

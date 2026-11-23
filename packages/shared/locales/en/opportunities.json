@@ -172,6 +172,18 @@
     },
     "register": "Register source",
     "taken": "Already registered to another source: {{domains}}",
-    "invalid": "Check the name, the domains (no https:// or www.) and the link."
+    "invalid": "Check the name, the domains (no https:// or www.) and the link.",
+    "intro": "Every website or organization listings come from, with what its terms allow. Only sources that allow linking and a summary, or the full text, can have published listings.",
+    "editTitle": "Edit source",
+    "saveSource": "Save source",
+    "edit": "Edit {{name}}",
+    "readOn": "Terms read on {{date}}",
+    "listings_one": "{{count}} listing",
+    "listings_other": "{{count}} listings",
+    "emptyTitle": "No sources yet",
+    "emptyText": "Register a source before adding its listings: its website, its domains and what its terms allow.",
+    "notPermittedWarning_one": "This source has {{count}} listing. If it’s open, it goes back to draft and can’t be published while the source is not permitted. Marking the source as permitted again doesn’t republish it.",
+    "notPermittedWarning_other": "This source has {{count}} listings. Open ones go back to draft and can’t be published while the source is not permitted. Marking the source as permitted again doesn’t republish them.",
+    "confirmNotPermitted": "Mark as not permitted"
   }
 }

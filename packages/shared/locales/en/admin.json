@@ -8,7 +8,8 @@
     "metrics": "Metrics",
     "settings": "Settings",
     "featured": "Featured projects",
-    "searchAbuse": "Search abuse"
+    "searchAbuse": "Search abuse",
+    "sources": "Sources"
   },
   "home": {
     "emptyTitle": "No admin sections yet",

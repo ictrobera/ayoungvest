@@ -52,3 +52,9 @@ export const setListingHidden = (id: string, hidden: boolean, reason: string) =>
 
 export const registerSource = (body: Record<string, unknown>) =>
   apiFetch<OpportunitySourceDto>('/curation/sources', { method: 'POST', body });
+
+export const updateSource = (id: string, body: Record<string, unknown>) =>
+  apiFetch<OpportunitySourceDto>(`/curation/sources/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body,
+  });

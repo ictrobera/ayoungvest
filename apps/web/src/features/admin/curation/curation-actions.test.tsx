@@ -5,8 +5,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderApp, setupAppTest } from '../../../test/render-app';
 import { sessionFor } from '../../../test/session';
 
-import { InlineSourceDialog } from './components/InlineSourceDialog';
 import { LifecycleActions } from './components/LifecycleActions';
+import { SourceDialog } from './components/SourceDialog';
 
 // The listing's actions and inline source registration (PP1.10-S08c; OPP-01–03, OPP-07 hooks,
 // C-6): only the actions its state allows; publishing lists every reason it can't go live yet;
@@ -94,9 +94,7 @@ describe('registering a source inline', () => {
   it('sends the domains as a list and hands back the new source', async () => {
     const calls = mock(() => json(201, { data: { id: 'src-1', name: 'Example Trust' } }));
     const created: string[] = [];
-    renderApp(
-      <InlineSourceDialog open onOpenChange={() => {}} onCreated={(s) => created.push(s.id)} />,
-    );
+    renderApp(<SourceDialog open onOpenChange={() => {}} onSaved={(s) => created.push(s.id)} />);
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Example Trust' } });
     fireEvent.change(screen.getByLabelText(/^Domains/), {
       target: { value: 'example.org, apply.example.org' },
@@ -124,7 +122,7 @@ describe('registering a source inline', () => {
         },
       }),
     );
-    renderApp(<InlineSourceDialog open onOpenChange={() => {}} onCreated={() => {}} />);
+    renderApp(<SourceDialog open onOpenChange={() => {}} onSaved={() => {}} />);
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: 'Other' } });
     fireEvent.change(screen.getByLabelText(/^Domains/), { target: { value: 'example.org' } });
     fireEvent.click(screen.getByRole('button', { name: 'Register source' }));

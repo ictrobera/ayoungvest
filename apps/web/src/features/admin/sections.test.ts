@@ -14,16 +14,17 @@ describe('visibleSections', () => {
       'featured',
       'searchAbuse',
       'opportunities',
+      'sources',
     ]);
     expect(ids(['member', 'moderator'])).toEqual(['users']);
-    expect(ids(['member', 'curator'])).toEqual(['opportunities']);
+    expect(ids(['member', 'curator'])).toEqual(['opportunities', 'sources']);
     expect(ids(['member'])).toEqual([]);
   });
 
   it('shows an available section to any of its roles, in registry order', () => {
     const all = ADMIN_SECTIONS.map((s) => ({ ...s, available: true }));
     expect(ids(['moderator'], all)).toEqual(['users', 'moderation']);
-    expect(ids(['curator'], all)).toEqual(['opportunities']);
+    expect(ids(['curator'], all)).toEqual(['opportunities', 'sources']);
     expect(ids(['admin'], all)).toEqual([
       'users',
       'audit',
@@ -31,6 +32,7 @@ describe('visibleSections', () => {
       'searchAbuse',
       'moderation',
       'opportunities',
+      'sources',
       'metrics',
       'settings',
     ]);

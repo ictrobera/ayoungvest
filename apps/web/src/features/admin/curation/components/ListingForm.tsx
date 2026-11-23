@@ -18,7 +18,7 @@ import {
   type Unconfirmable,
 } from '../listing-form';
 
-import { InlineSourceDialog } from './InlineSourceDialog';
+import { SourceDialog } from './SourceDialog';
 
 import { CountrySelect } from '@/shared/components/CountrySelect';
 import { TagPicker } from '@/shared/components/TagPicker';
@@ -283,10 +283,10 @@ export function ListingForm({ form, sources }: { form: Form; sources: Opportunit
         <Button type="button" variant="outline" size="sm" onClick={() => setRegistering(true)}>
           {t('opportunities:sources.add')}
         </Button>
-        <InlineSourceDialog
+        <SourceDialog
           open={registering}
           onOpenChange={setRegistering}
-          onCreated={(created) => setChosen(created.id)}
+          onSaved={(created) => setChosen(created.id)}
         />
       </div>
       {source &&

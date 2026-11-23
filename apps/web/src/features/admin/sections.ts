@@ -66,6 +66,14 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     // The Opportunity Hub console (PP1.10-S08).
     available: true,
   },
+  // Its sources register (PP1.10-S09a, C-6).
+  {
+    id: 'sources',
+    labelKey: 'admin:nav.sources',
+    path: '/admin/opportunities/sources',
+    roles: ['curator', 'admin'],
+    available: true,
+  },
   {
     id: 'metrics',
     labelKey: 'admin:nav.metrics',
