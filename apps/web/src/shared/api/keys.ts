@@ -23,6 +23,8 @@ export const keys = {
     featured: () => ['admin', 'featured'] as const,
     searchAbuse: () => ['admin', 'search-abuse'] as const,
     curation: (filters: Record<string, string>) => ['admin', 'curation', filters] as const,
+    curationListing: (id: string) => ['admin', 'curation-listing', id] as const,
+    sources: () => ['admin', 'sources'] as const,
   },
   search: {
     all: () => ['search'] as const,

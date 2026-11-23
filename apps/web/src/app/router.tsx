@@ -362,6 +362,20 @@ export const routes: RouteObject[] = [
                                 (m) => ({ Component: m.CurationListPage }),
                               ),
                           },
+                          {
+                            path: `${ROUTES.adminOpportunities}/new`,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/CurationEditPage').then(
+                                (m) => ({ Component: m.CurationEditPage }),
+                              ),
+                          },
+                          {
+                            path: `${ROUTES.adminOpportunities}/:id`,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/CurationEditPage').then(
+                                (m) => ({ Component: m.CurationEditPage }),
+                              ),
+                          },
                         ],
                       },
                       {
