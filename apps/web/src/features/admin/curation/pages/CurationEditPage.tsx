@@ -9,6 +9,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { createListing, getCuration, listSources, updateListing } from '../api';
 import { LifecycleActions } from '../components/LifecycleActions';
 import { ListingForm } from '../components/ListingForm';
+import { VerificationActions } from '../components/VerificationActions';
 import {
   check,
   emptyListing,
@@ -170,6 +171,7 @@ function Editor({ listing }: { listing: CurationOpportunityDto | null }) {
           </p>
         )}
       </header>
+      {listing && <VerificationActions listing={listing} />}
       {listing && <LifecycleActions listing={listing} />}
       <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
         <ListingForm form={form} sources={sources.data ?? []} />

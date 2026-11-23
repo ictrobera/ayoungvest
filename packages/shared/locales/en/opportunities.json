@@ -185,5 +185,19 @@
     "notPermittedWarning_one": "This source has {{count}} listing. If it’s open, it goes back to draft and can’t be published while the source is not permitted. Marking the source as permitted again doesn’t republish it.",
     "notPermittedWarning_other": "This source has {{count}} listings. Open ones go back to draft and can’t be published while the source is not permitted. Marking the source as permitted again doesn’t republish them.",
     "confirmNotPermitted": "Mark as not permitted"
+  },
+  "verify": {
+    "notYet": "Not verified yet.",
+    "verify": "Verify",
+    "again": "Verify again",
+    "unverify": "Remove verification",
+    "title": "Verify this listing",
+    "text": "Check every field against the official source first. Your check is kept, and the listing shows today’s date as its verification date.",
+    "method": "How you checked it",
+    "note": "What you checked (at least 5 characters)",
+    "unverifyTitle": "Remove the verification",
+    "unverifyText": "The listing shows as not verified again. The reason is kept in the audit log.",
+    "done": "Listing verified.",
+    "removed": "Verification removed."
   }
 }

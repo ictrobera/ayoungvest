@@ -58,3 +58,16 @@ export const updateSource = (id: string, body: Record<string, unknown>) =>
     method: 'PATCH',
     body,
   });
+
+// Verification (PP1.10-S09b; the API is PP1.10-S03b).
+export const verifyListing = (id: string, body: { method: string; note: string }) =>
+  apiFetch<CurationOpportunityDto>(`/curation/opportunities/${encodeURIComponent(id)}/verify`, {
+    method: 'POST',
+    body,
+  });
+
+export const unverifyListing = (id: string, reason: string) =>
+  apiFetch<CurationOpportunityDto>(`/curation/opportunities/${encodeURIComponent(id)}/unverify`, {
+    method: 'POST',
+    body: { reason },
+  });

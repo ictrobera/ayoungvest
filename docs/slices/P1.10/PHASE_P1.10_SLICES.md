@@ -47,7 +47,9 @@
 
 **PP1.10-S08c (2026-11-23, branch `slice/pp1.10-s08c`, D-441):** `components/LifecycleActions.tsx`, `components/InlineSourceDialog.tsx`, wiring in `CurationEditPage` and `ListingForm`, lifecycle and source calls; `e2e/admin/curation.spec.ts`. 5 component tests (`curation-actions.test.tsx`). About 395 lines. **S08 complete.** Committed `a986042`.
 
-**PP1.10-S09a (2026-11-23, branch `slice/pp1.10-s09`, D-442):** S09 split up front (S09a Sources page, S09b verify and unverify, S09c Verifications admin). `pages/SourcesPage.tsx`, `components/SourceDialog.tsx` (was InlineSourceDialog; adds editing and the not-permitted confirmation), `updateSource`, route before `/:id`, console section "Sources". 2 component tests (`sources-page.test.tsx`). About 215 lines.
+**PP1.10-S09a (2026-11-23, branch `slice/pp1.10-s09`, D-442):** S09 split up front (S09a Sources page, S09b verify and unverify, S09c Verifications admin). `pages/SourcesPage.tsx`, `components/SourceDialog.tsx` (was InlineSourceDialog; adds editing and the not-permitted confirmation), `updateSource`, route before `/:id`, console section "Sources". 2 component tests (`sources-page.test.tsx`). About 215 lines. Committed `3e83fb9`.
+
+**PP1.10-S09b (2026-11-23, branch `slice/pp1.10-s09b`, D-443):** `components/VerificationActions.tsx` on the edit page, verify and unverify calls; the curator E2E verifies. 3 component tests (`verification.test.tsx`). About 180 lines.
 
 ---
 

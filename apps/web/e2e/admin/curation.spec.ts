@@ -62,6 +62,17 @@ test.describe('curator console', () => {
 
     await page.getByRole('button', { name: 'Publish' }).click();
     await expect(page.getByText('Listing published.')).toBeVisible();
+
+    // S09b: verify with how it was checked and a note.
+    await page.getByRole('button', { name: 'Verify', exact: true }).click();
+    const verify = page.getByRole('dialog', { name: 'Verify this listing' });
+    await verify.getByRole('radio', { name: 'Official source page' }).click();
+    await verify
+      .getByLabel('What you checked (at least 5 characters)')
+      .fill('Checked the call page.');
+    await verify.getByRole('button', { name: 'Verify', exact: true }).click();
+    await expect(page.getByText('Listing verified.')).toBeVisible();
+    await expect(page.getByText(/^Verified by curators on /).first()).toBeVisible();
     await page.getByRole('button', { name: 'Mark as checked' }).click();
     await expect(page.getByText('Marked as checked today.')).toBeVisible();
 

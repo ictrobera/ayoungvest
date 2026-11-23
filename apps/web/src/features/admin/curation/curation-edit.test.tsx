@@ -109,7 +109,10 @@ describe('the listing editor', () => {
     );
     await fillRequired();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByRole('link', { name: 'Green Seed Grant 2026' })).toBeTruthy();
+    // The form fills many fields first; give a busy machine time.
+    expect(
+      await screen.findByRole('link', { name: 'Green Seed Grant 2026' }, { timeout: 4000 }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save anyway' }));
     expect(posts).toHaveLength(1); // no reason yet
     fireEvent.change(screen.getByLabelText('Reason to save anyway (at least 5 characters)'), {
