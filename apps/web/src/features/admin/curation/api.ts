@@ -34,3 +34,21 @@ export const updateListing = (id: string, body: CurationSaveInput) =>
 
 export const listSources = (q = '') =>
   apiFetch<OpportunitySourceDto[]>(`/curation/sources${queryString({ q })}`);
+
+// The listing's states (PP1.10-S08c; the API is PP1.10-S02b).
+export type ListingChange = 'publish' | 'close' | 'archive' | 'mark-checked';
+
+export const changeListing = (id: string, change: ListingChange) =>
+  apiFetch<CurationOpportunityDto | undefined>(
+    `/curation/opportunities/${encodeURIComponent(id)}/${change}`,
+    { method: 'POST' },
+  );
+
+export const setListingHidden = (id: string, hidden: boolean, reason: string) =>
+  apiFetch<CurationOpportunityDto>(
+    `/curation/opportunities/${encodeURIComponent(id)}/${hidden ? 'hide' : 'unhide'}`,
+    { method: 'POST', body: { reason } },
+  );
+
+export const registerSource = (body: Record<string, unknown>) =>
+  apiFetch<OpportunitySourceDto>('/curation/sources', { method: 'POST', body });

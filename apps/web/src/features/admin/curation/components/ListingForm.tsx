@@ -6,7 +6,7 @@ import {
   PROJECT_STAGES,
   SECTORS,
 } from '@ayoungvest/shared/vocab';
-import { useId, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
@@ -18,10 +18,13 @@ import {
   type Unconfirmable,
 } from '../listing-form';
 
+import { InlineSourceDialog } from './InlineSourceDialog';
+
 import { CountrySelect } from '@/shared/components/CountrySelect';
 import { TagPicker } from '@/shared/components/TagPicker';
 import { useDisplayNames } from '@/shared/hooks/useDisplayNames';
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { SELECT_TRIGGER_CLASS } from '@/shared/ui/select-trigger-class';
@@ -150,6 +153,15 @@ export function ListingForm({ form, sources }: { form: Form; sources: Opportunit
   const names = useDisplayNames();
   const values = useWatch({ control: form.control });
   const source = sources.find((s) => s.id === values.sourceId);
+  const [registering, setRegistering] = useState(false);
+  // A source registered here is chosen once its option exists (the list reloads after it).
+  const [chosen, setChosen] = useState<string | null>(null);
+  const appliedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!chosen || appliedRef.current === chosen || !sources.some((s) => s.id === chosen)) return;
+    appliedRef.current = chosen;
+    form.setValue(F.sourceId, chosen, { shouldDirty: true });
+  }, [chosen, sources, form]);
   const descriptionMax =
     source?.permittedUse === 'full_text_permitted' ? o.fullTextMax : o.descriptionMax;
   const text = (
@@ -267,6 +279,16 @@ export function ListingForm({ form, sources }: { form: Form; sources: Opportunit
           </select>
         )}
       </Field>
+      <div>
+        <Button type="button" variant="outline" size="sm" onClick={() => setRegistering(true)}>
+          {t('opportunities:sources.add')}
+        </Button>
+        <InlineSourceDialog
+          open={registering}
+          onOpenChange={setRegistering}
+          onCreated={(created) => setChosen(created.id)}
+        />
+      </div>
       {source &&
       source.permittedUse !== 'link_and_summary' &&
       source.permittedUse !== 'full_text_permitted' ? (

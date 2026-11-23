@@ -124,5 +124,54 @@
       "DUPLICATE": "Choose each value only once.",
       "TOO_SHORT": "This is too short. Please add a little more."
     }
+  },
+  "actions": {
+    "publish": "Publish",
+    "markChecked": "Mark as checked",
+    "close": "Close",
+    "archive": "Archive",
+    "hide": "Hide",
+    "unhide": "Show again",
+    "hideTitle": "Hide this listing",
+    "hideText": "It disappears from the Hub, search and saved lists until it is shown again. The reason is kept in the audit log.",
+    "unhideTitle": "Show this listing again",
+    "unhideText": "It appears in the Hub again if it is open or closed. The reason is kept in the audit log.",
+    "reason": "Reason (at least 5 characters)",
+    "cannotPublish": "This listing can’t be published yet:",
+    "done": {
+      "publish": "Listing published.",
+      "close": "Listing closed.",
+      "archive": "Listing archived.",
+      "mark-checked": "Marked as checked today."
+    },
+    "problems": {
+      "REQUIRED": "{{field}} is missing.",
+      "DEADLINE_OR_ROLLING": "Add a deadline, or mark it as rolling.",
+      "SOURCE_REQUIRED": "Choose a registered source.",
+      "SOURCE_NOT_PERMITTED": "The source’s terms don’t permit listing its opportunities.",
+      "SOURCE_DOMAIN_MISMATCH": "The link isn’t on one of the source’s domains.",
+      "DESCRIPTION_TOO_LONG": "The summary is longer than this source allows.",
+      "DEADLINE_PASSED": "The deadline has already passed."
+    }
+  },
+  "sources": {
+    "add": "Register a new source",
+    "registerTitle": "Register a source",
+    "registerText": "A website or organization you take listings from, with what its terms allow. Read the terms before choosing.",
+    "name": "Name",
+    "domains": "Domains (for example example.org, apply.example.org)",
+    "termsUrl": "Link to the terms of use",
+    "termsCheckedAt": "Terms read on",
+    "termsNote": "What the terms say about reuse",
+    "permittedUse": "What the terms allow",
+    "uses": {
+      "link_and_summary": "Linking and a short summary",
+      "full_text_permitted": "Reusing the full text",
+      "unknown": "Not clear yet",
+      "not_permitted": "Not permitted"
+    },
+    "register": "Register source",
+    "taken": "Already registered to another source: {{domains}}",
+    "invalid": "Check the name, the domains (no https:// or www.) and the link."
   }
 }

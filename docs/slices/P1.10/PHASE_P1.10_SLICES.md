@@ -43,7 +43,9 @@
 
 **PP1.10-S08a (2026-11-23, branch `slice/pp1.10-s08`, D-439):** S08 split in three (~800): S08a the section and the list here; S08b the form; S08c the actions, inline sources and the E2E. `features/admin/curation/{api.ts, pages/CurationListPage.tsx}`, section on (`CURATION_ROLES`), route, key, `admin:curation` texts; section, router and admin-shell E2E tests list Opportunities. 2 component tests (`curation-list.test.tsx`). About 300 lines. Committed `4528049`.
 
-**PP1.10-S08b (2026-11-23, branch `slice/pp1.10-s08b`, D-440):** `listing-form.ts` (values ↔ contract, the API schema as the check, error paths), `components/ListingForm.tsx`, `pages/CurationEditPage.tsx` (create and edit, duplicate warning with reason, server field errors), routes and keys. 11 tests. 762 production lines: kept as one slice by the founder (D-440 exception); future form slices to be planned at realistic sizes.
+**PP1.10-S08b (2026-11-23, branch `slice/pp1.10-s08b`, D-440):** `listing-form.ts` (values ↔ contract, the API schema as the check, error paths), `components/ListingForm.tsx`, `pages/CurationEditPage.tsx` (create and edit, duplicate warning with reason, server field errors), routes and keys. 11 tests. 762 production lines: kept as one slice by the founder (D-440 exception); future form slices to be planned at realistic sizes. Committed `ade7eb0`.
+
+**PP1.10-S08c (2026-11-23, branch `slice/pp1.10-s08c`, D-441):** `components/LifecycleActions.tsx`, `components/InlineSourceDialog.tsx`, wiring in `CurationEditPage` and `ListingForm`, lifecycle and source calls; `e2e/admin/curation.spec.ts`. 5 component tests (`curation-actions.test.tsx`). About 395 lines. **S08 complete.**
 
 ---
 

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { createListing, getCuration, listSources, updateListing } from '../api';
+import { LifecycleActions } from '../components/LifecycleActions';
 import { ListingForm } from '../components/ListingForm';
 import {
   check,
@@ -35,7 +36,7 @@ import { showToast } from '@/shared/ui/toast';
 // curators create a draft or edit a listing in any state, with every field at once. The form is
 // checked with the API's schema first; the server's problems land on their fields. A source link
 // already used by an open or draft listing stops the save and lists those listings: saving anyway
-// needs a short reason (kept in the audit log). S08c adds publishing and the other actions.
+// needs a short reason (kept in the audit log). Saved listings get the action bar (S08c).
 
 const REASON_MIN = 5;
 
@@ -169,6 +170,7 @@ function Editor({ listing }: { listing: CurationOpportunityDto | null }) {
           </p>
         )}
       </header>
+      {listing && <LifecycleActions listing={listing} />}
       <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
         <ListingForm form={form} sources={sources.data ?? []} />
         {duplicates && (
