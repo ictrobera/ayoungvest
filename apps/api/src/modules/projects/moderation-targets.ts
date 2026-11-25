@@ -19,6 +19,7 @@ export function registerProjectModerationTargets(container: Container): void {
     prisma.projectJoinRequest.findFirst({ where: { id, project: { deletedAt: null } } });
 
   const project: ModerationTarget = {
+    link: async (id) => `/projects/${id}`,
     async facts(id) {
       const row = await prisma.project.findFirst({ where: { id, deletedAt: null } });
       return row && { ownerId: row.ownerId, status: row.moderationStatus };

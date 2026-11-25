@@ -49,6 +49,26 @@ export interface ModerationTarget {
   setStatus?(tx: Tx, targetId: string, change: StatusChange): Promise<void>;
   /** Keeps the item's own current version as evidence for the case (P1.8 versions; S03a). */
   freeze?(tx: Tx, targetId: string, caseId: string): Promise<void>;
+  /** Rules a module applies after each report, inside its transaction (opportunities, S03b). */
+  afterReport?(tx: Tx, targetId: string, report: AfterReport): Promise<void>;
+  /** When the item's case closes (S03b: the opportunity badge clears on "no violation"). */
+  onResolved?(targetId: string, outcome: CaseOutcome): Promise<void>;
+  /** Where the item opens, for My reports (S03b, D-473); null for notes. */
+  link?(targetId: string): Promise<string | null>;
+}
+
+export type CaseOutcome = 'action_taken' | 'no_violation';
+export type AfterReport = {
+  reportId: string;
+  reason: ReportReason;
+  distinctReporters: number;
+  /** The reporter may trigger an instant hide (D-470): only computed for scam reports. */
+  reporterEligible: boolean;
+};
+
+/** Whether a reporter may trigger an instant hide of an unverified listing (P1.10, D-470). */
+export interface ReporterFacts {
+  eligibleForInstantHide(userId: string, minAccountAgeDays: number, now: Date): Promise<boolean>;
 }
 
 /** Open cases hold the item's purges (P1.6 projects, P1.8 versions; P1.12 deleted content). */

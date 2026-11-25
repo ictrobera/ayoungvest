@@ -4,6 +4,7 @@ import * as content from '../modules/content/index.js';
 import { registerContentNotifications } from '../modules/content/notifications.js';
 import * as identity from '../modules/identity/index.js';
 import * as moderation from '../modules/moderation/index.js';
+import { registerModerationNotifications } from '../modules/moderation/notifications.js';
 import * as network from '../modules/network/index.js';
 import { registerNetworkNotifications } from '../modules/network/notifications.js';
 import * as notifications from '../modules/notifications/index.js';
@@ -177,10 +178,12 @@ export function registerOutboxHandlers(
   projects.registerOutboxHandlers(registry, container); // preview cache (PP1.6-S08)
   search.registerOutboxHandlers(registry, container); // the search index (PP1.9-S02)
   opportunities.registerOutboxHandlers(registry, container); // Hub listings in the index (PP1.10-S04a)
+  moderation.registerOutboxHandlers(registry, container); // case follow-ups (PP1.11-S03b)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03
   registerProjectNotifications(container); // PP1.6-S06
   registerContentNotifications(container); // PP1.8-S04
   registerOpportunityNotifications(container); // PP1.10-S03a
+  registerModerationNotifications(container); // PP1.11-S03b
   notifications.registerOutboxHandlers(registry, container);
 }

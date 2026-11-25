@@ -47,6 +47,8 @@
     "content.removed_by_owner": "{{actor}} removed your update from {{target}}.",
     "content.comment_removed": "{{actor}} removed your comment on {{target}}.",
     "project.featured": "The AyoungVest team featured {{target}} for new members.",
-    "opportunity.source_not_permitted": "{{actor}} marked the source {{target}} as not permitted. Its open listings went back to drafts."
+    "opportunity.source_not_permitted": "{{actor}} marked the source {{target}} as not permitted. Its open listings went back to drafts.",
+    "report.reviewed_action_taken": "Thanks — we reviewed your report and took action.",
+    "report.reviewed_no_violation": "Thanks — we reviewed your report and found no violation."
   }
 }

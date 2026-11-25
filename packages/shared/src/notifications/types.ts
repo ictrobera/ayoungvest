@@ -41,6 +41,10 @@ export const NOTIFICATION_TYPES = [
   // A curator marked an opportunity source as not permitted; its open listings went back to
   // drafts (PP1.10-S03a, C-6). To the other curators.
   'opportunity.source_not_permitted',
+  // Your report was reviewed (PP1.11-S03b, D-i): the same words for every item type, never
+  // naming anyone or the action; a report rejected as abusive gets the second one (A-5).
+  'report.reviewed_action_taken',
+  'report.reviewed_no_violation',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

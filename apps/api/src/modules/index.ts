@@ -10,6 +10,7 @@ import { registerContentNotifications } from './content/notifications.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
 import * as moderation from './moderation/index.js';
+import { registerModerationNotifications } from './moderation/notifications.js';
 import * as network from './network/index.js';
 import { registerNetworkModerationTargets } from './network/moderation-targets.js';
 import { registerNetworkNotifications } from './network/notifications.js';
@@ -64,5 +65,7 @@ export const modules: readonly Module[] = [
       registerProjectModerationTargets(container);
     },
   },
+  // Links in the reporters' notices (PP1.11-S03b); outside the moderation index.
+  { register: (container) => registerModerationNotifications(container) },
   health,
 ];

@@ -19,6 +19,7 @@ export function registerProfileModerationTargets(container: Container): void {
       return row && { ownerId: row.userId, status: row.moderationStatus };
     },
     canReport: (viewer, id) => canOpen(() => guard(viewer, id)),
+    link: async (id) => `/profiles/${id}`,
     async snapshot(id) {
       const row = await find(id);
       if (!row) return null;

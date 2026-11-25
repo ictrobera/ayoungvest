@@ -61,6 +61,8 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'content.comment_removed': plain,
   'project.featured': plain,
   'opportunity.source_not_permitted': plain,
+  'report.reviewed_action_taken': plain,
+  'report.reviewed_no_violation': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

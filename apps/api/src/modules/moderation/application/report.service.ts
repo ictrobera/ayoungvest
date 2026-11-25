@@ -20,12 +20,13 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../../shared/domain/errors.js';
+import type { AuditService } from '../../audit/index.js';
 import { activeKey } from '../domain/case.js';
 import { canReport } from '../domain/report.js';
 import { routeCase } from '../domain/routing.js';
 import { urgencyAfterReport } from '../domain/urgency.js';
 
-import type { RolesQuery, SignedIn, TargetSnapshot } from './ports.js';
+import type { ReporterFacts, RolesQuery, SignedIn, TargetSnapshot } from './ports.js';
 import { moderationTarget } from './registry.js';
 
 // Reporting (PP1.11-S03a; TRS-01, TRS-03; D-b, D-457, D-469 to D-471). A member reports an item
@@ -93,11 +94,37 @@ export interface ReportRepository {
     tx: Tx,
     caseId: string,
     urgency: { urgent: boolean; reviewDueAt: Date | null },
-  ): Promise<void>;
+  ): Promise<number>; // the distinct reporters now
   insertReport(tx: Tx, report: NewReport): Promise<void>;
   latestSnapshotHash(tx: Tx, caseId: string): Promise<string | null>;
   insertSnapshot(tx: Tx, snapshot: NewSnapshot): Promise<void>;
+  /** The dormant auto-hide's action by the system (D-473); false if one exists for the case. */
+  insertSystemHide(tx: Tx, action: SystemHide): Promise<boolean>;
+  listMine(
+    reporterId: string,
+    since: Date,
+    page: { after: { createdAt: Date; id: string } | null; limit: number },
+  ): Promise<MineRow[]>;
 }
+
+export type MineRow = {
+  id: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  reason: ReportReason;
+  status: 'pending' | 'actioned' | 'no_violation' | 'rejected_abusive';
+  createdAt: Date;
+};
+
+export type SystemHide = {
+  id: string;
+  caseId: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  subjectUserId: string | null;
+  reasonCode: ReportReason;
+  createdAt: Date;
+};
 
 const DAY_MS = 86_400_000;
 
@@ -116,7 +143,15 @@ export class ReportService {
       events: EventPublisher;
       clock: Clock;
       newId: () => string;
-      limits: { reportsPerDay: number; urgentReviewTargetHours: number };
+      limits: {
+        reportsPerDay: number;
+        urgentReviewTargetHours: number;
+        oppReporterMinAccountAgeDays: number;
+        myReportsDays: number;
+        autoHideThresholds: Readonly<Partial<Record<ReportTargetType, number>>>;
+      };
+      reporterFacts: ReporterFacts;
+      audit: Pick<AuditService, 'record'>;
       onCopyError: (error: unknown, key: string) => void;
     },
   ) {}
@@ -161,6 +196,15 @@ export class ReportService {
     }
 
     const snapshot = await target.snapshot(targetId);
+    // Only a scam report can hide a listing at once (P1.10); only then is the reporter checked.
+    const eligible =
+      input.reason === 'scam_fraud' && targetType === 'opportunity'
+        ? await this.deps.reporterFacts.eligibleForInstantHide(
+            reporter.userId,
+            limits.oppReporterMinAccountAgeDays,
+            now,
+          )
+        : false;
     const ownerRoles = facts.ownerId ? await this.deps.roles.rolesOf(facts.ownerId) : null;
     const reportId = newId();
     const copies: { from: TargetSnapshot['images'][number]; to: string }[] = [];
@@ -176,7 +220,7 @@ export class ReportService {
         at: now,
       });
       const urgency = urgencyAfterReport(found, input.reason, now, limits.urgentReviewTargetHours);
-      await reports.countReport(tx, found.id, urgency);
+      const distinctReporters = await reports.countReport(tx, found.id, urgency);
       await reports.insertReport(tx, {
         id: reportId,
         caseId: found.id,
@@ -209,6 +253,47 @@ export class ReportService {
           await target.freeze?.(tx, targetId, found.id);
         }
       }
+      // The module's own rules (opportunities: badge and instant hide, P1.10), then the dormant
+      // auto-hide for other types once a threshold is set (D-473).
+      await target.afterReport?.(tx, targetId, {
+        reportId,
+        reason: input.reason,
+        distinctReporters,
+        reporterEligible: eligible,
+      });
+      const threshold = limits.autoHideThresholds[targetType];
+      if (
+        threshold &&
+        distinctReporters >= threshold &&
+        facts.status === 'visible' &&
+        target.setStatus
+      ) {
+        const hidden = await reports.insertSystemHide(tx, {
+          id: newId(),
+          caseId: found.id,
+          targetType,
+          targetId,
+          subjectUserId: facts.ownerId,
+          reasonCode: input.reason,
+          createdAt: now,
+        });
+        if (hidden) {
+          await target.setStatus(tx, targetId, {
+            status: 'hidden',
+            hiddenBy: 'moderation',
+            actorId: 'system',
+            reason: 'auto_hide_threshold',
+          });
+          await this.deps.audit.record(tx, {
+            actor: 'system',
+            action: 'moderation.content.auto_hide',
+            targetType,
+            targetId,
+            reason: 'auto_hide_threshold',
+            metadata: { caseId: found.id, threshold, distinctReporters },
+          });
+        }
+      }
       await this.deps.events.publish(tx, {
         type: 'ReportCreated',
         payload: {
@@ -229,5 +314,32 @@ export class ReportService {
         .catch((error: unknown) => this.deps.onCopyError(error, copy.to));
     }
     return { reportId };
+  }
+
+  /**
+   * My reports (D-469, D-473): the last MY_REPORTS_RETENTION_DAYS; the reports themselves stay with
+   * their cases. "Reviewed" for any decided report; the item's link while they can still open it.
+   */
+  async mine(
+    viewer: SignedIn,
+    page: { after: { createdAt: Date; id: string } | null; limit: number },
+  ): Promise<
+    (Omit<MineRow, 'status' | 'targetId'> & { status: 'open' | 'reviewed'; href: string | null })[]
+  > {
+    const since = new Date(
+      this.deps.clock.now().getTime() - this.deps.limits.myReportsDays * DAY_MS,
+    );
+    const rows = await this.deps.reports.listMine(viewer.userId, since, page);
+    return Promise.all(
+      rows.map(async ({ targetId, status, ...row }) => {
+        const target = moderationTarget(row.targetType);
+        const open = target.link && (await target.canReport(viewer, targetId));
+        return {
+          ...row,
+          status: status === 'pending' ? ('open' as const) : ('reviewed' as const),
+          href: open ? await target.link!(targetId) : null,
+        };
+      }),
+    );
   }
 }

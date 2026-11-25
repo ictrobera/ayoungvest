@@ -1,4 +1,4 @@
-import type { ModerationQueue, ReportTargetType } from '@ayoungvest/shared';
+import { REASON_GROUP_OF, type ModerationQueue, type ReportTargetType } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import { ConflictError } from '../../../shared/domain/errors.js';
@@ -9,6 +9,8 @@ import type {
   NewReport,
   NewSnapshot,
   ReportRepository,
+  MineRow,
+  SystemHide,
 } from '../application/report.service.js';
 
 // Cases, reports and snapshots (PP1.11-S03a; TRS-01, TRS-03; D-469, D-471).
@@ -58,7 +60,7 @@ export class PrismaReportRepository implements ReportRepository {
     caseId: string,
     urgency: { urgent: boolean; reviewDueAt: Date | null },
   ) {
-    await asPrismaTx(tx).moderationCase.update({
+    const row = await asPrismaTx(tx).moderationCase.update({
       where: { id: caseId },
       data: {
         reportCount: { increment: 1 },
@@ -66,7 +68,9 @@ export class PrismaReportRepository implements ReportRepository {
         urgent: urgency.urgent,
         reviewDueAt: urgency.reviewDueAt,
       },
+      select: { distinctReporterCount: true },
     });
+    return row.distinctReporterCount;
   }
 
   async insertReport(tx: Tx, report: NewReport): Promise<void> {
@@ -92,5 +96,56 @@ export class PrismaReportRepository implements ReportRepository {
 
   async insertSnapshot(tx: Tx, snapshot: NewSnapshot): Promise<void> {
     await asPrismaTx(tx).caseSnapshot.create({ data: snapshot });
+  }
+
+  /** The reporter's reports since `since`, newest first, after the cursor (My reports). */
+  async listMine(
+    reporterId: string,
+    since: Date,
+    page: { after: { createdAt: Date; id: string } | null; limit: number },
+  ) {
+    return this.prisma.report.findMany({
+      where: {
+        reporterId,
+        createdAt: { gte: since },
+        ...(page.after
+          ? {
+              OR: [
+                { createdAt: { lt: page.after.createdAt } },
+                { createdAt: page.after.createdAt, id: { lt: page.after.id } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: page.limit,
+      select: {
+        id: true,
+        targetType: true,
+        targetId: true,
+        reason: true,
+        status: true,
+        createdAt: true,
+      },
+    }) as Promise<MineRow[]>;
+  }
+
+  async insertSystemHide(tx: Tx, action: SystemHide): Promise<boolean> {
+    const db = asPrismaTx(tx);
+    const existing = await db.moderationAction.count({
+      where: { caseId: action.caseId, actorId: 'system', action: 'hide_content' },
+    });
+    if (existing > 0) return false;
+    await db.moderationAction.create({
+      data: {
+        ...action,
+        actorId: 'system',
+        actorRole: 'system',
+        action: 'hide_content',
+        reason: 'auto_hide_threshold',
+        reasonCategory: REASON_GROUP_OF[action.reasonCode],
+      },
+    });
+    return true;
   }
 }

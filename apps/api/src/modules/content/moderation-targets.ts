@@ -61,6 +61,7 @@ export function registerContentModerationTargets(container: Container): void {
       await asPrismaTx(tx).post.update({ where: { id }, data: statusData(change) });
     },
     freeze: (tx, id, caseId) => freeze(tx, 'post', id, caseId),
+    link: async (id) => `/posts/${id}`,
   };
 
   const comment: ModerationTarget = {
@@ -77,6 +78,13 @@ export function registerContentModerationTargets(container: Container): void {
       await asPrismaTx(tx).comment.update({ where: { id }, data: statusData(change) });
     },
     freeze: (tx, id, caseId) => freeze(tx, 'comment', id, caseId),
+    async link(id) {
+      const row = await prisma.comment.findUnique({ where: { id } });
+      if (!row) return null;
+      if (row.targetType === 'post') return `/posts/${row.targetId}`;
+      const update = await prisma.projectUpdate.findUnique({ where: { id: row.targetId } });
+      return update ? `/projects/${update.projectId}` : null;
+    },
   };
 
   const update: ModerationTarget = {
@@ -96,6 +104,10 @@ export function registerContentModerationTargets(container: Container): void {
       await asPrismaTx(tx).projectUpdate.update({ where: { id }, data: statusData(change) });
     },
     freeze: (tx, id, caseId) => freeze(tx, 'project_update', id, caseId),
+    async link(id) {
+      const row = await prisma.projectUpdate.findUnique({ where: { id } });
+      return row ? `/projects/${row.projectId}` : null;
+    },
   };
 
   registerModerationTarget('post', post);

@@ -7,6 +7,7 @@ import {
   REPORT_TARGET_TYPES,
   type ModerationAction,
   type ReportReason,
+  type ReportTargetType,
 } from '../vocab/moderation.js';
 
 // Moderation contracts (PP1.11-S01a; TRS-01, TRS-03–05; D-446, D-447). These check the shape
@@ -104,4 +105,17 @@ export type ModerationNoticeDto = {
   state: 'hidden' | 'removed';
   reasonCode: ReportReason | null;
   actionId: string | null;
+};
+
+/**
+ * One entry of My reports (PP1.11-S03b, D-473), kept 90 days: never the outcome beyond the generic
+ * notice, nor who else reported. `href` while the reporter can still open the item.
+ */
+export type MyReportDto = {
+  id: string;
+  targetType: ReportTargetType;
+  reason: ReportReason;
+  status: 'open' | 'reviewed';
+  createdAt: string;
+  href: string | null;
 };
