@@ -1,4 +1,4 @@
-import type { ProfilePatch } from '@ayoungvest/shared';
+import type { ProfilePatch, ReportReason } from '@ayoungvest/shared';
 
 import type { Actor } from '../../../shared/application/actor.js';
 import { NotFoundError } from '../../../shared/application/errors.js';
@@ -8,12 +8,17 @@ import { normalizeSkillName } from '../domain/profile.js';
 import { canViewProfile } from '../domain/profile.policy.js';
 
 import './events.js';
-import type { BlockQuery, ProfileRecord, ProfileRepository } from './ports.js';
+import type { BlockQuery, ProfileNotices, ProfileRecord, ProfileRepository } from './ports.js';
 
 // Profile reads (PP1.3-S03, PRF-01, PRF-06, ACC-07). A profile the viewer may not see is "not
 // found" (404 PROFILE_NOT_FOUND, no fields), so its existence isn't revealed.
 
-export type ProfileView = { record: ProfileRecord; isOwner: boolean };
+/** `notice`: the owner's own hidden or removed profile, with the reason and action (S02c). */
+export type ProfileView = {
+  record: ProfileRecord;
+  isOwner: boolean;
+  notice?: { reasonCode: ReportReason | null; actionId: string } | null;
+};
 
 const SKILL_SUGGESTIONS = 10;
 
@@ -25,6 +30,7 @@ export class ProfileService {
       clock: Clock;
       tx: TransactionRunner;
       events: EventPublisher;
+      notices?: ProfileNotices;
     },
   ) {}
 
@@ -39,7 +45,10 @@ export class ProfileService {
     if (!canViewProfile(viewer, { ...record, ownerId: record.userId }, blocked)) {
       throw new NotFoundError('PROFILE_NOT_FOUND');
     }
-    return { record, isOwner };
+    if (record.moderation === 'visible' || !this.deps.notices) return { record, isOwner };
+    // Only the owner gets here (D-465): with the reason and action of the latest hide or remove.
+    const notice = (await this.deps.notices.latest('profile', [userId])).get(userId) ?? null;
+    return { record, isOwner, notice };
   }
 
   /** The signed-in user's own profile (every account gets one at sign-up). */

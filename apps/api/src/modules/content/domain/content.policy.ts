@@ -31,6 +31,9 @@ export const moderated = (item: ContentFacts) =>
 /** The author sees their own hidden or removed item, with the notice (D-459). */
 const ownModerated = (reader: Reader, item: ContentFacts) =>
   moderated(item) && isAuthor(reader, item);
+/** The author tries to change their item that moderators removed (D-467: a specific error). */
+export const removedForAuthor = (reader: Reader, item: ContentFacts) =>
+  isAuthor(reader, item) && !item.deleted && item.moderation === 'removed';
 /** A removed item can be deleted or appealed, never edited (D-459, D-463). */
 const editable = (reader: Reader, item: ContentFacts) =>
   isAuthor(reader, item) && !item.deleted && item.moderation !== 'removed';

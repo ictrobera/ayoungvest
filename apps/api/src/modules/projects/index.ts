@@ -8,6 +8,7 @@ import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import { auditService } from '../audit/index.js';
 import { currentLegalVersion } from '../identity/index.js';
+import { moderationNotices } from '../moderation/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 import { profileGuard } from '../profiles/index.js';
 
@@ -77,6 +78,7 @@ export function projectService(container: Container): ProjectService {
     clock: container.clock,
     newId,
     invitationExpiryDays: container.config.INVITATION_EXPIRY_DAYS,
+    notices: moderationNotices(container),
   });
 }
 

@@ -1,10 +1,11 @@
 import type { Container } from '../../container.js';
+import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
 import { registerModerationTarget } from '../moderation/index.js';
 
 // Connection-request notes as moderation targets (PP1.11-S02a; TRS-01; D-456, D-457). Only the
 // person the request was sent to may report the note, while the request is in their incoming list
-// (pending, not held, not expired; P1.5). The note gains a moderation status in S02b. Outside the
-// network index to avoid a cycle.
+// (pending, not held, not expired; P1.5). Its moderation status since S02c. Outside the network
+// index to avoid a cycle.
 
 const DAY_MS = 86_400_000;
 
@@ -15,7 +16,7 @@ export function registerNetworkModerationTargets(container: Container): void {
   registerModerationTarget('connection_request_note', {
     async facts(id) {
       const row = await find(id);
-      return row && { ownerId: row.requesterId, status: null };
+      return row && { ownerId: row.requesterId, status: row.noteStatus };
     },
     async canReport(viewer, id) {
       const row = await find(id);
@@ -31,6 +32,12 @@ export function registerNetworkModerationTargets(container: Container): void {
     async snapshot(id) {
       const row = await find(id);
       return row?.note ? { title: null, text: row.note, links: [], images: [] } : null;
+    },
+    async setStatus(tx, id, change) {
+      await asPrismaTx(tx).connection.update({
+        where: { id },
+        data: { noteStatus: change.status },
+      });
     },
   });
 }

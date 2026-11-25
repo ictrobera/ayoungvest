@@ -91,6 +91,7 @@ export function connectionRoutes(deps: {
           avatarUrl: r.other.avatarKey ? deps.publicUrl(r.other.avatarKey) : null,
         },
         note: r.note,
+        ...(r.noteModeration ? { noteModeration: r.noteModeration } : {}),
         status: r.status,
         createdAt: r.createdAt.toISOString(),
         expiresAt: r.expiresAt.toISOString(),

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { limits } from '../constants/limits.js';
 import { isValidCode, LANGUAGE_PROFICIENCY, type VocabKind } from '../vocab/index.js';
 
+import type { ModerationNoticeDto } from './moderation.js';
+
 // Profile contracts (PP1.3-S03 read; S04 adds the write schemas). Codes come from ../vocab.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -74,7 +76,11 @@ export const profileSchema = z.object({
   visibility: z.enum(['public', 'members']).optional(),
   onboardingCompleted: z.boolean().optional(),
 });
-export type Profile = z.infer<typeof profileSchema>;
+/**
+ * `moderation`: only on the owner's own hidden or removed profile (PP1.11-S02b/c; D-459, D-465);
+ * a removed one keeps only the display name (D-466).
+ */
+export type Profile = z.infer<typeof profileSchema> & { moderation?: ModerationNoticeDto };
 
 export const skillsResponseSchema = z.array(z.string());
 

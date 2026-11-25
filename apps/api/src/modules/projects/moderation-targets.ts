@@ -9,7 +9,7 @@ import { joinRequestService, projectService } from './index.js';
 // D-455 to D-457). Outside the projects index to avoid a cycle. A note can be reported only by its
 // recipient, while they can see it (D-456): a join-request message by the project's deciders while
 // the request is listed for them; a decline note by the person who asked, during their cooldown.
-// Notes gain a moderation status in S02b.
+// Their moderation status since S02c.
 
 const noUrl = () => '';
 
@@ -23,7 +23,13 @@ export function registerProjectModerationTargets(container: Container): void {
       const row = await prisma.project.findFirst({ where: { id, deletedAt: null } });
       return row && { ownerId: row.ownerId, status: row.moderationStatus };
     },
-    canReport: (viewer, id) => canOpen(() => projectService(container).get(viewer, id)),
+    async canReport(viewer, id) {
+      let removed = false;
+      const opened = await canOpen(async () => {
+        removed = (await projectService(container).get(viewer, id)).view === 'removed';
+      });
+      return opened && !removed; // the team's placeholder is not the project (D-465)
+    },
     async snapshot(id) {
       const row = await prisma.project.findFirst({
         where: { id, deletedAt: null },
@@ -49,13 +55,18 @@ export function registerProjectModerationTargets(container: Container): void {
           hiddenBy: change.status === 'visible' ? null : change.hiddenBy,
         },
       });
+      // Search and previews refresh on the usual event (S02c).
+      await container.events.publish(tx, {
+        type: 'ProjectUpdated',
+        payload: { projectId: id, sections: [] },
+      });
     },
   };
 
   const message: ModerationTarget = {
     async facts(id) {
       const row = await findRequest(id);
-      return row?.message ? { ownerId: row.userId, status: null } : null;
+      return row?.message ? { ownerId: row.userId, status: row.messageStatus } : null;
     },
     async canReport(viewer, id) {
       const row = await findRequest(id);
@@ -76,13 +87,19 @@ export function registerProjectModerationTargets(container: Container): void {
         ? { title: row.roleTitle, text: row.message, links: [], images: [] }
         : null;
     },
+    async setStatus(tx: Tx, id, change) {
+      await asPrismaTx(tx).projectJoinRequest.update({
+        where: { id },
+        data: { messageStatus: change.status },
+      });
+    },
   };
 
   const declineNote: ModerationTarget = {
     async facts(id) {
       const row = await findRequest(id);
       return row?.declineNote && row.respondedBy
-        ? { ownerId: row.respondedBy, status: null }
+        ? { ownerId: row.respondedBy, status: row.declineNoteStatus }
         : null;
     },
     async canReport(viewer, id) {
@@ -102,6 +119,12 @@ export function registerProjectModerationTargets(container: Container): void {
       return row?.declineNote
         ? { title: null, text: row.declineNote, links: [], images: [] }
         : null;
+    },
+    async setStatus(tx: Tx, id, change) {
+      await asPrismaTx(tx).projectJoinRequest.update({
+        where: { id },
+        data: { declineNoteStatus: change.status },
+      });
     },
   };
 

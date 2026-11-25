@@ -8,8 +8,14 @@ import type {
 } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
-import { NotFoundError, ValidationError } from '../../../shared/domain/errors.js';
-import { canDeletePost, canEditPost, canViewPost, type Reader } from '../domain/content.policy.js';
+import { ConflictError, NotFoundError, ValidationError } from '../../../shared/domain/errors.js';
+import {
+  canDeletePost,
+  canEditPost,
+  canViewPost,
+  removedForAuthor,
+  type Reader,
+} from '../domain/content.policy.js';
 
 import { resolveMentions, type MentionDeps } from './mentions.js';
 import type {
@@ -197,6 +203,9 @@ export class PostService {
     let downgraded: MentionsDowngradedDto = { overItemCap: 0, overDailyCap: 0, notAllowed: 0 };
     await tx.run(async (t) => {
       const post = await posts.lockAndRead(t, id);
+      if (post && removedForAuthor(reader(actor), facts(post))) {
+        throw new ConflictError('REMOVED_BY_MODERATORS');
+      }
       if (!post || !canEditPost(reader(actor), facts(post)))
         throw new NotFoundError('POST_NOT_FOUND');
       const next: PostChanges = { ...changes };

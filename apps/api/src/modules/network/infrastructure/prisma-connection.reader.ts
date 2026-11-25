@@ -1,5 +1,10 @@
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
-import type { ConnectionReader, Page, RequestListRow } from '../application/connection-ports.js';
+import type {
+  ConnectionReader,
+  NoteStatus,
+  Page,
+  RequestListRow,
+} from '../application/connection-ports.js';
 import type { ConnectionRow } from '../domain/connection.js';
 import { pairKey } from '../domain/pair.js';
 
@@ -17,6 +22,7 @@ const ROW = {
   requesterFollowOptOut: true,
   addresseeFollowOptOut: true,
   note: true,
+  noteStatus: true,
 } as const;
 const person = {
   select: { id: true, profile: { select: { displayName: true, avatarKey: true } } },
@@ -33,6 +39,7 @@ const before = (page: Page) =>
 
 type Found = ConnectionRow & {
   note: string | null;
+  noteStatus: NoteStatus;
   requester: { id: string; profile: { displayName: string; avatarKey: string | null } | null };
   addressee: { id: string; profile: { displayName: string; avatarKey: string | null } | null };
 };

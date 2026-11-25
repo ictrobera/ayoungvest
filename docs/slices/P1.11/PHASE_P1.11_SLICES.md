@@ -204,7 +204,7 @@
 
 **9. Dependencies and integration:** prerequisites S01, P1.3, P1.5–P1.8, P1.10; provides adapters and hold query; downstream S03–S06, P2.3/P2.8 (more adapters). Unresolved: A-3.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S02a 490** (ports, registry, nine targets, holds; 10 contract tests; D-455 to D-458); **S02b 369** (columns in 0014, owner views for posts/updates/comments; D-459 to D-464); S02c _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S02a 490** (ports, registry, nine targets, holds; 10 contract tests; D-455 to D-458); **S02b 369** (columns in 0014, owner views for posts/updates/comments; D-459 to D-464); **S02c 390** (projects, profiles, notes, search/previews; D-465 to D-468).
 
 ---
 

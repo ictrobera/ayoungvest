@@ -99,6 +99,8 @@ export const ErrorCode = {
   SOURCE_DOMAIN_TAKEN: 'SOURCE_DOMAIN_TAKEN',
   SECOND_CURATOR_REQUIRED: 'SECOND_CURATOR_REQUIRED',
   VERIFICATION_NOT_FOUND: 'VERIFICATION_NOT_FOUND',
+  // Moderation (PP1.11-S02c, D-467): the owner tries to change something moderators removed.
+  REMOVED_BY_MODERATORS: 'REMOVED_BY_MODERATORS',
   // The web app's /api relay, when the API's host answers instead of the API (D-421).
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',

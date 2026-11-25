@@ -3,13 +3,14 @@ import type { CommentTargetType, MentionsDowngradedDto } from '@ayoungvest/share
 import type { EventPublisher, Tx, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
-import { NotFoundError } from '../../../shared/domain/errors.js';
+import { ConflictError, NotFoundError } from '../../../shared/domain/errors.js';
 import {
   canDeleteComment,
   canEditComment,
   canRemoveComment,
   collapsedFor,
   moderated,
+  removedForAuthor,
   replyParent,
   type CommentTarget,
 } from '../domain/content.policy.js';
@@ -246,7 +247,11 @@ export class CommentService {
   /** A comment its author may change, on a target they may still see; else "not found". */
   private async own(t: Tx, actor: Actor, id: string, rule = canEditComment) {
     const comment = await this.deps.comments.lockAndRead(t, id);
-    if (!comment || !rule(actor.userId ? { userId: actor.userId } : null, facts(comment))) {
+    const who = actor.userId ? { userId: actor.userId } : null;
+    if (comment && rule === canEditComment && removedForAuthor(who, facts(comment))) {
+      throw new ConflictError('REMOVED_BY_MODERATORS');
+    }
+    if (!comment || !rule(who, facts(comment))) {
       throw new NotFoundError('COMMENT_NOT_FOUND');
     }
     await this.deps.targets.resolve(actor, comment.targetType, comment.targetId);

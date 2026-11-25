@@ -181,13 +181,13 @@ describe('moderation targets', () => {
     expect(await project.canReport(member(other), projectId)).toBe(false);
   });
 
-  it('a profile: name, headline, bio and photo (D-455); no status until S02b', async () => {
+  it('a profile: name, headline, bio and photo (D-455), with its status (S02c)', async () => {
     await prisma.profile.update({
       where: { userId: author },
       data: { headline: 'Founder', bio: 'Farmer', avatarKey: 'avatars/a.webp' },
     });
     const profile = moderationTarget('profile');
-    expect(await profile.facts(author)).toEqual({ ownerId: author, status: null });
+    expect(await profile.facts(author)).toEqual({ ownerId: author, status: 'visible' });
     expect(await profile.canReport(member(other), author)).toBe(true);
     expect(await profile.snapshot(author)).toEqual({
       title: 'Author',
@@ -195,7 +195,7 @@ describe('moderation targets', () => {
       links: [],
       images: [{ bucket: 'public', key: 'avatars/a.webp' }],
     });
-    expect(profile.setStatus).toBeUndefined();
+    expect(profile.setStatus).toBeDefined(); // since S02c
   });
 
   it('a connection-request note: only its recipient, while the request is pending (D-456)', async () => {
@@ -212,7 +212,7 @@ describe('moderation targets', () => {
       },
     });
     const note = moderationTarget('connection_request_note');
-    expect(await note.facts(id)).toEqual({ ownerId: author, status: null });
+    expect(await note.facts(id)).toEqual({ ownerId: author, status: 'visible' });
     expect(await note.canReport(member(other), id)).toBe(true);
     expect(await note.canReport(member(author), id)).toBe(false); // the writer
     await prisma.connection.update({
@@ -235,7 +235,7 @@ describe('moderation targets', () => {
       },
     });
     const message = moderationTarget('join_request_message');
-    expect(await message.facts(id)).toEqual({ ownerId: other, status: null });
+    expect(await message.facts(id)).toEqual({ ownerId: other, status: 'visible' });
     expect(await message.canReport(member(author), id)).toBe(true); // the owner decides
     expect(await message.canReport(member(other), id)).toBe(false);
 
@@ -244,7 +244,7 @@ describe('moderation targets', () => {
       data: { status: 'declined', declineNote: 'Not you', respondedAt: now, respondedBy: author },
     });
     const declineNote = moderationTarget('join_request_decline_note');
-    expect(await declineNote.facts(id)).toEqual({ ownerId: author, status: null });
+    expect(await declineNote.facts(id)).toEqual({ ownerId: author, status: 'visible' });
     expect(await declineNote.canReport(member(other), id)).toBe(true);
     expect(await declineNote.canReport(member(author), id)).toBe(false);
   });

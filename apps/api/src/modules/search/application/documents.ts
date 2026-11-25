@@ -32,6 +32,8 @@ export type ProfileFacts = {
   accountActive: boolean;
   emailVerified: boolean;
   deleted: boolean;
+  /** Hidden or removed by moderators: out of search (PP1.11-S02c, D-459). */
+  moderationVisible: boolean;
   visibility: 'public' | 'members';
   displayName: string;
   headline: string | null;
@@ -76,7 +78,7 @@ const join = (parts: readonly (string | null | undefined)[]) =>
   normalizeSearchText(parts.filter(Boolean).join(' '));
 
 export function profileDocument(p: ProfileFacts, labels: Labels): SearchDocument | null {
-  if (!p.accountActive || !p.emailVerified || p.deleted) return null;
+  if (!p.accountActive || !p.emailVerified || p.deleted || !p.moderationVisible) return null;
   const text = join([
     p.displayName,
     p.headline,

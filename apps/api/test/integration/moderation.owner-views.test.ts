@@ -93,7 +93,8 @@ describe('posts', () => {
       .patch(`/api/v1/posts/${id}`)
       .set('X-CSRF-Token', author.csrf)
       .send({ body: 'Fixed' })
-      .expect(404);
+      .expect(409)
+      .expect((res) => expect(res.body.error.code).toBe('REMOVED_BY_MODERATORS')); // D-467
     await author.agent.delete(`/api/v1/posts/${id}`).set('X-CSRF-Token', author.csrf).expect(204);
   });
 

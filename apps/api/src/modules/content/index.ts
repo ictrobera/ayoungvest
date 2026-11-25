@@ -81,7 +81,8 @@ export function projectUpdateService(container: Container): ProjectUpdateService
     projects: {
       view: async (actor, id) => {
         const { view, project } = await projects.get(actor, id);
-        return { view, status: project.status };
+        // A removed project's placeholder gives the team no access to its updates (D-465).
+        return { view: view === 'removed' ? 'none' : view, status: project.status };
       },
       permission: (userId, id) => members.membership(userId, id),
     },

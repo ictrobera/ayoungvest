@@ -1,21 +1,22 @@
 import type { Container } from '../../container.js';
+import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
 import { canOpen, registerModerationTarget } from '../moderation/index.js';
 
 import { profileGuard } from './index.js';
 
 // Profiles as moderation targets (PP1.11-S02a; TRS-01; D-455, D-457). The snapshot is the display
-// name, headline, bio and photo (impersonation reports). The moderation status arrives in S02b.
+// name, headline, bio and photo (impersonation reports); its moderation status since S02c.
 // Outside the profiles index to avoid a cycle.
 
 export function registerProfileModerationTargets(container: Container): void {
-  const { prisma } = container;
+  const { prisma, events } = container;
   const find = (userId: string) => prisma.profile.findFirst({ where: { userId, deletedAt: null } });
   const guard = profileGuard(container);
 
   registerModerationTarget('profile', {
     async facts(id) {
       const row = await find(id);
-      return row && { ownerId: row.userId, status: null };
+      return row && { ownerId: row.userId, status: row.moderationStatus };
     },
     canReport: (viewer, id) => canOpen(() => guard(viewer, id)),
     async snapshot(id) {
@@ -27,6 +28,17 @@ export function registerProfileModerationTargets(container: Container): void {
         links: [],
         images: row.avatarKey ? [{ bucket: 'public' as const, key: row.avatarKey }] : [],
       };
+    },
+    // S02c: the profile's own status; search and previews refresh on the usual event.
+    async setStatus(tx, id, change) {
+      await asPrismaTx(tx).profile.update({
+        where: { userId: id },
+        data: {
+          moderationStatus: change.status,
+          hiddenBy: change.status === 'visible' ? null : change.hiddenBy,
+        },
+      });
+      await events.publish(tx, { type: 'ProfileUpdated', payload: { userId: id } });
     },
   });
 }

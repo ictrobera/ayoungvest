@@ -16,6 +16,7 @@ import {
   canRemoveUpdate,
   canViewUpdate,
   collapsedFor,
+  removedForAuthor,
   type Reader,
   type TeamPermission,
 } from '../domain/content.policy.js';
@@ -210,6 +211,9 @@ export class ProjectUpdateService {
     let downgraded = none();
     await tx.run(async (t) => {
       const update = await this.editable(t, actor, projectId, updateId);
+      if (removedForAuthor(reader(actor), facts(update))) {
+        throw new ConflictError('REMOVED_BY_MODERATORS');
+      }
       if (!canEditUpdate(reader(actor), facts(update), permission))
         throw new NotFoundError('UPDATE_NOT_FOUND');
       const next: UpdateChanges = { ...changes };
