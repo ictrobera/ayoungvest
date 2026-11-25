@@ -47,6 +47,8 @@ export interface ModerationTarget {
    * moderation status yet (profiles and notes gain one in S02b).
    */
   setStatus?(tx: Tx, targetId: string, change: StatusChange): Promise<void>;
+  /** Keeps the item's own current version as evidence for the case (P1.8 versions; S03a). */
+  freeze?(tx: Tx, targetId: string, caseId: string): Promise<void>;
 }
 
 /** Open cases hold the item's purges (P1.6 projects, P1.8 versions; P1.12 deleted content). */

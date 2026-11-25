@@ -1356,11 +1356,31 @@ model ModerationCase {
   activeKey             String?              @unique @map("active_key")
   reports               Report[]
   actions               ModerationAction[]
+  snapshots             CaseSnapshot[]
 
   @@index([queue, status, urgent, openedAt])
   @@index([targetType, targetId])
   @@index([targetOwnerId])
   @@map("moderation_cases")
+}
+
+/// Each reported version of the item (D-457, D-469, D-471): what moderators review, kept even if the
+/// owner edits or deletes it. Images are copies in the private evidence folder (D-458).
+model CaseSnapshot {
+  id          String         @id
+  caseId      String         @map("case_id")
+  title       String?
+  text        String
+  links       Json           @default("[]")
+  /// Evidence keys in the private bucket.
+  images      Json           @default("[]")
+  /// Of title, text, links and source images: a later report adds a snapshot only if it changed.
+  contentHash String         @map("content_hash")
+  createdAt   DateTime       @map("created_at")
+  case        ModerationCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, createdAt])
+  @@map("case_snapshots")
 }
 
 /// One report per reporter and item; the exact reason is kept (D-447 answer 1).

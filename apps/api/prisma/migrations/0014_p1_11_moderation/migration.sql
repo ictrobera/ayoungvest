@@ -60,6 +60,20 @@ CREATE TABLE "moderation_cases" (
 );
 
 -- CreateTable
+CREATE TABLE "case_snapshots" (
+    "id" TEXT NOT NULL,
+    "case_id" TEXT NOT NULL,
+    "title" TEXT,
+    "text" TEXT NOT NULL,
+    "links" JSONB NOT NULL DEFAULT '[]',
+    "images" JSONB NOT NULL DEFAULT '[]',
+    "content_hash" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "case_snapshots_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "reports" (
     "id" TEXT NOT NULL,
     "case_id" TEXT NOT NULL,
@@ -161,6 +175,9 @@ CREATE INDEX "moderation_cases_target_type_target_id_idx" ON "moderation_cases"(
 CREATE INDEX "moderation_cases_target_owner_id_idx" ON "moderation_cases"("target_owner_id");
 
 -- CreateIndex
+CREATE INDEX "case_snapshots_case_id_created_at_idx" ON "case_snapshots"("case_id", "created_at");
+
+-- CreateIndex
 CREATE INDEX "reports_reporter_id_created_at_idx" ON "reports"("reporter_id", "created_at");
 
 -- CreateIndex
@@ -198,6 +215,9 @@ CREATE INDEX "user_search_restrictions_until_idx" ON "user_search_restrictions"(
 
 -- CreateIndex
 CREATE INDEX "ip_blocks_until_idx" ON "ip_blocks"("until");
+
+-- AddForeignKey
+ALTER TABLE "case_snapshots" ADD CONSTRAINT "case_snapshots_case_id_fkey" FOREIGN KEY ("case_id") REFERENCES "moderation_cases"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "reports" ADD CONSTRAINT "reports_case_id_fkey" FOREIGN KEY ("case_id") REFERENCES "moderation_cases"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

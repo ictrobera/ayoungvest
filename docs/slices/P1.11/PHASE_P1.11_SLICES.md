@@ -271,7 +271,7 @@
 
 **9. Dependencies and integration:** prerequisites S01, S02, P1.8 (`ContentSnapshots`), P1.10 hooks, P1.9 abuse list; provides report API, cases, notices; downstream S04, S07, S08. Unresolved: A-4, A-5, A-6.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S03a 479** (reporting, cases, snapshots; D-469 to D-472); S03b _to record_.
 
 ---
 

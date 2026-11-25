@@ -8,7 +8,7 @@ import {
   type StatusChange,
 } from '../moderation/index.js';
 
-import { commentService, postService, projectUpdateService } from './index.js';
+import { commentService, postService, projectUpdateService, revisionService } from './index.js';
 
 // Posts, comments and project updates as moderation targets (PP1.11-S02a; TRS-01, TRS-04, NET-14;
 // D-457). Outside the content index to avoid a cycle. Deleted items count as missing; a comment a
@@ -24,6 +24,15 @@ const statusData = (change: StatusChange) => ({
 
 export function registerContentModerationTargets(container: Container): void {
   const { prisma } = container;
+  // The P1.8 version freeze (kept while the case is open, then under P1.12 rules, D-457).
+  const freeze = async (
+    tx: Tx,
+    type: 'post' | 'comment' | 'project_update',
+    id: string,
+    caseId: string,
+  ) => {
+    await revisionService(container).freeze(tx, type, id, caseId);
+  };
 
   const post: ModerationTarget = {
     async facts(id) {
@@ -51,6 +60,7 @@ export function registerContentModerationTargets(container: Container): void {
     async setStatus(tx: Tx, id, change) {
       await asPrismaTx(tx).post.update({ where: { id }, data: statusData(change) });
     },
+    freeze: (tx, id, caseId) => freeze(tx, 'post', id, caseId),
   };
 
   const comment: ModerationTarget = {
@@ -66,6 +76,7 @@ export function registerContentModerationTargets(container: Container): void {
     async setStatus(tx: Tx, id, change) {
       await asPrismaTx(tx).comment.update({ where: { id }, data: statusData(change) });
     },
+    freeze: (tx, id, caseId) => freeze(tx, 'comment', id, caseId),
   };
 
   const update: ModerationTarget = {
@@ -84,6 +95,7 @@ export function registerContentModerationTargets(container: Container): void {
     async setStatus(tx: Tx, id, change) {
       await asPrismaTx(tx).projectUpdate.update({ where: { id }, data: statusData(change) });
     },
+    freeze: (tx, id, caseId) => freeze(tx, 'project_update', id, caseId),
   };
 
   registerModerationTarget('post', post);

@@ -86,6 +86,11 @@ export interface Storage {
   }): Promise<void>;
   /** Deleting a missing key succeeds (S3 semantics). */
   delete(input: { bucket: BucketKind; key: string }): Promise<void>;
+  /** Copies an object, e.g. into the moderation evidence folder (PP1.11-S03a, D-458). */
+  copy(
+    from: { bucket: BucketKind; key: string },
+    to: { bucket: BucketKind; key: string },
+  ): Promise<void>;
   /** A GET URL for a private object, valid for 1–3,600 seconds; `downloadAs` makes it a download. */
   getSignedUrl(key: string, ttlSeconds: number, options?: { downloadAs?: string }): Promise<string>;
   /** The stable URL of a public object. */

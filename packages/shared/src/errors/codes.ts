@@ -101,6 +101,11 @@ export const ErrorCode = {
   VERIFICATION_NOT_FOUND: 'VERIFICATION_NOT_FOUND',
   // Moderation (PP1.11-S02c, D-467): the owner tries to change something moderators removed.
   REMOVED_BY_MODERATORS: 'REMOVED_BY_MODERATORS',
+  // Reporting (PP1.11-S03a; TRS-01, D-b).
+  ALREADY_REPORTED: 'ALREADY_REPORTED',
+  REPORT_DAILY_LIMIT: 'REPORT_DAILY_LIMIT',
+  CANNOT_REPORT_OWN: 'CANNOT_REPORT_OWN',
+  NOT_REPORTABLE: 'NOT_REPORTABLE',
   // The web app's /api relay, when the API's host answers instead of the API (D-421).
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',

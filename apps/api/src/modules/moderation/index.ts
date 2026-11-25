@@ -1,15 +1,19 @@
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
+import { newId } from '../../shared/domain/ids.js';
 import { auditService } from '../audit/index.js';
 
 import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
+import { ReportService } from './application/report.service.js';
 import { auditSettingChanges } from './application/settings-audit.js';
+import { reportRoutes } from './http/reports.routes.js';
 import {
   PrismaModerationHolds,
   PrismaModerationNotices,
   PrismaRolesQuery,
 } from './infrastructure/prisma-moderation.queries.js';
+import { PrismaReportRepository } from './infrastructure/prisma-report.repository.js';
 
 // Moderation module (PP1.11): reports, cases, actions, appeals and account restrictions. S01a adds
 // the model and the settings audit, S01b the rules, S02a the target ports; the routes come from S03.
@@ -59,6 +63,31 @@ export function recordModerationSettings(container: Container): Promise<boolean>
   });
 }
 
-export function register(_container: Container, _router: Router): void {
-  // Routes arrive with S03 (reports), S04–S06 (actions, restrictions, appeals).
+/** Reporting (S03a). */
+export function reportService(container: Container): ReportService {
+  return new ReportService({
+    reports: new PrismaReportRepository(container.prisma),
+    roles: rolesQuery(container),
+    storage: container.storage,
+    tx: container.tx,
+    events: container.events,
+    clock: container.clock,
+    newId,
+    limits: {
+      reportsPerDay: container.config.REPORTS_PER_USER_PER_DAY,
+      urgentReviewTargetHours: container.config.URGENT_REVIEW_TARGET_HOURS,
+    },
+    onCopyError: (error, key) =>
+      container.logger.error(
+        { errorName: (error as Error | null)?.name, key },
+        'moderation evidence copy failed',
+      ),
+  });
+}
+
+export function register(container: Container, router: Router): void {
+  router.use(
+    reportRoutes({ reports: reportService(container), limit: container.rateLimit('report') }),
+  );
+  // S04–S06 add actions, restrictions and appeals.
 }
