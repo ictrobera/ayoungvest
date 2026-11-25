@@ -1,0 +1,223 @@
+{
+  "includeClosed": "Include closed",
+  "hub": {
+    "label": "Search opportunities",
+    "placeholder": "Search by title, organization or topic",
+    "filtersDescription": "Show opportunities of these types, sectors, stages and places.",
+    "count_one": "{{count}} opportunity",
+    "count_other": "{{count}} opportunities",
+    "countMany": "More than 500 opportunities"
+  },
+  "filters": {
+    "types": "Type",
+    "sectors": "Sector",
+    "stages": "Stage",
+    "regions": "Region",
+    "country": "Country",
+    "verifiedOnly": "Verified only",
+    "within": "Closes within",
+    "anyTime": "Any time",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "withinDays_one": "Closes within {{count}} day",
+    "withinDays_other": "Closes within {{count}} days"
+  },
+  "deadline": {
+    "rolling": "Rolling deadline",
+    "closed": "Closed",
+    "unconfirmed": "Deadline unconfirmed",
+    "today": "Closes today",
+    "hours_one": "Closes in {{count}} hour",
+    "hours_other": "Closes in {{count}} hours",
+    "days_one": "{{count}} day left",
+    "days_other": "{{count}} days left"
+  },
+  "empty": {
+    "hub": {
+      "title": "No open opportunities right now",
+      "text": "New opportunities will appear here once they’re added and checked."
+    },
+    "saved": {
+      "title": "No saved opportunities yet",
+      "text": "Save opportunities that fit your goals to keep track of their deadlines here."
+    }
+  },
+  "labels": {
+    "verified": "Verified by curators on {{date}}",
+    "unverified": "Not yet verified — check the official source before applying.",
+    "deadlineEndOfDay": "Deadline: {{date}} (end of day, {{zone}})",
+    "deadlineAt": "Deadline: {{date}}, {{time}} {{zone}}",
+    "yourTime": "Your time: {{date}}, {{time}}",
+    "notStated": "Not stated by source",
+    "unconfirmed": "Unconfirmed — check the source",
+    "lastChecked": "Last checked: {{date}}",
+    "underReview": "Under review",
+    "eligible": "Who can apply"
+  },
+  "preference": {
+    "label": "Include unverified opportunities in my suggestions",
+    "hint": "Search always shows both. This only adds unverified opportunities to the suggestions on your home feed."
+  },
+  "save": "Save",
+  "saved": "Saved",
+  "unsave": "Remove from saved",
+  "viewSource": "View source",
+  "applyOnSite": "Apply on their site",
+  "detail": {
+    "about": "About",
+    "readFull": "Read the full details on the official source",
+    "eligibility": "Eligibility",
+    "benefits": "Benefits",
+    "requirements": "Requirements",
+    "sectorsStages": "Sectors and stages",
+    "published": "Published",
+    "closedTitle": "This opportunity is closed",
+    "closedText": "It no longer takes applications. Its details and the link to its source stay here."
+  },
+  "explore": "Explore opportunities",
+  "savedPage": {
+    "title": "Saved opportunities",
+    "unavailable": "No longer available",
+    "link": "Saved opportunities"
+  },
+  "form": {
+    "guidance": "Write a short summary in your own words and link to the source. Never copy the source’s full text unless its terms allow it. If the source doesn’t say something, leave it empty; if it’s unclear, mark it unconfirmed.",
+    "title": "Title",
+    "organizationName": "Organization",
+    "type": "Type",
+    "choose": "Choose…",
+    "sourceId": "Source",
+    "noSource": "No source yet (needed to publish)",
+    "sourceNotPermitted": "This source’s terms don’t permit listing its opportunities. You can save a draft, but it can’t be published.",
+    "sourceUrl": "Link to this opportunity on the source’s website",
+    "applicationUrl": "Application link",
+    "regions": "Regions",
+    "countries": "Countries",
+    "removeCountry": "Remove {{country}}",
+    "sectors": "Sectors",
+    "stages": "Stages",
+    "deadline": "Deadline",
+    "rolling": "Rolling (no deadline)",
+    "deadlineDate": "Date",
+    "deadlineTime": "Time (optional)",
+    "deadlineTimezone": "Time zone at the source",
+    "deadlineHint": "As the source states it. A date without a time means the end of that day.",
+    "description": "Summary",
+    "eligibility": "Eligibility",
+    "benefits": "Benefits",
+    "requirements": "Requirements",
+    "publicationDate": "Date published by the source",
+    "count": "{{used}} of {{max}} characters",
+    "unconfirmed": "Unconfirmed",
+    "saveDraft": "Save draft",
+    "save": "Save changes",
+    "saveAnyway": "Save anyway",
+    "saved": "Listing saved.",
+    "duplicateTitle": "Another open or draft listing already uses this source link:",
+    "duplicateReason": "Reason to save anyway (at least 5 characters)",
+    "duplicateReasonNeeded": "Give a reason of at least 5 characters to save anyway.",
+    "errors": {
+      "DATE_INVALID": "Enter a valid date.",
+      "TIMEZONE_INVALID": "Choose a time zone from the list.",
+      "ROLLING_WITH_DEADLINE": "A rolling opportunity has no deadline. Remove the date or untick “Rolling”.",
+      "SOURCE_NOT_FOUND": "Choose a registered source.",
+      "DUPLICATE": "Choose each value only once.",
+      "TOO_SHORT": "This is too short. Please add a little more."
+    }
+  },
+  "actions": {
+    "publish": "Publish",
+    "markChecked": "Mark as checked",
+    "close": "Close",
+    "archive": "Archive",
+    "hide": "Hide",
+    "unhide": "Show again",
+    "hideTitle": "Hide this listing",
+    "hideText": "It disappears from the Hub, search and saved lists until it is shown again. The reason is kept in the audit log.",
+    "unhideTitle": "Show this listing again",
+    "unhideText": "It appears in the Hub again if it is open or closed. The reason is kept in the audit log.",
+    "reason": "Reason (at least 5 characters)",
+    "cannotPublish": "This listing can’t be published yet:",
+    "done": {
+      "publish": "Listing published.",
+      "close": "Listing closed.",
+      "archive": "Listing archived.",
+      "mark-checked": "Marked as checked today."
+    },
+    "problems": {
+      "REQUIRED": "{{field}} is missing.",
+      "DEADLINE_OR_ROLLING": "Add a deadline, or mark it as rolling.",
+      "SOURCE_REQUIRED": "Choose a registered source.",
+      "SOURCE_NOT_PERMITTED": "The source’s terms don’t permit listing its opportunities.",
+      "SOURCE_DOMAIN_MISMATCH": "The link isn’t on one of the source’s domains.",
+      "DESCRIPTION_TOO_LONG": "The summary is longer than this source allows.",
+      "DEADLINE_PASSED": "The deadline has already passed."
+    }
+  },
+  "sources": {
+    "add": "Register a new source",
+    "registerTitle": "Register a source",
+    "registerText": "A website or organization you take listings from, with what its terms allow. Read the terms before choosing.",
+    "name": "Name",
+    "domains": "Domains (for example example.org, apply.example.org)",
+    "termsUrl": "Link to the terms of use",
+    "termsCheckedAt": "Terms read on",
+    "termsNote": "What the terms say about reuse",
+    "permittedUse": "What the terms allow",
+    "uses": {
+      "link_and_summary": "Linking and a short summary",
+      "full_text_permitted": "Reusing the full text",
+      "unknown": "Not clear yet",
+      "not_permitted": "Not permitted"
+    },
+    "register": "Register source",
+    "taken": "Already registered to another source: {{domains}}",
+    "invalid": "Check the name, the domains (no https:// or www.) and the link.",
+    "intro": "Every website or organization listings come from, with what its terms allow. Only sources that allow linking and a summary, or the full text, can have published listings.",
+    "editTitle": "Edit source",
+    "saveSource": "Save source",
+    "edit": "Edit {{name}}",
+    "readOn": "Terms read on {{date}}",
+    "listings_one": "{{count}} listing",
+    "listings_other": "{{count}} listings",
+    "emptyTitle": "No sources yet",
+    "emptyText": "Register a source before adding its listings: its website, its domains and what its terms allow.",
+    "notPermittedWarning_one": "This source has {{count}} listing. If it’s open, it goes back to draft and can’t be published while the source is not permitted. Marking the source as permitted again doesn’t republish it.",
+    "notPermittedWarning_other": "This source has {{count}} listings. Open ones go back to draft and can’t be published while the source is not permitted. Marking the source as permitted again doesn’t republish them.",
+    "confirmNotPermitted": "Mark as not permitted"
+  },
+  "verify": {
+    "notYet": "Not verified yet.",
+    "verify": "Verify",
+    "again": "Verify again",
+    "unverify": "Remove verification",
+    "title": "Verify this listing",
+    "text": "Check every field against the official source first. Your check is kept, and the listing shows today’s date as its verification date.",
+    "method": "How you checked it",
+    "note": "What you checked (at least 5 characters)",
+    "unverifyTitle": "Remove the verification",
+    "unverifyText": "The listing shows as not verified again. The reason is kept in the audit log.",
+    "done": "Listing verified.",
+    "removed": "Verification removed."
+  },
+  "spotCheck": {
+    "intro": "Every verification, newest first: who checked a listing, how and what they noted. Spot-check some to keep the labels trustworthy.",
+    "curator": "Curator",
+    "everyone": "Everyone",
+    "noName": "Former curator",
+    "by": "{{name}} on {{date}}: {{method}}",
+    "action": "Spot-check",
+    "title": "Spot-check this verification",
+    "text": "Open “{{title}}” and its source, check the fields, then record what you found. The result is kept in the audit log.",
+    "note": "Note (optional)",
+    "pass": "Checks out",
+    "fail": "Doesn’t check out",
+    "done": "Spot check recorded.",
+    "result": {
+      "pass": "Spot check passed on {{date}}",
+      "fail": "Spot check failed on {{date}}"
+    },
+    "emptyTitle": "No verifications yet",
+    "emptyText": "Verifications appear here once curators verify listings."
+  }
+}

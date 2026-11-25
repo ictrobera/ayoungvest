@@ -31,7 +31,27 @@
 
 **PP1.10-S05a (2026-11-22, branch `slice/pp1.10-s05`, D-430, D-431):** S05 split: S05a the import here, S05b previews and the sitemap. `application/import.service.ts` (`planImport`, `commitImport`), `scripts/opportunities-import.ts`, factory `opportunityImport`; csv-parse 7.0.3 (devDependency, exact). Operator steps in the seed guide §5. 3 integration tests (`opportunities.import.test.ts`). About 317 code lines. Committed `4c42433`.
 
-**PP1.10-S05b (2026-11-22, branch `slice/pp1.10-s05b`, D-432):** `application/meta.service.ts`, `http/meta.routes.ts`; edge `opportunityPage` and `opportunitiesSitemap` (the tag helper now supports "tags but noindex"); `functions/opportunities/[id].ts`, `functions/sitemap-opportunities.xml.ts`; `_routes.json`. 4 integration tests (`opportunities.meta.test.ts`) and 4 edge tests. About 300 code lines. **The P1.10 API is complete** (S01a–S05b); next the web slices S06–S09.
+**PP1.10-S05b (2026-11-22, branch `slice/pp1.10-s05b`, D-432):** `application/meta.service.ts`, `http/meta.routes.ts`; edge `opportunityPage` and `opportunitiesSitemap` (the tag helper now supports "tags but noindex"); `functions/opportunities/[id].ts`, `functions/sitemap-opportunities.xml.ts`; `_routes.json`. 4 integration tests (`opportunities.meta.test.ts`) and 4 edge tests. About 300 code lines. **The P1.10 API is complete** (S01a–S05b); next the web slices S06–S09. Committed `e239e09`; opened as PR #84 (D-433).
+
+**PP1.10-S06a (2026-11-22, branch `slice/pp1.10-s06`, D-434):** S06 split (~650): S06a the Hub list here, S06b the card labels and the include-unverified toggle. `features/opportunities/`: `opportunity-filters.ts`, `api.ts`, `pages/OpportunitiesPage.tsx`, `components/OpportunityFilters.tsx`, `components/OpportunityCard.tsx` (with `useDeadlineText`); `opportunities.json`; route, query keys, `opportunityPath`; the test setup loads the new namespace. 10 component tests (`opportunities.test.tsx`). About 440 lines with texts. Committed `a4a8f00`.
+
+**PP1.10-S06b (2026-11-22, branch `slice/pp1.10-s06b`, D-436):** `components/ListingLabels.tsx` (labels shared with S07), `components/IncludeUnverifiedToggle.tsx`, the card with every label, preference calls and key. 16 component tests in all. About 250 lines. Committed `957d584`.
+
+**PP1.10-S07a (2026-11-22, branch `slice/pp1.10-s07`, D-437):** S07 split: S07a here, S07b the Saved page, the Preferences toggle and the empty-feed E2E. `pages/OpportunityPage.tsx`, `components/SaveButton.tsx`, route `/opportunities/:id`, listing and saved-list calls and keys; e2e seed listings; `e2e/opportunity-save.spec.ts`. 6 component tests (`opportunity-page.test.tsx`). About 250 lines. Committed `a8b2d6f`.
+
+**PP1.10-S07b (2026-11-22, branch `slice/pp1.10-s07b`, D-438):** `pages/SavedOpportunitiesPage.tsx` (route behind sign-in), the Hub's "Saved opportunities" link, the toggle in `PreferencesPage`, opportunity picks in `EmptyFeedPicks`; e2e seed account `picks` and "E2E Farm Training"; `e2e/empty-feed-opportunities.spec.ts`. 2 component tests (`saved-page.test.tsx`). About 150 lines. **S07 complete.** Committed `d26730d`.
+
+**PP1.10-S08a (2026-11-23, branch `slice/pp1.10-s08`, D-439):** S08 split in three (~800): S08a the section and the list here; S08b the form; S08c the actions, inline sources and the E2E. `features/admin/curation/{api.ts, pages/CurationListPage.tsx}`, section on (`CURATION_ROLES`), route, key, `admin:curation` texts; section, router and admin-shell E2E tests list Opportunities. 2 component tests (`curation-list.test.tsx`). About 300 lines. Committed `4528049`.
+
+**PP1.10-S08b (2026-11-23, branch `slice/pp1.10-s08b`, D-440):** `listing-form.ts` (values ↔ contract, the API schema as the check, error paths), `components/ListingForm.tsx`, `pages/CurationEditPage.tsx` (create and edit, duplicate warning with reason, server field errors), routes and keys. 11 tests. 762 production lines: kept as one slice by the founder (D-440 exception); future form slices to be planned at realistic sizes. Committed `ade7eb0`.
+
+**PP1.10-S08c (2026-11-23, branch `slice/pp1.10-s08c`, D-441):** `components/LifecycleActions.tsx`, `components/InlineSourceDialog.tsx`, wiring in `CurationEditPage` and `ListingForm`, lifecycle and source calls; `e2e/admin/curation.spec.ts`. 5 component tests (`curation-actions.test.tsx`). About 395 lines. **S08 complete.** Committed `a986042`.
+
+**PP1.10-S09a (2026-11-23, branch `slice/pp1.10-s09`, D-442):** S09 split up front (S09a Sources page, S09b verify and unverify, S09c Verifications admin). `pages/SourcesPage.tsx`, `components/SourceDialog.tsx` (was InlineSourceDialog; adds editing and the not-permitted confirmation), `updateSource`, route before `/:id`, console section "Sources". 2 component tests (`sources-page.test.tsx`). About 215 lines. Committed `3e83fb9`.
+
+**PP1.10-S09b (2026-11-23, branch `slice/pp1.10-s09b`, D-443):** `components/VerificationActions.tsx` on the edit page, verify and unverify calls; the curator E2E verifies. 3 component tests (`verification.test.tsx`). About 180 lines. Committed `8ad92d4`.
+
+**PP1.10-S09c (2026-11-23, branch `slice/pp1.10-s09c`, D-444):** `pages/VerificationsPage.tsx` with the spot-check dialog, admin-only route and section, calls and key; the curator E2E spot-checks. 3 component tests (`verifications-page.test.tsx`). About 240 lines. **S09 complete: P1.10 complete in code** (API S01a–S05b merged as PR #84; web S06a–S09c to one PR).
 
 ---
 

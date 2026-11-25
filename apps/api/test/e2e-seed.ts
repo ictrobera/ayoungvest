@@ -3,10 +3,12 @@ import { adminUsersService } from '../src/modules/admin/index.js';
 import { Argon2PasswordHasher } from '../src/modules/identity/infrastructure/argon2.hasher.js';
 import { seedLegalDocuments } from '../src/modules/identity/infrastructure/legal-documents.seed.js';
 import { PrismaDisplayNames } from '../src/modules/identity/infrastructure/prisma-display-names.js';
+import { opportunityImport } from '../src/modules/opportunities/index.js';
 import { searchIndexer } from '../src/modules/search/index.js';
 import { systemClock } from '../src/shared/domain/clock.js';
 import { createIdGenerator } from '../src/shared/domain/ids.js';
 import { createLogger } from '../src/shared/infrastructure/logger.js';
+import { PrismaOutboxPublisher } from '../src/shared/infrastructure/outbox.js';
 import {
   createPrismaClient,
   PrismaTransactionRunner,
@@ -52,6 +54,9 @@ export const E2E_ACCOUNTS = {
   cofounder: { email: 'e2e-cofounder@example.com', verified: true, roles: ['member'] },
   // These two haven't finished onboarding (PP1.3-S09, S10); the others have, so they land where
   // their specs expect. Each is used by one onboarding test only.
+  // Sees opportunity picks in its empty feed and turns on "Include unverified" in the
+  // empty-feed spec (PP1.10-S07b) only; its sector is agritech.
+  picks: { email: 'e2e-picks@example.com', verified: true, roles: ['member'] },
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },
   onboardingSkip: { email: 'e2e-onboarding-skip@example.com', verified: true, roles: ['member'] },
 } as const;
@@ -191,6 +196,77 @@ try {
     displayNames: new PrismaDisplayNames(prisma),
     clock: systemClock,
   }).bootstrapAdmin(E2E_ACCOUNTS.admin.email);
+  await prisma.profileTag.create({
+    data: { profileId: await idOf(E2E_ACCOUNTS.picks.email), kind: 'sector', code: 'agritech' },
+  });
+  // Three Hub listings (PP1.10-S07a, S07b), published by the admin through the curation services: one
+  // verified, two not. They reach the search index through the outbox, as projects do. The seed
+  // reruns, so earlier listings and sources are removed first (test database only).
+  await prisma.opportunity.deleteMany({});
+  await prisma.opportunitySource.deleteMany({});
+  const hub = opportunityImport({
+    prisma,
+    tx: new PrismaTransactionRunner(prisma),
+    displayNames: new PrismaDisplayNames(prisma),
+    clock: systemClock,
+    events: new PrismaOutboxPublisher(systemClock),
+    config: { REQUIRE_SECOND_CURATOR: false },
+  });
+  const curatorId = await idOf(E2E_ACCOUNTS.admin.email);
+  const curator = {
+    userId: curatorId,
+    roles: ['member', 'admin'],
+    emailVerified: true,
+    status: 'active',
+  } as const;
+  await hub.sources.create(curator, {
+    name: 'E2E Foundation',
+    domains: ['example.org'],
+    permittedUse: 'link_and_summary',
+    termsUrl: 'https://example.org/terms',
+    termsNote: 'Linking and short summaries allowed.',
+    termsCheckedAt: '2026-11-25',
+  });
+  const sourceId = (await hub.sourceIdByName('E2E Foundation'))!;
+  const nextYear = new Date().getUTCFullYear() + 1;
+  for (const [title, extra, verify] of [
+    ['E2E Seed Grant', { sectors: ['agritech'], stages: ['idea'] }, true],
+    [
+      'E2E Water Fellowship',
+      { sectors: ['water_sanitation'], stages: ['mvp'], type: 'fellowship' },
+      false,
+    ],
+    ['E2E Farm Training', { sectors: ['agritech'], stages: ['idea'], type: 'training' }, false],
+  ] as const) {
+    const id = await hub.curation.save(curator, null, {
+      fields: {
+        title,
+        organizationName: 'E2E Foundation',
+        type: 'grant',
+        sourceId,
+        sourceUrl: `https://example.org/calls/${title.toLowerCase().replaceAll(' ', '-')}`,
+        applicationUrl: null,
+        eligibleGeography: ['east_africa'],
+        rolling: false,
+        deadline: `${nextYear}-01-31`,
+        deadlineTimezone: 'Africa/Nairobi',
+        publicationDate: null,
+        description: 'Seed funding for early teams.',
+        eligibility: null,
+        benefits: 'USD 10,000',
+        requirements: null,
+        unconfirmedFields: [],
+        ...extra,
+      },
+    });
+    await hub.lifecycle.publish(curator, id);
+    if (verify) {
+      await hub.verification.verify(curator, id, {
+        method: 'official_source_page',
+        note: 'Checked the call page.',
+      });
+    }
+  }
   await redis.connect();
   for (const pattern of ['login_fail:*', 'login_lock:*', 'rl:*', 'rlc:*']) {
     const keys = await redis.keys(pattern);

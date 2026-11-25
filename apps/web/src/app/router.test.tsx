@@ -127,7 +127,15 @@ describe('routes for an admin', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Users', 'Audit log', 'Featured projects', 'Search abuse']);
+    ).toEqual([
+      'Users',
+      'Audit log',
+      'Featured projects',
+      'Search abuse',
+      'Opportunities',
+      'Verifications',
+      'Sources',
+    ]);
   });
 });
 
@@ -138,10 +146,10 @@ describe('routes for other staff (PP1.2-S03, S04; D-253, D-255)', () => {
     expect(router.state.location.pathname).toBe('/admin/users');
   });
 
-  it('curator: /admin shows that no sections exist yet', async () => {
-    open('/admin', 'curator');
-    expect(await screen.findByText('No admin sections yet', {}, { timeout: 5000 })).toBeTruthy();
-    expect(screen.queryByRole('navigation', { name: 'Admin sections' })).toBeNull();
+  it('curator: /admin opens Opportunities, their only section (PP1.10-S08)', async () => {
+    const router = open('/admin', 'curator');
+    expect((await heading()).textContent).toBe('Opportunities');
+    expect(router.state.location.pathname).toBe('/admin/opportunities');
   });
 
   it('moderator: /admin/audit is "Page not found" inside the admin frame', async () => {

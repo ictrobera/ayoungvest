@@ -14,6 +14,7 @@ export const ROUTES = {
   project: '/projects/:id',
   post: '/posts/:id',
   opportunities: '/opportunities',
+  savedOpportunities: '/opportunities/saved',
   notifications: '/notifications',
   profile: '/profile',
   userProfile: '/u/:param',
@@ -40,6 +41,9 @@ export const ROUTES = {
   adminUser: '/admin/users/:id',
   adminFeatured: '/admin/featured',
   adminSearchAbuse: '/admin/search-abuse',
+  adminOpportunities: '/admin/opportunities',
+  adminSources: '/admin/opportunities/sources',
+  adminVerifications: '/admin/opportunities/verifications',
 } as const;
 
 /** The editor of one project (PP1.6-S09). */
@@ -48,6 +52,7 @@ export const projectEditPath = (id: string) => `/projects/${encodeURIComponent(i
 export const postPath = (id: string) => `/posts/${encodeURIComponent(id)}`;
 /** One project. */
 export const projectPath = (id: string) => `/projects/${encodeURIComponent(id)}`;
+export const opportunityPath = (id: string) => `/opportunities/${encodeURIComponent(id)}`;
 /** The team page of one project (PP1.7-S08). */
 export const projectTeamPath = (id: string) => `/projects/${encodeURIComponent(id)}/team`;
 

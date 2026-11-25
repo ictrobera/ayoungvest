@@ -8,7 +8,9 @@
     "metrics": "Metrics",
     "settings": "Settings",
     "featured": "Featured projects",
-    "searchAbuse": "Search abuse"
+    "searchAbuse": "Search abuse",
+    "sources": "Sources",
+    "verifications": "Verifications"
   },
   "home": {
     "emptyTitle": "No admin sections yet",
@@ -154,5 +156,33 @@
     "hour": "Hour from {{time}}",
     "lastHit": "Last: {{time}}",
     "empty": "No one has reached a search limit"
+  },
+  "curation": {
+    "title": "Opportunities",
+    "intro": "Every listing, newest change first. Open one to edit it, check it against its source or publish it.",
+    "new": "New listing",
+    "search": "Search by title or organization",
+    "status": "State",
+    "verification": "Verification",
+    "any": "Any",
+    "statuses": {
+      "draft": "Draft",
+      "open": "Open",
+      "closed": "Closed",
+      "archived": "Archived"
+    },
+    "verifications": {
+      "verified": "Verified",
+      "unverified": "Not verified"
+    },
+    "toggles": {
+      "stale": "Not checked for 30 days",
+      "hidden": "Hidden",
+      "underReview": "Under review"
+    },
+    "empty": {
+      "title": "No listings here",
+      "text": "Listings you or other curators add appear here. Change the filters, or add a new listing."
+    }
   }
 }

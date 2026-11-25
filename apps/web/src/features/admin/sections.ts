@@ -8,6 +8,8 @@ export const STAFF_ROLES: readonly StaffRole[] = ['admin', 'moderator', 'curator
 export const USERS_ROLES: readonly StaffRole[] = ['admin', 'moderator'];
 /** Sections only admins may open (route guards). */
 export const ADMIN_ONLY: readonly StaffRole[] = ['admin'];
+/** Who may curate the Opportunity Hub (PP1.10-S08). */
+export const CURATION_ROLES: readonly StaffRole[] = ['curator', 'admin'];
 
 export type AdminSection = {
   id: string;
@@ -61,7 +63,24 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     labelKey: 'admin:nav.opportunities',
     path: '/admin/opportunities',
     roles: ['curator', 'admin'],
-    available: false,
+    // The Opportunity Hub console (PP1.10-S08).
+    available: true,
+  },
+  // Verifications and spot checks (PP1.10-S09c), admins only.
+  {
+    id: 'verifications',
+    labelKey: 'admin:nav.verifications',
+    path: '/admin/opportunities/verifications',
+    roles: ['admin'],
+    available: true,
+  },
+  // Its sources register (PP1.10-S09a, C-6).
+  {
+    id: 'sources',
+    labelKey: 'admin:nav.sources',
+    path: '/admin/opportunities/sources',
+    roles: ['curator', 'admin'],
+    available: true,
   },
   {
     id: 'metrics',

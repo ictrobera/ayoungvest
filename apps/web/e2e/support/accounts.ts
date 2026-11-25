@@ -27,6 +27,7 @@ export const E2E_EMAIL = {
   networkB: 'e2e-network-b@example.com',
   cofoundSeeker: 'e2e-cofound-seeker@example.com',
   cofounder: 'e2e-cofounder@example.com',
+  picks: 'e2e-picks@example.com',
   onboarding: 'e2e-onboarding@example.com',
   onboardingSkip: 'e2e-onboarding-skip@example.com',
 } as const;

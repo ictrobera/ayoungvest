@@ -10,7 +10,7 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
 
-import { ADMIN_ONLY, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
+import { ADMIN_ONLY, CURATION_ROLES, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
 import { signInPath } from '@/features/auth/next-path';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
@@ -123,7 +123,22 @@ export const routes: RouteObject[] = [
                 Component: m.ProjectsBrowsePage,
               })),
           },
-          comingSoon(ROUTES.opportunities, 'common:nav.opportunities'),
+          {
+            // The Opportunity Hub (PP1.10-S06a), open to visitors.
+            path: ROUTES.opportunities,
+            lazy: () =>
+              import('@/features/opportunities/pages/OpportunitiesPage').then((m) => ({
+                Component: m.OpportunitiesPage,
+              })),
+          },
+          {
+            // One listing (PP1.10-S07a), open to visitors.
+            path: `${ROUTES.opportunities}/:id`,
+            lazy: () =>
+              import('@/features/opportunities/pages/OpportunityPage').then((m) => ({
+                Component: m.OpportunityPage,
+              })),
+          },
           // Profiles (PP1.3-S11): visitors see public ones; the page picks what each viewer gets.
           {
             path: ROUTES.userProfile,
@@ -177,6 +192,15 @@ export const routes: RouteObject[] = [
               {
                 element: <AppLayout />,
                 children: [
+                  // Saved opportunities (PP1.10-S07b): the member's own (a static path wins over
+                  // /opportunities/:id).
+                  {
+                    path: ROUTES.savedOpportunities,
+                    lazy: () =>
+                      import('@/features/opportunities/pages/SavedOpportunitiesPage').then((m) => ({
+                        Component: m.SavedOpportunitiesPage,
+                      })),
+                  },
                   // The home feed (PP1.8-S17).
                   {
                     path: ROUTES.home,
@@ -328,6 +352,41 @@ export const routes: RouteObject[] = [
                         ],
                       },
                       {
+                        // The Opportunity Hub console (PP1.10-S08): curators and admins.
+                        element: <RequireRole roles={CURATION_ROLES} bare />,
+                        children: [
+                          {
+                            path: ROUTES.adminOpportunities,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/CurationListPage').then(
+                                (m) => ({ Component: m.CurationListPage }),
+                              ),
+                          },
+                          {
+                            // Before /:id, so "sources" is never read as a listing.
+                            path: ROUTES.adminSources,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/SourcesPage').then((m) => ({
+                                Component: m.SourcesPage,
+                              })),
+                          },
+                          {
+                            path: `${ROUTES.adminOpportunities}/new`,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/CurationEditPage').then(
+                                (m) => ({ Component: m.CurationEditPage }),
+                              ),
+                          },
+                          {
+                            path: `${ROUTES.adminOpportunities}/:id`,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/CurationEditPage').then(
+                                (m) => ({ Component: m.CurationEditPage }),
+                              ),
+                          },
+                        ],
+                      },
+                      {
                         element: <RequireRole roles={ADMIN_ONLY} bare />,
                         children: [
                           {
@@ -342,6 +401,14 @@ export const routes: RouteObject[] = [
                             lazy: () =>
                               import('@/features/admin/featured/FeaturedProjectsPage').then(
                                 (m) => ({ Component: m.FeaturedProjectsPage }),
+                              ),
+                          },
+                          {
+                            // Verifications and spot checks (PP1.10-S09c), admins only.
+                            path: ROUTES.adminVerifications,
+                            lazy: () =>
+                              import('@/features/admin/curation/pages/VerificationsPage').then(
+                                (m) => ({ Component: m.VerificationsPage }),
                               ),
                           },
                           {

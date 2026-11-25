@@ -22,11 +22,23 @@ export const keys = {
     user: (id: string) => ['admin', 'user', id] as const,
     featured: () => ['admin', 'featured'] as const,
     searchAbuse: () => ['admin', 'search-abuse'] as const,
+    curation: (filters: Record<string, string>) => ['admin', 'curation', filters] as const,
+    curationListing: (id: string) => ['admin', 'curation-listing', id] as const,
+    sources: () => ['admin', 'sources'] as const,
+    verifications: (curatorId: string) => ['admin', 'verifications', curatorId] as const,
   },
   search: {
     all: () => ['search'] as const,
     people: (params: Record<string, string>) => ['search', 'people', params] as const,
     projects: (params: Record<string, string>) => ['search', 'projects', params] as const,
+  },
+  // The Opportunity Hub (PP1.10-S06).
+  opportunities: {
+    all: () => ['opportunities'] as const,
+    list: (params: Record<string, string>) => ['opportunities', 'list', params] as const,
+    preferences: () => ['opportunities', 'preferences'] as const,
+    detail: (id: string) => ['opportunities', 'detail', id] as const,
+    saved: () => ['opportunities', 'saved'] as const,
   },
   network: {
     all: () => ['network'] as const,
