@@ -131,13 +131,15 @@ describe('moderation tables', () => {
     await expect(prisma.ipBlock.create({ data: row })).rejects.toThrow();
   });
 
-  it('content rows have no "hidden by" until moderation sets one (A-7)', async () => {
+  it('content rows and profiles have a "hidden by" column (A-7, D-455)', async () => {
     const columns = await prisma.$queryRaw<{ table_name: string }[]>`
       SELECT table_name FROM information_schema.columns
       WHERE column_name = 'hidden_by' AND udt_name = 'ModerationHiddenBy' ORDER BY table_name`;
+    // Profiles too since S02b (D-455).
     expect(columns.map((c) => c.table_name)).toEqual([
       'comments',
       'posts',
+      'profiles',
       'project_updates',
       'projects',
     ]);

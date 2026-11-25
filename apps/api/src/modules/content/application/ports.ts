@@ -1,3 +1,5 @@
+import type { ReportReason } from '@ayoungvest/shared';
+
 import type { Tx } from '../../../shared/application/ports.js';
 import type { Moderation, ProjectView, TeamPermission } from '../domain/content.policy.js';
 
@@ -19,6 +21,8 @@ export type PostRecord = {
   deletedAt: Date | null;
   links: string[];
   media: { id: string; storageKey: string; width: number; height: number }[];
+  /** Set by the services on the owner's own hidden or removed post (S02b). */
+  notice?: NoticeFacts | null;
 };
 
 export type AuthorRecord = { id: string; displayName: string; avatarKey: string | null };
@@ -124,6 +128,8 @@ export type UpdateRecord = {
   deletedAt: Date | null;
   removedAt: Date | null;
   media: { id: string; storageKey: string; width: number; height: number }[];
+  /** Set by the services on a hidden or removed update its reader may see (S02b). */
+  notice?: NoticeFacts | null;
 };
 
 export type UpdateChanges = { body?: string | undefined; mediaIds?: string[] | undefined };
@@ -145,6 +151,7 @@ export interface UpdateRepository {
   list(
     projectId: string,
     page: { after: { at: Date; id: string } | null; limit: number },
+    moderatedFor?: { readerId: string; all: boolean } | null,
   ): Promise<UpdateRecord[]>;
   update(tx: Tx, id: string, changes: UpdateChanges, at: Date): Promise<void>;
   markDeleted(tx: Tx, id: string, at: Date): Promise<void>;
@@ -230,4 +237,16 @@ export interface CommentTargets {
     type: 'post' | 'project_update',
     id: string,
   ): Promise<CommentTargetInfo>;
+}
+
+/**
+ * The reason and action behind an owner's notice on their hidden or removed item (PP1.11-S02b,
+ * D-456): the latest hide or remove. The moderation module provides it (wired in index.ts).
+ */
+export type NoticeFacts = { reasonCode: ReportReason | null; actionId: string };
+export interface ModerationNotices {
+  latest(
+    targetType: 'post' | 'project_update' | 'comment',
+    ids: readonly string[],
+  ): Promise<Map<string, NoticeFacts>>;
 }

@@ -46,6 +46,7 @@ const PLACEHOLDER = {
   deleted: 'feed:comments.deleted',
   removed_by_post_author: 'feed:comments.removedByAuthor',
   removed_by_project_team: 'feed:comments.removedByTeam',
+  removed_by_moderators: 'feed:comments.removedByModerators',
 } as const;
 type Confirm = 'author' | 'moderator';
 const COMMENT = 'comment';

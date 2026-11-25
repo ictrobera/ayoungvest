@@ -25,6 +25,15 @@ const live = (item: ContentFacts) =>
   !item.deleted && !item.removed && item.moderation === 'visible';
 const isAuthor = (reader: Reader, item: ContentFacts) =>
   !!reader && reader.userId === item.authorId;
+/** Hidden or removed by moderators, and not gone otherwise (PP1.11-S02b). */
+export const moderated = (item: ContentFacts) =>
+  !item.deleted && !item.removed && item.moderation !== 'visible';
+/** The author sees their own hidden or removed item, with the notice (D-459). */
+const ownModerated = (reader: Reader, item: ContentFacts) =>
+  moderated(item) && isAuthor(reader, item);
+/** A removed item can be deleted or appealed, never edited (D-459, D-463). */
+const editable = (reader: Reader, item: ContentFacts) =>
+  isAuthor(reader, item) && !item.deleted && item.moderation !== 'removed';
 const RANK = { owner: 3, admin: 2, editor: 1, member: 0 } as const;
 const atLeast = (p: TeamPermission, min: keyof typeof RANK) => !!p && RANK[p] >= RANK[min];
 const atLeastAdmin = (p: TeamPermission) => atLeast(p, 'admin');
@@ -34,23 +43,29 @@ const atLeastEditor = (p: TeamPermission) => atLeast(p, 'editor');
 
 /** `blocked`: either the reader or the author blocks the other. */
 export function canViewPost(reader: Reader, post: ContentFacts, blocked: boolean): boolean {
-  return !!reader && !blocked && live(post);
+  return !!reader && !blocked && (live(post) || ownModerated(reader, post));
 }
 
-export const canEditPost = (reader: Reader, post: ContentFacts) =>
+export const canEditPost = editable;
+export const canDeletePost = (reader: Reader, post: ContentFacts) =>
   isAuthor(reader, post) && !post.deleted;
-export const canDeletePost = canEditPost;
 
 // --- Project updates ---------------------------------------------------------------------------
 
-/** Only readers with the full project (A-7: never visitors, even on Public summary projects). */
+/**
+ * Only readers with the full project (A-7: never visitors, even on Public summary projects). A
+ * hidden or removed update: its author and the project's owner and admins (D-461).
+ */
 export function canViewUpdate(
   reader: Reader,
   update: ContentFacts,
   projection: ProjectView,
   blocked: boolean,
+  permission: TeamPermission = null,
 ): boolean {
-  return !!reader && projection === 'full' && !blocked && live(update);
+  if (!reader || projection !== 'full' || blocked) return false;
+  if (live(update)) return true;
+  return moderated(update) && (isAuthor(reader, update) || atLeastAdmin(permission));
 }
 
 /** Owners, admins and editors post updates. */
@@ -58,7 +73,7 @@ export const canPostUpdate = (permission: TeamPermission) => atLeastEditor(permi
 
 /** The author while still allowed to post; owners and admins edit any update. */
 export function canEditUpdate(reader: Reader, update: ContentFacts, permission: TeamPermission) {
-  if (!reader || update.deleted || update.removed) return false;
+  if (!reader || update.deleted || update.removed || update.moderation === 'removed') return false;
   return atLeastAdmin(permission) || (isAuthor(reader, update) && atLeastEditor(permission));
 }
 
@@ -86,11 +101,12 @@ export const canViewComment = (
   comment: ContentFacts,
   target: CommentTarget,
   blocked: boolean,
-) => !!reader && target.visible && !blocked && live(comment);
+) => !!reader && target.visible && !blocked && (live(comment) || ownModerated(reader, comment));
 
 export const canEditComment = (reader: Reader, comment: ContentFacts) =>
+  editable(reader, comment) && !comment.removed;
+export const canDeleteComment = (reader: Reader, comment: ContentFacts) =>
   isAuthor(reader, comment) && !comment.deleted && !comment.removed;
-export const canDeleteComment = canEditComment;
 
 /** The post's author on their post; the project owner or an admin on the project's updates. */
 export function canRemoveComment(reader: Reader, comment: ContentFacts, target: CommentTarget) {

@@ -22,6 +22,8 @@ import {
 import { CommentService, type ShownComment } from '../application/comment.service.js';
 import type { AuthorRecord } from '../application/ports.js';
 
+import { moderationNotice } from './posts.routes.js';
+
 // Comment routes (PP1.8-S07, NET-07; D-352). Members only; never indexed.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -52,13 +54,15 @@ export function toCommentDto(
   },
 ): CommentDto {
   const author = extras.authors.get(c.authorId);
-  const state = c.deletedAt
-    ? 'deleted'
-    : c.removedBy === 'post_author'
-      ? 'removed_by_post_author'
-      : c.removedBy === 'project_team'
-        ? 'removed_by_project_team'
-        : 'visible';
+  const state = c.moderatorPlaceholder
+    ? 'removed_by_moderators'
+    : c.deletedAt
+      ? 'deleted'
+      : c.removedBy === 'post_author'
+        ? 'removed_by_post_author'
+        : c.removedBy === 'project_team'
+          ? 'removed_by_project_team'
+          : 'visible';
   return {
     id: c.id,
     author: {
@@ -66,7 +70,7 @@ export function toCommentDto(
       displayName: author?.displayName ?? '',
       avatarUrl: author?.avatarKey ? extras.publicUrl(author.avatarKey) : null,
     },
-    body: state === 'visible' ? c.body : '',
+    body: state === 'visible' && c.moderationStatus !== 'removed' ? c.body : '',
     parentId: c.parentId,
     replyCount: c.replyCount,
     likeCount: c.likeCount,
@@ -75,6 +79,10 @@ export function toCommentDto(
     editedAt: c.editedAt?.toISOString() ?? null,
     collapsed: c.collapsed,
     state,
+    moderation:
+      state === 'visible'
+        ? moderationNotice({ moderation: c.moderationStatus, notice: c.notice ?? null })
+        : null,
     ...(c.replies ? { replies: c.replies.map((r) => toCommentDto(r, extras)) } : {}),
   };
 }

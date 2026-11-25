@@ -183,17 +183,21 @@ export class PrismaContentRepository
     return { all: [...new Set([...follows.map((f) => f.targetId), ...team])], team };
   }
 
-  /** Visible posts by these authors, newest first, older than the cursor. */
+  /**
+   * Visible posts by these authors, newest first, older than the cursor; with `withModerated` (an
+   * author's own activity) also the hidden or removed ones (D-459). The feed never asks (D-462).
+   */
   async posts(
     authorIds: readonly string[],
     page: { after: { createdAt: Date; id: string } | null; limit: number },
+    withModerated = false,
   ) {
     if (authorIds.length === 0) return [];
     const rows = await this.prisma.post.findMany({
       where: {
         authorId: { in: [...authorIds] },
         deletedAt: null,
-        moderationStatus: 'visible',
+        ...(withModerated ? {} : { moderationStatus: 'visible' as const }),
         ...olderThan(page.after),
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],

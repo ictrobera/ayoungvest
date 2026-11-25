@@ -6,6 +6,7 @@ import {
   REPORT_REASONS,
   REPORT_TARGET_TYPES,
   type ModerationAction,
+  type ReportReason,
 } from '../vocab/moderation.js';
 
 // Moderation contracts (PP1.11-S01a; TRS-01, TRS-03–05; D-446, D-447). These check the shape
@@ -92,3 +93,15 @@ export const decideAppealSchema = z.object({
   reason: reasonText(5, m.decisionReasonMax),
 });
 export type DecideAppealInput = z.infer<typeof decideAppealSchema>;
+
+/**
+ * What an item's owner sees on their own hidden or removed item (PP1.11-S02b; D-c, D-456, D-459):
+ * the state, the reason code and the action, from which the web app builds the appeal link (S10).
+ * Others never get it: for them the item is missing (or a "Removed by moderators" placeholder for
+ * a comment with replies, D-460).
+ */
+export type ModerationNoticeDto = {
+  state: 'hidden' | 'removed';
+  reasonCode: ReportReason | null;
+  actionId: string | null;
+};

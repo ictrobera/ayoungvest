@@ -1,4 +1,4 @@
-import type { ReportTargetType } from '@ayoungvest/shared';
+import type { ReportReason, ReportTargetType } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
@@ -57,4 +57,11 @@ export interface ModerationHoldQuery {
 /** The roles of an item's owner, for routing (S01b `routeCase`) and the hierarchy. */
 export interface RolesQuery {
   rolesOf(userId: string): Promise<string[]>;
+}
+
+/** The reason and action behind an owner's notice (S02b, D-456): the latest hide or remove. */
+export type NoticeFacts = { reasonCode: ReportReason | null; actionId: string };
+
+export interface ModerationNotices {
+  latest(targetType: ReportTargetType, ids: readonly string[]): Promise<Map<string, NoticeFacts>>;
 }

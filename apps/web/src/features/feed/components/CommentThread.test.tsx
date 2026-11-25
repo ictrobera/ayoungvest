@@ -35,6 +35,7 @@ const comment = (over: Partial<CommentDto> = {}): CommentDto => ({
   likedByMe: false,
   createdAt: new Date(Date.now() - 60_000).toISOString(),
   editedAt: null,
+  moderation: null,
   collapsed: false,
   state: 'visible',
   ...over,

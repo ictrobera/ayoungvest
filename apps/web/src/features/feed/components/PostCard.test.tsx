@@ -42,6 +42,7 @@ const POST: PostDto = {
   likedByMe: false,
   createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
   editedAt: new Date().toISOString(),
+  moderation: null,
 };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

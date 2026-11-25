@@ -197,20 +197,23 @@ model Consent {
 /// A member's profile (PP1.1-S01 minimal; PP1.3-S02 adds the rest, PRF-01). Members only by
 /// default, whatever created the account (sign-up, CLI, seed, import; PRF-06).
 model Profile {
-  userId                String            @id @map("user_id")
-  displayName           String            @map("display_name")
+  userId                String              @id @map("user_id")
+  displayName           String              @map("display_name")
   headline              String?
   bio                   String?
-  statusLine            String?           @map("status_line")
-  countryCode           String?           @map("country_code")
+  statusLine            String?             @map("status_line")
+  countryCode           String?             @map("country_code")
   city                  String?
-  avatarKey             String?           @map("avatar_key")
-  visibility            ProfileVisibility @default(members)
-  onboardingCompletedAt DateTime?         @map("onboarding_completed_at")
-  deletedAt             DateTime?         @map("deleted_at")
-  createdAt             DateTime          @default(now()) @map("created_at")
-  updatedAt             DateTime          @updatedAt @map("updated_at")
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatarKey             String?             @map("avatar_key")
+  visibility            ProfileVisibility   @default(members)
+  onboardingCompletedAt DateTime?           @map("onboarding_completed_at")
+  deletedAt             DateTime?           @map("deleted_at")
+  /// Set by moderation (PP1.11-S02b, D-455): a hidden or removed profile is "not found" to others.
+  moderationStatus      ModerationStatus    @default(visible) @map("moderation_status")
+  hiddenBy              ModerationHiddenBy? @map("hidden_by")
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   tags         ProfileTag[]
   languages    ProfileLanguage[]
@@ -496,6 +499,8 @@ model Connection {
   addresseeId           String           @map("addressee_id")
   pairKey               String           @unique @map("pair_key")
   note                  String?
+  /// Set by moderation (PP1.11-S02b, D-455): a hidden or removed note is not shown to the recipient.
+  noteStatus            ModerationStatus @default(visible) @map("note_status")
   status                ConnectionStatus
   /// A re-send during the decline cooldown, held silently (S02).
   held                  Boolean          @default(false)
@@ -790,24 +795,28 @@ enum OwnershipOfferStatus {
 
 /// A member asks to join a project with a role (PRJ-10). `activeKey` = "projectId:userId" while pending.
 model ProjectJoinRequest {
-  id               String                  @id
-  projectId        String                  @map("project_id")
-  userId           String                  @map("user_id")
-  roleTitle        String                  @map("role_title")
-  message          String?
-  status           JoinRequestStatus       @default(pending)
+  id                String                  @id
+  projectId         String                  @map("project_id")
+  userId            String                  @map("user_id")
+  roleTitle         String                  @map("role_title")
+  message           String?
+  /// Set by moderation (PP1.11-S02b, D-455): hidden or removed messages are not shown to deciders.
+  messageStatus     ModerationStatus        @default(visible) @map("message_status")
+  status            JoinRequestStatus       @default(pending)
   /// A-1: optional, polite, ≤ 200 characters; shown only to the requester.
-  declineNote      String?                 @map("decline_note")
-  closeReason      JoinRequestCloseReason? @map("close_reason")
-  activeKey        String?                 @unique @map("active_key")
-  createdAt        DateTime                @map("created_at")
-  respondedAt      DateTime?               @map("responded_at")
+  declineNote       String?                 @map("decline_note")
+  /// Set by moderation (PP1.11-S02b, D-455).
+  declineNoteStatus ModerationStatus        @default(visible) @map("decline_note_status")
+  closeReason       JoinRequestCloseReason? @map("close_reason")
+  activeKey         String?                 @unique @map("active_key")
+  createdAt         DateTime                @map("created_at")
+  respondedAt       DateTime?               @map("responded_at")
   /// Never exposed to the requester (D-b).
-  respondedBy      String?                 @map("responded_by")
-  reminderSentAt   DateTime?               @map("reminder_sent_at")
-  expiryNotifiedAt DateTime?               @map("expiry_notified_at")
-  project          Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  respondedBy       String?                 @map("responded_by")
+  reminderSentAt    DateTime?               @map("reminder_sent_at")
+  expiryNotifiedAt  DateTime?               @map("expiry_notified_at")
+  project           Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user              User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([projectId, status, createdAt])
   @@index([userId, createdAt])

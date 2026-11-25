@@ -4,6 +4,7 @@ import type { Container } from '../../container.js';
 import { NotFoundError } from '../../shared/domain/errors.js';
 import { newId } from '../../shared/domain/ids.js';
 import { auditService } from '../audit/index.js';
+import { moderationNotices } from '../moderation/index.js';
 import { blockQuery } from '../network/index.js';
 import { savedService } from '../opportunities/index.js';
 import { profileGuard } from '../profiles/index.js';
@@ -48,6 +49,7 @@ export function postService(container: Container): PostService {
   const repository = new PrismaContentRepository(container.prisma);
   const blocks = blockQuery(container);
   return new PostService({
+    notices: moderationNotices(container),
     posts: repository,
     media: repository,
     revisions: repository,
@@ -72,6 +74,7 @@ export function projectUpdateService(container: Container): ProjectUpdateService
   const projects = projectService(container);
   const members = projectMembershipQuery(container);
   return new ProjectUpdateService({
+    notices: moderationNotices(container),
     updates: new PrismaProjectUpdateRepository(container.prisma),
     media: repository,
     revisions: repository,
@@ -102,6 +105,7 @@ export function commentService(container: Container): CommentService {
   const posts = postService(container);
   const updates = projectUpdateService(container);
   return new CommentService({
+    notices: moderationNotices(container),
     comments: new PrismaCommentRepository(container.prisma),
     targets: {
       resolve: async (reader, type, id) => {
@@ -178,10 +182,11 @@ export function activityService(container: Container): ActivityService {
   const blocks = blockQuery(container);
   const commentReads = commentService(container);
   return new ActivityService({
+    notices: moderationNotices(container),
     source: {
-      posts: (ids, page) => repository.posts(ids, page),
-      updatesBy: (id, page) => updates.updatesBy(id, page),
-      commentsBy: (id, page) => comments.commentsBy(id, page),
+      posts: (ids, page, withModerated) => repository.posts(ids, page, withModerated),
+      updatesBy: (id, page, withModerated) => updates.updatesBy(id, page, withModerated),
+      commentsBy: (id, page, withModerated) => comments.commentsBy(id, page, withModerated),
       connectionIds: (id) => repository.connectionIds(id),
       namesStartingWith: (prefix, first, exclude, limit) =>
         repository.namesStartingWith(prefix, first, exclude, limit),

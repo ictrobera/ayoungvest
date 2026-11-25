@@ -3,10 +3,11 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { auditService } from '../audit/index.js';
 
-import type { ModerationHoldQuery, RolesQuery } from './application/ports.js';
+import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
 import { auditSettingChanges } from './application/settings-audit.js';
 import {
   PrismaModerationHolds,
+  PrismaModerationNotices,
   PrismaRolesQuery,
 } from './infrastructure/prisma-moderation.queries.js';
 
@@ -17,7 +18,9 @@ import {
 export type {
   ContentStatus,
   ModerationHoldQuery,
+  ModerationNotices,
   ModerationTarget,
+  NoticeFacts,
   SignedIn,
   StatusChange,
   TargetFacts,
@@ -28,6 +31,11 @@ export { canOpen, moderationTarget, registerModerationTarget } from './applicati
 /** Open cases hold purges of the reported item (D-457). */
 export function moderationHolds(container: Pick<Container, 'prisma'>): ModerationHoldQuery {
   return new PrismaModerationHolds(container.prisma);
+}
+
+/** The reason and action behind owners' notices (S02b). */
+export function moderationNotices(container: Pick<Container, 'prisma'>): ModerationNotices {
+  return new PrismaModerationNotices(container.prisma);
 }
 
 export function rolesQuery(container: Pick<Container, 'prisma'>): RolesQuery {

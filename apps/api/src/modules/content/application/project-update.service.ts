@@ -17,11 +17,13 @@ import {
   canViewUpdate,
   collapsedFor,
   type Reader,
+  type TeamPermission,
 } from '../domain/content.policy.js';
 
 import { resolveMentions, type MentionDeps } from './mentions.js';
 import type {
   MentionStore,
+  ModerationNotices,
   PostMediaRepository,
   ProjectAccess,
   RevisionStore,
@@ -71,6 +73,7 @@ export class ProjectUpdateService {
       mentions: { mentions: MentionStore; blockedIdsFor: MentionDeps['blockedIdsFor'] };
       limits: { mentionsPerItem: number; mentionsPerDay: number };
       audit: Audit;
+      notices: ModerationNotices;
       tx: TransactionRunner;
       events: EventPublisher;
       clock: Clock;
@@ -169,9 +172,10 @@ export class ProjectUpdateService {
     const who = reader(actor);
     if (view !== 'full' || !who) throw new NotFoundError('PROJECT_NOT_FOUND');
     const blocked = await this.deps.mentions.blockedIdsFor(who.userId);
-    const onTeam = (await this.deps.projects.permission(who.userId, projectId)) !== null;
-    const rows = await this.deps.updates.list(projectId, page);
-    return rows.flatMap((u) => this.shown(who, u, view, blocked, onTeam));
+    const permission = await this.deps.projects.permission(who.userId, projectId);
+    const all = permission === 'owner' || permission === 'admin';
+    const rows = await this.deps.updates.list(projectId, page, { readerId: who.userId, all });
+    return this.withNotices(rows.flatMap((u) => this.shown(who, u, view, blocked, permission)));
   }
 
   /**
@@ -183,10 +187,11 @@ export class ProjectUpdateService {
     u: UpdateRecord,
     view: Parameters<typeof canViewUpdate>[2],
     blocked: ReadonlySet<string>,
-    readerOnTeam: boolean,
+    permission: TeamPermission,
   ): (UpdateRecord & { collapsed: boolean })[] {
+    const readerOnTeam = permission !== null;
     const collapsed = collapsedFor(blocked.has(u.authorId), readerOnTeam && u.authorRole !== null);
-    return canViewUpdate(who, facts(u), view, blocked.has(u.authorId) && !collapsed)
+    return canViewUpdate(who, facts(u), view, blocked.has(u.authorId) && !collapsed, permission)
       ? [{ ...u, collapsed }]
       : [];
   }
@@ -302,9 +307,19 @@ export class ProjectUpdateService {
       view: 'none' as const,
     }));
     const blocked = await this.deps.mentions.blockedIdsFor(who.userId);
-    const onTeam = (await this.deps.projects.permission(who.userId, update.projectId)) !== null;
-    const [shown] = this.shown(who, update, view, blocked, onTeam);
+    const permission = await this.deps.projects.permission(who.userId, update.projectId);
+    const [shown] = this.shown(who, update, view, blocked, permission);
     if (!shown) throw new NotFoundError('UPDATE_NOT_FOUND');
-    return shown;
+    return (await this.withNotices([shown]))[0]!;
+  }
+
+  /** Hidden or removed updates carry the reason and action of the latest hide or remove (S02b). */
+  private async withNotices<T extends UpdateRecord>(rows: T[]): Promise<T[]> {
+    const ids = rows.filter((u) => u.moderation !== 'visible').map((u) => u.id);
+    if (ids.length === 0) return rows;
+    const notices = await this.deps.notices.latest('project_update', ids);
+    return rows.map((u) =>
+      u.moderation === 'visible' ? u : { ...u, notice: notices.get(u.id) ?? null },
+    );
   }
 }

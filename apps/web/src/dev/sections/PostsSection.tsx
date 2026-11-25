@@ -28,6 +28,7 @@ const SAMPLE: PostDto = {
   likedByMe: false,
   createdAt: '2026-11-13T08:00:00.000Z',
   editedAt: '2026-11-13T09:00:00.000Z',
+  moderation: null,
 };
 
 export function PostsSection() {

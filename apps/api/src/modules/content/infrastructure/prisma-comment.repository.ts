@@ -90,17 +90,21 @@ export class PrismaCommentRepository implements CommentRepository {
     });
   }
 
-  /** A member's live comments, newest first (their activity, PP1.8-S10). */
+  /**
+   * A member's live comments, newest first (their activity, PP1.8-S10); with `withModerated`
+   * (their own activity) also the hidden or removed ones (D-459).
+   */
   commentsBy(
     authorId: string,
     page: { after: { createdAt: Date; id: string } | null; limit: number },
+    withModerated = false,
   ): Promise<CommentRecord[]> {
     return this.prisma.comment.findMany({
       where: {
         authorId,
         deletedAt: null,
         removedAt: null,
-        moderationStatus: 'visible',
+        ...(withModerated ? {} : { moderationStatus: 'visible' as const }),
         ...(page.after
           ? {
               OR: [

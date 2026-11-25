@@ -17,7 +17,18 @@ CREATE TYPE "AppealStatus" AS ENUM ('open', 'upheld', 'overturned');
 CREATE TYPE "IpBlockScope" AS ENUM ('search');
 
 -- AlterTable
+ALTER TABLE "profiles" ADD COLUMN     "hidden_by" "ModerationHiddenBy",
+ADD COLUMN     "moderation_status" "ModerationStatus" NOT NULL DEFAULT 'visible';
+
+-- AlterTable
+ALTER TABLE "connections" ADD COLUMN     "note_status" "ModerationStatus" NOT NULL DEFAULT 'visible';
+
+-- AlterTable
 ALTER TABLE "projects" ADD COLUMN     "hidden_by" "ModerationHiddenBy";
+
+-- AlterTable
+ALTER TABLE "project_join_requests" ADD COLUMN     "decline_note_status" "ModerationStatus" NOT NULL DEFAULT 'visible',
+ADD COLUMN     "message_status" "ModerationStatus" NOT NULL DEFAULT 'visible';
 
 -- AlterTable
 ALTER TABLE "posts" ADD COLUMN     "hidden_by" "ModerationHiddenBy";
