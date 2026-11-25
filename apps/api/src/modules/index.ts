@@ -8,6 +8,7 @@ import * as content from './content/index.js';
 import { registerContentNotifications } from './content/notifications.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
+import * as moderation from './moderation/index.js';
 import * as network from './network/index.js';
 import { registerNetworkNotifications } from './network/notifications.js';
 import * as notifications from './notifications/index.js';
@@ -46,5 +47,7 @@ export const modules: readonly Module[] = [
   opportunities,
   // Links in opportunity notifications (PP1.10-S03a); outside the index to avoid a cycle.
   { register: (container) => registerOpportunityNotifications(container) },
+  // Reports, moderation and appeals (PP1.11).
+  moderation,
   health,
 ];

@@ -1,0 +1,94 @@
+import { z } from 'zod';
+
+import { limits } from '../constants/limits.js';
+import {
+  MODERATION_ACTIONS,
+  REPORT_REASONS,
+  REPORT_TARGET_TYPES,
+  type ModerationAction,
+} from '../vocab/moderation.js';
+
+// Moderation contracts (PP1.11-S01a; TRS-01, TRS-03–05; D-446, D-447). These check the shape
+// only; the rules that need the database, the clock or roles (limits per day, the hierarchy,
+// appeal windows, who may review) are in the API's moderation domain (S01b).
+
+const m = limits.moderation;
+
+export const MODERATION_QUEUES = ['moderation', 'curation', 'admin'] as const;
+export type ModerationQueue = (typeof MODERATION_QUEUES)[number];
+export const CASE_STATUSES = ['open', 'resolved'] as const;
+export type CaseStatus = (typeof CASE_STATUSES)[number];
+/** `rejected_abusive` is never shown to the reporter (D-i, A-5). */
+export const REPORT_STATUSES = ['pending', 'actioned', 'no_violation', 'rejected_abusive'] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+export const APPEAL_STATUSES = ['open', 'upheld', 'overturned'] as const;
+export type AppealStatus = (typeof APPEAL_STATUSES)[number];
+/** Where an IP block applies: search only in R1 (A-1). */
+export const IP_BLOCK_SCOPES = ['search'] as const;
+export type IpBlockScope = (typeof IP_BLOCK_SCOPES)[number];
+/** Which `hidden by` a content row carries (A-7): lifting a restriction restores only its own. */
+export const HIDDEN_BY = ['moderation', 'account_restriction'] as const;
+export type HiddenBy = (typeof HIDDEN_BY)[number];
+
+const id = z.string().min(1).max(64);
+const reasonText = (min: number, max: number) =>
+  z.string().trim().min(min, 'TOO_SHORT').max(max, 'TOO_LONG');
+
+/** POST /reports (S03): one per reporter and item; details are optional. */
+export const createReportSchema = z.object({
+  targetType: z.enum(REPORT_TARGET_TYPES),
+  targetId: id,
+  reason: z.enum(REPORT_REASONS),
+  details: z
+    .string()
+    .trim()
+    .max(m.reportDetailsMax, 'TOO_LONG')
+    .transform((value) => value || null)
+    .nullable()
+    .default(null),
+});
+export type CreateReportInput = z.infer<typeof createReportSchema>;
+
+const USER_ACTIONS: readonly ModerationAction[] = ['warn_user', 'suspend_user', 'ban_user'];
+
+/**
+ * A moderator's action on a case (S04, S05). Every action has a written reason (TRS-04); all but
+ * `dismiss` also store the exact reason code (D-447 B). A suspension needs its end.
+ */
+export const caseActionSchema = z
+  .object({
+    action: z.enum(MODERATION_ACTIONS),
+    reason: reasonText(5, m.actionReasonMax),
+    reasonCode: z.enum(REPORT_REASONS).nullable().default(null),
+    until: z.iso.datetime({ offset: true }).nullable().default(null),
+    /** Required by S04 when the form suggested a suspension and the moderator chose otherwise. */
+    suggestionOverrideReason: reasonText(5, m.overrideReasonMax).nullable().default(null),
+  })
+  .superRefine((value, ctx) => {
+    if (value.action !== 'dismiss' && value.reasonCode === null) {
+      ctx.addIssue({ code: 'custom', path: ['reasonCode'], message: 'REQUIRED' });
+    }
+    if (value.action === 'suspend_user' && value.until === null) {
+      ctx.addIssue({ code: 'custom', path: ['until'], message: 'REQUIRED' });
+    }
+    if (value.action !== 'suspend_user' && value.until !== null) {
+      ctx.addIssue({ code: 'custom', path: ['until'], message: 'NOT_ALLOWED' });
+    }
+    if (!USER_ACTIONS.includes(value.action) && value.suggestionOverrideReason !== null) {
+      ctx.addIssue({ code: 'custom', path: ['suggestionOverrideReason'], message: 'NOT_ALLOWED' });
+    }
+  });
+export type CaseActionInput = z.infer<typeof caseActionSchema>;
+
+/** An appeal (S06): from a session, or with the single-use link token when signed out. */
+export const createAppealSchema = z.object({
+  message: reasonText(10, m.appealMessageMax),
+  token: z.string().min(20).max(200).optional(),
+});
+export type CreateAppealInput = z.infer<typeof createAppealSchema>;
+
+export const decideAppealSchema = z.object({
+  decision: z.enum(['upheld', 'overturned']),
+  reason: reasonText(5, m.decisionReasonMax),
+});
+export type DecideAppealInput = z.infer<typeof decideAppealSchema>;

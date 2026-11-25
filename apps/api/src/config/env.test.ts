@@ -274,3 +274,55 @@ describe('loadConfig', () => {
     expect(message).not.toContain('ayoungvest:ayoungvest');
   });
 });
+
+describe('moderation settings (PP1.11-S01a, D-447)', () => {
+  it('has the planned defaults; automatic hiding is off for every type', () => {
+    const config = loadConfig(valid());
+    expect(config.REPORTS_PER_USER_PER_DAY).toBe(10);
+    expect(config.URGENT_REVIEW_TARGET_HOURS).toBe(24);
+    expect(config.APPEAL_WINDOW_DAYS).toBe(30);
+    expect(config.WARNING_SUGGEST_THRESHOLD).toBe(3);
+    expect(config.OPP_UNDER_REVIEW_REPORTERS).toBe(3);
+    expect(config.OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS).toBe(7);
+    expect(config.AUTO_HIDE_THRESHOLDS).toEqual({});
+  });
+
+  it('keeps the opportunity rules within their safe bounds (reporters 2–10, age 1–30 days)', () => {
+    expect(
+      loadConfig({ ...valid(), OPP_UNDER_REVIEW_REPORTERS: '2' }).OPP_UNDER_REVIEW_REPORTERS,
+    ).toBe(2);
+    expect(() => loadConfig({ ...valid(), OPP_UNDER_REVIEW_REPORTERS: '1' })).toThrow(
+      'OPP_UNDER_REVIEW_REPORTERS',
+    );
+    expect(() => loadConfig({ ...valid(), OPP_UNDER_REVIEW_REPORTERS: '11' })).toThrow(ConfigError);
+    expect(() => loadConfig({ ...valid(), OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS: '0' })).toThrow(
+      'OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS',
+    );
+    expect(() => loadConfig({ ...valid(), OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS: '31' })).toThrow(
+      ConfigError,
+    );
+  });
+
+  it('reads per-type auto-hide thresholds of 3 or more; refuses opportunities, unknown types, repeats', () => {
+    const config = loadConfig({ ...valid(), AUTO_HIDE_THRESHOLDS: 'post=5, comment=3' });
+    expect(loadConfig({ ...valid(), AUTO_HIDE_THRESHOLDS: 'post=3' }).AUTO_HIDE_THRESHOLDS).toEqual(
+      {
+        post: 3,
+      },
+    );
+    expect(config.AUTO_HIDE_THRESHOLDS).toEqual({ post: 5, comment: 3 });
+    for (const bad of [
+      'opportunity=1',
+      'event=2',
+      'post=0',
+      'post=2',
+      'post=x',
+      'post=2,post=3',
+      'post',
+    ]) {
+      expect(() => loadConfig({ ...valid(), AUTO_HIDE_THRESHOLDS: bad })).toThrow(
+        'AUTO_HIDE_THRESHOLDS',
+      );
+    }
+  });
+});

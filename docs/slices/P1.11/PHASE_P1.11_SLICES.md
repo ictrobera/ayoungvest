@@ -4,7 +4,7 @@
 **Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
 **Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.10/` (planned, **not built**; their slice specs are the baseline).
 **Slice ID format:** `PP1.11-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
-**Status:** planning only. No code has been written.
+**Status:** in progress (D-446). S01 split into S01a (vocab, schemas, config, migration) and S01b (domain rules); report reason labels moved to S07; A-1 to A-11 confirmed by the founder on 2026-11-25.
 
 ---
 
@@ -114,6 +114,7 @@
     - `hierarchy.ts`: `canAct(actor, subjectRole)` — moderators on members/curators; admins on moderators and other admins (not themselves); curators only `dismiss` on curation cases (plan); nobody on themselves.
     - `warnings.ts`: `suggestSuspension(priorWarningsInWindow) ≥ threshold`.
     - `appeal-rules.ts`: eligible actions (hide, remove, warn, suspend, ban), within window, one per action; reviewer must differ from the actor unless no other moderator/admin exists → `selfReview = true`.
+- **Founder choices for S01a (D-447):** five reason groups for display, exact reason stored on reports and actions; IP blocks keyed by IP hash + scope; `OPP_UNDER_REVIEW_REPORTERS` (3, 2–10) and `OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS` (7, 1–30) as settings, changes audited by a check at API start; `AUTO_HIDE_THRESHOLDS` empty by default; the "hidden by" column (A-7) in this migration; plain account IDs (P1.12 note and counsel item added).
 - **Excluded:** services and routes.
 - **Behavior after:** schema applied; rules exhaustively tested.
 - **Edge cases:** a case's target owner promoted to moderator while the case is open → queue stays as opened (A-2); report on a target with an open case → attaches.
@@ -147,7 +148,7 @@
 
 **9. Dependencies and integration:** prerequisites P1.2 (audit, roles), P1.4; provides model and rules; downstream all slices. Unresolved: A-1, A-2.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S01a 777 added** (≈516 hand-written + 202 generated migration + 59 re-aligned; kept as one slice, D-448; auto-hide counts 3–1,000); S01b _to record_.
 
 ---
 
@@ -794,7 +795,7 @@ No cycles.
 
 **Gaps:** **G-1** message and organization targets (P2.3, P2.8); **G-2** automated scam signals (P2.4); **G-3** AI-error queue (P3.12); **G-4** retention of moderation evidence (counsel confirmation, P1.12).
 
-**Unresolved questions:** none block S01–S10. A-1 to A-11 are open for your confirmation.
+**Unresolved questions:** none block S01–S10. A-1 to A-11 confirmed by the founder on 2026-11-25 (D-446).
 
 ---
 

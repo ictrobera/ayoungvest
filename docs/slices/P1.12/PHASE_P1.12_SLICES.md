@@ -50,6 +50,9 @@
 **Counsel review items (founder action):**
 1. Confirm that anonymized shared-project updates (kept as "Former member") satisfy PRF-08 and Proclamation 1321/2024, and that the 30-day purge removes all other personal data.
 2. Confirm the final retention period for moderation records and audit events (currently: listed after 3 years, never auto-deleted).
+3. Confirm the retention period for personal data in reports and appeals (reporter account IDs, report details, appeal messages, appellant IDs), and how it applies when the reporter or appellant deletes their account (P1.11, D-447).
+
+**Note from P1.11 (D-447):** reports, moderation actions and appeals store reporters, actors and appellants as plain account IDs with no database link to users, so account deletion is never blocked by them. P1.12 must decide, with counsel item 3: on deletion, whether report details and appeal messages are kept (as evidence, pseudonymous) or erased, and whether the IDs are replaced by a pseudonym; and when retention removes them.
 
 **Phase dependants:** P1.13 (metrics exclude restricted users), P1.14 (privacy review, backups 30 days), every later phase that adds personal data must add erase/export adapters (coverage test), P2.3 (messages retention), P3.10+ (AI conversations retention).
 
@@ -582,7 +585,7 @@ No cycles. **Order:** S01 → S02 → S03 → S04 → S05 → S06 → S07. **Par
 - D-i: monthly 3-year review listing (no deletion), audited runs, later slice after counsel; audit append-only.
 - D-j: hosting-consent withdrawal leads into deletion; recorded on confirmation; fresh consent on cancellation.
 
-**Counsel review items (founder action):** (1) anonymized shared-project updates vs PRF-08 / Proclamation 1321/2024; (2) final retention period for moderation records and audit events.
+**Counsel review items (founder action):** (1) anonymized shared-project updates vs PRF-08 / Proclamation 1321/2024; (2) final retention period for moderation records and audit events; (3) retention of personal data in reports and appeals (D-447).
 
 **Assumptions (please confirm or correct):**
 - **A-1:** export downloads are recorded both in the audit log and in a small `data_export_downloads` table for the user's own export page.

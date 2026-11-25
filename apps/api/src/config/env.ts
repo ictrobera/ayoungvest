@@ -1,3 +1,4 @@
+import { AUTO_HIDE_TARGET_TYPES, type ReportTargetType } from '@ayoungvest/shared';
 import { z } from 'zod';
 
 import { isPreviewInstance, previewSource } from './preview.js';
@@ -24,6 +25,36 @@ const text = z.string().min(1);
 const port = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(65535));
 const days = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(3650));
 const count = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(1).max(1000));
+const bounded = (min: number, max: number) =>
+  z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(min).max(max));
+// At least 3 reports, so one report can never hide someone's content (D-448).
+const AUTO_HIDE_MIN = 3;
+const autoHideThresholds = z
+  .string()
+  .default('')
+  .transform((value, ctx) => {
+    const result: Partial<Record<ReportTargetType, number>> = {};
+    for (const part of value
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean)) {
+      const [type, n] = part.split('=');
+      const threshold = Number(n);
+      const ok = AUTO_HIDE_TARGET_TYPES.includes(type as ReportTargetType);
+      if (
+        !ok ||
+        !/^\d+$/.test(n ?? '') ||
+        threshold < AUTO_HIDE_MIN ||
+        threshold > 1000 ||
+        type! in result
+      ) {
+        ctx.addIssue({ code: 'custom', message: part });
+        return z.NEVER;
+      }
+      result[type as ReportTargetType] = threshold;
+    }
+    return Object.freeze(result);
+  });
 const boolFromString = z
   .enum(['true', 'false', '1', '0'])
   .transform((v) => v === 'true' || v === '1');
@@ -104,6 +135,23 @@ const schema = z.object({
   // Opportunity Hub (PP1.10-S03b, D-422): when true, a curator can't verify a listing they
   // created or last edited.
   REQUIRE_SECOND_CURATOR: boolFromString.default(false),
+  // Moderation (PP1.11-S01a, your P1.11 decisions D-b, D-e, D-g, D-i; D-447).
+  REPORTS_PER_USER_PER_DAY: count.default(10),
+  URGENT_REVIEW_TARGET_HOURS: count.default(24),
+  APPEAL_WINDOW_DAYS: days.default(30),
+  APPEAL_REVIEW_TARGET_DAYS: days.default(7),
+  APPEAL_TOKEN_TTL_DAYS: days.default(30),
+  WARNING_WINDOW_MONTHS: bounded(1, 120).default(12),
+  WARNING_SUGGEST_THRESHOLD: bounded(1, 100).default(3),
+  MY_REPORTS_RETENTION_DAYS: days.default(90),
+  // Reports that hide content automatically, per type ("post=5,comment=3"). Empty: off for every
+  // type. Opportunities keep their own rules below (D-447 answer 4).
+  AUTO_HIDE_THRESHOLDS: autoHideThresholds,
+  // The opportunity report rules (P1.10, D-447 answer 3): distinct reporters for "Under review",
+  // and how old a reporter's account must be for an instant hide. Changes are audited at start.
+  OPP_UNDER_REVIEW_REPORTERS: bounded(2, 10).default(3),
+  OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS: bounded(1, 30).default(7),
+  IP_BLOCK_DEFAULT_HOURS: count.default(24),
   // Project teams (PP1.7-S01, your P1.7 decisions D-b, D-c, D-e, D-h).
   TEAM_CAP: count.default(50),
   JOIN_REQUEST_EXPIRY_DAYS: days.default(30),
@@ -184,6 +232,19 @@ const EXPECTED: Record<Name, string> = {
   SEARCH_ABUSE_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   EMAIL_INVITE_LOG_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
   REQUIRE_SECOND_CURATOR: 'true, false, 1 or 0',
+  REPORTS_PER_USER_PER_DAY: 'a whole number from 1 to 1000',
+  URGENT_REVIEW_TARGET_HOURS: 'a whole number of hours from 1 to 1000',
+  APPEAL_WINDOW_DAYS: 'a whole number of days from 1 to 3650',
+  APPEAL_REVIEW_TARGET_DAYS: 'a whole number of days from 1 to 3650',
+  APPEAL_TOKEN_TTL_DAYS: 'a whole number of days from 1 to 3650',
+  WARNING_WINDOW_MONTHS: 'a whole number of months from 1 to 120',
+  WARNING_SUGGEST_THRESHOLD: 'a whole number from 1 to 100',
+  MY_REPORTS_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  AUTO_HIDE_THRESHOLDS:
+    'empty, or type=count pairs, each count 3-1000, e.g. post=5,comment=3 (not opportunity)',
+  OPP_UNDER_REVIEW_REPORTERS: 'a whole number of reporters from 2 to 10',
+  OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS: 'a whole number of days from 1 to 30',
+  IP_BLOCK_DEFAULT_HOURS: 'a whole number of hours from 1 to 1000',
   REMOVED_CONTENT_HOLD_DAYS: 'a whole number of days from 1 to 3650',
   TEAM_CAP: 'a whole number from 1 to 1000',
   JOIN_REQUEST_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',
