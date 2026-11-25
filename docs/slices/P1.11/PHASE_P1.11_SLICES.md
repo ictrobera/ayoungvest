@@ -115,6 +115,7 @@
     - `warnings.ts`: `suggestSuspension(priorWarningsInWindow) ≥ threshold`.
     - `appeal-rules.ts`: eligible actions (hide, remove, warn, suspend, ban), within window, one per action; reviewer must differ from the actor unless no other moderator/admin exists → `selfReview = true`.
 - **Founder choices for S01a (D-447):** five reason groups for display, exact reason stored on reports and actions; IP blocks keyed by IP hash + scope; `OPP_UNDER_REVIEW_REPORTERS` (3, 2–10) and `OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS` (7, 1–30) as settings, changes audited by a check at API start; `AUTO_HIDE_THRESHOLDS` empty by default; the "hidden by" column (A-7) in this migration; plain account IDs (P1.12 note and counsel item added).
+- **Founder rules for S01b (D-449):** urgent review target from the first scam report; curators dismiss/hide/restore on curation cases only; moderators not on the curation queue; suggestion counts warnings only, overturned ones excluded; appeal reviewer: moderator action → another moderator or admin, admin action → another admin, else self-review, marked in the case and audited; appeals allowed after a suspension ended (within 30 days); highest role counts.
 - **Excluded:** services and routes.
 - **Behavior after:** schema applied; rules exhaustively tested.
 - **Edge cases:** a case's target owner promoted to moderator while the case is open → queue stays as opened (A-2); report on a target with an open case → attaches.
@@ -148,7 +149,7 @@
 
 **9. Dependencies and integration:** prerequisites P1.2 (audit, roles), P1.4; provides model and rules; downstream all slices. Unresolved: A-1, A-2.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S01a 777 added** (≈516 hand-written + 202 generated migration + 59 re-aligned; kept as one slice, D-448; auto-hide counts 3–1,000); S01b _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S01a 777 added** (≈516 hand-written + 202 generated migration + 59 re-aligned; kept as one slice, D-448; auto-hide counts 3–1,000); **S01b 324** (28 rule tests; choices D-449, D-451).
 
 ---
 
