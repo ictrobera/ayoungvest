@@ -1,0 +1,92 @@
+import type { Container } from '../../container.js';
+import type { Tx } from '../../shared/application/ports.js';
+import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
+import {
+  canOpen,
+  registerModerationTarget,
+  type ModerationTarget,
+  type StatusChange,
+} from '../moderation/index.js';
+
+import { commentService, postService, projectUpdateService } from './index.js';
+
+// Posts, comments and project updates as moderation targets (PP1.11-S02a; TRS-01, TRS-04, NET-14;
+// D-457). Outside the content index to avoid a cycle. Deleted items count as missing; a comment a
+// post's author or the team removed (P1.8) is missing too.
+
+const live = { deletedAt: null } as const;
+const images = (media: { storageKey: string }[]) =>
+  media.map((m) => ({ bucket: 'private' as const, key: m.storageKey }));
+const statusData = (change: StatusChange) => ({
+  moderationStatus: change.status,
+  hiddenBy: change.status === 'visible' ? null : change.hiddenBy,
+});
+
+export function registerContentModerationTargets(container: Container): void {
+  const { prisma } = container;
+
+  const post: ModerationTarget = {
+    async facts(id) {
+      const row = await prisma.post.findFirst({ where: { id, ...live } });
+      return row && { ownerId: row.authorId, status: row.moderationStatus };
+    },
+    canReport: (viewer, id) => canOpen(() => postService(container).get(viewer, id)),
+    async snapshot(id) {
+      const row = await prisma.post.findFirst({
+        where: { id, ...live },
+        include: {
+          links: { orderBy: { position: 'asc' } },
+          media: { orderBy: { position: 'asc' } },
+        },
+      });
+      return (
+        row && {
+          title: null,
+          text: row.body,
+          links: row.links.map((l) => l.url),
+          images: images(row.media),
+        }
+      );
+    },
+    async setStatus(tx: Tx, id, change) {
+      await asPrismaTx(tx).post.update({ where: { id }, data: statusData(change) });
+    },
+  };
+
+  const comment: ModerationTarget = {
+    async facts(id) {
+      const row = await prisma.comment.findFirst({ where: { id, ...live, removedAt: null } });
+      return row && { ownerId: row.authorId, status: row.moderationStatus };
+    },
+    canReport: (viewer, id) => canOpen(() => commentService(container).visible(viewer, id)),
+    async snapshot(id) {
+      const row = await prisma.comment.findFirst({ where: { id, ...live, removedAt: null } });
+      return row && { title: null, text: row.body, links: [], images: [] };
+    },
+    async setStatus(tx: Tx, id, change) {
+      await asPrismaTx(tx).comment.update({ where: { id }, data: statusData(change) });
+    },
+  };
+
+  const update: ModerationTarget = {
+    async facts(id) {
+      const row = await prisma.projectUpdate.findFirst({ where: { id, ...live, removedAt: null } });
+      return row && { ownerId: row.authorId, status: row.moderationStatus };
+    },
+    canReport: (viewer, id) => canOpen(() => projectUpdateService(container).get(viewer, id)),
+    async snapshot(id) {
+      const row = await prisma.projectUpdate.findFirst({
+        where: { id, ...live, removedAt: null },
+        include: { media: { orderBy: { position: 'asc' } } },
+      });
+      return row && { title: null, text: row.body, links: [], images: images(row.media) };
+    },
+    async setStatus(tx: Tx, id, change) {
+      await asPrismaTx(tx).projectUpdate.update({ where: { id }, data: statusData(change) });
+    },
+  };
+
+  registerModerationTarget('post', post);
+  registerModerationTarget('comment', comment);
+  registerModerationTarget('project_update', update);
+}

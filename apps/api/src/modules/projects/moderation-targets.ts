@@ -1,0 +1,111 @@
+import type { Container } from '../../container.js';
+import type { Tx } from '../../shared/application/ports.js';
+import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
+import { canOpen, registerModerationTarget, type ModerationTarget } from '../moderation/index.js';
+
+import { joinRequestService, projectService } from './index.js';
+
+// Projects, join-request messages and decline notes as moderation targets (PP1.11-S02a; TRS-01,
+// D-455 to D-457). Outside the projects index to avoid a cycle. A note can be reported only by its
+// recipient, while they can see it (D-456): a join-request message by the project's deciders while
+// the request is listed for them; a decline note by the person who asked, during their cooldown.
+// Notes gain a moderation status in S02b.
+
+const noUrl = () => '';
+
+export function registerProjectModerationTargets(container: Container): void {
+  const { prisma } = container;
+  const findRequest = (id: string) =>
+    prisma.projectJoinRequest.findFirst({ where: { id, project: { deletedAt: null } } });
+
+  const project: ModerationTarget = {
+    async facts(id) {
+      const row = await prisma.project.findFirst({ where: { id, deletedAt: null } });
+      return row && { ownerId: row.ownerId, status: row.moderationStatus };
+    },
+    canReport: (viewer, id) => canOpen(() => projectService(container).get(viewer, id)),
+    async snapshot(id) {
+      const row = await prisma.project.findFirst({
+        where: { id, deletedAt: null },
+        include: {
+          links: { orderBy: { position: 'asc' } },
+          media: { where: { kind: 'image' }, orderBy: { position: 'asc' } },
+        },
+      });
+      if (!row) return null;
+      const parts = [row.summary, row.problem, row.solution, row.targetUsers, row.evidence];
+      return {
+        title: row.title,
+        text: parts.filter(Boolean).join('\n\n'),
+        links: row.links.map((l) => l.url),
+        images: row.media.map((m) => ({ bucket: 'private' as const, key: m.storageKey })),
+      };
+    },
+    async setStatus(tx: Tx, id, change) {
+      await asPrismaTx(tx).project.update({
+        where: { id },
+        data: {
+          moderationStatus: change.status,
+          hiddenBy: change.status === 'visible' ? null : change.hiddenBy,
+        },
+      });
+    },
+  };
+
+  const message: ModerationTarget = {
+    async facts(id) {
+      const row = await findRequest(id);
+      return row?.message ? { ownerId: row.userId, status: null } : null;
+    },
+    async canReport(viewer, id) {
+      const row = await findRequest(id);
+      if (!row?.message) return false;
+      const service = joinRequestService(container);
+      let listed = false;
+      const opened = await canOpen(async () => {
+        for (const kind of ['pending', 'history'] as const) {
+          const rows = await service.list(viewer, row.projectId, kind, noUrl);
+          if (rows.some((r) => r.id === id)) listed = true;
+        }
+      });
+      return opened && listed;
+    },
+    async snapshot(id) {
+      const row = await findRequest(id);
+      return row?.message
+        ? { title: row.roleTitle, text: row.message, links: [], images: [] }
+        : null;
+    },
+  };
+
+  const declineNote: ModerationTarget = {
+    async facts(id) {
+      const row = await findRequest(id);
+      return row?.declineNote && row.respondedBy
+        ? { ownerId: row.respondedBy, status: null }
+        : null;
+    },
+    async canReport(viewer, id) {
+      const row = await findRequest(id);
+      if (!row?.declineNote || row.userId !== viewer.userId || row.status !== 'declined') {
+        return false;
+      }
+      let shown = false;
+      const opened = await canOpen(async () => {
+        const status = await joinRequestService(container).status(viewer, row.projectId);
+        shown = status.declineNote === row.declineNote;
+      });
+      return opened && shown;
+    },
+    async snapshot(id) {
+      const row = await findRequest(id);
+      return row?.declineNote
+        ? { title: null, text: row.declineNote, links: [], images: [] }
+        : null;
+    },
+  };
+
+  registerModerationTarget('project', project);
+  registerModerationTarget('join_request_message', message);
+  registerModerationTarget('join_request_decline_note', declineNote);
+}

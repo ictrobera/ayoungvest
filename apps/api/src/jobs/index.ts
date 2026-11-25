@@ -3,6 +3,7 @@ import * as audit from '../modules/audit/index.js';
 import * as content from '../modules/content/index.js';
 import { registerContentNotifications } from '../modules/content/notifications.js';
 import * as identity from '../modules/identity/index.js';
+import * as moderation from '../modules/moderation/index.js';
 import * as network from '../modules/network/index.js';
 import { registerNetworkNotifications } from '../modules/network/notifications.js';
 import * as notifications from '../modules/notifications/index.js';
@@ -89,7 +90,7 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     'projects.purge',
     projectsPurgeProcessor({
       projects: projects.projectRepository(container),
-      holds: projects.noModerationHolds, // until P1.11
+      holds: moderation.moderationHolds(container), // an open case keeps the project (PP1.11-S02a)
       storage: container.storage,
       deleteFollows: (id) => network.deleteFollowsOf(container, 'project', id),
       restoreDays: container.config.PROJECT_RESTORE_DAYS,

@@ -1,0 +1,60 @@
+import type { ReportTargetType } from '@ayoungvest/shared';
+
+import type { Tx } from '../../../shared/application/ports.js';
+import type { Actor } from '../../../shared/domain/actor.js';
+
+// Ports of the moderation module (PP1.11-S02a; TRS-01, TRS-04; D-455 to D-458). Each module that
+// owns a reportable item implements a `ModerationTarget` and registers it (registry.ts), so
+// moderation never imports module internals.
+
+export type ContentStatus = 'visible' | 'hidden' | 'removed';
+export type SignedIn = Actor & { userId: string };
+
+export type TargetFacts = {
+  /** The owner, or a note's writer; null for opportunities (A-3). */
+  ownerId: string | null;
+  /** Null for items without a moderation status yet (profiles and notes until S02b). */
+  status: ContentStatus | null;
+};
+
+/** What a moderator sees of the item at the time of the report (D-455, D-457). */
+export type TargetSnapshot = {
+  title: string | null;
+  text: string;
+  links: string[];
+  /** Copied into the private evidence folder when the report freezes it (S03, D-458). */
+  images: { bucket: 'public' | 'private'; key: string }[];
+};
+
+export type StatusChange = {
+  status: ContentStatus;
+  hiddenBy: 'moderation' | 'account_restriction' | null;
+  actorId: string;
+  reason: string;
+};
+
+export interface ModerationTarget {
+  /** The item's owner and status; null when it doesn't exist or was deleted. */
+  facts(targetId: string): Promise<TargetFacts | null>;
+  /**
+   * Whether `viewer` may report it: they can open it now through the normal pages (D-457), and for
+   * notes they are its recipient (D-456).
+   */
+  canReport(viewer: SignedIn, targetId: string): Promise<boolean>;
+  snapshot(targetId: string): Promise<TargetSnapshot | null>;
+  /**
+   * Applies a content effect inside the caller's transaction (S04). Absent where the item has no
+   * moderation status yet (profiles and notes gain one in S02b).
+   */
+  setStatus?(tx: Tx, targetId: string, change: StatusChange): Promise<void>;
+}
+
+/** Open cases hold the item's purges (P1.6 projects, P1.8 versions; P1.12 deleted content). */
+export interface ModerationHoldQuery {
+  hasOpenCase(targetType: ReportTargetType, targetId: string): Promise<boolean>;
+}
+
+/** The roles of an item's owner, for routing (S01b `routeCase`) and the hierarchy. */
+export interface RolesQuery {
+  rolesOf(userId: string): Promise<string[]>;
+}

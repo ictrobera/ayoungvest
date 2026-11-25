@@ -3,11 +3,36 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { auditService } from '../audit/index.js';
 
+import type { ModerationHoldQuery, RolesQuery } from './application/ports.js';
 import { auditSettingChanges } from './application/settings-audit.js';
+import {
+  PrismaModerationHolds,
+  PrismaRolesQuery,
+} from './infrastructure/prisma-moderation.queries.js';
 
 // Moderation module (PP1.11): reports, cases, actions, appeals and account restrictions. S01a adds
-// the model and the settings audit; the rules come in S01b, the routes from S03. Other modules use
-// only what is exported here.
+// the model and the settings audit, S01b the rules, S02a the target ports; the routes come from S03.
+// Other modules use only what is exported here: they register their reportable items as targets.
+
+export type {
+  ContentStatus,
+  ModerationHoldQuery,
+  ModerationTarget,
+  SignedIn,
+  StatusChange,
+  TargetFacts,
+  TargetSnapshot,
+} from './application/ports.js';
+export { canOpen, moderationTarget, registerModerationTarget } from './application/registry.js';
+
+/** Open cases hold purges of the reported item (D-457). */
+export function moderationHolds(container: Pick<Container, 'prisma'>): ModerationHoldQuery {
+  return new PrismaModerationHolds(container.prisma);
+}
+
+export function rolesQuery(container: Pick<Container, 'prisma'>): RolesQuery {
+  return new PrismaRolesQuery(container.prisma);
+}
 
 /** The settings whose changes are audit-logged at start (D-447 answers 3 and A). */
 export function auditedSettings(config: Container['config']): Record<string, number> {
