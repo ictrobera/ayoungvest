@@ -20,6 +20,7 @@ How to use this plan: ask Claude Code to "implement phase `<id>` of IMPLEMENTATI
 6. [R2 — Closed pilot (months 3–6)](#6-r2--closed-pilot-months-36)
 7. [R3 — Ecosystem (months 6–12)](#7-r3--ecosystem-months-612)
 8. [R4 — Later](#8-r4--later)
+   - [8A. AI features (after the MVP)](#8a-ai-features-after-the-mvp)
 9. [Consolidated database changes](#9-consolidated-database-changes)
 10. [Consolidated API surface](#10-consolidated-api-surface)
 11. [Requirement-to-task traceability matrix](#11-requirement-to-task-traceability-matrix)
@@ -3322,6 +3323,116 @@ R4 scope [SRS 7.4]:
 | PORT-01 rehearsal | A one-off engineering exercise. Generate the MySQL schema, run all integration tests against MySQL 8.4 with the MySQL adapters for search (`*.mysql` notes implemented as code) and vector (an external store adapter or MySQL VECTOR), and document the gaps in `docs/adr/00xx-mysql-portability.md`. A Supabase option = PostgreSQL hosting + optional Supabase Storage via the `Storage` port. Authorization stays in the API (no RLS dependency) |
 
 ---
+
+## 8A. AI features (after the MVP)
+
+**Status:** roadmap only; nothing here is built or scheduled yet (decisions D-450, D-452 to D-454). Each feature becomes slices only when the founder starts its phase, with the usual phase-start questions.
+
+**Rules for every AI feature (D-452):**
+
+- **Consent:** every feature sits behind the P3.10 AI consent (AI-01): "Personalize with my data" or "Continue without personalization". Without personalization, a feature may use only what the user types into it and public content.
+- **Switches:** each feature has its own admin on/off switch (feature flag, P2.1), plus the global AI kill switch (`ai_mentor`, P3.10).
+- **Provider:** the P3.10 `LlmProvider` port with the Anthropic adapter: Claude Sonnet 5.5 (`AI_MAIN_MODEL`) and Claude Haiku 5.5 (`AI_FAST_MODEL`). The provider must not train on our data (PRIV-02, D-4); data hosting outside Ethiopia still needs counsel's opinion (D-1, LEG-01) before the public launch.
+- **Never acting alone:** AI suggests, explains and drafts; a person decides. Nothing is published, sent, hidden or applied for without the user's (or a moderator's) confirmation.
+- **Labels:** every AI surface shows the "AI" badge and disclaimer (AI-14); AI-made drafts carry `source = mentor`.
+- **Languages:** writing help is **English only**; Amharic and Afaan Oromoo are left out (no machine translation, D-192). Ethiopian names, places and organizations must still be handled correctly in English text.
+- **Public text:** checklists, the knowledge base and every on-screen text need the founder's approval before going live (D-192).
+
+### Cost basis
+
+Prices from the providers' public pricing pages, **checked 2026-11-25**, in US dollars (D-454). Nothing has been bought.
+
+| Item | Price |
+|---|---|
+| Claude Sonnet 5.5 | $2.00 per 1M input tokens, $10.00 per 1M output tokens (cached input reads $0.10) |
+| Claude Haiku 5.5 | $0.10 per 1M input tokens, $0.50 per 1M output tokens (prompts up to 100K tokens) |
+| Embeddings, Voyage AI | `voyage-4-lite` $0.02, `voyage-4` $0.06, `voyage-4-large` $0.12 per 1M tokens; 200M free tokens per account |
+| Embeddings, OpenAI | `text-embedding-3-small` $0.02, `text-embedding-3-large` $0.13 per 1M tokens |
+
+**Embeddings provider (D-9 stays open).** Both providers describe their models as multilingual, but **neither documents support for Amharic or Afaan Oromoo** (Voyage's model pages give no language list; OpenAI's pricing page gives none either). Before D-9 is decided, both must be tested on our own sample texts in English, Amharic and Afaan Oromoo (search for a project by its Amharic description, for example). Amharic in Ge'ez script also uses more tokens per word than English, which the estimates below allow for. At pilot size, embeddings cost **under $1 a month** with either provider (and fit within Voyage's free tokens), so the choice turns on quality, not price.
+
+**Usage assumptions per active user per month (adjust as needed, D-452 answer 3):**
+
+| Feature | Assumption |
+|---|---|
+| Opportunity matching | Matches refreshed weekly (4 runs); each run ~3,000 input and ~300 output tokens on Haiku |
+| People matching | Suggestions refreshed weekly; same size as above |
+| Writing help | 10 requests; each ~2,000 input and ~600 output tokens on Sonnet |
+| Smart search | 20 searches; each ~4,000 input and ~200 output tokens on Haiku (query understanding and re-ranking) |
+| Moderation assist | 1 case per 20 active users; each ~6,000 input and ~800 output tokens on Sonnet |
+| AI-6 task helper | 5 tasks; each ~4,000 input and ~1,500 output tokens on Sonnet |
+| AI-6 mentor chat | 30 messages; each ~12,000 input (profile, project and retrieved context) and ~700 output tokens on Sonnet; prompt caching cuts the input cost by up to about a third |
+| AI-6 agents | 1 check a day on Haiku (~5,000 input, ~300 output) plus 2 drafts a month on Sonnet |
+
+These are upper-end figures: they assume **every** active user uses every feature at that rate. The P3.10 daily quota (AI-12) caps the real spend.
+
+### Overview
+
+| ID | Feature | Joins | Monthly cost at 100 / 500 / 1,000 active users | Size |
+|---|---|---|---|---|
+| AI-1 | Opportunity matching | AI upgrade of **P2.7** (personalization), after P3.10–P3.11 | < $1 / ~$1 / ~$2 | 3 slices |
+| AI-2 | People matching | AI upgrade of **P3.8** (people suggestions) | < $1 / ~$1 / ~$2 | 3 slices |
+| AI-3 | Writing help | New R3 phase after **P3.10** | ~$10 / ~$50 / ~$100 | 3 slices |
+| AI-4 | Smart search | AI upgrade of **P3.11** (grounding and retrieval) | ~$1 / ~$5 / ~$10 | 4 slices |
+| AI-5 | Moderation assist | New R3 phase after **P3.10**, on the P1.11 console | < $1 / < $1 / ~$1 | 3 slices |
+| AI-6 | Founder Journey Mentor (4 steps) | Step 1 a **new R2 phase**; steps 2–4 with **P3.12–P3.14** | Step 1 $0; steps 2–4 together ~$90–115 / ~$445–565 / ~$885–1,125 | ~6 + 3 + 3 + 2 slices beyond the P3 phases |
+
+Slices follow the usual 300–500 production lines each; the sizes assume the P3.10 foundation (provider, consent, quota) and P3.11 (embeddings, `VectorIndex` on pgvector) already exist. Embeddings storage fits in the existing Postgres database (pgvector); a larger index may need a paid database tier, which needs the founder's approval first.
+
+### AI-1 — Opportunity matching
+
+- **What it does:** ranks open opportunities for each founder and says why each fits ("Your project is at the prototype stage in agritech; this grant funds agritech prototypes in East Africa"). Builds on the P2.7 pre-filter (country, sectors, stages); AI adds meaning (a "clean energy" project matches a "renewables" call) and plain-language reasons.
+- **Data it needs:** the listing's fields (public); with personalization, the user's profile (country, sectors, interests, skills) and the projects they are a member of (stage, sector, summary). Embeddings of listings and of the user's profile and projects.
+- **Privacy risks:** profile and project text is sent to the provider; reasons must never mention another user's data; hidden, removed, private or unverified-and-hidden items must never be used (moderation status respected); matches are kept only as long as the listing is open.
+- **Cost:** < $1 / ~$1 / ~$2 a month.
+- **Size:** 3 slices (embedding and matching job; reasons and the "Why this matches" UI; evaluation and switch).
+
+### AI-2 — People matching
+
+- **What it does:** suggests people to connect with (co-founders, mentors, people with a needed skill), with reasons, as an AI upgrade of the P3.8 suggestions (which already require `reasons[]`).
+- **Data it needs:** both users' public profile fields (skills, looking for, can help with, sectors), shared projects and connections; only from users who allow being suggested.
+- **Privacy risks:** suggestions can reveal who is active or searchable; blocked, invisible, restricted and suspended users must never appear (P1.5, P1.11); no inference of sensitive traits (gender, religion, ethnicity) — forbidden in prompts and checked in evaluation; a user can turn off "suggest me to others".
+- **Cost:** < $1 / ~$1 / ~$2 a month.
+- **Size:** 3 slices.
+
+### AI-3 — Writing help
+
+- **What it does:** helps a founder improve their profile bio, project description and posts: clearer wording, structure, a shorter version, a checklist of what investors or partners usually look for. **English only.** It drafts; the user edits and publishes.
+- **Data it needs:** the text being written and, with personalization, the profile or project it belongs to.
+- **Privacy risks:** drafts are not stored beyond the request (no conversation history unless the user saves); the suggestion must not invent facts (traction, awards, partners) — the prompt forbids it and evaluation checks it; AI-written text is labelled as AI-assisted while in draft.
+- **Cost:** ~$10 / ~$50 / ~$100 a month (the largest of AI-1 to AI-5, because it uses Sonnet).
+- **Size:** 3 slices (API with the provider and guardrails; the editor button and draft panel on the three surfaces; evaluation set and switch).
+
+### AI-4 — Smart search
+
+- **What it does:** understands a plain-language query ("women-led agritech projects in Oromia looking for a co-founder") and finds people, projects and opportunities by meaning, not only keywords; re-ranks the P1.9 results and explains the match. An AI upgrade of P3.11 retrieval, reusing its index.
+- **Data it needs:** the query; the public search documents (P1.9 `search_documents`) and their embeddings; the searcher's visibility rights.
+- **Privacy risks:** must apply exactly the P1.9 visibility rules (members-only fields, blocks, invisible users, restrictions, IP blocks from P1.11) before anything reaches the model; queries can reveal intent and are not kept beyond the P1.9 abuse records; no ranking by sensitive traits.
+- **Cost:** ~$1 / ~$5 / ~$10 a month; embeddings of all public documents under $1.
+- **Size:** 4 slices (query understanding; semantic retrieval joined with P1.9 filters; re-ranking and explanations; evaluation with Amharic and Afaan Oromoo test queries).
+
+### AI-5 — Moderation assist
+
+- **What it does:** for moderators only (D-452 answer 4): a short summary of a case, a **suggested** reason from the P1.11 reasons, and similar past cases with their outcomes. **It never acts by itself**: no hiding, removing, warning or dismissing; the moderator decides, as in P1.11 (no automatic escalation, D-g).
+- **Data it needs:** the reported item's frozen snapshot, the reports' reasons and details, and the subject's moderation history within the warning window — all already visible to the moderator; never the reporters' identities.
+- **Privacy risks:** case content may include personal data about third parties; the AI's suggestion is recorded with the moderator's action only as "AI suggestion shown" (so audits can see it) and never shown to the user or reporter; bias in suggestions (e.g. by language or region) is checked in evaluation; the reviewer-is-not-the-actor rule for appeals is unchanged.
+- **Cost:** < $1 / < $1 / ~$1 a month.
+- **Size:** 3 slices.
+
+### AI-6 — Founder Journey Mentor
+
+A founder's path through seven journey stages — **Idea → Validate → Team → MVP → Launch → Grow → Raise** — as its own progress track with checklists (D-453 answer 1). The project stage (PRJ-03) stays as the team describes it; each journey stage notes which project stages usually fit (for example, "MVP" fits the project stages `prototype` and `mvp`). It links to the planned P3 Mentor phases: P3.12 (Mentor conversation), P3.13 (Journey Plan, check-ins, dashboard) and P3.14 (agent runtime).
+
+**Who writes the content (D-453 answer 3):** curators write and maintain the checklists and the Ethiopia knowledge base in the admin console, from sources whose terms permit use (as for opportunity sources, LEG-05); the founder approves the texts before they go live.
+
+| Step | What it does | Data needed | Privacy rules (consent; what the AI may see) | Cost at 100 / 500 / 1,000 | Size | Joins |
+|---|---|---|---|---|---|---|
+| **1. Journey and checklists (no AI)** | The seven stages with checklists on the project page; team members tick items; progress shown on the project page and the founder's dashboard | Project, team members, checklist items and their state | No AI, no consent needed; progress is visible to the team, and publicly only if the team chooses | $0 (normal hosting) | ~6 slices (model and vocab; curator checklist editor; project-page progress; team ticking and history; dashboard card; texts) | **New R2 phase** (before the P2.12 gate) |
+| **2. AI helper for single tasks** | One checklist item at a time: "Help me write my problem statement", "Draft interview questions for validation" — a draft the founder edits | The checklist item; with personalization, the project and the founder's profile | AI consent required; the AI sees only that project and profile, never other users' data; drafts not kept unless saved | ~$12 / ~$58 / ~$115 | ~3 slices | **P3.12–P3.13** |
+| **3. Mentor chat** | Conversation grounded in the user's profile and project, our opportunities and people, and the curated Ethiopia knowledge base; answers cite their sources | Profile, project, journey progress; public opportunities and people (P1.9 visibility rules); the knowledge base | Consent and personalization as P3.10; the AI sees only what the user could see themselves; conversations kept 12 months (§5.2) and deletable; no advice presented as legal or financial | ~$70–95 / ~$345–465 / ~$690–930 (the largest cost of all; capped by the AI-12 quota) | Covered by **P3.11–P3.13**, plus ~3 slices for the Ethiopia knowledge base (curation, sources, approval) | **P3.11–P3.13** |
+| **4. Agents** | Watch for matching grants, approaching deadlines or a new potential co-founder, then **notify and draft only** (D-453 answer 4): never submit applications, send messages or contact anyone for the founder | Saved and matching opportunities, journey progress, profile | Same consent; each agent can be paused or turned off by the user; every agent run appears in the P3.14 activity log; anything beyond a notification or draft needs the founder's confirmation (P3.14 approvals) | ~$8 / ~$40 / ~$80 | Covered by **P3.14**, plus ~2 slices for the watchers | **P3.14** |
+
+**Investor documents.** A pitch deck builder and a cap table are not planned as our own features: they could come through a **partnership** (for example CapKit, to be evaluated) linked from the "Raise" stage, instead of being built. Any partnership needs the founder's approval, a data-sharing review (what, if anything, is sent to the partner) and counsel's view where personal or financial data is involved.
 
 ## 9. Consolidated database changes
 
