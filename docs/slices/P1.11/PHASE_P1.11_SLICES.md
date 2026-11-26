@@ -277,6 +277,8 @@
 
 ### PP1.11-S04 — Case actions on content and warnings
 
+> **Split (D-475, D-478):** **S04a** the actions (dismiss, hide, remove, restore, warn; "also warn" with hide or remove, D-476; single reports marked abusive, D-475; the suggestion check with its reason on the action, D-476) and P1.10's curator steps closing a reported listing's case with their own codes (D-477); **S04b** the queue list and the case view; **S04c** the owner notices, the essential email, appeal links and the `moderation_case` resolver (with a per-action event). Actual LOC: **S04a 496**; S04b, S04c _to record_.
+
 **1. Identity**
 - **Feature:** moderators (and curators for dismissals on curation cases, admins on the admin queue) act on cases: dismiss, hide, remove, restore, or warn, always with a reason (≥ 5 characters) and reason category. The action applies its effect through the target port, writes `moderation_actions` with actor and subject roles, audits, resolves the case and sets each report's status (`actioned`, `no_violation`, or `rejected_abusive`). Owners are notified in-app and by essential email with the reason and an appeal link (signed token, single-use, 30 days). Warning history and the suspension suggestion are returned for the case; declining the suggestion requires an audited reason.
 - **Value:** TRS-04 (content actions, warnings), TRS-05, TRS-06.

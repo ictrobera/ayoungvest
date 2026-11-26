@@ -19,6 +19,10 @@ export const EFFECTS: Readonly<Record<ModerationAction, Effect>> = Object.freeze
   suspend_user: { kind: 'account', status: 'suspended' },
   unsuspend_user: { kind: 'account', status: 'active' },
   ban_user: { kind: 'account', status: 'banned' },
+  // The listing change itself is P1.10's (D-477); the action only records it on the case.
+  close_listing: { kind: 'none' },
+  archive_listing: { kind: 'none' },
+  mark_checked: { kind: 'none' },
 });
 
 /**

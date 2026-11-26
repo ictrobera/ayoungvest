@@ -89,10 +89,26 @@ describe('caseActionSchema', () => {
     ]);
   });
 
-  it('a suggestion override reason belongs to warnings, suspensions and bans only', () => {
+  it('also-warn only with hide or remove; abusive reports only on a dismissal; no listing codes', () => {
+    expect(issues(caseActionSchema, { ...base, action: 'remove_content', alsoWarn: true })).toEqual(
+      [],
+    );
+    expect(issues(caseActionSchema, { ...base, action: 'warn_user', alsoWarn: true })).toEqual([
+      'alsoWarn:NOT_ALLOWED',
+    ]);
+    const dismiss = { action: 'dismiss', reason: 'Not a violation', abusiveReportIds: ['r1'] };
+    expect(issues(caseActionSchema, dismiss)).toEqual([]);
+    expect(issues(caseActionSchema, { ...dismiss, action: 'restore_content', ...base })).toEqual([
+      'abusiveReportIds:NOT_ALLOWED',
+    ]);
+    expect(issues(caseActionSchema, { ...base, action: 'close_listing' })).toHaveLength(1);
+  });
+
+  it('a suggestion override reason belongs to actions on the owner only (D-476)', () => {
     const override = { suggestionOverrideReason: 'First serious case' };
     expect(issues(caseActionSchema, { ...base, action: 'warn_user', ...override })).toEqual([]);
-    expect(issues(caseActionSchema, { ...base, action: 'hide_content', ...override })).toEqual([
+    expect(issues(caseActionSchema, { ...base, action: 'hide_content', ...override })).toEqual([]);
+    expect(issues(caseActionSchema, { ...base, action: 'restore_content', ...override })).toEqual([
       'suggestionOverrideReason:NOT_ALLOWED',
     ]);
   });

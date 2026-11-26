@@ -4,6 +4,7 @@ import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import { auditService } from '../audit/index.js';
+import { listingCases } from '../moderation/index.js';
 import { englishLabels, searchLimit, searchStore } from '../search/index.js';
 
 import { CurationService } from './application/curation.service.js';
@@ -43,6 +44,7 @@ export function curationService(container: CoreDeps): CurationService {
     events: container.events,
     clock: container.clock,
     newId,
+    cases: listingCases(container),
   });
 }
 
@@ -53,6 +55,7 @@ export function listingLifecycleService(container: CoreDeps): ListingLifecycleSe
     tx: container.tx,
     events: container.events,
     clock: container.clock,
+    cases: listingCases(container),
   });
 }
 

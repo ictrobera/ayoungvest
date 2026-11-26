@@ -17,6 +17,7 @@ import type {
   CurationFilter,
   ListingData,
   ListingRecord,
+  ListingCases,
   ListingRepository,
 } from './ports.js';
 
@@ -111,6 +112,7 @@ export class CurationService {
       events: EventPublisher;
       clock: Clock;
       newId: () => string;
+      cases?: ListingCases;
     },
   ) {}
 
@@ -220,6 +222,7 @@ export class CurationService {
         targetType: 'opportunity',
         targetId: id,
       });
+      await this.deps.cases?.closeForListing(t, actor, id, 'mark_checked', null);
     });
   }
 }

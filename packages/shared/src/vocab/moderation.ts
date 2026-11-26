@@ -57,6 +57,12 @@ export const AUTO_HIDE_TARGET_TYPES: readonly ReportTargetType[] = REPORTABLE_NO
   (t) => t !== 'opportunity', // opportunities keep their fixed P1.10 rules (D-447 answer 4)
 );
 
+/**
+ * P1.10's curator steps that close a reported listing's case (S04a, D-477): recorded only by those
+ * steps, never through the case-action endpoint.
+ */
+export const LISTING_ACTIONS = ['close_listing', 'archive_listing', 'mark_checked'] as const;
+
 /** What a moderator (or the system) can do (TRS-04). */
 export const MODERATION_ACTIONS = [
   'dismiss',
@@ -67,5 +73,6 @@ export const MODERATION_ACTIONS = [
   'suspend_user',
   'unsuspend_user',
   'ban_user',
+  ...LISTING_ACTIONS,
 ] as const;
 export type ModerationAction = (typeof MODERATION_ACTIONS)[number];

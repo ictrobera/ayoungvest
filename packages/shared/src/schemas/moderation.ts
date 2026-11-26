@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { limits } from '../constants/limits.js';
 import {
+  LISTING_ACTIONS,
   MODERATION_ACTIONS,
   REPORT_REASONS,
   REPORT_TARGET_TYPES,
@@ -52,19 +53,27 @@ export const createReportSchema = z.object({
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 
 const USER_ACTIONS: readonly ModerationAction[] = ['warn_user', 'suspend_user', 'ban_user'];
+/** Actions on the owner, where the suspension suggestion applies (D-476). */
+const ON_OWNER: readonly ModerationAction[] = [...USER_ACTIONS, 'hide_content', 'remove_content'];
+const CASE_ACTIONS = MODERATION_ACTIONS.filter(
+  (a) => !(LISTING_ACTIONS as readonly string[]).includes(a),
+) as Exclude<ModerationAction, (typeof LISTING_ACTIONS)[number]>[];
 
 /**
  * A moderator's action on a case (S04, S05). Every action has a written reason (TRS-04); all but
- * `dismiss` also store the exact reason code (D-447 B). A suspension needs its end.
+ * `dismiss` also store the exact reason code (D-447 B). A suspension needs its end. Hide and remove
+ * can also warn the owner (D-476); a dismissal can mark single reports as abusive (D-475).
  */
 export const caseActionSchema = z
   .object({
-    action: z.enum(MODERATION_ACTIONS),
+    action: z.enum(CASE_ACTIONS as [ModerationAction, ...ModerationAction[]]),
     reason: reasonText(5, m.actionReasonMax),
     reasonCode: z.enum(REPORT_REASONS).nullable().default(null),
     until: z.iso.datetime({ offset: true }).nullable().default(null),
     /** Required by S04 when the form suggested a suspension and the moderator chose otherwise. */
     suggestionOverrideReason: reasonText(5, m.overrideReasonMax).nullable().default(null),
+    alsoWarn: z.boolean().default(false),
+    abusiveReportIds: z.array(id).max(1_000).default([]),
   })
   .superRefine((value, ctx) => {
     if (value.action !== 'dismiss' && value.reasonCode === null) {
@@ -76,7 +85,13 @@ export const caseActionSchema = z
     if (value.action !== 'suspend_user' && value.until !== null) {
       ctx.addIssue({ code: 'custom', path: ['until'], message: 'NOT_ALLOWED' });
     }
-    if (!USER_ACTIONS.includes(value.action) && value.suggestionOverrideReason !== null) {
+    if (value.alsoWarn && value.action !== 'hide_content' && value.action !== 'remove_content') {
+      ctx.addIssue({ code: 'custom', path: ['alsoWarn'], message: 'NOT_ALLOWED' });
+    }
+    if (value.action !== 'dismiss' && value.abusiveReportIds.length > 0) {
+      ctx.addIssue({ code: 'custom', path: ['abusiveReportIds'], message: 'NOT_ALLOWED' });
+    }
+    if (!ON_OWNER.includes(value.action) && value.suggestionOverrideReason !== null) {
       ctx.addIssue({ code: 'custom', path: ['suggestionOverrideReason'], message: 'NOT_ALLOWED' });
     }
   });

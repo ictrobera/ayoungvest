@@ -5,12 +5,15 @@ import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import { auditService } from '../audit/index.js';
 
-import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
 import './application/events.js';
+import { ModerationService } from './application/moderation.service.js';
+import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
 import { moderationTarget } from './application/registry.js';
 import { ReportService } from './application/report.service.js';
 import { auditSettingChanges } from './application/settings-audit.js';
+import { moderationRoutes } from './http/moderation.routes.js';
 import { reportRoutes } from './http/reports.routes.js';
+import { PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
 import {
   PrismaModerationHolds,
   PrismaModerationNotices,
@@ -21,7 +24,7 @@ import {
 import { PrismaReportRepository } from './infrastructure/prisma-report.repository.js';
 
 // Moderation module (PP1.11): reports, cases, actions, appeals and account restrictions. S01a adds
-// the model and the settings audit, S01b the rules, S02a the target ports; the routes come from S03.
+// the model and the settings audit, S01b the rules, S02a the target ports, S03 reports, S04 actions.
 // Other modules use only what is exported here: they register their reportable items as targets.
 
 export type {
@@ -95,11 +98,42 @@ export function reportService(container: Container): ReportService {
   });
 }
 
+type CaseDeps = Pick<Container, 'prisma' | 'tx' | 'events' | 'clock' | 'displayNames'>;
+
+function actions(container: CaseDeps, warnings?: Container['config']): ModerationService {
+  return new ModerationService({
+    cases: new PrismaCaseRepository(container.prisma),
+    roles: rolesQuery(container),
+    tx: container.tx,
+    events: container.events,
+    audit: auditService(container),
+    clock: container.clock,
+    newId,
+    ...(warnings && {
+      warnings: {
+        windowMonths: warnings.WARNING_WINDOW_MONTHS,
+        suggestThreshold: warnings.WARNING_SUGGEST_THRESHOLD,
+      },
+    }),
+  });
+}
+
+/** P1.10's curator steps close a reported listing's case (S04a, D-475). */
+export function listingCases(container: CaseDeps): Pick<ModerationService, 'closeForListing'> {
+  return actions(container);
+}
+
+/** Case actions (S04a). */
+export function moderationService(container: Container): ModerationService {
+  return actions(container, container.config);
+}
+
 export function register(container: Container, router: Router): void {
   router.use(
     reportRoutes({ reports: reportService(container), limit: container.rateLimit('report') }),
   );
-  // S04–S06 add actions, restrictions and appeals.
+  router.use(moderationRoutes({ moderation: moderationService(container) }));
+  // S05–S06 add restrictions and appeals.
 }
 
 /**
