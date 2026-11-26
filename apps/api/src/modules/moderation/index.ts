@@ -11,6 +11,7 @@ import { auditService } from '../audit/index.js';
 
 import './application/events.js';
 import { AccountEffects } from './application/accounts.js';
+import { AppealService } from './application/appeal.service.js';
 import { CaseQueryService } from './application/case-query.service.js';
 import { ModerationService } from './application/moderation.service.js';
 import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
@@ -19,10 +20,12 @@ import { ReportService } from './application/report.service.js';
 import { SearchBlocksService } from './application/search-blocks.service.js';
 import { auditSettingChanges } from './application/settings-audit.js';
 import { MODERATION_EMAILS, moderationEmailTemplates } from './email/templates.js';
+import { appealRoutes } from './http/appeals.routes.js';
 import { moderationRoutes } from './http/moderation.routes.js';
 import { reportRoutes } from './http/reports.routes.js';
 import { searchBlockRoutes } from './http/search-blocks.routes.js';
-import { PrismaAppealLinks } from './infrastructure/prisma-appeal-links.js';
+import { hashAppealToken, PrismaAppealLinks } from './infrastructure/prisma-appeal-links.js';
+import { PrismaAppealRepository } from './infrastructure/prisma-appeal.repository.js';
 import { PrismaAccounts, PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
 import {
   PrismaModerationHolds,
@@ -160,6 +163,22 @@ export function listingCases(container: CaseDeps): Pick<ModerationService, 'clos
   return actions(container);
 }
 
+/** Making appeals (S06a); reviewing them comes in S06b. */
+export function appealService(container: Container): AppealService {
+  return new AppealService({
+    appeals: new PrismaAppealRepository(container.prisma),
+    tx: container.tx,
+    audit: auditService(container),
+    clock: container.clock,
+    newId,
+    hashToken: hashAppealToken,
+    rules: {
+      windowDays: container.config.APPEAL_WINDOW_DAYS,
+      reviewTargetDays: container.config.APPEAL_REVIEW_TARGET_DAYS,
+    },
+  });
+}
+
 /** IP blocks and account search restrictions (S05c); search checks them on every request. */
 export function searchBlocks(
   container: Pick<Container, 'prisma' | 'tx' | 'clock' | 'config' | 'displayNames'>,
@@ -200,6 +219,9 @@ export function register(container: Container, router: Router): void {
   });
   router.use(moderationRoutes({ moderation, cases }));
   router.use(searchBlockRoutes(searchBlocks(container)));
+  router.use(
+    appealRoutes({ appeals: appealService(container), limit: container.rateLimit('appeal') }),
+  );
   // S05–S06 add restrictions and appeals.
 }
 

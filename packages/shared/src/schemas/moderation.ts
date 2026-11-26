@@ -97,11 +97,20 @@ export const caseActionSchema = z
   });
 export type CaseActionInput = z.infer<typeof caseActionSchema>;
 
-/** An appeal (S06): from a session, or with the single-use link token when signed out. */
-export const createAppealSchema = z.object({
-  message: reasonText(10, m.appealMessageMax),
-  token: z.string().min(20).max(200).optional(),
-});
+/**
+ * An appeal (S06a, D-491): signed in with the action's id, or signed out with the single-use link
+ * token from a suspension or ban; exactly one of them.
+ */
+export const createAppealSchema = z
+  .object({
+    message: reasonText(10, m.appealMessageMax),
+    actionId: id.optional(),
+    token: z.string().min(20).max(200).optional(),
+  })
+  .refine((v) => (v.actionId === undefined) !== (v.token === undefined), {
+    path: ['actionId'],
+    message: 'REQUIRED',
+  });
 export type CreateAppealInput = z.infer<typeof createAppealSchema>;
 
 export const decideAppealSchema = z.object({
@@ -192,4 +201,21 @@ export type ModerationCaseDetailDto = ModerationCaseDto & {
   history: { group: string; actions: ModerationActionDto[] }[];
   warnings: number;
   suggestSuspension: boolean;
+};
+
+/**
+ * What the appeal page shows (S06a, D-491): the action, whether it can still be appealed and until
+ * when, and for hidden or removed content the version moderators reviewed (read-only).
+ */
+export type AppealContextDto = {
+  actionId: string;
+  action: ModerationAction;
+  reasonCode: ReportReason | null;
+  createdAt: string;
+  /** A suspension's end. */
+  until: string | null;
+  appealableUntil: string;
+  eligible: boolean;
+  refusal: 'NOT_APPEALABLE' | 'ALREADY_APPEALED' | 'REVERSED' | 'WINDOW_CLOSED' | null;
+  snapshot: { title: string | null; text: string; links: string[] } | null;
 };

@@ -115,11 +115,25 @@ describe('caseActionSchema', () => {
 });
 
 describe('createAppealSchema', () => {
-  it('needs a message of 10 to 2,000 characters; the link token is optional', () => {
-    expect(issues(createAppealSchema, { message: 'Please review this again.' })).toEqual([]);
-    expect(issues(createAppealSchema, { message: 'unfair' })).toEqual(['message:TOO_SHORT']);
-    expect(issues(createAppealSchema, { message: 'x'.repeat(2_001) })).toEqual([
+  const action = { actionId: 'a1' };
+  it('needs a message of 10 to 2,000 characters', () => {
+    expect(issues(createAppealSchema, { ...action, message: 'Please review this again.' })).toEqual(
+      [],
+    );
+    expect(issues(createAppealSchema, { ...action, message: 'unfair' })).toEqual([
+      'message:TOO_SHORT',
+    ]);
+    expect(issues(createAppealSchema, { ...action, message: 'x'.repeat(2_001) })).toEqual([
       'message:TOO_LONG',
+    ]);
+  });
+
+  it('takes the action id or the link token, exactly one (S06a)', () => {
+    const message = 'Please review this again.';
+    expect(issues(createAppealSchema, { message, token: 'x'.repeat(43) })).toEqual([]);
+    expect(issues(createAppealSchema, { message })).toEqual(['actionId:REQUIRED']);
+    expect(issues(createAppealSchema, { message, ...action, token: 'x'.repeat(43) })).toEqual([
+      'actionId:REQUIRED',
     ]);
   });
 });

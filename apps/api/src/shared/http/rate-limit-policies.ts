@@ -31,6 +31,7 @@ export const defaultRateLimitPolicies = {
   comment: [{ windowSec: H, max: 60, keyBy: 'user' }],
   connectionRequest: [{ windowSec: H, max: 30, keyBy: 'user' }], // + NET-03 (P1.5)
   // Reports (PP1.11-S03a, D-470): a burst limit; the 10-a-day limit is the report rule itself.
+  appeal: [{ windowSec: H, max: 10, keyBy: 'ip' }], // PP1.11-S06a: also signed out, by token
   report: [
     { windowSec: 60, max: 5, keyBy: 'user' },
     { windowSec: 60, max: 5, keyBy: 'ip' },
