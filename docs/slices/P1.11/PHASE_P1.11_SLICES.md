@@ -390,7 +390,7 @@
 
 **9. Dependencies and integration:** prerequisites S01, S02, S04, P1.1, P1.5, P1.7 (system transfer), P1.9; provides restriction API, events, CLI; downstream S06, S09, S10. Unresolved: A-7, A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-484): S05a core restrictions, S05b ban extras and the CLI, S05c IP blocks and search restriction. Actual LOC: **S05a 593** (kept as one, D-486; includes the worker registration fix); **S05b 170** (ban: shared projects pass to the longest-serving admin or are archived, pending requests and invitations end silently, the teams are told; the single-admin command; D-487); S05c _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-484): S05a core restrictions, S05b ban extras and the CLI, S05c IP blocks and search restriction. Actual LOC: **S05a 593** (kept as one, D-486; includes the worker registration fix); **S05b 170** (ban: shared projects pass to the longest-serving admin or are archived, pending requests and invitations end silently, the teams are told; the single-admin command; D-487); **S05c 316** (IP blocks and account search restrictions for admins, audited and expiring, 403 SEARCH_RESTRICTED; D-489).
 
 ---
 

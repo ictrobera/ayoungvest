@@ -152,6 +152,9 @@ const schema = z.object({
   OPP_UNDER_REVIEW_REPORTERS: bounded(2, 10).default(3),
   OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS: bounded(1, 30).default(7),
   IP_BLOCK_DEFAULT_HOURS: count.default(24),
+  /** The longest search IP block and account search restriction (S05c, D-489). */
+  IP_BLOCK_MAX_HOURS: bounded(1, 8760).default(720),
+  SEARCH_RESTRICTION_MAX_DAYS: bounded(1, 365).default(90),
   // Report abuse (PP1.11-S03b, D-469): this many reports rejected as abusive within the window add
   // one entry to the abuse list for admins (A-4); nothing is restricted automatically.
   REPORT_ABUSE_THRESHOLD: count.default(3),
@@ -251,6 +254,8 @@ const EXPECTED: Record<Name, string> = {
   OPP_UNDER_REVIEW_REPORTERS: 'a whole number of reporters from 2 to 10',
   OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS: 'a whole number of days from 1 to 30',
   IP_BLOCK_DEFAULT_HOURS: 'a whole number of hours from 1 to 1000',
+  IP_BLOCK_MAX_HOURS: 'a whole number of hours from 1 to 8760',
+  SEARCH_RESTRICTION_MAX_DAYS: 'a whole number of days from 1 to 365',
   REPORT_ABUSE_THRESHOLD: 'a whole number from 1 to 1000',
   REPORT_ABUSE_WINDOW_DAYS: 'a whole number of days from 1 to 3650',
   SUSPENSION_MAX_DAYS: 'a whole number of days from 1 to 3650',

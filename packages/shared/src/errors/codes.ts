@@ -106,6 +106,8 @@ export const ErrorCode = {
   REPORT_DAILY_LIMIT: 'REPORT_DAILY_LIMIT',
   CANNOT_REPORT_OWN: 'CANNOT_REPORT_OWN',
   NOT_REPORTABLE: 'NOT_REPORTABLE',
+  // An IP block or account search restriction (PP1.11-S05c, D-489): no reason, no end time.
+  SEARCH_RESTRICTED: 'SEARCH_RESTRICTED',
   // The web app's /api relay, when the API's host answers instead of the API (D-421).
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',

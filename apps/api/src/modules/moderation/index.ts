@@ -16,10 +16,12 @@ import { ModerationService } from './application/moderation.service.js';
 import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
 import { moderationTarget } from './application/registry.js';
 import { ReportService } from './application/report.service.js';
+import { SearchBlocksService } from './application/search-blocks.service.js';
 import { auditSettingChanges } from './application/settings-audit.js';
 import { MODERATION_EMAILS, moderationEmailTemplates } from './email/templates.js';
 import { moderationRoutes } from './http/moderation.routes.js';
 import { reportRoutes } from './http/reports.routes.js';
+import { searchBlockRoutes } from './http/search-blocks.routes.js';
 import { PrismaAppealLinks } from './infrastructure/prisma-appeal-links.js';
 import { PrismaAccounts, PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
 import {
@@ -30,6 +32,7 @@ import {
   PrismaRolesQuery,
 } from './infrastructure/prisma-moderation.queries.js';
 import { PrismaReportRepository } from './infrastructure/prisma-report.repository.js';
+import { PrismaSearchBlocks } from './infrastructure/prisma-search-blocks.repository.js';
 
 // Moderation module (PP1.11): reports, cases, actions, appeals and account restrictions. S01a adds
 // the model and the settings audit, S01b the rules, S02a the target ports, S03 reports, S04 actions.
@@ -157,6 +160,23 @@ export function listingCases(container: CaseDeps): Pick<ModerationService, 'clos
   return actions(container);
 }
 
+/** IP blocks and account search restrictions (S05c); search checks them on every request. */
+export function searchBlocks(
+  container: Pick<Container, 'prisma' | 'tx' | 'clock' | 'config' | 'displayNames'>,
+): SearchBlocksService {
+  return new SearchBlocksService({
+    blocks: new PrismaSearchBlocks(container.prisma),
+    audit: auditService(container),
+    tx: container.tx,
+    clock: container.clock,
+    limits: {
+      defaultIpHours: container.config.IP_BLOCK_DEFAULT_HOURS,
+      maxIpHours: container.config.IP_BLOCK_MAX_HOURS,
+      maxRestrictionDays: container.config.SEARCH_RESTRICTION_MAX_DAYS,
+    },
+  });
+}
+
 /** Case actions (S04a); the queues and case view use its warning state (S04b). */
 export function moderationService(container: Container): ModerationService {
   return actions(container, container.config);
@@ -179,6 +199,7 @@ export function register(container: Container, router: Router): void {
     windowMonths: container.config.WARNING_WINDOW_MONTHS,
   });
   router.use(moderationRoutes({ moderation, cases }));
+  router.use(searchBlockRoutes(searchBlocks(container)));
   // S05–S06 add restrictions and appeals.
 }
 

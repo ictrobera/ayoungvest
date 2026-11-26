@@ -6,6 +6,7 @@ import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import type { PrismaClient } from '../../shared/infrastructure/prisma.js';
+import { searchBlocks } from '../moderation/index.js';
 import { blockQuery, connectionQuery } from '../network/index.js';
 import { normalizeSkillName } from '../profiles/index.js';
 
@@ -58,6 +59,7 @@ export function searchAbuseLog(container: Container): SearchAbuseLog {
 /** The tiered limit for search routes (S03, S04): `router.get('/search/…', searchLimit(c), …)`. */
 export function searchLimit(container: Container) {
   const abuse = searchAbuseLog(container);
+  const blocks = searchBlocks(container);
   return searchRateLimit({
     limit: (tier) => container.rateLimit(tier),
     accountCreatedAt: async (userId) =>
@@ -76,6 +78,7 @@ export function searchLimit(container: Container) {
         .digest('hex')
         .slice(0, 32),
     recordAbuse: (subject, tier) => abuse.record(subject, tier),
+    isBlocked: (userId, ipHash) => blocks.isBlocked(userId, ipHash),
     onLogError: (error) => container.logger.error({ err: error }, 'search abuse not recorded'),
   });
 }

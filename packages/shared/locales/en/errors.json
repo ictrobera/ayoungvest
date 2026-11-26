@@ -85,6 +85,7 @@
   "REPORT_DAILY_LIMIT": "You’ve sent the most reports allowed in 24 hours. Please try again later.",
   "CANNOT_REPORT_OWN": "You can’t report your own content.",
   "NOT_REPORTABLE": "This can’t be reported yet.",
+  "SEARCH_RESTRICTED": "Search isn’t available to you right now. Please try again later.",
   "SOURCE_DOMAIN_TAKEN": "A domain you entered already belongs to another source. A domain can belong to one source only.",
   "SECOND_CURATOR_REQUIRED": "Another curator must verify this listing, because you created or last edited it.",
   "VERIFICATION_NOT_FOUND": "We couldn’t find this verification.",
