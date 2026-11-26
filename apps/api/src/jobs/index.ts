@@ -49,6 +49,7 @@ import {
 // The single list of job registrations (PM0.2-S06).
 export function registerJobs(registry: JobRegistry, container: Container): void {
   identity.registerEmailTemplates(container.emailTemplates);
+  moderation.registerEmailTemplates(container.emailTemplates);
   registry.process(
     'email.send',
     emailSendProcessor({

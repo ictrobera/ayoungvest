@@ -1,4 +1,4 @@
-import type { ReportTargetType } from '@ayoungvest/shared';
+import type { ModerationAction, ReportReason, ReportTargetType } from '@ayoungvest/shared';
 
 import type { CaseOutcome } from './ports.js';
 
@@ -13,6 +13,17 @@ declare module '../../../shared/application/events.js' {
       targetType: ReportTargetType;
       targetId: string;
       outcome: CaseOutcome;
+    };
+    /** Each action on an owner (S04c): their in-app notice and essential email (D-482). */
+    ModerationActionTaken: {
+      actionId: string;
+      action: ModerationAction;
+      targetType: ReportTargetType;
+      targetId: string;
+      subjectUserId: string;
+      reasonCode: ReportReason | null;
+      /** The dormant automatic hide (D-473): "hidden while moderators review". */
+      bySystem: boolean;
     };
   }
 }

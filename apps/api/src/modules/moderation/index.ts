@@ -1,7 +1,11 @@
+import { REASON_GROUP_OF } from '@ayoungvest/shared';
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
+import { enqueueEmail } from '../../jobs/email.send.js';
 import { newId } from '../../shared/domain/ids.js';
+import { loadEmailDictionary } from '../../shared/infrastructure/email/render.js';
+import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import { auditService } from '../audit/index.js';
 
@@ -12,6 +16,7 @@ import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './appli
 import { moderationTarget } from './application/registry.js';
 import { ReportService } from './application/report.service.js';
 import { auditSettingChanges } from './application/settings-audit.js';
+import { MODERATION_EMAILS, moderationEmailTemplates } from './email/templates.js';
 import { moderationRoutes } from './http/moderation.routes.js';
 import { reportRoutes } from './http/reports.routes.js';
 import { PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
@@ -149,6 +154,11 @@ export function register(container: Container, router: Router): void {
   // S05–S06 add restrictions and appeals.
 }
 
+/** The owner's essential emails (S04c); registered where the email.send job runs. */
+export function registerEmailTemplates(registry: EmailTemplateRegistry): void {
+  for (const template of moderationEmailTemplates) registry.register(template);
+}
+
 /**
  * When a case closes (S04 publishes CaseResolved): the item's own follow-up (the opportunity badge,
  * D-473) and the report-abuse check (D-469). The reporters' notices are in notifications.ts.
@@ -158,6 +168,36 @@ export function registerOutboxHandlers(
   container: Container,
 ): void {
   const abuse = new PrismaReportAbuse(container.prisma, newId);
+  const { APP_ORIGIN, APPEAL_WINDOW_DAYS } = container.config;
+  // The owner's essential email (S04c, D-482): the reason group in plain words, never the note.
+  registry.on('ModerationActionTaken', async ({ payload }) => {
+    const key = payload.bySystem ? 'auto_hide' : payload.action;
+    const templateId = MODERATION_EMAILS[key as keyof typeof MODERATION_EMAILS];
+    if (!templateId) return;
+    const user = await container.prisma.user.findUnique({
+      where: { id: payload.subjectUserId },
+      select: { locale: true },
+    });
+    if (!user) return;
+    const group = payload.reasonCode ? REASON_GROUP_OF[payload.reasonCode] : 'other';
+    const groups = (dict: ReturnType<typeof loadEmailDictionary>) =>
+      (dict?.moderation as { reasonGroups?: Record<string, string> } | undefined)?.reasonGroups;
+    const reason =
+      groups(loadEmailDictionary(user.locale))?.[group] ??
+      groups(loadEmailDictionary('en'))![group]!;
+    await enqueueEmail(container.jobQueue, {
+      templateId,
+      userId: payload.subjectUserId,
+      locale: user.locale,
+      vars: {
+        reason,
+        appealUrl: `${APP_ORIGIN}/appeals/${payload.actionId}`,
+        rulesUrl: `${APP_ORIGIN}/legal/conduct`,
+        appealDays: String(APPEAL_WINDOW_DAYS),
+      },
+      idempotencyKey: `moderation-${payload.actionId}`,
+    });
+  });
   registry.on('CaseResolved', async ({ payload }) => {
     await moderationTarget(payload.targetType).onResolved?.(payload.targetId, payload.outcome);
     await abuse.check(

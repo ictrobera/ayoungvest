@@ -49,6 +49,9 @@
     "project.featured": "The AyoungVest team featured {{target}} for new members.",
     "opportunity.source_not_permitted": "{{actor}} marked the source {{target}} as not permitted. Its open listings went back to drafts.",
     "report.reviewed_action_taken": "Thanks — we reviewed your report and took action.",
-    "report.reviewed_no_violation": "Thanks — we reviewed your report and found no violation."
+    "report.reviewed_no_violation": "Thanks — we reviewed your report and found no violation.",
+    "moderation.content_hidden": "Moderators hid some of your content. Open it to see why and how to appeal.",
+    "moderation.content_auto_hidden": "Some of your content is hidden while moderators review reports about it.",
+    "moderation.content_restored": "Moderators reviewed your content and made it visible again."
   }
 }

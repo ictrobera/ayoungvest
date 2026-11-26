@@ -22,6 +22,8 @@ describe('notification types', () => {
       'moderation.content_removed',
       'moderation.account_restricted',
       'moderation.warning',
+      'moderation.content_hidden',
+      'moderation.content_auto_hidden',
     ]);
     expect(typesInRetention('moderation').every((t) => NOTIFICATION_RULES[t].urgent)).toBe(true);
   });

@@ -254,6 +254,20 @@ export class ModerationService {
         ...(a.suggestionOverrideReason ? { declinedSuggestion: true } : {}),
       },
     });
+    if (a.subject) {
+      await this.deps.events.publish(tx, {
+        type: 'ModerationActionTaken',
+        payload: {
+          actionId: id,
+          action: a.action,
+          targetType: row.targetType,
+          targetId: row.targetId,
+          subjectUserId: a.subject.id,
+          reasonCode: a.reasonCode,
+          bySystem: false,
+        },
+      });
+    }
     return id;
   }
 

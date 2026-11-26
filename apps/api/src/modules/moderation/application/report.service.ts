@@ -268,8 +268,9 @@ export class ReportService {
         facts.status === 'visible' &&
         target.setStatus
       ) {
+        const actionId = newId();
         const hidden = await reports.insertSystemHide(tx, {
-          id: newId(),
+          id: actionId,
           caseId: found.id,
           targetType,
           targetId,
@@ -292,6 +293,20 @@ export class ReportService {
             reason: 'auto_hide_threshold',
             metadata: { caseId: found.id, threshold, distinctReporters },
           });
+          if (facts.ownerId) {
+            await this.deps.events.publish(tx, {
+              type: 'ModerationActionTaken',
+              payload: {
+                actionId,
+                action: 'hide_content',
+                targetType,
+                targetId,
+                subjectUserId: facts.ownerId,
+                reasonCode: input.reason,
+                bySystem: true,
+              },
+            });
+          }
         }
       }
       await this.deps.events.publish(tx, {

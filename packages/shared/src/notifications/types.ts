@@ -45,6 +45,11 @@ export const NOTIFICATION_TYPES = [
   // naming anyone or the action; a report rejected as abusive gets the second one (A-5).
   'report.reviewed_action_taken',
   'report.reviewed_no_violation',
+  // The owner's notices (PP1.11-S04c, D-482): hidden by moderators, hidden automatically while
+  // moderators review (D-473), and visible again; the reason code is in `data`.
+  'moderation.content_hidden',
+  'moderation.content_auto_hidden',
+  'moderation.content_restored',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

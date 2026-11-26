@@ -63,6 +63,9 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'opportunity.source_not_permitted': plain,
   'report.reviewed_action_taken': plain,
   'report.reviewed_no_violation': plain,
+  'moderation.content_hidden': moderation,
+  'moderation.content_auto_hidden': moderation,
+  'moderation.content_restored': { ...plain, dataKeys: ['reasonCode'] },
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

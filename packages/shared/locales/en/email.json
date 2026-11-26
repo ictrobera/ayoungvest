@@ -30,5 +30,42 @@
     "ifYou": "If you did this, you don't need to do anything.",
     "ifNot": "If you didn't, reset your password from the sign-in page now. That also signs you out on all your devices.",
     "action": "Reset your password"
+  },
+  "moderation": {
+    "reasonGroups": {
+      "spam_scams": "spam or scams",
+      "abuse": "harassment or impersonation",
+      "rights": "intellectual property concerns",
+      "misinformation": "false information",
+      "other": "another Code of Conduct concern"
+    },
+    "contentHidden": {
+      "subject": "Some of your AyoungVest content was hidden",
+      "intro": "Moderators hid some of your content because of {{reason}}. Only you can still see it.",
+      "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
+      "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days.",
+      "action": "Review and appeal"
+    },
+    "contentAutoHidden": {
+      "subject": "Some of your AyoungVest content is hidden while we review it",
+      "intro": "Several people reported some of your content for {{reason}}, so it is hidden while moderators review it. Only you can still see it.",
+      "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
+      "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days.",
+      "action": "Review and appeal"
+    },
+    "contentRemoved": {
+      "subject": "Some of your AyoungVest content was removed",
+      "intro": "Moderators removed some of your content because of {{reason}}. Others can no longer see it.",
+      "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
+      "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days.",
+      "action": "Review and appeal"
+    },
+    "warning": {
+      "subject": "You received a warning on AyoungVest",
+      "intro": "Moderators sent you a warning about {{reason}}. Please follow the Code of Conduct to keep your account in good standing.",
+      "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
+      "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days.",
+      "action": "Review and appeal"
+    }
   }
 }
