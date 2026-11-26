@@ -52,6 +52,7 @@
     "report.reviewed_no_violation": "Thanks — we reviewed your report and found no violation.",
     "moderation.content_hidden": "Moderators hid some of your content. Open it to see why and how to appeal.",
     "moderation.content_auto_hidden": "Some of your content is hidden while moderators review reports about it.",
-    "moderation.content_restored": "Moderators reviewed your content and made it visible again."
+    "moderation.content_restored": "Moderators reviewed your content and made it visible again.",
+    "moderation.account_reinstated": "Your suspension has ended. Your profile and content are visible again."
   }
 }

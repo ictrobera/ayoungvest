@@ -66,6 +66,20 @@
       "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
       "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days.",
       "action": "Review and appeal"
+    },
+    "accountSuspended": {
+      "subject": "Your AyoungVest account is suspended",
+      "intro": "Moderators suspended your account until {{until}} because of {{reason}}. Until then you can't sign in, and others can't see your profile or content.",
+      "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
+      "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days with the button below. The link works once, for {{linkDays}} days.",
+      "action": "Appeal this decision"
+    },
+    "accountBanned": {
+      "subject": "Your AyoungVest account is banned",
+      "intro": "Moderators banned your account because of {{reason}}. You can no longer sign in, and others can't see your profile or content.",
+      "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
+      "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days with the button below. The link works once, for {{linkDays}} days.",
+      "action": "Appeal this decision"
     }
   }
 }

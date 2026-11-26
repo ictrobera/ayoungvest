@@ -10,6 +10,7 @@ import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.j
 import { auditService } from '../audit/index.js';
 
 import './application/events.js';
+import { AccountEffects } from './application/accounts.js';
 import { CaseQueryService } from './application/case-query.service.js';
 import { ModerationService } from './application/moderation.service.js';
 import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
@@ -19,7 +20,8 @@ import { auditSettingChanges } from './application/settings-audit.js';
 import { MODERATION_EMAILS, moderationEmailTemplates } from './email/templates.js';
 import { moderationRoutes } from './http/moderation.routes.js';
 import { reportRoutes } from './http/reports.routes.js';
-import { PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
+import { PrismaAppealLinks } from './infrastructure/prisma-appeal-links.js';
+import { PrismaAccounts, PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
 import {
   PrismaModerationHolds,
   PrismaModerationNotices,
@@ -45,6 +47,8 @@ export type {
   TargetSnapshot,
 } from './application/ports.js';
 export { canOpen, moderationTarget, registerModerationTarget } from './application/registry.js';
+export { registerAccountContent, registerSessionRevoker } from './application/accounts.js';
+export type { ModerationService } from './application/moderation.service.js';
 
 /** Open cases hold purges of the reported item (D-457). */
 export function moderationHolds(container: Pick<Container, 'prisma'>): ModerationHoldQuery {
@@ -115,13 +119,37 @@ function actions(container: CaseDeps, warnings?: Container['config']): Moderatio
     audit: auditService(container),
     clock: container.clock,
     newId,
+    accounts: new AccountEffects(new PrismaAccounts(container.prisma)),
     ...(warnings && {
       warnings: {
         windowMonths: warnings.WARNING_WINDOW_MONTHS,
         suggestThreshold: warnings.WARNING_SUGGEST_THRESHOLD,
       },
+      maxSuspensionDays: warnings.SUSPENSION_MAX_DAYS,
     }),
   });
+}
+
+function appealLinks(container: Pick<Container, 'prisma' | 'config'>) {
+  return new PrismaAppealLinks(container.prisma, {
+    newId,
+    appOrigin: container.config.APP_ORIGIN,
+    ttlDays: container.config.APPEAL_TOKEN_TTL_DAYS,
+  });
+}
+
+/**
+ * What the sign-in error shows a suspended or banned person (S05a, D-485): the reason code and,
+ * since the password was right, a fresh appeal link (null within a minute of the last one).
+ */
+export function signInAppealInfo(container: Container) {
+  const links = appealLinks(container);
+  return async (userId: string) => {
+    const found = await links.restriction(userId);
+    if (!found) return null;
+    const appealUrl = await links.issue(found.actionId, container.clock.now());
+    return { reasonCode: found.reasonCode, appealUrl };
+  };
 }
 
 /** P1.10's curator steps close a reported listing's case (S04a, D-475). */
@@ -168,7 +196,13 @@ export function registerOutboxHandlers(
   container: Container,
 ): void {
   const abuse = new PrismaReportAbuse(container.prisma, newId);
-  const { APP_ORIGIN, APPEAL_WINDOW_DAYS } = container.config;
+  const { APP_ORIGIN, APPEAL_WINDOW_DAYS, APPEAL_TOKEN_TTL_DAYS } = container.config;
+  const links = appealLinks(container);
+  const dateOf = new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  });
   // The owner's essential email (S04c, D-482): the reason group in plain words, never the note.
   registry.on('ModerationActionTaken', async ({ payload }) => {
     const key = payload.bySystem ? 'auto_hide' : payload.action;
@@ -179,6 +213,18 @@ export function registerOutboxHandlers(
       select: { locale: true },
     });
     if (!user) return;
+    // A suspension or ban: a link that works signed out (D-484); retried until it can be made.
+    const account = payload.action === 'suspend_user' || payload.action === 'ban_user';
+    const signedOut = account ? await links.issue(payload.actionId, container.clock.now()) : null;
+    if (account && !signedOut) throw new Error('appeal link made less than a minute ago');
+    const until = account
+      ? (
+          await container.prisma.moderationAction.findUnique({
+            where: { id: payload.actionId },
+            select: { expiresAt: true },
+          })
+        )?.expiresAt
+      : null;
     const group = payload.reasonCode ? REASON_GROUP_OF[payload.reasonCode] : 'other';
     const groups = (dict: ReturnType<typeof loadEmailDictionary>) =>
       (dict?.moderation as { reasonGroups?: Record<string, string> } | undefined)?.reasonGroups;
@@ -191,9 +237,13 @@ export function registerOutboxHandlers(
       locale: user.locale,
       vars: {
         reason,
-        appealUrl: `${APP_ORIGIN}/appeals/${payload.actionId}`,
+        appealUrl: signedOut ?? `${APP_ORIGIN}/appeals/${payload.actionId}`,
         rulesUrl: `${APP_ORIGIN}/legal/conduct`,
         appealDays: String(APPEAL_WINDOW_DAYS),
+        ...(account && {
+          linkDays: String(APPEAL_TOKEN_TTL_DAYS),
+          ...(until && { until: `${dateOf.format(until)} UTC` }),
+        }),
       },
       idempotencyKey: `moderation-${payload.actionId}`,
     });

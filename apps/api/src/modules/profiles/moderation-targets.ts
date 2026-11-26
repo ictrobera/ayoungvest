@@ -1,6 +1,6 @@
 import type { Container } from '../../container.js';
 import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
-import { canOpen, registerModerationTarget } from '../moderation/index.js';
+import { canOpen, registerAccountContent, registerModerationTarget } from '../moderation/index.js';
 
 import { profileGuard } from './index.js';
 
@@ -40,6 +40,24 @@ export function registerProfileModerationTargets(container: Container): void {
         },
       });
       await events.publish(tx, { type: 'ProfileUpdated', payload: { userId: id } });
+    },
+  });
+
+  // A suspension or ban hides the profile from others (S05a, D-485); search and previews follow.
+  registerAccountContent('profile', {
+    async hide(tx, userId) {
+      const { count } = await asPrismaTx(tx).profile.updateMany({
+        where: { userId, moderationStatus: 'visible' },
+        data: { moderationStatus: 'hidden' as const, hiddenBy: 'account_restriction' as const },
+      });
+      if (count) await events.publish(tx, { type: 'ProfileUpdated', payload: { userId } });
+    },
+    async restore(tx, userId) {
+      const { count } = await asPrismaTx(tx).profile.updateMany({
+        where: { userId, hiddenBy: 'account_restriction' },
+        data: { moderationStatus: 'visible' as const, hiddenBy: null },
+      });
+      if (count) await events.publish(tx, { type: 'ProfileUpdated', payload: { userId } });
     },
   });
 }

@@ -5,6 +5,7 @@ import { registerContentNotifications } from '../modules/content/notifications.j
 import * as identity from '../modules/identity/index.js';
 import * as moderation from '../modules/moderation/index.js';
 import { registerModerationNotifications } from '../modules/moderation/notifications.js';
+import { registerModerationHooks } from '../modules/moderation-hooks.js';
 import * as network from '../modules/network/index.js';
 import { registerNetworkNotifications } from '../modules/network/notifications.js';
 import * as notifications from '../modules/notifications/index.js';
@@ -41,6 +42,7 @@ import {
   REFRESH_SORT_KEYS_SCHEDULE,
   refreshSortKeysProcessor,
 } from './search.js';
+import { END_SUSPENSIONS_SCHEDULE, endSuspensionsProcessor } from './suspension-end.js';
 import {
   TEAMS_JOIN_MAINTENANCE_SCHEDULE,
   teamsJoinMaintenanceProcessor,
@@ -166,6 +168,15 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('teams.purge-email-invites', PURGE_SEARCH_ABUSE_SCHEDULE, {});
+  // Every 15 minutes: ended suspensions lift and the content returns (PP1.11-S05a, D-484).
+  registry.process(
+    'moderation.end-suspensions',
+    endSuspensionsProcessor({
+      moderation: moderation.moderationService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('moderation.end-suspensions', END_SUSPENSIONS_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
@@ -179,6 +190,8 @@ export function registerOutboxHandlers(
   projects.registerOutboxHandlers(registry, container); // preview cache (PP1.6-S08)
   search.registerOutboxHandlers(registry, container); // the search index (PP1.9-S02)
   opportunities.registerOutboxHandlers(registry, container); // Hub listings in the index (PP1.10-S04a)
+  // The reportable items and account hooks the case follow-ups use (PP1.11-S05a).
+  registerModerationHooks(container);
   moderation.registerOutboxHandlers(registry, container); // case follow-ups (PP1.11-S03b)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03

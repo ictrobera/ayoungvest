@@ -156,6 +156,8 @@ const schema = z.object({
   // one entry to the abuse list for admins (A-4); nothing is restricted automatically.
   REPORT_ABUSE_THRESHOLD: count.default(3),
   REPORT_ABUSE_WINDOW_DAYS: days.default(90),
+  /** The longest suspension (D-484); longer means a ban. */
+  SUSPENSION_MAX_DAYS: days.default(365),
   // Project teams (PP1.7-S01, your P1.7 decisions D-b, D-c, D-e, D-h).
   TEAM_CAP: count.default(50),
   JOIN_REQUEST_EXPIRY_DAYS: days.default(30),
@@ -251,6 +253,7 @@ const EXPECTED: Record<Name, string> = {
   IP_BLOCK_DEFAULT_HOURS: 'a whole number of hours from 1 to 1000',
   REPORT_ABUSE_THRESHOLD: 'a whole number from 1 to 1000',
   REPORT_ABUSE_WINDOW_DAYS: 'a whole number of days from 1 to 3650',
+  SUSPENSION_MAX_DAYS: 'a whole number of days from 1 to 3650',
   REMOVED_CONTENT_HOLD_DAYS: 'a whole number of days from 1 to 3650',
   TEAM_CAP: 'a whole number from 1 to 1000',
   JOIN_REQUEST_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',

@@ -66,6 +66,7 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'moderation.content_hidden': moderation,
   'moderation.content_auto_hidden': moderation,
   'moderation.content_restored': { ...plain, dataKeys: ['reasonCode'] },
+  'moderation.account_reinstated': { ...plain, dataKeys: ['reasonCode'] },
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

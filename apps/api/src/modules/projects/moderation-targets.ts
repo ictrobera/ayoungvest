@@ -1,7 +1,12 @@
 import type { Container } from '../../container.js';
 import type { Tx } from '../../shared/application/ports.js';
 import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
-import { canOpen, registerModerationTarget, type ModerationTarget } from '../moderation/index.js';
+import {
+  canOpen,
+  registerAccountContent,
+  registerModerationTarget,
+  type ModerationTarget,
+} from '../moderation/index.js';
 
 import { joinRequestService, projectService } from './index.js';
 
@@ -132,4 +137,50 @@ export function registerProjectModerationTargets(container: Container): void {
   registerModerationTarget('project', project);
   registerModerationTarget('join_request_message', message);
   registerModerationTarget('join_request_decline_note', declineNote);
+
+  // A ban hides the projects the person owns alone (S05a, D-485); shared projects stay, the
+  // person showing as "A member" (A-8). Search and previews follow.
+  const changed = (tx: Tx, ids: string[]) =>
+    Promise.all(
+      ids.map((projectId) =>
+        container.events.publish(tx, {
+          type: 'ProjectUpdated',
+          payload: { projectId, sections: [] },
+        }),
+      ),
+    );
+  registerAccountContent('projects', {
+    async hide(tx, userId, kind) {
+      if (kind !== 'ban') return;
+      const db = asPrismaTx(tx);
+      const alone = await db.project.findMany({
+        where: {
+          ownerId: userId,
+          deletedAt: null,
+          moderationStatus: 'visible',
+          members: { none: { userId: { not: userId } } },
+        },
+        select: { id: true },
+      });
+      const ids = alone.map((p) => p.id);
+      await db.project.updateMany({
+        where: { id: { in: ids } },
+        data: { moderationStatus: 'hidden' as const, hiddenBy: 'account_restriction' as const },
+      });
+      await changed(tx, ids);
+    },
+    async restore(tx, userId) {
+      const db = asPrismaTx(tx);
+      const rows = await db.project.findMany({
+        where: { ownerId: userId, hiddenBy: 'account_restriction' },
+        select: { id: true },
+      });
+      const ids = rows.map((p) => p.id);
+      await db.project.updateMany({
+        where: { id: { in: ids } },
+        data: { moderationStatus: 'visible' as const, hiddenBy: null },
+      });
+      await changed(tx, ids);
+    },
+  });
 }

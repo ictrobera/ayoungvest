@@ -20,6 +20,7 @@ const OWNER_NOTICE: Partial<Record<string, NotificationType>> = {
   remove_content: 'moderation.content_removed',
   warn_user: 'moderation.warning',
   restore_content: 'moderation.content_restored',
+  unsuspend_user: 'moderation.account_reinstated',
 };
 
 // Resolvers may be set again; mappers only once (the API and the worker both call this).
@@ -45,7 +46,7 @@ export function registerModerationNotifications(container: Container): void {
     const entries = await Promise.all(
       rows.map(async (r) => {
         const item =
-          r.action === 'restore_content'
+          r.action === 'restore_content' || r.action === 'unsuspend_user'
             ? await moderationTarget(r.targetType as ReportTargetType).link?.(r.targetId)
             : null;
         return [r.id, { label: '', href: item ?? `/appeals/${r.id}` }] as const;

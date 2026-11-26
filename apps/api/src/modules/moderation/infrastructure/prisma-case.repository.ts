@@ -2,6 +2,7 @@ import type { ModerationAction, ModerationQueue, ReportTargetType } from '@ayoun
 
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
+import type { AccountRepository, AccountStatus } from '../application/accounts.js';
 import type { CaseReads } from '../application/case-query.service.js';
 import type { CaseRepository, CaseRow, NewAction } from '../application/moderation.service.js';
 import { activeKey } from '../domain/case.js';
@@ -91,6 +92,36 @@ export class PrismaCaseRepository implements CaseRepository, CaseReads {
     });
   }
 
+  async endedSuspensions(now: Date, limit: number) {
+    const ended = await this.prisma.moderationAction.findMany({
+      where: {
+        action: 'suspend_user',
+        expiresAt: { lte: now },
+        reversedByAppealId: null,
+        subjectUserId: { not: null },
+      },
+      orderBy: { expiresAt: 'asc' },
+      take: limit * 4,
+      select: { subjectUserId: true, createdAt: true },
+    });
+    const users: string[] = [];
+    for (const row of ended) {
+      const userId = row.subjectUserId!;
+      if (users.includes(userId)) continue;
+      // Handled already: a later unsuspension, ban or new suspension for the person.
+      const later = await this.prisma.moderationAction.count({
+        where: {
+          subjectUserId: userId,
+          action: { in: ['unsuspend_user', 'ban_user', 'suspend_user'] },
+          createdAt: { gt: row.createdAt },
+        },
+      });
+      if (later === 0) users.push(userId);
+      if (users.length === limit) break;
+    }
+    return users;
+  }
+
   // Reads for the queues and the case view.
 
   /** Open cases by urgency; closed ones newest first (D-480). */
@@ -150,5 +181,25 @@ export class PrismaCaseRepository implements CaseRepository, CaseReads {
       reports: { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] },
       snapshots: latestOnly ? { orderBy: newest, take: 1 } : { orderBy: newest },
     };
+  }
+}
+
+/** An account's status, for the restrictions (S05a). */
+export class PrismaAccounts implements AccountRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async status(userId: string) {
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    return (row?.status as AccountStatus | undefined) ?? null;
+  }
+
+  async set(tx: Tx, userId: string, status: 'active' | 'suspended' | 'banned', until: Date | null) {
+    await asPrismaTx(tx).user.update({
+      where: { id: userId },
+      data: { status, suspendedUntil: status === 'suspended' ? until : null },
+    });
   }
 }

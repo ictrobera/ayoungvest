@@ -50,6 +50,8 @@ export const NOTIFICATION_TYPES = [
   'moderation.content_hidden',
   'moderation.content_auto_hidden',
   'moderation.content_restored',
+  // A suspension ended, by itself or lifted by a moderator (PP1.11-S05a, D-484).
+  'moderation.account_reinstated',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

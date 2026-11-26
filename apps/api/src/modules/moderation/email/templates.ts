@@ -2,9 +2,10 @@ import { defineEmailTemplate } from '../../../shared/infrastructure/email/templa
 
 // The owner's essential emails (PP1.11-S04c; TRS-05; D-482): sent whatever the notification
 // preferences, with the reason category in plain words, the Code of Conduct and a sign-in link to
-// the appeal page. Restores are in-app only.
+// the appeal page. Restores are in-app only. A suspension or ban carries a single-use appeal link
+// that works signed out (S05a, D-484).
 
-const template = (key: string) =>
+const template = (key: string, restricted = false) =>
   defineEmailTemplate({
     id: `moderation.${key}`,
     subjectKey: `moderation.${key}.subject`,
@@ -15,6 +16,8 @@ const template = (key: string) =>
     ],
     action: { labelKey: `moderation.${key}.action`, urlVar: 'appealUrl' },
     recipient: 'verified',
+    // A suspended or banned account still gets its own notice (S05a, D-484).
+    ...(restricted ? { allowedAccountStates: ['suspended'] as const } : {}),
   });
 
 export const MODERATION_EMAILS = {
@@ -22,6 +25,8 @@ export const MODERATION_EMAILS = {
   auto_hide: 'moderation.contentAutoHidden',
   remove_content: 'moderation.contentRemoved',
   warn_user: 'moderation.warning',
+  suspend_user: 'moderation.accountSuspended',
+  ban_user: 'moderation.accountBanned',
 } as const;
 
 export const moderationEmailTemplates = [
@@ -29,4 +34,6 @@ export const moderationEmailTemplates = [
   template('contentAutoHidden'),
   template('contentRemoved'),
   template('warning'),
+  template('accountSuspended', true),
+  template('accountBanned', true),
 ];

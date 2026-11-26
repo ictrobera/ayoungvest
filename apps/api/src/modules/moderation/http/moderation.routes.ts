@@ -76,5 +76,16 @@ export function moderationRoutes(deps: {
       created(res, await deps.moderation.act(viewer(req), caseId(req), input));
     },
   );
+
+  // An account action without a case (S05a): warn, suspend, ban or unsuspend.
+  router.post(
+    '/moderation/users/:id/actions',
+    ...staff,
+    validate({ body: caseActionSchema }),
+    async (req, res) => {
+      const input = req.valid.body as CaseActionInput;
+      created(res, await deps.moderation.actOnUser(viewer(req), caseId(req), input));
+    },
+  );
   return router;
 }

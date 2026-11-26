@@ -5,23 +5,19 @@ import type { Container } from '../container.js';
 import * as admin from './admin/index.js';
 import * as audit from './audit/index.js';
 import * as content from './content/index.js';
-import { registerContentModerationTargets } from './content/moderation-targets.js';
 import { registerContentNotifications } from './content/notifications.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
 import * as moderation from './moderation/index.js';
 import { registerModerationNotifications } from './moderation/notifications.js';
+import { registerModerationHooks } from './moderation-hooks.js';
 import * as network from './network/index.js';
-import { registerNetworkModerationTargets } from './network/moderation-targets.js';
 import { registerNetworkNotifications } from './network/notifications.js';
 import * as notifications from './notifications/index.js';
 import * as opportunities from './opportunities/index.js';
-import { registerOpportunityModerationTargets } from './opportunities/moderation-targets.js';
 import { registerOpportunityNotifications } from './opportunities/notifications.js';
 import * as profiles from './profiles/index.js';
-import { registerProfileModerationTargets } from './profiles/moderation-targets.js';
 import * as projects from './projects/index.js';
-import { registerProjectModerationTargets } from './projects/moderation-targets.js';
 import { registerProjectNotifications } from './projects/notifications.js';
 import * as search from './search/index.js';
 
@@ -53,17 +49,11 @@ export const modules: readonly Module[] = [
   opportunities,
   // Links in opportunity notifications (PP1.10-S03a); outside the index to avoid a cycle.
   { register: (container) => registerOpportunityNotifications(container) },
-  // Reports, moderation and appeals (PP1.11), and the reportable items of each module (S02a);
-  // the targets live outside the module indexes to avoid cycles.
+  // Reports, moderation and appeals (PP1.11), and each module's part in them (S02a, S05a); the
+  // hooks live outside the module indexes to avoid cycles.
   moderation,
   {
-    register: (container) => {
-      registerContentModerationTargets(container);
-      registerNetworkModerationTargets(container);
-      registerOpportunityModerationTargets(container);
-      registerProfileModerationTargets(container);
-      registerProjectModerationTargets(container);
-    },
+    register: (container) => registerModerationHooks(container),
   },
   // Links in the reporters' notices (PP1.11-S03b); outside the moderation index.
   { register: (container) => registerModerationNotifications(container) },

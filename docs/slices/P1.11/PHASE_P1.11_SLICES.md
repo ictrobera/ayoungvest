@@ -390,7 +390,7 @@
 
 **9. Dependencies and integration:** prerequisites S01, S02, S04, P1.1, P1.5, P1.7 (system transfer), P1.9; provides restriction API, events, CLI; downstream S06, S09, S10. Unresolved: A-7, A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-484): S05a core restrictions, S05b ban extras and the CLI, S05c IP blocks and search restriction. Actual LOC: **S05a 593** (kept as one, D-486; includes the worker registration fix); S05b, S05c _to record_.
 
 ---
 
