@@ -6,6 +6,7 @@ import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.j
 import { auditService } from '../audit/index.js';
 
 import './application/events.js';
+import { CaseQueryService } from './application/case-query.service.js';
 import { ModerationService } from './application/moderation.service.js';
 import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
 import { moderationTarget } from './application/registry.js';
@@ -123,7 +124,7 @@ export function listingCases(container: CaseDeps): Pick<ModerationService, 'clos
   return actions(container);
 }
 
-/** Case actions (S04a). */
+/** Case actions (S04a); the queues and case view use its warning state (S04b). */
 export function moderationService(container: Container): ModerationService {
   return actions(container, container.config);
 }
@@ -132,7 +133,19 @@ export function register(container: Container, router: Router): void {
   router.use(
     reportRoutes({ reports: reportService(container), limit: container.rateLimit('report') }),
   );
-  router.use(moderationRoutes({ moderation: moderationService(container) }));
+  const moderation = moderationService(container);
+  const cases = new CaseQueryService({
+    reads: new PrismaCaseRepository(container.prisma),
+    roles: rolesQuery(container),
+    names: container.displayNames,
+    storage: container.storage,
+    moderation,
+    audit: auditService(container),
+    tx: container.tx,
+    clock: container.clock,
+    windowMonths: container.config.WARNING_WINDOW_MONTHS,
+  });
+  router.use(moderationRoutes({ moderation, cases }));
   // S05–S06 add restrictions and appeals.
 }
 

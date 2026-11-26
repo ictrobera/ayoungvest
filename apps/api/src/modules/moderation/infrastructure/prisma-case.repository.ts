@@ -1,7 +1,8 @@
-import type { ModerationAction, ReportTargetType } from '@ayoungvest/shared';
+import type { ModerationAction, ModerationQueue, ReportTargetType } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
+import type { CaseReads } from '../application/case-query.service.js';
 import type { CaseRepository, CaseRow, NewAction } from '../application/moderation.service.js';
 import { activeKey } from '../domain/case.js';
 import type { PastAction } from '../domain/warnings.js';
@@ -17,7 +18,7 @@ const caseRow = {
   status: true,
 } as const;
 
-export class PrismaCaseRepository implements CaseRepository {
+export class PrismaCaseRepository implements CaseRepository, CaseReads {
   constructor(private readonly prisma: PrismaClient) {}
 
   find(id: string) {
@@ -88,5 +89,66 @@ export class PrismaCaseRepository implements CaseRepository {
       where: { caseId, status: 'pending', ...(only ? { id: { in: [...only] } } : {}) },
       data: { status, resolvedAt: at },
     });
+  }
+
+  // Reads for the queues and the case view.
+
+  /** Open cases by urgency; closed ones newest first (D-480). */
+  list(
+    queues: readonly ModerationQueue[],
+    status: 'open' | 'resolved',
+    offset: number,
+    limit: number,
+  ) {
+    const urgency = [
+      { urgent: 'desc' },
+      { reviewDueAt: { sort: 'asc', nulls: 'last' } },
+      { reportCount: 'desc' },
+      { openedAt: 'asc' },
+      { id: 'asc' },
+    ] as const;
+    return this.prisma.moderationCase.findMany({
+      where: { queue: { in: [...queues] }, status },
+      orderBy:
+        status === 'open'
+          ? [...urgency]
+          : [{ resolvedAt: 'desc' as const }, { id: 'desc' as const }],
+      skip: offset,
+      take: limit,
+      include: this.parts(true),
+    });
+  }
+
+  detail(id: string) {
+    return this.prisma.moderationCase.findUnique({
+      where: { id },
+      include: {
+        ...this.parts(false),
+        actions: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+      },
+    });
+  }
+
+  ownerActions(subjectUserId: string, since: Date) {
+    return this.prisma.moderationAction.findMany({
+      where: { subjectUserId, createdAt: { gte: since } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+  }
+
+  async owners(ids: readonly string[]) {
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, status: true },
+    });
+    return new Map(rows.map((u) => [u.id, u.status as string]));
+  }
+
+  private parts(latestOnly: boolean) {
+    const newest = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
+    return {
+      reports: { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] },
+      snapshots: latestOnly ? { orderBy: newest, take: 1 } : { orderBy: newest },
+    };
   }
 }

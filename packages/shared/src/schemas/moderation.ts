@@ -134,3 +134,62 @@ export type MyReportDto = {
   createdAt: string;
   href: string | null;
 };
+
+/** A case in a queue (PP1.11-S04b): reporter IDs only for moderators and admins. */
+export type ModerationCaseDto = {
+  id: string;
+  targetType: ReportTargetType;
+  targetId: string;
+  queue: ModerationQueue;
+  status: CaseStatus;
+  urgent: boolean;
+  overdue: boolean;
+  reviewDueAt: string | null;
+  reportCount: number;
+  openedAt: string;
+  owner: { id: string; displayName: string | null; role: string; status: string } | null;
+  resolvedAt: string | null;
+  snapshot: { title: string | null; text: string } | null;
+  reports: {
+    id: string;
+    reason: ReportReason;
+    details: string | null;
+    status: ReportStatus;
+    createdAt: string;
+    reporterId?: string;
+  }[];
+};
+
+/** One recorded action on a case or in the owner's history. */
+export type ModerationActionDto = {
+  id: string;
+  action: ModerationAction;
+  actorRole: string;
+  reason: string;
+  reasonCode: ReportReason | null;
+  reasonCategory: string | null;
+  suggestionOverrideReason: string | null;
+  reversed: boolean;
+  createdAt: string;
+};
+
+/**
+ * The case detail (S04b, D-480): every snapshot with 5-minute links to its evidence images, the
+ * actions, and the owner's warning history (D-g).
+ */
+export type ModerationCaseDetailDto = ModerationCaseDto & {
+  snapshots: {
+    id: string;
+    title: string | null;
+    text: string;
+    links: string[];
+    images: string[];
+    createdAt: string;
+  }[];
+  /** The P1.8 audited revisions, where the item has versions. */
+  revisionsHref: string | null;
+  actions: ModerationActionDto[];
+  history: { group: string; actions: ModerationActionDto[] }[];
+  warnings: number;
+  suggestSuspension: boolean;
+};
