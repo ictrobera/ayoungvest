@@ -218,12 +218,35 @@ export class ModerationService {
       subject,
     });
     if (!decision.ok) throw new ForbiddenError('FORBIDDEN', { reason: decision.reason });
+    return this.onUser(actor, subject, input);
+  }
+
+  /**
+   * The server command against the only admin (S05b, D-487), whom nobody else may act on: no
+   * hierarchy, audited as the system with the operator's note. Refused for anyone else.
+   */
+  async actAsSystem(userId: string, input: CaseActionInput, operator: string) {
+    if (!ON_ACCOUNT.includes(input.action)) throw new ValidationError({ action: ['NOT_ALLOWED'] });
+    const roles = await this.deps.roles.rolesOf(userId);
+    if (!roles.includes('admin') || (await this.deps.roles.adminCount()) !== 1) {
+      throw new ValidationError({ target: ['NOT_ONLY_ADMIN'] });
+    }
+    return this.onUser('system', { id: userId, roles }, input, operator);
+  }
+
+  private async onUser(
+    actor: SignedIn | 'system',
+    subject: Subject,
+    input: CaseActionInput,
+    operator?: string,
+  ) {
     const now = this.deps.clock.now();
     await this.checkOwner(subject, input, now);
     return this.deps.tx.run(async (tx) => {
       await this.applyAccount(tx, subject, input);
-      const where = { id: null, targetType: 'profile' as const, targetId: userId };
+      const where = { id: null, targetType: 'profile' as const, targetId: subject.id };
       const actionId = await this.record(tx, actor, where, {
+        ...(operator && { operator }),
         action: input.action,
         subject,
         reason: input.reason,
@@ -330,7 +353,7 @@ export class ModerationService {
     a: Pick<
       NewAction,
       'action' | 'reason' | 'reasonCode' | 'suggestionOverrideReason' | 'expiresAt'
-    > & { subject: Subject | null; now: Date },
+    > & { subject: Subject | null; now: Date; operator?: string },
   ): Promise<string> {
     const id = this.deps.newId();
     const actorRole = actor === 'system' ? 'system' : highestRole(actor.roles);
@@ -365,6 +388,7 @@ export class ModerationService {
         subjectRole,
         reasonCode: a.reasonCode,
         ...(a.suggestionOverrideReason ? { declinedSuggestion: true } : {}),
+        ...(a.operator && { operator: a.operator }),
       },
     });
     if (a.subject) {

@@ -1,6 +1,6 @@
 import type { Container } from '../../container.js';
 import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
-import { registerModerationTarget } from '../moderation/index.js';
+import { registerAccountContent, registerModerationTarget } from '../moderation/index.js';
 
 // Connection-request notes as moderation targets (PP1.11-S02a; TRS-01; D-456, D-457). Only the
 // person the request was sent to may report the note, while the request is in their incoming list
@@ -39,5 +39,18 @@ export function registerNetworkModerationTargets(container: Container): void {
         data: { noteStatus: change.status },
       });
     },
+  });
+
+  // A ban withdraws the person's pending connection requests, sent and received, silently
+  // (S05b, D-487); a suspension keeps them.
+  registerAccountContent('network', {
+    async hide(tx, userId, kind) {
+      if (kind !== 'ban') return;
+      await asPrismaTx(tx).connection.updateMany({
+        where: { status: 'pending', OR: [{ requesterId: userId }, { addresseeId: userId }] },
+        data: { status: 'withdrawn', respondedAt: clock.now() },
+      });
+    },
+    restore: async () => {},
   });
 }

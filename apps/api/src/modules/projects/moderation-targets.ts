@@ -168,6 +168,16 @@ export function registerProjectModerationTargets(container: Container): void {
         data: { moderationStatus: 'hidden' as const, hiddenBy: 'account_restriction' as const },
       });
       await changed(tx, ids);
+      // Their pending join requests and invitations end silently (S05b, D-487).
+      const now = container.clock.now();
+      await db.projectJoinRequest.updateMany({
+        where: { userId, status: 'pending' },
+        data: { status: 'withdrawn', respondedAt: now, activeKey: null },
+      });
+      await db.projectInvitation.updateMany({
+        where: { status: 'pending', OR: [{ inviteeId: userId }, { invitedBy: userId }] },
+        data: { status: 'revoked' },
+      });
     },
     async restore(tx, userId) {
       const db = asPrismaTx(tx);

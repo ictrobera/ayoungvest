@@ -29,6 +29,10 @@ export class PrismaRolesQuery implements RolesQuery {
     const rows = await this.prisma.userRole.findMany({ where: { userId }, select: { role: true } });
     return rows.map((r) => r.role);
   }
+
+  adminCount(): Promise<number> {
+    return this.prisma.userRole.count({ where: { role: 'admin', user: { status: 'active' } } });
+  }
 }
 
 export class PrismaModerationNotices implements ModerationNotices {

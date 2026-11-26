@@ -52,6 +52,10 @@ export const NOTIFICATION_TYPES = [
   'moderation.content_restored',
   // A suspension ended, by itself or lifted by a moderator (PP1.11-S05a, D-484).
   'moderation.account_reinstated',
+  // A teammate was banned (PP1.11-S05b, D-487): to the project's owners and admins; the second
+  // when the project passed to the reader.
+  'project.member_restricted',
+  'project.member_restricted_owner',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

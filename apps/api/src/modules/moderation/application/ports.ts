@@ -79,6 +79,8 @@ export interface ModerationHoldQuery {
 /** The roles of an item's owner, for routing (S01b `routeCase`) and the hierarchy. */
 export interface RolesQuery {
   rolesOf(userId: string): Promise<string[]>;
+  /** How many admins there are (the single-admin command, S05b). */
+  adminCount(): Promise<number>;
 }
 
 /** The reason and action behind an owner's notice (S02b, D-456): the latest hide or remove. */
