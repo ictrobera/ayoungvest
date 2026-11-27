@@ -68,6 +68,8 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'moderation.content_restored': { ...plain, dataKeys: ['reasonCode'] },
   'moderation.account_reinstated': { ...plain, dataKeys: ['reasonCode'] },
   'project.member_restricted': plain,
+  'moderation.appeal_upheld': moderation,
+  'moderation.appeal_overturned': moderation,
   'project.member_restricted_owner': plain,
 };
 

@@ -3,6 +3,7 @@ import type { NotificationType, ReportTargetType } from '@ayoungvest/shared';
 import type { Container } from '../../container.js';
 import { registerNotificationHandler, registerTargetResolver } from '../notifications/index.js';
 
+import './application/appeal-review.service.js';
 import './application/events.js';
 import { moderationTarget } from './application/registry.js';
 
@@ -57,6 +58,18 @@ export function registerModerationNotifications(container: Container): void {
   });
   if (mappersRegistered) return;
   mappersRegistered = true;
+  registerNotificationHandler('AppealDecided', ({ payload }) => [
+    {
+      kind: 'notify' as const,
+      type:
+        payload.decision === 'upheld'
+          ? ('moderation.appeal_upheld' as const)
+          : ('moderation.appeal_overturned' as const),
+      recipientId: payload.userId,
+      target: { type: 'moderation_action', id: payload.actionId },
+      ...(payload.reasonCode ? { data: { reasonCode: payload.reasonCode } } : {}),
+    },
+  ]);
   registerNotificationHandler('ModerationActionTaken', ({ payload }) => {
     const type =
       payload.bySystem && payload.action === 'hide_content'

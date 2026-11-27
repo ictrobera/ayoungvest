@@ -80,6 +80,20 @@
       "rules": "You can read the Code of Conduct at {{rulesUrl}}.",
       "appeal": "If you think this was a mistake, you can appeal within {{appealDays}} days with the button below. The link works once, for {{linkDays}} days.",
       "action": "Appeal this decision"
+    },
+    "appealUpheld": {
+      "subject": "We reviewed your appeal",
+      "intro": "We reviewed your appeal about {{reason}} and kept the decision.",
+      "rules": "You can read the Code of Conduct at {{rulesUrl}}."
+    },
+    "appealOverturned": {
+      "subject": "Your appeal was accepted",
+      "intro": "We reviewed your appeal about {{reason}} and reversed the decision."
+    },
+    "appealOverturnedProjects": {
+      "subject": "Your appeal was accepted",
+      "intro": "We reviewed your appeal about {{reason}} and reversed the decision.",
+      "projects": "Projects that passed to another team admin stay with them; you can ask them to offer ownership back."
     }
   }
 }

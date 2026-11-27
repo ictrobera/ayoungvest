@@ -443,7 +443,7 @@
 
 **9. Dependencies and integration:** prerequisites S04, S05; provides appeals API; downstream S09, S10. Unresolved: A-9, A-10.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-491): S06a the appeal context and making appeals (signed in or by token; appeals are their own list, not a case), S06b reviewing, deciding, reversing, self-review (admins only) and the decision notices. Actual LOC: **S06a 368**; S06b _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-491): S06a the appeal context and making appeals (signed in or by token; appeals are their own list, not a case), S06b reviewing, deciding, reversing, self-review (admins only) and the decision notices. Actual LOC: **S06a 368**; **S06b 467** (reviewers' list, deciding with reviewer separation and admin-only self-review, overturns reversing the effect, outcome-only notices and email; D-493).
 
 ---
 

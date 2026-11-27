@@ -29,7 +29,20 @@ export const MODERATION_EMAILS = {
   ban_user: 'moderation.accountBanned',
 } as const;
 
+/** The appeal decision (S06b, D-493): the outcome and the reason group, no button. */
+const decision = (key: string, paragraphs: string[]) =>
+  defineEmailTemplate({
+    id: `moderation.${key}`,
+    subjectKey: `moderation.${key}.subject`,
+    paragraphKeys: paragraphs.map((p) => `moderation.${key}.${p}`),
+    recipient: 'verified',
+    allowedAccountStates: ['suspended'],
+  });
+
 export const moderationEmailTemplates = [
+  decision('appealUpheld', ['intro', 'rules']),
+  decision('appealOverturned', ['intro']),
+  decision('appealOverturnedProjects', ['intro', 'projects']),
   template('contentHidden'),
   template('contentAutoHidden'),
   template('contentRemoved'),

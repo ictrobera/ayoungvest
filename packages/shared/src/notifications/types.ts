@@ -56,6 +56,9 @@ export const NOTIFICATION_TYPES = [
   // when the project passed to the reader.
   'project.member_restricted',
   'project.member_restricted_owner',
+  // The appeal decision (PP1.11-S06b, D-493): the outcome only.
+  'moderation.appeal_upheld',
+  'moderation.appeal_overturned',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

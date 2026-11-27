@@ -68,6 +68,8 @@ export function canReview(input: {
     reviewerRoles(input.actorRole).includes(highestRole(person.roles));
   if (!eligible(input.reviewer)) return { ok: false };
   if (input.reviewer.id !== input.actorId) return { ok: true, selfReview: false };
+  // Only an admin may review their own action, and only when nobody else can (D-491).
+  if (highestRole(input.reviewer.roles) !== 'admin') return { ok: false };
   const someoneElse = input.staff.some((p) => p.id !== input.actorId && eligible(p));
   return someoneElse ? { ok: false } : { ok: true, selfReview: true };
 }

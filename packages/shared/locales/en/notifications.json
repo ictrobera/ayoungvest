@@ -55,6 +55,8 @@
     "moderation.content_restored": "Moderators reviewed your content and made it visible again.",
     "moderation.account_reinstated": "Your suspension has ended. Your profile and content are visible again.",
     "project.member_restricted": "A member of {{target}} can no longer take part in AyoungVest.",
+    "moderation.appeal_upheld": "We reviewed your appeal and kept the decision.",
+    "moderation.appeal_overturned": "We reviewed your appeal and reversed the decision.",
     "project.member_restricted_owner": "A member of {{target}} can no longer take part in AyoungVest, so you’re now its owner."
   }
 }

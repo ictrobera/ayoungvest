@@ -1,4 +1,4 @@
-import { REASON_GROUP_OF } from '@ayoungvest/shared';
+import { REASON_GROUP_OF, type ReportReason } from '@ayoungvest/shared';
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
@@ -11,6 +11,7 @@ import { auditService } from '../audit/index.js';
 
 import './application/events.js';
 import { AccountEffects } from './application/accounts.js';
+import { AppealReviewService } from './application/appeal-review.service.js';
 import { AppealService } from './application/appeal.service.js';
 import { CaseQueryService } from './application/case-query.service.js';
 import { ModerationService } from './application/moderation.service.js';
@@ -20,11 +21,13 @@ import { ReportService } from './application/report.service.js';
 import { SearchBlocksService } from './application/search-blocks.service.js';
 import { auditSettingChanges } from './application/settings-audit.js';
 import { MODERATION_EMAILS, moderationEmailTemplates } from './email/templates.js';
+import { appealReviewRoutes } from './http/appeal-review.routes.js';
 import { appealRoutes } from './http/appeals.routes.js';
 import { moderationRoutes } from './http/moderation.routes.js';
 import { reportRoutes } from './http/reports.routes.js';
 import { searchBlockRoutes } from './http/search-blocks.routes.js';
 import { hashAppealToken, PrismaAppealLinks } from './infrastructure/prisma-appeal-links.js';
+import { PrismaAppealReviews } from './infrastructure/prisma-appeal-review.repository.js';
 import { PrismaAppealRepository } from './infrastructure/prisma-appeal.repository.js';
 import { PrismaAccounts, PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
 import {
@@ -163,7 +166,19 @@ export function listingCases(container: CaseDeps): Pick<ModerationService, 'clos
   return actions(container);
 }
 
-/** Making appeals (S06a); reviewing them comes in S06b. */
+/** Reviewing and deciding appeals (S06b). */
+export function appealReviewService(container: Container): AppealReviewService {
+  return new AppealReviewService({
+    appeals: new PrismaAppealReviews(container.prisma),
+    accounts: new AccountEffects(new PrismaAccounts(container.prisma)),
+    tx: container.tx,
+    events: container.events,
+    audit: auditService(container),
+    clock: container.clock,
+  });
+}
+
+/** Making appeals (S06a). */
 export function appealService(container: Container): AppealService {
   return new AppealService({
     appeals: new PrismaAppealRepository(container.prisma),
@@ -222,7 +237,7 @@ export function register(container: Container, router: Router): void {
   router.use(
     appealRoutes({ appeals: appealService(container), limit: container.rateLimit('appeal') }),
   );
-  // S05–S06 add restrictions and appeals.
+  router.use(appealReviewRoutes(appealReviewService(container)));
 }
 
 /** The owner's essential emails (S04c); registered where the email.send job runs. */
@@ -240,6 +255,39 @@ export function registerOutboxHandlers(
 ): void {
   const abuse = new PrismaReportAbuse(container.prisma, newId);
   const { APP_ORIGIN, APPEAL_WINDOW_DAYS, APPEAL_TOKEN_TTL_DAYS } = container.config;
+  // The reason group in plain words (D-482), in the person's language when there is one.
+  const reasonLabel = (code: ReportReason | null, locale: string) => {
+    const group = code ? REASON_GROUP_OF[code] : 'other';
+    const groups = (dict: ReturnType<typeof loadEmailDictionary>) =>
+      (dict?.moderation as { reasonGroups?: Record<string, string> } | undefined)?.reasonGroups;
+    return (
+      groups(loadEmailDictionary(locale))?.[group] ?? groups(loadEmailDictionary('en'))![group]!
+    );
+  };
+  // The appeal decision, by essential email too (S06b, D-491, D-493): the outcome only.
+  registry.on('AppealDecided', async ({ payload }) => {
+    const user = await container.prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { locale: true },
+    });
+    if (!user) return;
+    const templateId =
+      payload.decision === 'upheld'
+        ? 'moderation.appealUpheld'
+        : payload.projectsKept
+          ? 'moderation.appealOverturnedProjects'
+          : 'moderation.appealOverturned';
+    await enqueueEmail(container.jobQueue, {
+      templateId,
+      userId: payload.userId,
+      locale: user.locale,
+      vars: {
+        reason: reasonLabel(payload.reasonCode, user.locale),
+        rulesUrl: `${APP_ORIGIN}/legal/conduct`,
+      },
+      idempotencyKey: `appeal-${payload.appealId}`,
+    });
+  });
   const links = appealLinks(container);
   const dateOf = new Intl.DateTimeFormat('en-GB', {
     dateStyle: 'long',
@@ -268,12 +316,7 @@ export function registerOutboxHandlers(
           })
         )?.expiresAt
       : null;
-    const group = payload.reasonCode ? REASON_GROUP_OF[payload.reasonCode] : 'other';
-    const groups = (dict: ReturnType<typeof loadEmailDictionary>) =>
-      (dict?.moderation as { reasonGroups?: Record<string, string> } | undefined)?.reasonGroups;
-    const reason =
-      groups(loadEmailDictionary(user.locale))?.[group] ??
-      groups(loadEmailDictionary('en'))![group]!;
+    const reason = reasonLabel(payload.reasonCode, user.locale);
     await enqueueEmail(container.jobQueue, {
       templateId,
       userId: payload.subjectUserId,

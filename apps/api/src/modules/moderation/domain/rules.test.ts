@@ -280,9 +280,9 @@ describe('appeals (D-e, D-449 answers 5 and 6)', () => {
       expect(review(mod, admin, [admin, admin2, mod])).toEqual({ ok: false });
     });
 
-    it('nobody else eligible → the actor decides as a self-review', () => {
+    it('nobody else eligible → an admin decides their own as a self-review; a moderator never (D-491)', () => {
       expect(review(admin, admin, [admin, mod])).toEqual({ ok: true, selfReview: true });
-      expect(review(mod, mod, [mod])).toEqual({ ok: true, selfReview: true });
+      expect(review(mod, mod, [mod])).toEqual({ ok: false });
     });
 
     it('nobody decides their own appeal', () => {
