@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import { listCuration } from '../api';
+import { CurationTabs } from '../components/CurationTabs';
 
 import { keys } from '@/shared/api/keys';
 import { PageMeta } from '@/shared/components/PageMeta';
@@ -77,6 +78,7 @@ export function CurationListPage() {
   return (
     <section className="mx-auto w-full max-w-4xl">
       <PageMeta title={t('admin:curation.title')} />
+      <CurationTabs />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t('admin:curation.title')}</h1>
         <Link to="/admin/opportunities/new" className={buttonVariants()}>

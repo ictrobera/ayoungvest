@@ -10,7 +10,13 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
 
-import { ADMIN_ONLY, CURATION_ROLES, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
+import {
+  ADMIN_ONLY,
+  CURATION_ROLES,
+  MODERATION_ROLES,
+  STAFF_ROLES,
+  USERS_ROLES,
+} from '@/features/admin/sections';
 import { signInPath } from '@/features/auth/next-path';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
@@ -359,6 +365,19 @@ export const routes: RouteObject[] = [
                         ],
                       },
                       {
+                        // The moderation queues (PP1.11-S08a): moderators and admins.
+                        element: <RequireRole roles={MODERATION_ROLES} bare />,
+                        children: [
+                          {
+                            path: ROUTES.adminModeration,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/ModerationQueuePage').then(
+                                (m) => ({ Component: m.ModerationQueuePage }),
+                              ),
+                          },
+                        ],
+                      },
+                      {
                         // The Opportunity Hub console (PP1.10-S08): curators and admins.
                         element: <RequireRole roles={CURATION_ROLES} bare />,
                         children: [
@@ -367,6 +386,14 @@ export const routes: RouteObject[] = [
                             lazy: () =>
                               import('@/features/admin/curation/pages/CurationListPage').then(
                                 (m) => ({ Component: m.CurationListPage }),
+                              ),
+                          },
+                          {
+                            // The curation queue (PP1.11-S08a); before /:id, like "sources".
+                            path: ROUTES.adminCurationReports,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/CurationReportsPage').then(
+                                (m) => ({ Component: m.CurationReportsPage }),
                               ),
                           },
                           {

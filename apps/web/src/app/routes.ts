@@ -43,6 +43,8 @@ export const ROUTES = {
   adminFeatured: '/admin/featured',
   adminSearchAbuse: '/admin/search-abuse',
   adminOpportunities: '/admin/opportunities',
+  adminCurationReports: '/admin/opportunities/reports',
+  adminModeration: '/admin/moderation',
   adminSources: '/admin/opportunities/sources',
   adminVerifications: '/admin/opportunities/verifications',
 } as const;

@@ -183,6 +183,44 @@
     "empty": {
       "title": "No listings here",
       "text": "Listings you or other curators add appear here. Change the filters, or add a new listing."
-    }
+    },
+    "tabs": {
+      "label": "Opportunities",
+      "listings": "Listings",
+      "reports": "Reports"
+    },
+    "reportsTitle": "Reports about listings",
+    "reportsIntro": "Members’ reports about listings, urgent first. A scam report on an unverified listing hides it at once."
+  },
+  "moderation": {
+    "title": "Moderation",
+    "intro": "Reported items, urgent first, then by review target. Open a case to review it.",
+    "queues": {
+      "moderation": "Moderation",
+      "admin": "Admin"
+    },
+    "statusLabel": "Show",
+    "statuses": {
+      "open": "Open",
+      "resolved": "Closed"
+    },
+    "urgent": "Urgent",
+    "overdue": "Overdue",
+    "reports_one": "{{count}} report",
+    "reports_other": "{{count}} reports",
+    "owner": "By {{name}} ({{role}})",
+    "noName": "Account removed",
+    "status": {
+      "suspended": "Suspended",
+      "banned": "Banned",
+      "pending_deletion": "Being deleted",
+      "deleted": "Deleted"
+    },
+    "due": "Review due {{when}}",
+    "opened": "Opened {{when}}",
+    "closed": "Closed {{when}}",
+    "emptyOpen": "No open cases",
+    "emptyClosed": "No closed cases",
+    "emptyText": "Reports show up here as members send them."
   }
 }
