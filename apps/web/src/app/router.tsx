@@ -262,6 +262,13 @@ export const routes: RouteObject[] = [
                       })),
                   },
                   {
+                    path: ROUTES.myReports,
+                    lazy: () =>
+                      import('@/features/reports/pages/MyReportsPage').then((m) => ({
+                        Component: m.MyReportsPage,
+                      })),
+                  },
+                  {
                     path: ROUTES.preferences,
                     lazy: () =>
                       import('@/features/settings/pages/PreferencesPage').then((m) => ({

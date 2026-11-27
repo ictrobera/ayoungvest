@@ -13,6 +13,7 @@ import { MentionText } from './MentionText';
 
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
+import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
@@ -77,6 +78,8 @@ export function CommentItem({
   const live = comment.state === 'visible';
   const own = live && viewer === comment.author.id;
   const moderate = live && !own && canModerate;
+  const reportable = live && !own && !!viewer;
+  const report = useReport('comment', comment.id);
   const isTop = comment.parentId === null;
   const replyList = allReplies
     ? (replies.data?.pages.flatMap((p) => p.data) ?? comment.replies ?? [])
@@ -130,7 +133,7 @@ export function CommentItem({
               {comment.editedAt && (
                 <span className="text-muted-foreground">{t('feed:post.edited')}</span>
               )}
-              {(own || moderate) && (
+              {(own || moderate || reportable) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -159,6 +162,7 @@ export function CommentItem({
                         {t('feed:comments.remove')}
                       </DropdownMenuItem>
                     )}
+                    {reportable && report.item}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -260,6 +264,7 @@ export function CommentItem({
           </DialogContent>
         </Dialog>
       )}
+      {report.dialog}
     </li>
   );
 }

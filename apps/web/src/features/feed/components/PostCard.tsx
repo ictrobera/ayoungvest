@@ -14,6 +14,7 @@ import { MentionText } from './MentionText';
 import { postPath } from '@/app/routes';
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
+import { useReport } from '@/features/reports/components/ReportDialog';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Badge } from '@/shared/ui/badge';
@@ -27,7 +28,7 @@ import {
 
 // A post wherever it appears (PP1.8-S14, NET-05, NET-07, NET-14): the author, when (and "Edited"),
 // the category (the time links to the post page), the text with mentions linking to profiles, link cards and images. The author's
-// menu has Edit and Delete. Report comes with P1.11 (no dead buttons). Like and comments are
+// menu has Edit and Delete; everyone else signed in gets Report (PP1.11-S07a). Like and comments are
 // under the card (`ItemActions`).
 
 const LONG = 'long';
@@ -49,6 +50,7 @@ export function PostCard({
   const [open, setOpen] = useState<'edit' | 'delete' | null>(null);
   const created = new Date(post.createdAt);
   const author = post.author;
+  const report = useReport('post', post.id);
 
   return (
     <article
@@ -81,7 +83,7 @@ export function PostCard({
           </p>
         </div>
         <Badge variant="secondary">{t(`vocab:postCategories.${post.category}`)}</Badge>
-        {viewer === author.id && (
+        {viewer && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="ghost" size="icon" aria-label={t('feed:post.menu')}>
@@ -89,14 +91,20 @@ export function PostCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setOpen(EDIT)}>
-                <PencilIcon aria-hidden />
-                {t('common:actions.edit')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setOpen(DELETE)}>
-                <Trash2Icon aria-hidden />
-                {t('common:actions.delete')}
-              </DropdownMenuItem>
+              {viewer === author.id ? (
+                <>
+                  <DropdownMenuItem onSelect={() => setOpen(EDIT)}>
+                    <PencilIcon aria-hidden />
+                    {t('common:actions.edit')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setOpen(DELETE)}>
+                    <Trash2Icon aria-hidden />
+                    {t('common:actions.delete')}
+                  </DropdownMenuItem>
+                </>
+              ) : (
+                report.item
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -126,6 +134,7 @@ export function PostCard({
 
       {open === EDIT && <EditPostDialog post={post} onClose={() => setOpen(null)} />}
       {open === DELETE && <DeletePostDialog postId={post.id} onClose={() => setOpen(null)} />}
+      {report.dialog}
     </article>
   );
 }

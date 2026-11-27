@@ -13,6 +13,8 @@ export const keys = {
   session: () => ['session'] as const,
   legalCurrent: (locale: string) => ['legal', 'current', locale] as const,
   myProfile: () => ['profile', 'me'] as const,
+  /** My reports (PP1.11-S07a). */
+  myReports: () => ['reports', 'mine'] as const,
   profile: (userId: string) => ['profile', 'id', userId] as const,
   admin: {
     all: () => ['admin'] as const,

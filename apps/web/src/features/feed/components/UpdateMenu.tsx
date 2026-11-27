@@ -11,6 +11,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { MentionInput } from './MentionInput';
 
 import { useSession } from '@/features/auth/useSession';
+import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Button } from '@/shared/ui/button';
@@ -122,7 +123,9 @@ export function UpdateMenu({
   const canEdit = !readOnly && (atLeastAdmin(role) || (own && role === 'editor'));
   const canDelete = !readOnly && own;
   const canRemove = !readOnly && !own && atLeastAdmin(permission ?? null);
-  if (!canEdit && !canDelete && !canRemove) return null;
+  const canReport = !own && !!viewer;
+  const report = useReport('project_update', update.id);
+  if (!canEdit && !canDelete && !canRemove && !canReport) return null;
   const close = () => setOpen(null);
   return (
     <>
@@ -148,9 +151,11 @@ export function UpdateMenu({
               {t('projects:updates.remove')}
             </DropdownMenuItem>
           )}
+          {canReport && report.item}
         </DropdownMenuContent>
       </DropdownMenu>
       {open === EDIT && <EditUpdateDialog update={update} onClose={close} />}
+      {report.dialog}
       {(open === DELETE || open === REMOVE) && (
         <ConfirmDialog
           title={t(

@@ -17,6 +17,7 @@ import { VerifyEmailPrompt } from '@/features/auth/components/VerifyEmailPrompt'
 import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
 import { ProgressLog } from '@/features/feed/components/ProgressLog';
+import { ReportMenu } from '@/features/reports/components/ReportMenu';
 import { isApiError } from '@/shared/api/api-error';
 import { keys } from '@/shared/api/keys';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
@@ -32,6 +33,9 @@ import { Button, buttonVariants } from '@/shared/ui/button';
 // found. Only a published Public summary project may be indexed. P1.7: "Request to join" for
 // members, the team section and the team page link; P1.8: the progress log
 // (updates) for readers with the full project, once it is published.
+
+/** The reportable type of a project (PP1.11-S07a). */
+const PROJECT = 'project';
 
 const DETAIL: SkeletonVariant = 'detail';
 const NOTICE = 'notice';
@@ -124,6 +128,7 @@ function FullProject({ project }: { project: ProjectDto }) {
               {project.status === 'published' && (
                 <JoinButton projectId={project.id} name={project.title} />
               )}
+              <ReportMenu targetType={PROJECT} targetId={project.id} />
             </div>
           )
         }

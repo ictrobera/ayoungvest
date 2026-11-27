@@ -492,7 +492,7 @@
 
 **9. Dependencies and integration:** prerequisites S03; P1.5–P1.10 UI components; provides reporting UI; downstream S08. Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-495): S07a the dialog, the menu item, My reports and the public items; S07b the private notes, "also report" and the block link. Actual LOC: **S07a 359** (web; plus the API profile link fixed to `/u/<id>`); S07b _to record_.
 
 ---
 

@@ -23,6 +23,7 @@ export const ROUTES = {
   accountSettings: '/settings/account',
   preferences: '/settings/preferences',
   blockedMembers: '/settings/blocked',
+  myReports: '/settings/reports',
   signIn: '/sign-in',
   signUp: '/sign-up',
   forgotPassword: '/forgot-password',

@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router';
 import { blockMember } from '../api';
 
 import { ROUTES } from '@/app/routes';
+import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { keys } from '@/shared/api/keys';
 import { Button } from '@/shared/ui/button';
@@ -28,7 +29,7 @@ import { showToast } from '@/shared/ui/toast';
 
 // "More" on someone's profile (PP1.5-S06, TRS-02, D-288): Block, after a confirmation that says
 // what it does. Afterwards their profile is gone for this member, so the page moves on to Home.
-// Report comes with P1.11 (no dead buttons).
+// Report before Block (PP1.11-S07a).
 
 export function ProfileMoreMenu({
   userId,
@@ -48,6 +49,7 @@ export function ProfileMoreMenu({
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const report = useReport('profile', userId);
 
   const block = async () => {
     setBusy(true);
@@ -80,11 +82,13 @@ export function ProfileMoreMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {extra}
+          {report.item}
           <DropdownMenuItem onSelect={() => setConfirming(true)}>
             {t('network:block')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {report.dialog}
       {confirming && (
         <Dialog open onOpenChange={setConfirming}>
           <DialogContent>
