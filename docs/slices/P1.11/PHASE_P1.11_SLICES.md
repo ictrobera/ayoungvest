@@ -542,7 +542,7 @@
 
 **9. Dependencies and integration:** prerequisites S04, S05, P1.2-S03, P1.10-S08; provides console; downstream S09. Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-499): S08a queues, S08b case page, S08c action form. Actual LOC: **S08a 309** (queue page with the Admin tab for admins and the closed filter, the curators' Reports tab; e2e `moderation-queue.spec.ts`); S08b, S08c _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-499): S08a queues, S08b case page, S08c action form. Actual LOC: **S08a 309** (queue page with the Admin tab for admins and the closed filter, the curators' Reports tab; e2e `moderation-queue.spec.ts`); **S08b 304** (the case page: reported versions with evidence thumbnails, earlier versions dialog, reports with reporter links, actions on the case, the owner's history and counting warnings; D-501); S08c _to record_.
 
 ---
 

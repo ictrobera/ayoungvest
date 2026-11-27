@@ -2,10 +2,14 @@ import { expect, test } from './fixtures';
 import { openAs } from './support/accounts';
 
 // The moderation queue (PP1.11-S08a; TRS-03, UC-08; D-499): a member posts, the admin reports it
-// as a scam, and the case is in the Moderation queue, urgent, with the post's text and the reason.
+// as a scam, and the case is in the Moderation queue, urgent, with the post's text and the reason;
+// its case page shows the reported version and earlier versions (S08b).
 test.describe.configure({ timeout: 90_000 });
 
-test('a reported post shows up in the Moderation queue, urgent', async ({ page, browser }) => {
+test('a reported post shows up in the Moderation queue, urgent, and opens as a case', async ({
+  page,
+  browser,
+}) => {
   const text = `Pay the fee ${Date.now()} ${Math.random().toString(36).slice(2, 6)}`;
   // The member posts.
   const context = await browser.newContext();
@@ -38,4 +42,17 @@ test('a reported post shows up in the Moderation queue, urgent', async ({ page, 
   await expect(row).toContainText('Scam or fraud');
   await expect(row).toContainText('Review due in');
   await page.screenshot({ path: test.info().outputPath('moderation-queue.png'), fullPage: true });
+
+  // The case page (S08b): the reported version, the reason and the owner.
+  await row.getByRole('link', { name: 'Post' }).click();
+  await expect(page.getByRole('heading', { name: 'Case: Post', level: 1 })).toBeVisible();
+  await expect(page.getByText(text)).toBeVisible();
+  await expect(page.getByText('Scam or fraud').first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /By E2E member/ })).toBeVisible();
+  await page.getByRole('button', { name: 'View earlier versions' }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'View earlier versions' }).getByText(text),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.screenshot({ path: test.info().outputPath('case-page.png'), fullPage: true });
 });

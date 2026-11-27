@@ -26,6 +26,9 @@ export const keys = {
     searchAbuse: () => ['admin', 'search-abuse'] as const,
     /** A moderation queue (PP1.11-S08a). */
     cases: (filters: Record<string, string>) => ['admin', 'cases', filters] as const,
+    /** One case (PP1.11-S08b). */
+    case: (id: string) => ['admin', 'case', id] as const,
+    revisions: (href: string) => ['admin', 'revisions', href] as const,
     curation: (filters: Record<string, string>) => ['admin', 'curation', filters] as const,
     curationListing: (id: string) => ['admin', 'curation-listing', id] as const,
     sources: () => ['admin', 'sources'] as const,

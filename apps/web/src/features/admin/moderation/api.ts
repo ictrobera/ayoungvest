@@ -1,4 +1,8 @@
-import type { ModerationCaseDto, ModerationQueue } from '@ayoungvest/shared';
+import type {
+  ModerationCaseDetailDto,
+  ModerationCaseDto,
+  ModerationQueue,
+} from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
 
@@ -11,4 +15,16 @@ export function listCases(filters: CaseFilters, cursor?: string): Promise<CasePa
   const params = new URLSearchParams({ queue: filters.queue, status: filters.status });
   if (cursor) params.set('cursor', cursor);
   return apiFetch<CasePage>(`/moderation/cases?${params.toString()}`);
+}
+
+export function getCase(id: string): Promise<ModerationCaseDetailDto> {
+  return apiFetch<ModerationCaseDetailDto>(`/moderation/cases/${encodeURIComponent(id)}`);
+}
+
+/** One kept version of a post, update or comment (P1.8 revisions API). */
+export type RevisionDto = { id: string; body: string; createdAt: string; frozen: boolean };
+
+/** `href` is the case's `revisionsHref` (`/api/v1/…`); reading it is audited. */
+export function listRevisions(href: string): Promise<RevisionDto[]> {
+  return apiFetch<RevisionDto[]>(href.replace(/^\/api\/v1/, ''));
 }

@@ -221,6 +221,20 @@
     "closed": "Closed {{when}}",
     "emptyOpen": "No open cases",
     "emptyClosed": "No closed cases",
-    "emptyText": "Reports show up here as members send them."
+    "emptyText": "Reports show up here as members send them.",
+    "case": {
+      "back": "Back to the queue",
+      "title": "Case: {{item}}",
+      "versions": "Reported versions",
+      "reported": "As reported on {{date}}",
+      "image": "Image {{n}} (opens full size)",
+      "earlier": "View earlier versions",
+      "reporter": "Reporter",
+      "actions": "Actions on this case",
+      "history": "Owner’s recent history",
+      "warnings_one": "{{count}} warning that counts",
+      "warnings_other": "{{count}} warnings that count",
+      "reversed": "Reversed on appeal"
+    }
   }
 }

@@ -365,6 +365,14 @@ export const routes: RouteObject[] = [
                         ],
                       },
                       {
+                        // One case (PP1.11-S08b): every staff role; the server decides which.
+                        path: ROUTES.adminCase,
+                        lazy: () =>
+                          import('@/features/admin/moderation/pages/CaseDetailPage').then((m) => ({
+                            Component: m.CaseDetailPage,
+                          })),
+                      },
+                      {
                         // The moderation queues (PP1.11-S08a): moderators and admins.
                         element: <RequireRole roles={MODERATION_ROLES} bare />,
                         children: [

@@ -17,7 +17,7 @@ afterEach(() => {
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-const DUE = new Date(Date.now() + 5 * 3_600_000).toISOString();
+const DUE = new Date(Date.now() + 5.5 * 3_600_000).toISOString(); // "in 5 hours", with margin
 const CASE = {
   id: 'c1',
   targetType: 'post',

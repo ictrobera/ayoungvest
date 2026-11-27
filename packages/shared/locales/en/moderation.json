@@ -75,5 +75,25 @@
       "reviewed": "Reviewed"
     },
     "view": "View"
+  },
+  "groups": {
+    "spam_scams": "Spam and scams",
+    "abuse": "Harassment and impersonation",
+    "rights": "Intellectual property",
+    "misinformation": "False information",
+    "other": "Other"
+  },
+  "actions": {
+    "dismiss": "Dismissed",
+    "hide_content": "Hidden",
+    "remove_content": "Removed",
+    "restore_content": "Restored",
+    "warn_user": "Warned",
+    "suspend_user": "Suspended",
+    "unsuspend_user": "Suspension lifted",
+    "ban_user": "Banned",
+    "close_listing": "Listing closed",
+    "archive_listing": "Listing archived",
+    "mark_checked": "Listing checked"
   }
 }

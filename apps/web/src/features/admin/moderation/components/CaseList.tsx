@@ -2,6 +2,7 @@ import type { ModerationCaseDto, ModerationQueue } from '@ayoungvest/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { InboxIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import { listCases } from '../api';
 
@@ -13,7 +14,8 @@ import { Badge } from '@/shared/ui/badge';
 
 // One moderation queue (PP1.11-S08a; TRS-03, OPP-07; D-499): open cases urgent first, then by
 // review target, report count and age (the server's order); closed ones newest first. Each row:
-// what was reported, the reported version, the owner, the reasons, and when it is due.
+// what was reported, the reported version, the owner, the reasons, and when it is due; the item
+// type opens the case (S08b).
 
 const OPEN = 'open';
 
@@ -66,7 +68,9 @@ function CaseRow({ item }: { item: ModerationCaseDto }) {
   return (
     <li className="flex flex-col gap-1 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{t(`moderation:itemTypes.${item.targetType}`)}</span>
+        <Link to={`/admin/moderation/cases/${item.id}`} className="font-medium underline">
+          {t(`moderation:itemTypes.${item.targetType}`)}
+        </Link>
         {item.urgent && <Badge variant="destructive">{t('admin:moderation.urgent')}</Badge>}
         {item.overdue && <Badge variant="outline">{t('admin:moderation.overdue')}</Badge>}
         <span className="ml-auto text-sm text-muted-foreground">
