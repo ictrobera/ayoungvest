@@ -6,6 +6,7 @@ import { useNetworkAction } from '../hooks';
 
 import { PersonRow } from './PersonRow';
 
+import { ReportMenu } from '@/features/reports/components/ReportMenu';
 import { errorMessage } from '@/shared/api/error-messages';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Button } from '@/shared/ui/button';
@@ -14,7 +15,9 @@ import { showToast } from '@/shared/ui/toast';
 // A connection request in the Requests tab (PP1.5-S07, NET-01, NET-02): received ones with the
 // note and Accept / Decline; sent ones read "Pending — expires …" until they expire, declined or
 // not (silent decline), then "Expired" with "Send again". A request that changed meanwhile simply
-// refreshes the list.
+// refreshes the list. A received request's note can be reported from its ⋯ menu (PP1.11-S07b).
+
+const NOTE = 'connection_request_note';
 
 export function RequestCard({
   request,
@@ -52,6 +55,7 @@ export function RequestCard({
         >
           {t('network:decline')}
         </Button>
+        {request.note && <ReportMenu targetType={NOTE} targetId={id} />}
       </PersonRow>
     );
   }

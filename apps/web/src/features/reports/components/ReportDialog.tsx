@@ -73,32 +73,7 @@ export function ReportDialog({
           <DialogDescription>{t('moderation:report.intro')}</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">{t('moderation:report.reason')}</legend>
-            <RadioGroup
-              value={reason ?? ''}
-              onValueChange={(value) => setReason(value as ReportReason)}
-            >
-              {REPORT_REASONS.map((code) => (
-                <div key={code} className="flex items-start gap-3">
-                  <RadioGroupItem
-                    id={`report-${code}`}
-                    value={code}
-                    aria-describedby={`report-${code}-hint`}
-                    className="mt-1"
-                  />
-                  <div className="flex flex-col">
-                    <Label htmlFor={`report-${code}`}>
-                      {t(`moderation:reasons.${code}.label`)}
-                    </Label>
-                    <span id={`report-${code}-hint`} className="text-sm text-muted-foreground">
-                      {t(`moderation:reasons.${code}.hint`)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </RadioGroup>
-          </fieldset>
+          <ReasonList value={reason} onChange={setReason} />
           <div className="flex flex-col gap-2">
             <Label htmlFor="report-details">{t('moderation:report.details')}</Label>
             <Textarea
@@ -127,6 +102,42 @@ export function ReportDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The seven reasons with their hints (also inside the remove and block dialogs, S07b). */
+export function ReasonList({
+  value,
+  onChange,
+  idPrefix = 'report',
+}: {
+  value: ReportReason | null;
+  onChange: (reason: ReportReason) => void;
+  idPrefix?: string;
+}) {
+  const { t } = useTranslation('moderation');
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{t('moderation:report.reason')}</legend>
+      <RadioGroup value={value ?? ''} onValueChange={(next) => onChange(next as ReportReason)}>
+        {REPORT_REASONS.map((code) => (
+          <div key={code} className="flex items-start gap-3">
+            <RadioGroupItem
+              id={`${idPrefix}-${code}`}
+              value={code}
+              aria-describedby={`${idPrefix}-${code}-hint`}
+              className="mt-1"
+            />
+            <div className="flex flex-col">
+              <Label htmlFor={`${idPrefix}-${code}`}>{t(`moderation:reasons.${code}.label`)}</Label>
+              <span id={`${idPrefix}-${code}-hint`} className="text-sm text-muted-foreground">
+                {t(`moderation:reasons.${code}.hint`)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </RadioGroup>
+    </fieldset>
   );
 }
 

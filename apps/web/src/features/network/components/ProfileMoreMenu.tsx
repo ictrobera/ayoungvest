@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router';
 import { blockMember } from '../api';
 
 import { ROUTES } from '@/app/routes';
+import { useAlsoReport } from '@/features/reports/components/AlsoReport';
 import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { keys } from '@/shared/api/keys';
@@ -50,10 +51,13 @@ export function ProfileMoreMenu({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const report = useReport('profile', userId);
+  const also = useAlsoReport('profile', userId, t('moderation:report.alsoProfile', { name }));
 
   const block = async () => {
     setBusy(true);
     try {
+      // Reported first: after the block the profile can't be reported any more (D-497).
+      await also.send();
       await blockMember(userId);
       await queryClient.invalidateQueries({ queryKey: keys.network.all() });
       queryClient.removeQueries({ queryKey: keys.profile(userId) });
@@ -96,6 +100,7 @@ export function ProfileMoreMenu({
               <DialogTitle>{t('network:blockTitle', { name })}</DialogTitle>
               <DialogDescription>{t('network:blockText', { name })}</DialogDescription>
             </DialogHeader>
+            {also.field}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
                 {t('common:actions.cancel')}
@@ -103,7 +108,7 @@ export function ProfileMoreMenu({
               <Button
                 type="button"
                 variant="destructive"
-                disabled={busy}
+                disabled={busy || also.incomplete}
                 onClick={() => void block()}
               >
                 {t('network:blockConfirm', { name })}

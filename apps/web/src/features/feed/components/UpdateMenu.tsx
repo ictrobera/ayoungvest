@@ -11,6 +11,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { MentionInput } from './MentionInput';
 
 import { useSession } from '@/features/auth/useSession';
+import { useAlsoReport, reportFailed } from '@/features/reports/components/AlsoReport';
 import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { useFormat } from '@/shared/lib/useFormat';
@@ -125,6 +126,7 @@ export function UpdateMenu({
   const canRemove = !readOnly && !own && atLeastAdmin(permission ?? null);
   const canReport = !own && !!viewer;
   const report = useReport('project_update', update.id);
+  const also = useAlsoReport('project_update', update.id, t('moderation:report.alsoUpdate'));
   if (!canEdit && !canDelete && !canRemove && !canReport) return null;
   const close = () => setOpen(null);
   return (
@@ -166,8 +168,22 @@ export function UpdateMenu({
             open === DELETE ? 'projects:updates.deleteConfirm' : 'projects:updates.removeConfirm',
           )}
           done={t(open === DELETE ? 'projects:updates.deleted' : 'projects:updates.removed')}
-          run={() => remove.mutateAsync(update.id)}
+          run={async () => {
+            // Reported first: a removed update can't be reported any more (D-497); a report
+            // error never stops the removal.
+            const failed =
+              open === REMOVE
+                ? await also.send().then(
+                    () => null,
+                    (e: unknown) => e,
+                  )
+                : null;
+            await remove.mutateAsync(update.id);
+            if (failed) reportFailed(failed);
+          }}
           onClose={close}
+          extra={open === REMOVE && also.field}
+          waiting={open === REMOVE && also.incomplete}
         />
       )}
     </>

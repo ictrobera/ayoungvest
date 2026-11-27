@@ -8,6 +8,7 @@ import { Link } from 'react-router';
 import { answerJoinRequest, listJoinRequests } from './api';
 
 import { profilePath } from '@/features/profile/resolve-param';
+import { ReportMenu } from '@/features/reports/components/ReportMenu';
 import { errorMessage } from '@/shared/api/error-messages';
 import { keys } from '@/shared/api/keys';
 import type { SkeletonVariant } from '@/shared/components/states/LoadingSkeleton';
@@ -30,6 +31,8 @@ import { Textarea } from '@/shared/ui/textarea';
 // accept within the cap, decline with an optional short note; the 90-day history below.
 
 const NOTE_MAX = limits.team.declineNoteMax;
+/** A request's message can be reported by the deciders (PP1.11-S07b). */
+const MESSAGE = 'join_request_message';
 const NOTE_HINT = 'decline-note-hint';
 const LIST: SkeletonVariant = 'list';
 const ACCEPT = 'accept';
@@ -126,6 +129,7 @@ function RequestRow({ request, projectId }: { request: JoinRequestDto; projectId
               {request.message}
             </p>
           )}
+          {request.message && <ReportMenu targetType={MESSAGE} targetId={request.id} />}
           <p className="text-xs text-muted-foreground">
             {pending
               ? t('projects:requests.expires', { date: formatDate(new Date(request.expiresAt)) })

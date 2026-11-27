@@ -250,6 +250,7 @@ describe('[D-b, A-1] declining', () => {
     expect(status).toMatchObject({
       state: 'cooldown',
       declineNote: 'We need a hardware lead first.',
+      requestId: rid, // the note can be reported (PP1.11-S07b)
     });
     expect(JSON.stringify(status)).not.toContain(admin.user.id);
 

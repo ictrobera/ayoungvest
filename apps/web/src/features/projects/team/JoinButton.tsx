@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { getJoinStatus, requestToJoin, withdrawJoinRequest } from './api';
 
 import { VerifyEmailPrompt } from '@/features/auth/components/VerifyEmailPrompt';
+import { ReportMenu } from '@/features/reports/components/ReportMenu';
 import { isApiError } from '@/shared/api/api-error';
 import { errorMessage } from '@/shared/api/error-messages';
 import { keys } from '@/shared/api/keys';
@@ -19,6 +20,9 @@ import { Textarea } from '@/shared/ui/textarea';
 // "Request to join" on a project page (PP1.7-S08, PRJ-10, A-9): the button follows the member's
 // situation. Pending: withdraw. After a decline: when asking is possible again (local date) and the
 // team's note, never who declined. Switched off: "Not accepting requests right now".
+
+/** The team's decline note can be reported during the cooldown (PP1.11-S07b). */
+const DECLINE_NOTE = 'join_request_decline_note';
 
 const t7 = limits.team;
 const ROLE_HINT = 'join-role-hint';
@@ -166,7 +170,12 @@ export function JoinButton({
     return (
       <div className="flex flex-col gap-1 rounded-md border p-4 text-sm text-muted-foreground">
         <p>{text}</p>
-        {s.declineNote && <p>{t('projects:join.note', { note: s.declineNote })}</p>}
+        {s.declineNote && (
+          <div className="flex items-start gap-2">
+            <p className="min-w-0 flex-1">{t('projects:join.note', { note: s.declineNote })}</p>
+            {s.requestId && <ReportMenu targetType={DECLINE_NOTE} targetId={s.requestId} />}
+          </div>
+        )}
       </div>
     );
   }

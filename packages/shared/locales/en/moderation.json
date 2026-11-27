@@ -17,7 +17,11 @@
     "details": "Details (optional)",
     "detailsCount": "{{used}} of {{max}} characters",
     "thanks": "Thanks — we’ll review your report.",
-    "more": "More actions"
+    "more": "More actions",
+    "alsoComment": "Also report this comment",
+    "alsoUpdate": "Also report this update",
+    "alsoProfile": "Also report {{name}}",
+    "alsoPrivate": "The report is private: nobody is told who sent it."
   },
   "reasons": {
     "spam": {

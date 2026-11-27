@@ -100,7 +100,13 @@ export class JoinRequestService {
     const declined = until ? requests.find((r) => r.status === 'declined') : undefined;
     // A decline note moderators hid or removed is no longer shown (PP1.11-S02c, D-455).
     const shown = declined && (declined.declineNoteStatus ?? 'visible') === 'visible';
-    return { state, pending, until, declineNote: shown ? declined.declineNote : null };
+    return {
+      state,
+      pending,
+      until,
+      declineNote: shown ? declined.declineNote : null,
+      declinedId: shown ? declined.id : null,
+    };
   }
 
   private async load(actor: Actor, id: string) {
@@ -115,7 +121,8 @@ export class JoinRequestService {
     if (f.state === 'unavailable') throw new NotFoundError('PROJECT_NOT_FOUND');
     return {
       state: f.state,
-      requestId: f.pending?.id ?? null,
+      // While cooling down with a note: the declined request, so the note can be reported (S07b).
+      requestId: f.pending?.id ?? (f.state === 'cooldown' && f.declineNote ? f.declinedId : null),
       until: f.until?.toISOString() ?? null,
       declineNote: f.state === 'cooldown' ? f.declineNote : null,
     };

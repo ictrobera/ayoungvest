@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { renderApp, setupAppTest } from '../../test/render-app';
+import { ProfileMoreMenu } from '../network/components/ProfileMoreMenu';
 
 import { ReportMenu } from './components/ReportMenu';
 import { MyReportsPage } from './pages/MyReportsPage';
@@ -45,6 +46,7 @@ function api(answer: (call: Call) => Response | undefined, signedIn = true) {
 
 const OPPORTUNITY = 'opportunity' as const;
 const ID = 'o1';
+const ABEL = { id: 'abel', name: 'Abel' };
 const openDialog = async () => {
   fireEvent.pointerDown(await screen.findByRole('button', { name: 'More actions' }), {
     button: 0,
@@ -144,5 +146,29 @@ describe('My reports', () => {
     expect(screen.getByText('Open')).toBeTruthy();
     expect(screen.getByText('Reviewed')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: 'View' })).toHaveLength(1);
+  });
+});
+
+describe('also report (S07b, D-497)', () => {
+  it('blocking with “Also report” reports first, then blocks', async () => {
+    const calls = api((call) =>
+      call.path === '/reports' ? json(201, { data: { id: 'r1' } }) : undefined,
+    );
+    renderApp(<ProfileMoreMenu userId={ABEL.id} name={ABEL.name} stay />);
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'More actions for Abel' }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Block' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Also report Abel' }));
+    const block = screen.getByRole('button', { name: 'Block Abel' });
+    expect(block).toHaveProperty('disabled', true); // a reason first
+    fireEvent.click(screen.getByRole('radio', { name: 'Harassment' }));
+    fireEvent.click(block);
+    const blocked = `/blocks/${ABEL.id}`;
+    await waitFor(() => expect(calls.some((c) => c.path === blocked)).toBe(true));
+    const order = calls.filter((c) => c.method !== 'GET').map((c) => c.path);
+    expect(order).toEqual(['/reports', blocked]);
+    expect(calls[0]!.body).toMatchObject({ targetType: 'profile', reason: 'harassment' });
   });
 });

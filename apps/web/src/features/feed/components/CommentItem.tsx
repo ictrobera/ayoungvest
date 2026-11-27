@@ -13,6 +13,7 @@ import { MentionText } from './MentionText';
 
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
+import { reportFailed, useAlsoReport } from '@/features/reports/components/AlsoReport';
 import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { useFormat } from '@/shared/lib/useFormat';
@@ -80,6 +81,7 @@ export function CommentItem({
   const moderate = live && !own && canModerate;
   const reportable = live && !own && !!viewer;
   const report = useReport('comment', comment.id);
+  const also = useAlsoReport('comment', comment.id, t('moderation:report.alsoComment'));
   const isTop = comment.parentId === null;
   const replyList = allReplies
     ? (replies.data?.pages.flatMap((p) => p.data) ?? comment.replies ?? [])
@@ -89,7 +91,17 @@ export function CommentItem({
   const remove = async (as: Confirm) => {
     setProblem(null);
     try {
+      // Reported first: a removed comment can't be reported any more (D-497); a report error
+      // never stops the removal.
+      const failed =
+        as === MODERATOR
+          ? await also.send().then(
+              () => null,
+              (e: unknown) => e,
+            )
+          : null;
       await actions.remove.mutateAsync({ id: comment.id, as });
+      if (failed) reportFailed(failed);
       setConfirm(null);
       void showToast((toast) => toast.success(t(DONE[as])));
     } catch (error) {
@@ -245,6 +257,7 @@ export function CommentItem({
                 {t(confirm === AUTHOR ? 'feed:comments.deleteText' : 'feed:comments.removeText')}
               </DialogDescription>
             </DialogHeader>
+            {confirm === MODERATOR && also.field}
             <div role="alert" className="text-sm text-destructive empty:hidden">
               {problem}
             </div>
@@ -255,7 +268,7 @@ export function CommentItem({
               <Button
                 type="button"
                 variant="destructive"
-                disabled={actions.remove.isPending}
+                disabled={actions.remove.isPending || (confirm === MODERATOR && also.incomplete)}
                 onClick={() => void remove(confirm)}
               >
                 {t(confirm === AUTHOR ? 'feed:deleteComment' : 'feed:comments.removeConfirm')}

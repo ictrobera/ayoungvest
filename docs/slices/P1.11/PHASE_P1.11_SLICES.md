@@ -492,7 +492,7 @@
 
 **9. Dependencies and integration:** prerequisites S03; P1.5–P1.10 UI components; provides reporting UI; downstream S08. Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-495): S07a the dialog, the menu item, My reports and the public items; S07b the private notes, "also report" and the block link. Actual LOC: **S07a 359** (web; plus the API profile link fixed to `/u/<id>`); S07b _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-495): S07a the dialog, the menu item, My reports and the public items; S07b the private notes, "also report" and the block link. Actual LOC: **S07a 359** (web; plus the API profile link fixed to `/u/<id>`); **S07b 187** (the three private notes, "also report" in the comment and update remove dialogs and the block dialog, reported first since a removed item or blocked profile can no longer be reported; D-497).
 
 ---
 
