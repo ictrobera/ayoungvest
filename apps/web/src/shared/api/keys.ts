@@ -24,6 +24,8 @@ export const keys = {
     user: (id: string) => ['admin', 'user', id] as const,
     featured: () => ['admin', 'featured'] as const,
     searchAbuse: () => ['admin', 'search-abuse'] as const,
+    /** IP blocks and search restrictions in force (PP1.11-S09c). */
+    searchBlocks: () => ['admin', 'search-abuse', 'blocks'] as const,
     /** A moderation queue (PP1.11-S08a). */
     cases: (filters: Record<string, string>) => ['admin', 'cases', filters] as const,
     /** One case (PP1.11-S08b). */

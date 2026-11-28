@@ -1,4 +1,4 @@
-import type { TransactionRunner, Tx } from '../../../shared/application/ports.js';
+import type { DisplayNames, TransactionRunner, Tx } from '../../../shared/application/ports.js';
 import type { Clock } from '../../../shared/domain/clock.js';
 import { NotFoundError, ValidationError } from '../../../shared/domain/errors.js';
 import type { AuditService } from '../../audit/index.js';
@@ -31,6 +31,7 @@ export class SearchBlocksService {
       audit: Pick<AuditService, 'record'>;
       tx: TransactionRunner;
       clock: Clock;
+      names: DisplayNames;
       limits: { defaultIpHours: number; maxIpHours: number; maxRestrictionDays: number };
     },
   ) {}
@@ -39,8 +40,17 @@ export class SearchBlocksService {
     return this.deps.blocks.isBlocked(userId, ipHash, this.deps.clock.now());
   }
 
-  active() {
-    return this.deps.blocks.active(this.deps.clock.now());
+  /** In force, with each restricted account's display name (S09c). */
+  async active() {
+    const found = await this.deps.blocks.active(this.deps.clock.now());
+    const names = await this.deps.names.lookup(found.restrictions.map((r) => r.userId));
+    return {
+      ipBlocks: found.ipBlocks,
+      restrictions: found.restrictions.map((r) => ({
+        ...r,
+        displayName: names.get(r.userId) ?? null,
+      })),
+    };
   }
 
   async blockIp(

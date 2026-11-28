@@ -144,18 +144,33 @@
   },
   "searchAbuse": {
     "title": "Search abuse",
-    "intro": "Accounts and visitors who reached a search limit, newest first, one row per hour. Visitors appear only as a short code from their hashed IP address. Actions on these come later.",
+    "intro": "Accounts and visitors who reached a search limit, newest first, one row per hour. Visitors appear only as a short code from their hashed IP address. Block a visitor’s IP or restrict an account’s search for a while.",
     "visitor": "Visitor {{code}}",
     "tiers": {
       "searchVisitor": "Visitor limit",
       "searchNewAccount": "New account limit",
-      "searchMember": "Member limit"
+      "searchMember": "Member limit",
+      "report_abuse": "Report abuse"
     },
     "hits_one": "{{count}} time",
     "hits_other": "{{count}} times",
     "hour": "Hour from {{time}}",
     "lastHit": "Last: {{time}}",
-    "empty": "No one has reached a search limit"
+    "empty": "No one has reached a search limit",
+    "blockIp": "Block IP",
+    "liftIp": "Lift the IP block",
+    "blockFor": "Blocked for",
+    "durations": {
+      "h1": "1 hour",
+      "h24": "24 hours",
+      "h168": "7 days",
+      "h720": "30 days"
+    },
+    "inForce": "In force",
+    "noneInForce": "No IP blocks or search restrictions in force.",
+    "until": "Until {{time}}",
+    "account": "Account",
+    "lift": "Lift"
   },
   "curation": {
     "title": "Opportunities",

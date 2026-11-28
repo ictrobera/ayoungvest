@@ -77,3 +77,23 @@ export const restrictSearch = (userId: string, body: { until: string; reason: st
   apiFetch<void>(restriction(userId), { method: 'POST', body });
 export const liftSearchRestriction = (userId: string, reason: string) =>
   apiFetch<void>(restriction(userId), { method: 'DELETE', body: { reason } });
+
+/** What is in force on the search-abuse page (S05c, S09c). */
+export type BlocksDto = {
+  ipBlocks: { ipHash: string; until: string; reason: string; createdAt: string }[];
+  restrictions: {
+    userId: string;
+    displayName: string | null;
+    until: string;
+    reason: string;
+    createdAt: string;
+  }[];
+};
+export const listBlocks = () => apiFetch<BlocksDto>('/admin/search-abuse/blocks');
+export const blockIp = (body: { ipHash: string; hours: number; reason: string }) =>
+  apiFetch<{ until: string }>('/admin/search-abuse/ip-blocks', { method: 'POST', body });
+export const liftIpBlock = (ipHash: string, reason: string) =>
+  apiFetch<void>(`/admin/search-abuse/ip-blocks/${encodeURIComponent(ipHash)}`, {
+    method: 'DELETE',
+    body: { reason },
+  });

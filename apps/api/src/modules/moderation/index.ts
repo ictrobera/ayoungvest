@@ -201,6 +201,7 @@ export function searchBlocks(
 ): SearchBlocksService {
   return new SearchBlocksService({
     blocks: new PrismaSearchBlocks(container.prisma),
+    names: container.displayNames,
     audit: auditService(container),
     tx: container.tx,
     clock: container.clock,
