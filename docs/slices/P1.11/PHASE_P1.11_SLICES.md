@@ -639,7 +639,7 @@
 
 **9. Dependencies and integration:** prerequisites S04–S06, P1.1-S10 (sign-in page); provides user-facing moderation UI. Unresolved: A-11.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-511): S10a restricted-account and appeal pages, S10b owner notices. Actual LOC: **S10a 302** (the restricted page after sign-in, the appeal page by id or emailed link, read-only reviewed version, confirmation; e2e appeal from the notice); S10b _to record_.
 
 ---
 

@@ -109,6 +109,21 @@ export const routes: RouteObject[] = [
                 Component: m.CheckEmailPage,
               })),
           },
+          // A suspended or banned person after sign-in, and the emailed appeal link (PP1.11-S10a).
+          {
+            path: ROUTES.accountRestricted,
+            lazy: () =>
+              import('@/features/auth/pages/AccountRestrictedPage').then((m) => ({
+                Component: m.AccountRestrictedPage,
+              })),
+          },
+          {
+            path: ROUTES.appealByLink,
+            lazy: () =>
+              import('@/features/appeals/pages/AppealPage').then((m) => ({
+                Component: m.AppealPage,
+              })),
+          },
           {
             path: ROUTES.verifyEmail,
             lazy: () =>
@@ -221,6 +236,14 @@ export const routes: RouteObject[] = [
                     lazy: () =>
                       import('@/features/network/pages/NetworkPage').then((m) => ({
                         Component: m.NetworkPage,
+                      })),
+                  },
+                  // An appeal, signed in (PP1.11-S10a).
+                  {
+                    path: ROUTES.appeal,
+                    lazy: () =>
+                      import('@/features/appeals/pages/AppealPage').then((m) => ({
+                        Component: m.AppealPage,
                       })),
                   },
                   // Notifications (PP1.4-S03).

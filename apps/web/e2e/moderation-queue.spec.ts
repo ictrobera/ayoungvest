@@ -3,7 +3,8 @@ import { openAs } from './support/accounts';
 
 // The moderation queue (PP1.11-S08a; TRS-03, UC-08; D-499): a member posts, the admin reports it
 // as a scam, and the case is in the Moderation queue, urgent, with the post's text and the reason;
-// its case page shows the reported version and earlier versions (S08b).
+// its case page shows the reported version and earlier versions (S08b); the admin hides it (S08c)
+// and the member appeals from the notice (S10a).
 test.describe.configure({ timeout: 90_000 });
 
 test('a reported post shows up in the queue, opens as a case and is hidden from it', async ({
@@ -66,4 +67,33 @@ test('a reported post shows up in the queue, opens as a case and is hidden from 
   await expect(page.getByRole('listitem').filter({ hasText: text })).toHaveCount(0);
   await page.getByRole('button', { name: 'Closed' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: text })).toBeVisible();
+
+  // The member is told and appeals from the notice (S04c, S10a). This run's action, found with the
+  // admin's session (both browser projects share the member account).
+  const closed = (await (
+    await page.request.get('/api/v1/moderation/cases?status=resolved&limit=50')
+  ).json()) as { data: { id: string; snapshot: { text: string } | null }[] };
+  const caseId = closed.data.find((c) => c.snapshot?.text === text)!.id;
+  const detail = (await (await page.request.get(`/api/v1/moderation/cases/${caseId}`)).json()) as {
+    data: { actions: { id: string; action: string }[] };
+  };
+  const actionId = detail.data.actions.find((x) => x.action === 'hide_content')!.id;
+  const appealContext = await browser.newContext();
+  const owner = await appealContext.newPage();
+  const notice = owner.locator(`a[href="/appeals/${actionId}"]`);
+  await expect(async () => {
+    await openAs(owner, 'member', '/notifications');
+    await expect(notice).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 45_000 });
+  await notice.click();
+  await expect(owner.getByRole('heading', { name: 'Appeal a decision' })).toBeVisible();
+  await expect(owner.getByText('Moderators hid your content')).toBeVisible();
+  await expect(owner.getByText(text)).toBeVisible();
+  await owner
+    .getByLabel('Why should we look at this again?')
+    .fill('The grant is real; the fee is a refundable deposit.');
+  await owner.screenshot({ path: test.info().outputPath('appeal-page.png'), fullPage: true });
+  await owner.getByRole('button', { name: 'Send appeal' }).click();
+  await expect(owner.getByText(/we’ll review your appeal within 7 days/)).toBeVisible();
+  await appealContext.close();
 });

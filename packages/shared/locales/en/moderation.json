@@ -95,5 +95,33 @@
     "close_listing": "Listing closed",
     "archive_listing": "Listing archived",
     "mark_checked": "Listing checked"
+  },
+  "appeal": {
+    "title": "Appeal a decision",
+    "badLink": "This appeal link is incomplete. Open it again from your notification or email.",
+    "linkUsed": "This appeal link has expired or was already used. Sign in to see your account, or use the newest link we emailed you.",
+    "decision": "Decision",
+    "actions": {
+      "hide_content": "Moderators hid your content",
+      "remove_content": "Moderators removed your content",
+      "warn_user": "Moderators warned you",
+      "suspend_user": "Your account was suspended until {{date}}",
+      "ban_user": "Your account was banned"
+    },
+    "reason": "Reason",
+    "on": "Decided on",
+    "reviewed": "What moderators reviewed",
+    "conduct": "Read the Code of Conduct",
+    "until": "You can appeal until {{date}}.",
+    "message": "Why should we look at this again?",
+    "send": "Send appeal",
+    "sentEmail": "Thanks — we’ll review your appeal within 7 days and let you know by email.",
+    "sentSignedIn": "Thanks — we’ll review your appeal within 7 days and let you know in your notifications and by email.",
+    "refusals": {
+      "ALREADY_APPEALED": "You’ve already appealed this decision. We’ll let you know the outcome.",
+      "WINDOW_CLOSED": "The time to appeal this decision has ended.",
+      "REVERSED": "This decision has already been reversed.",
+      "NOT_APPEALABLE": "This decision can’t be appealed."
+    }
   }
 }
