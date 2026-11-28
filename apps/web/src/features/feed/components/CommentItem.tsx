@@ -14,6 +14,7 @@ import { MentionText } from './MentionText';
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
 import { reportFailed, useAlsoReport } from '@/features/reports/components/AlsoReport';
+import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { useFormat } from '@/shared/lib/useFormat';
@@ -112,6 +113,7 @@ export function CommentItem({
 
   return (
     <li className="flex flex-col gap-2">
+      {comment.moderation && <ModerationNotice notice={comment.moderation} />}
       {comment.state !== 'visible' ? (
         <p className="text-sm text-muted-foreground">{t(PLACEHOLDER[comment.state])}</p>
       ) : !shown ? (

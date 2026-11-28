@@ -17,6 +17,7 @@ import { VerifyEmailPrompt } from '@/features/auth/components/VerifyEmailPrompt'
 import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
 import { ProgressLog } from '@/features/feed/components/ProgressLog';
+import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { ReportMenu } from '@/features/reports/components/ReportMenu';
 import { isApiError } from '@/shared/api/api-error';
 import { keys } from '@/shared/api/keys';
@@ -100,6 +101,7 @@ function FullProject({ project }: { project: ProjectDto }) {
   const media = [...project.media].sort((a, b) => a.position - b.position);
   return (
     <>
+      {project.moderation && <ModerationNotice notice={project.moderation} />}
       <ProjectSummaryCard
         project={project}
         actions={
@@ -191,6 +193,7 @@ export function ProjectPage() {
   const { data, error } = project;
   const indexable =
     data !== undefined &&
+    data.access !== 'removed' && // a removed project is never indexed (PP1.11-S10b)
     data.status !== 'draft' &&
     (data.access === 'summary' || data.visibility === 'public_summary');
   useNoIndex(!indexable);
@@ -223,7 +226,14 @@ export function ProjectPage() {
         {(loaded) => (
           <>
             <PageMeta title={loaded.title} />
-            {loaded.access === 'full' ? (
+            {loaded.access === 'removed' ? (
+              <>
+                <h1 className="text-2xl font-semibold tracking-tight break-words">
+                  {loaded.title}
+                </h1>
+                <ModerationNotice notice={loaded.moderation} />
+              </>
+            ) : loaded.access === 'full' ? (
               <FullProject project={loaded} />
             ) : (
               <>

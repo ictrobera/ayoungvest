@@ -3,6 +3,7 @@ import type {
   ProjectDto,
   ProjectSection,
   ProjectSummaryDto,
+  RemovedProjectDto,
 } from '@ayoungvest/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -25,7 +26,7 @@ export function useProject(id: string) {
 export function useProjectView(id: string) {
   return useQuery({
     queryKey: keys.projects.detail(id),
-    queryFn: () => getProject(id) as Promise<ProjectDto | ProjectSummaryDto>,
+    queryFn: () => getProject(id) as Promise<ProjectDto | ProjectSummaryDto | RemovedProjectDto>,
     retry: false,
   });
 }

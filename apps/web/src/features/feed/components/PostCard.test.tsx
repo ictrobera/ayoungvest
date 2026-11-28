@@ -144,3 +144,17 @@ describe('[NET-05] post card', () => {
     expect(screen.queryByRole('button', { name: 'Post options' })).toBeNull();
   });
 });
+
+describe('the owner’s moderation notice (PP1.11-S10b, D-513)', () => {
+  it('a hidden post shows the notice, the reason and the appeal link', async () => {
+    open({
+      ...POST,
+      moderation: { state: 'hidden', reasonCode: 'scam_fraud', actionId: 'act-1' },
+    });
+    expect(await screen.findByText('Hidden by moderators — only you can see this.')).toBeTruthy();
+    expect(screen.getByText('Reason: Scam or fraud.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Appeal' }).getAttribute('href')).toBe(
+      '/appeals/act-1',
+    );
+  });
+});

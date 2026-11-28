@@ -4,7 +4,7 @@ import { openAs } from './support/accounts';
 // The moderation queue (PP1.11-S08a; TRS-03, UC-08; D-499): a member posts, the admin reports it
 // as a scam, and the case is in the Moderation queue, urgent, with the post's text and the reason;
 // its case page shows the reported version and earlier versions (S08b); the admin hides it (S08c)
-// and the member appeals from the notice (S10a).
+// and the member sees the notice on the post (S10b) and appeals from the notification (S10a).
 test.describe.configure({ timeout: 90_000 });
 
 test('a reported post shows up in the queue, opens as a case and is hidden from it', async ({
@@ -85,6 +85,11 @@ test('a reported post shows up in the queue, opens as a case and is hidden from 
     await openAs(owner, 'member', '/notifications');
     await expect(notice).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 45_000 });
+  // The owner's own post carries the notice (S10b).
+  await owner.goto(postPath!);
+  await expect(owner.getByText('Hidden by moderators — only you can see this.')).toBeVisible();
+  await expect(owner.getByText('Reason: Scam or fraud.')).toBeVisible();
+  await owner.goto('/notifications');
   await notice.click();
   await expect(owner.getByRole('heading', { name: 'Appeal a decision' })).toBeVisible();
   await expect(owner.getByText('Moderators hid your content')).toBeVisible();

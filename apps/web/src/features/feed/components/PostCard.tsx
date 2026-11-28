@@ -14,6 +14,7 @@ import { MentionText } from './MentionText';
 import { postPath } from '@/app/routes';
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
+import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { useReport } from '@/features/reports/components/ReportDialog';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
@@ -57,6 +58,7 @@ export function PostCard({
       className="flex flex-col gap-3 rounded-lg border p-4"
       aria-labelledby={`post-${post.id}`}
     >
+      {post.moderation && <ModerationNotice notice={post.moderation} />}
       <header className="flex items-start gap-3">
         <Avatar className="size-11 shrink-0">
           {author.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" />}

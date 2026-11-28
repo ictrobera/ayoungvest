@@ -123,5 +123,11 @@
       "REVERSED": "This decision has already been reversed.",
       "NOT_APPEALABLE": "This decision can’t be appealed."
     }
+  },
+  "notice": {
+    "hidden": "Hidden by moderators — only you can see this.",
+    "removed": "Removed by moderators.",
+    "reason": "Reason: {{reason}}.",
+    "appeal": "Appeal"
   }
 }
