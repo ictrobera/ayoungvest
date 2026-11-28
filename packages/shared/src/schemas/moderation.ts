@@ -245,3 +245,23 @@ export type ModerationAppealDto = {
     createdAt: string;
   };
 };
+
+/**
+ * A person's moderation overview on the admin user page (PP1.11-S09b, D-507): their account state,
+ * every action on them newest first, and the cases about their items.
+ */
+export type UserModerationDto = {
+  status: string;
+  suspendedUntil: string | null;
+  searchRestrictedUntil: string | null;
+  actions: (ModerationActionDto & { targetType: ReportTargetType; caseId: string | null })[];
+  cases: {
+    id: string;
+    targetType: ReportTargetType;
+    queue: ModerationQueue;
+    status: CaseStatus;
+    reportCount: number;
+    openedAt: string;
+    resolvedAt: string | null;
+  }[];
+};

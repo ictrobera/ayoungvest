@@ -36,6 +36,7 @@ import {
   PrismaReportAbuse,
   PrismaReporterFacts,
   PrismaRolesQuery,
+  PrismaUserModeration,
 } from './infrastructure/prisma-moderation.queries.js';
 import { PrismaReportRepository } from './infrastructure/prisma-report.repository.js';
 import { PrismaSearchBlocks } from './infrastructure/prisma-search-blocks.repository.js';
@@ -232,7 +233,14 @@ export function register(container: Container, router: Router): void {
     clock: container.clock,
     windowMonths: container.config.WARNING_WINDOW_MONTHS,
   });
-  router.use(moderationRoutes({ moderation, cases }));
+  const users = new PrismaUserModeration(container.prisma);
+  router.use(
+    moderationRoutes({
+      moderation,
+      cases,
+      overview: (userId) => users.overview(userId, container.clock.now()),
+    }),
+  );
   router.use(searchBlockRoutes(searchBlocks(container)));
   router.use(
     appealRoutes({ appeals: appealService(container), limit: container.rateLimit('appeal') }),

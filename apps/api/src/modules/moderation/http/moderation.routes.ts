@@ -5,6 +5,7 @@ import {
   cursorQuerySchema,
   type CaseActionInput,
   type ModerationQueue,
+  type UserModerationDto,
 } from '@ayoungvest/shared';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
@@ -44,10 +45,24 @@ const offsetOf = (cursor: string | undefined) => {
 export function moderationRoutes(deps: {
   moderation: ModerationService;
   cases: CaseQueryService;
+  /** A person's moderation overview (S09b); null when there is no such account. */
+  overview: (userId: string) => Promise<UserModerationDto | null>;
 }): Router {
   const router = Router();
   const staff = [requireAuth, requireRole('curator', 'moderator', 'admin')];
   const viewer = (req: Request) => ({ ...req.actor, userId: req.actor.userId! });
+
+  // A person's moderation overview for the admin user page (S09b, D-507): moderators and admins.
+  router.get(
+    '/moderation/users/:id',
+    requireAuth,
+    requireRole('moderator', 'admin'),
+    async (req, res) => {
+      const found = await deps.overview(caseId(req));
+      if (!found) throw new NotFoundError();
+      ok(res, found);
+    },
+  );
 
   router.get('/moderation/cases', ...staff, validate({ query: listQuery }), async (req, res) => {
     const { cursor, limit, ...filter } = req.valid.query as z.infer<typeof listQuery>;

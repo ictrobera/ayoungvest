@@ -12,13 +12,13 @@ import { useNavigate } from 'react-router';
 
 import { actOnCase } from '../api';
 
+import { useSuspension } from './SuspensionPicker';
+
 import { ReasonList } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { keys } from '@/shared/api/keys';
-import { ToggleChip } from '@/shared/components/TagPicker';
 import { Button } from '@/shared/ui/button';
 import { Checkbox } from '@/shared/ui/checkbox';
-import { Input } from '@/shared/ui/input';
 import { Label } from '@/shared/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/shared/ui/radio-group';
 import { Textarea } from '@/shared/ui/textarea';
@@ -43,10 +43,6 @@ const CONTENT_ACTIONS: readonly CaseAction[] = [
 ];
 const OWNER_ACTIONS: readonly CaseAction[] = ['warn_user', 'suspend_user', 'ban_user'];
 const ON_OWNER: readonly CaseAction[] = ['hide_content', 'remove_content', 'warn_user'];
-const PRESETS = [1, 3, 7, 30, 90] as const;
-const OTHER = 'other';
-const DAY_MS = 86_400_000;
-const MAX_DAYS = 365;
 const MIN_REASON = 5;
 const REASON_MAX = limits.moderation.actionReasonMax;
 const OVERRIDE_MAX = limits.moderation.overrideReasonMax;
@@ -59,8 +55,6 @@ function mostReported(item: ModerationCaseDetailDto): ReportReason | null {
   for (const r of item.reports) counts.set(r.reason, (counts.get(r.reason) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
-
-const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 export function ActionForm({ item }: { item: ModerationCaseDetailDto }) {
   const { t } = useTranslation(['admin', 'moderation', 'common', 'errors']);
@@ -78,29 +72,19 @@ export function ActionForm({ item }: { item: ModerationCaseDetailDto }) {
   const [action, setAction] = useState<CaseAction | null>(null);
   const [reason, setReason] = useState('');
   const [code, setCode] = useState<ReportReason | null>(() => mostReported(item));
-  const [days, setDays] = useState<number | typeof OTHER>(7);
-  const [date, setDate] = useState('');
+  const suspension = useSuspension();
   const [alsoWarn, setAlsoWarn] = useState(false);
   const [abusive, setAbusive] = useState<string[]>([]);
   const [override, setOverride] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [today] = useState(() => Date.now()); // the date field's range
 
   const suggest = item.suggestSuspension && action !== null && ON_OWNER.includes(action);
-  const until = () => {
-    if (days !== OTHER) return new Date(Date.now() + days * DAY_MS);
-    if (!date) return null;
-    const now = new Date();
-    const end = new Date(`${date}T00:00:00`);
-    end.setHours(now.getHours(), now.getMinutes(), 0, 0); // the same time of day (D-503)
-    return end;
-  };
   const ready =
     action !== null &&
     reason.trim().length >= MIN_REASON &&
     (action === 'dismiss' || code !== null) &&
-    (action !== 'suspend_user' || days !== OTHER || date !== '') &&
+    (action !== 'suspend_user' || suspension.ready) &&
     (!suggest || override.trim().length >= MIN_REASON);
 
   const submit = async (event: React.FormEvent) => {
@@ -113,7 +97,7 @@ export function ActionForm({ item }: { item: ModerationCaseDetailDto }) {
         action,
         reason: reason.trim(),
         reasonCode: action === 'dismiss' ? null : code,
-        until: action === 'suspend_user' ? until()!.toISOString() : null,
+        until: action === 'suspend_user' ? suspension.until()!.toISOString() : null,
         alsoWarn: (action === 'hide_content' || action === 'remove_content') && alsoWarn,
         abusiveReportIds: action === 'dismiss' ? abusive : [],
         suggestionOverrideReason: suggest ? override.trim() : null,
@@ -175,37 +159,7 @@ export function ActionForm({ item }: { item: ModerationCaseDetailDto }) {
             <ReasonList value={code} onChange={setCode} idPrefix={CODE_PREFIX} />
           )}
 
-          {action === 'suspend_user' && (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">
-                {t('admin:moderation.form.until')}
-              </legend>
-              <div className="flex flex-wrap gap-2">
-                {PRESETS.map((d) => (
-                  <ToggleChip key={d} pressed={days === d} onToggle={() => setDays(d)}>
-                    {t('admin:moderation.form.days', { count: d })}
-                  </ToggleChip>
-                ))}
-                <ToggleChip pressed={days === OTHER} onToggle={() => setDays(OTHER)}>
-                  {t('admin:moderation.form.otherDate')}
-                </ToggleChip>
-              </div>
-              {days === OTHER && (
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="act-date">{t('admin:moderation.form.endDate')}</Label>
-                  <Input
-                    id="act-date"
-                    type="date"
-                    min={isoDay(new Date(today + DAY_MS))}
-                    max={isoDay(new Date(today + MAX_DAYS * DAY_MS))}
-                    value={date}
-                    onChange={(event) => setDate(event.target.value)}
-                    className="w-auto"
-                  />
-                </div>
-              )}
-            </fieldset>
-          )}
+          {action === 'suspend_user' && suspension.field}
 
           {(action === 'hide_content' || action === 'remove_content') && item.owner && (
             <div className="flex items-center gap-2">

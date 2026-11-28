@@ -32,6 +32,8 @@ export const keys = {
     /** Appeals for reviewers (PP1.11-S09a). */
     appeals: (status: string) => ['admin', 'appeals', status] as const,
     selfReviews: () => ['admin', 'self-reviews'] as const,
+    /** A person's moderation overview (PP1.11-S09b). */
+    userModeration: (id: string) => ['admin', 'user-moderation', id] as const,
     curation: (filters: Record<string, string>) => ['admin', 'curation', filters] as const,
     curationListing: (id: string) => ['admin', 'curation-listing', id] as const,
     sources: () => ['admin', 'sources'] as const,

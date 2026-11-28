@@ -319,6 +319,33 @@
     "selfReviews": {
       "title": "Self-reviews",
       "intro": "Appeals an admin decided on their own action because nobody else could. Listed so they can be checked."
+    },
+    "user": {
+      "title": "Moderation",
+      "suspendedUntil": "Suspended until {{date}}",
+      "searchUntil": "Search restricted until {{date}}",
+      "act": "Act on this account",
+      "actTitle": "Act on {{name}}",
+      "choices": {
+        "warn_user": "Warn",
+        "suspend_user": "Suspend",
+        "ban_user": "Ban",
+        "unsuspend_user": "Lift the suspension"
+      },
+      "confirm": {
+        "warn_user": "Warn {{name}}",
+        "suspend_user": "Suspend {{name}}",
+        "ban_user": "Ban {{name}}",
+        "unsuspend_user": "Lift {{name}}’s suspension"
+      },
+      "suggest": "This person has reached the warning threshold. A suspension is suggested.",
+      "restrictSearch": "Restrict search",
+      "liftSearch": "Lift the search restriction",
+      "searchFor": "Restricted for",
+      "actions": "Actions on this person",
+      "cases": "Reports about their items",
+      "none": "None.",
+      "done": "Done."
     }
   }
 }

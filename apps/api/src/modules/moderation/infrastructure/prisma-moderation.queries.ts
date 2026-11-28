@@ -1,4 +1,10 @@
-import type { ReportReason, ReportTargetType } from '@ayoungvest/shared';
+import type {
+  ModerationAction,
+  ModerationQueue,
+  ReportReason,
+  ReportTargetType,
+  UserModerationDto,
+} from '@ayoungvest/shared';
 
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type {
@@ -125,5 +131,58 @@ export class PrismaReportAbuse {
         update: { hits, lastHitAt: now },
       });
     }
+  }
+}
+
+/** A person's moderation overview (S09b, D-507): at most 100 actions and 100 cases, newest first. */
+export class PrismaUserModeration {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async overview(userId: string, now: Date): Promise<UserModerationDto | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true, suspendedUntil: true },
+    });
+    if (!user) return null;
+    const [restriction, actions, cases] = await Promise.all([
+      this.prisma.userSearchRestriction.findFirst({ where: { userId, until: { gt: now } } }),
+      this.prisma.moderationAction.findMany({
+        where: { subjectUserId: userId },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 100,
+      }),
+      this.prisma.moderationCase.findMany({
+        where: { targetOwnerId: userId },
+        orderBy: [{ openedAt: 'desc' }, { id: 'desc' }],
+        take: 100,
+      }),
+    ]);
+    return {
+      status: user.status,
+      suspendedUntil: user.suspendedUntil?.toISOString() ?? null,
+      searchRestrictedUntil: restriction?.until.toISOString() ?? null,
+      actions: actions.map((a) => ({
+        id: a.id,
+        action: a.action as ModerationAction,
+        actorRole: a.actorRole,
+        reason: a.reason,
+        reasonCode: a.reasonCode as ReportReason | null,
+        reasonCategory: a.reasonCategory,
+        suggestionOverrideReason: a.suggestionOverrideReason,
+        reversed: a.reversedByAppealId !== null,
+        createdAt: a.createdAt.toISOString(),
+        targetType: a.targetType as ReportTargetType,
+        caseId: a.caseId,
+      })),
+      cases: cases.map((c) => ({
+        id: c.id,
+        targetType: c.targetType as ReportTargetType,
+        queue: c.queue as ModerationQueue,
+        status: c.status,
+        reportCount: c.reportCount,
+        openedAt: c.openedAt.toISOString(),
+        resolvedAt: c.resolvedAt?.toISOString() ?? null,
+      })),
+    };
   }
 }

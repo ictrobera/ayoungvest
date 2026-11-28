@@ -590,7 +590,7 @@
 
 **9. Dependencies and integration:** prerequisites S05, S06, S08, P1.2-S04, P1.9-S05; provides console extensions; downstream P1.13 (metrics on reports). Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-505): S09a appeals and self-reviews, S09b user page extras with a small API, S09c search-abuse actions. Actual LOC: **S09a 430** (Cases / Appeals / Self-reviews tabs, the appeals list and decide dialog; the appeals API gains the record's reason and the case id); S09b, S09c _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-505): S09a appeals and self-reviews, S09b user page extras with a small API, S09c search-abuse actions. Actual LOC: **S09a 430** (Cases / Appeals / Self-reviews tabs, the appeals list and decide dialog; the appeals API gains the record's reason and the case id); **S09b 639** (kept as one, D-508: the user page Moderation panel, direct actions, search restriction, `GET /moderation/users/:id`, the shared suspension picker); S09c _to record_.
 
 ---
 

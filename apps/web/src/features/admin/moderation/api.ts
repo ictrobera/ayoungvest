@@ -5,6 +5,7 @@ import type {
   ModerationCaseDetailDto,
   ModerationCaseDto,
   ModerationQueue,
+  UserModerationDto,
 } from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
@@ -55,3 +56,24 @@ export function decideAppeal(id: string, body: DecideAppealInput) {
     body,
   });
 }
+
+/** A person's moderation overview for the admin user page (S09b). */
+export function getUserModeration(userId: string): Promise<UserModerationDto> {
+  return apiFetch<UserModerationDto>(`/moderation/users/${encodeURIComponent(userId)}`);
+}
+
+/** Warn, suspend, ban or lift a suspension without a case (S05a). */
+export function actOnUser(userId: string, body: CaseActionInput) {
+  return apiFetch<{ actionIds: string[] }>(
+    `/moderation/users/${encodeURIComponent(userId)}/actions`,
+    { method: 'POST', body },
+  );
+}
+
+const restriction = (userId: string) =>
+  `/admin/users/${encodeURIComponent(userId)}/search-restriction`;
+/** An account's search restriction, admins only (S05c). */
+export const restrictSearch = (userId: string, body: { until: string; reason: string }) =>
+  apiFetch<void>(restriction(userId), { method: 'POST', body });
+export const liftSearchRestriction = (userId: string, reason: string) =>
+  apiFetch<void>(restriction(userId), { method: 'DELETE', body: { reason } });

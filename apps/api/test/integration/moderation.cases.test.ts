@@ -151,3 +151,36 @@ describe('[TRS-04] the case view', () => {
     await curator.agent.get(`/api/v1/moderation/cases/${open.id}`).expect(404);
   });
 });
+
+describe('a person’s moderation overview (S09b, D-507)', () => {
+  it('state, actions newest first and the cases about their items; moderators and admins only', async () => {
+    const owner = await createVerifiedUser(container);
+    const mod = await client('moderator');
+    await report('post', await seedPost(owner.id));
+    const open = await prisma.moderationCase.findFirstOrThrow();
+    await act(mod, open.id, {
+      action: 'warn_user',
+      reason: 'Spam again',
+      reasonCode: 'spam',
+    }).expect(201);
+    await prisma.userSearchRestriction.create({
+      data: {
+        userId: owner.id,
+        until: new Date(clock.now().getTime() + 86_400_000),
+        reason: 'Scraping',
+        createdBy: 'admin',
+        createdAt: clock.now(),
+      },
+    });
+    const res = await mod.agent.get(`/api/v1/moderation/users/${owner.id}`).expect(200);
+    expect(res.body.data).toMatchObject({
+      status: 'active',
+      suspendedUntil: null,
+      searchRestrictedUntil: expect.any(String),
+      actions: [{ action: 'warn_user', reasonCode: 'spam', caseId: open.id, targetType: 'post' }],
+      cases: [{ id: open.id, status: 'resolved', reportCount: 1 }],
+    });
+    await (await client('curator')).agent.get(`/api/v1/moderation/users/${owner.id}`).expect(403);
+    await mod.agent.get(`/api/v1/moderation/users/${randomUUID()}`).expect(404);
+  });
+});
