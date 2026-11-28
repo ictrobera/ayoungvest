@@ -2,6 +2,7 @@ import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
+import { moderationNotices } from '../moderation/index.js';
 
 import { CachedBlockQuery } from './application/block-query.js';
 import { BlockService } from './application/block.service.js';
@@ -56,6 +57,7 @@ export function register(container: Container, router: Router): void {
         blocks: blockQuery(container),
         clock: container.clock,
         rules: connectionRules(container),
+        notices: moderationNotices(container),
       }),
       requestLimit: container.rateLimit('connectionRequest'),
       publicUrl: (key) => container.storage.publicUrl(key),

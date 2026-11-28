@@ -10,6 +10,7 @@ import { UpdateMenu, type Permission } from './UpdateMenu';
 
 import { projectPath } from '@/app/routes';
 import { profilePath } from '@/features/profile/resolve-param';
+import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
 import { Badge } from '@/shared/ui/badge';
@@ -56,6 +57,7 @@ export function UpdateCard({
       className="flex flex-col gap-3 rounded-lg border p-4"
       aria-labelledby={`update-${update.id}`}
     >
+      {update.moderation && <ModerationNotice notice={update.moderation} />}
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary">{t('feed:update.label')}</Badge>
         <Link

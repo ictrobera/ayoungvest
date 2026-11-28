@@ -1,9 +1,14 @@
 import type { SearchAbusePageDto } from '@ayoungvest/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ShieldCheckIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { InForce } from './InForce';
+import { IpBlockDialog } from './IpBlockDialog';
+
+import { SearchRestrictionDialog } from '@/features/admin/moderation/components/SearchRestrictionDialog';
 import { ShowMore } from '@/features/network/components/ShowMore';
 import { apiFetch } from '@/shared/api/client';
 import { keys } from '@/shared/api/keys';
@@ -11,18 +16,22 @@ import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Badge } from '@/shared/ui/badge';
+import { Button } from '@/shared/ui/button';
 
 // Admin "Search abuse" (PP1.9-S11, D-e, D-i, D-398): who reached a search limit, newest first,
 // one row per account (or hashed IP) and hour, 50 at a time. Accounts link to their admin page;
-// visitors show only a short code from the IP hash (raw IPs are never stored). Read-only: the
-// actions (an expiring IP block, a search restriction) come with P1.11.
+// visitors show only a short code from the IP hash (raw IPs are never stored). PP1.11-S09c (D-509):
+// "In force" on top, "Block IP" on visitor rows and "Restrict search" on account rows; report-abuse
+// entries (S03b) have their own label.
 
-const TIERS = new Set(['searchVisitor', 'searchNewAccount', 'searchMember']);
+const TIERS = new Set(['searchVisitor', 'searchNewAccount', 'searchMember', 'report_abuse']);
+type Acting = { ipHash: string } | { userId: string } | null;
 const userPath = (id: string) => `/admin/users/${encodeURIComponent(id)}`;
 
 export function SearchAbusePage() {
   const { t } = useTranslation(['admin']);
   const { formatDate, formatTime, formatNumber } = useFormat();
+  const [acting, setActing] = useState<Acting>(null);
   const when = (iso: string) => {
     const date = new Date(iso);
     return `${formatDate(date)} ${formatTime(date)}`;
@@ -44,6 +53,7 @@ export function SearchAbusePage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t('admin:searchAbuse.title')}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t('admin:searchAbuse.intro')}</p>
       </div>
+      <InForce />
       <QueryBoundary
         query={query}
         isEmpty={(data) => data.pages.every((p) => p.data.length === 0)}
@@ -87,6 +97,21 @@ export function SearchAbusePage() {
                         formattedCount: formatNumber(row.hits),
                       })}
                     </span>
+                    {(row.userId ?? row.ipHash) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() =>
+                          setActing(row.userId ? { userId: row.userId } : { ipHash: row.ipHash! })
+                        }
+                      >
+                        {t(
+                          row.userId
+                            ? 'admin:moderation.user.restrictSearch'
+                            : 'admin:searchAbuse.blockIp',
+                        )}
+                      </Button>
+                    )}
                   </li>
                 )),
               )}
@@ -95,6 +120,16 @@ export function SearchAbusePage() {
           </div>
         )}
       </QueryBoundary>
+      {acting && 'ipHash' in acting && (
+        <IpBlockDialog ipHash={acting.ipHash} onClose={() => setActing(null)} />
+      )}
+      {acting && 'userId' in acting && (
+        <SearchRestrictionDialog
+          userId={acting.userId}
+          restricted={false}
+          onClose={() => setActing(null)}
+        />
+      )}
     </section>
   );
 }

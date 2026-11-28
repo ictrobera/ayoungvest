@@ -14,6 +14,9 @@ export type JoinRequestRow = {
   message: string | null;
   status: JoinRequestStatus;
   declineNote: string | null;
+  /** Set by moderation (PP1.11-S02c): a hidden or removed note is no longer shown (D-455). */
+  messageStatus?: 'visible' | 'hidden' | 'removed';
+  declineNoteStatus?: 'visible' | 'hidden' | 'removed';
   createdAt: Date;
   respondedAt: Date | null;
 };

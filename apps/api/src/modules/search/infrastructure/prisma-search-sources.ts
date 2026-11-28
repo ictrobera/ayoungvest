@@ -25,6 +25,7 @@ export class PrismaSearchSources implements SearchSources {
       accountActive: p.user.status === 'active',
       emailVerified: p.user.emailVerifiedAt !== null,
       deleted: p.deletedAt !== null,
+      moderationVisible: p.moderationStatus === 'visible',
       visibility: p.visibility,
       displayName: p.displayName,
       headline: p.headline,

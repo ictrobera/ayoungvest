@@ -118,9 +118,15 @@ export class PrismaProjectRepository implements ProjectRepository {
     });
   }
 
-  async find(id: string): Promise<ProjectRecord | null> {
+  /**
+   * A project moderators removed counts as missing for every page and action (D-465), unless
+   * `includeRemoved` (its placeholder and the owner's delete).
+   */
+  async find(id: string, includeRemoved = false): Promise<ProjectRecord | null> {
     const row = await this.prisma.project.findUnique({ where: { id }, include: INCLUDE });
-    return row ? toRecord(row as Row) : null;
+    return row && (includeRemoved || row.moderationStatus !== 'removed')
+      ? toRecord(row as Row)
+      : null;
   }
 
   async facts(ids: readonly string[]): Promise<ProjectRecord[]> {
@@ -195,7 +201,7 @@ export class PrismaProjectRepository implements ProjectRepository {
 
   // Section saves (PP1.6-S04).
 
-  async lockAndRead(tx: Tx, id: string): Promise<ProjectRecord | null> {
+  async lockAndRead(tx: Tx, id: string, includeRemoved = false): Promise<ProjectRecord | null> {
     const db = asPrismaTx(tx);
     // An update takes the row lock in PostgreSQL and InnoDB alike (no raw SQL); then read.
     const { count } = await db.project.updateMany({
@@ -204,7 +210,9 @@ export class PrismaProjectRepository implements ProjectRepository {
     });
     if (count === 0) return null;
     const row = await db.project.findUnique({ where: { id }, include: INCLUDE });
-    return row ? toRecord(row as Row) : null;
+    return row && (includeRemoved || row.moderationStatus !== 'removed')
+      ? toRecord(row as Row)
+      : null;
   }
 
   async saveSection(

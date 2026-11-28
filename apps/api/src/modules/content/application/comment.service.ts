@@ -3,11 +3,14 @@ import type { CommentTargetType, MentionsDowngradedDto } from '@ayoungvest/share
 import type { EventPublisher, Tx, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
-import { NotFoundError } from '../../../shared/domain/errors.js';
+import { ConflictError, NotFoundError } from '../../../shared/domain/errors.js';
 import {
+  canDeleteComment,
   canEditComment,
   canRemoveComment,
   collapsedFor,
+  moderated,
+  removedForAuthor,
   replyParent,
   type CommentTarget,
 } from '../domain/content.policy.js';
@@ -15,6 +18,8 @@ import {
 import { resolveMentions, type MentionDeps } from './mentions.js';
 import type {
   CommentRecord,
+  ModerationNotices,
+  NoticeFacts,
   CommentRepository,
   CommentTargetInfo,
   CommentTargets,
@@ -54,7 +59,14 @@ declare module '../../../shared/application/events.js' {
 const PAGE = 20;
 const FIRST_REPLIES = 3;
 type Page = { after: { at: Date; id: string } | null; limit: number };
-export type ShownComment = CommentRecord & { collapsed: boolean; replies?: ShownComment[] };
+export type ShownComment = CommentRecord & {
+  collapsed: boolean;
+  replies?: ShownComment[];
+  /** Another reader's view of a hidden or removed comment with replies (D-460). */
+  moderatorPlaceholder?: boolean;
+  /** The author's own hidden or removed comment: why and which action (D-459). */
+  notice?: NoticeFacts | null;
+};
 
 const live = (c: CommentRecord) => !c.deletedAt && !c.removedAt && c.moderationStatus === 'visible';
 const facts = (c: CommentRecord) => ({
@@ -81,6 +93,7 @@ export class CommentService {
       mentions: { mentions: MentionStore; blockedIdsFor: MentionDeps['blockedIdsFor'] };
       limits: { mentionsPerItem: number; mentionsPerDay: number };
       audit: Audit;
+      notices: ModerationNotices;
       tx: TransactionRunner;
       events: EventPublisher;
       clock: Clock;
@@ -93,16 +106,28 @@ export class CommentService {
     return { ...mentions, perItem: limits.mentionsPerItem, perDay: limits.mentionsPerDay };
   }
 
-  /** Hides comments across a block; folds them between teammates on the project. */
+  /**
+   * Hides comments across a block; folds them between teammates on the project. A hidden or
+   * removed comment: its author sees it with the notice; others see a placeholder when it has
+   * replies, else nothing (D-459, D-460).
+   */
   private async shape(reader: Actor, target: CommentTargetInfo, rows: CommentRecord[]) {
     const me = reader.userId!;
     const blocked = await this.deps.mentions.blockedIdsFor(me);
+    const mine = rows.filter((c) => c.authorId === me && moderated(facts(c))).map((c) => c.id);
+    const notices = await this.deps.notices.latest('comment', mine);
     const shown: ShownComment[] = [];
     for (const c of rows) {
       const inBlock = blocked.has(c.authorId);
       const collapsed = collapsedFor(inBlock, target.team.has(me) && target.team.has(c.authorId));
       if (inBlock && !collapsed) continue;
-      shown.push({ ...c, collapsed });
+      if (moderated(facts(c)) && c.authorId !== me) {
+        if (c.parentId === null && c.replyCount > 0) {
+          shown.push({ ...c, collapsed: false, moderatorPlaceholder: true });
+        }
+        continue;
+      }
+      shown.push({ ...c, collapsed, notice: notices.get(c.id) ?? null });
     }
     return shown;
   }
@@ -220,12 +245,13 @@ export class CommentService {
   }
 
   /** A comment its author may change, on a target they may still see; else "not found". */
-  private async own(t: Tx, actor: Actor, id: string) {
+  private async own(t: Tx, actor: Actor, id: string, rule = canEditComment) {
     const comment = await this.deps.comments.lockAndRead(t, id);
-    if (
-      !comment ||
-      !canEditComment(actor.userId ? { userId: actor.userId } : null, facts(comment))
-    ) {
+    const who = actor.userId ? { userId: actor.userId } : null;
+    if (comment && rule === canEditComment && removedForAuthor(who, facts(comment))) {
+      throw new ConflictError('REMOVED_BY_MODERATORS');
+    }
+    if (!comment || !rule(who, facts(comment))) {
       throw new NotFoundError('COMMENT_NOT_FOUND');
     }
     await this.deps.targets.resolve(actor, comment.targetType, comment.targetId);
@@ -259,7 +285,7 @@ export class CommentService {
 
   async delete(actor: Actor, id: string) {
     await this.deps.tx.run(async (t) => {
-      const comment = await this.own(t, actor, id);
+      const comment = await this.own(t, actor, id, canDeleteComment);
       await this.deps.comments.markGone(t, comment, { deletedAt: this.deps.clock.now() });
     });
   }
@@ -316,14 +342,16 @@ export class CommentService {
     if (!comment || !live(comment)) throw new NotFoundError('COMMENT_NOT_FOUND');
     const target = await this.deps.targets.resolve(reader, comment.targetType, comment.targetId);
     const [shown] = await this.shape(reader, target, [comment]);
-    if (!shown) throw new NotFoundError('COMMENT_NOT_FOUND');
+    if (!shown || shown.moderatorPlaceholder) throw new NotFoundError('COMMENT_NOT_FOUND');
     return comment;
   }
 
   /** Where a notification about this comment leads: its post or its project. */
   async linkFor(reader: Actor, id: string): Promise<string | null> {
     const comment = await this.deps.comments.find(id);
-    if (!comment || !live(comment)) return null;
+    // Its author also gets the link to their own hidden or removed comment (D-459).
+    const own = !!comment && comment.authorId === reader.userId && moderated(facts(comment));
+    if (!comment || (!live(comment) && !own)) return null;
     const target = await this.deps.targets.resolve(reader, comment.targetType, comment.targetId);
     return target.projectId ? `/projects/${target.projectId}` : `/posts/${comment.targetId}`;
   }

@@ -13,6 +13,9 @@ import { MentionText } from './MentionText';
 
 import { useSession } from '@/features/auth/useSession';
 import { profilePath } from '@/features/profile/resolve-param';
+import { reportFailed, useAlsoReport } from '@/features/reports/components/AlsoReport';
+import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
+import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
@@ -46,6 +49,7 @@ const PLACEHOLDER = {
   deleted: 'feed:comments.deleted',
   removed_by_post_author: 'feed:comments.removedByAuthor',
   removed_by_project_team: 'feed:comments.removedByTeam',
+  removed_by_moderators: 'feed:comments.removedByModerators',
 } as const;
 type Confirm = 'author' | 'moderator';
 const COMMENT = 'comment';
@@ -76,6 +80,9 @@ export function CommentItem({
   const live = comment.state === 'visible';
   const own = live && viewer === comment.author.id;
   const moderate = live && !own && canModerate;
+  const reportable = live && !own && !!viewer;
+  const report = useReport('comment', comment.id);
+  const also = useAlsoReport('comment', comment.id, t('moderation:report.alsoComment'));
   const isTop = comment.parentId === null;
   const replyList = allReplies
     ? (replies.data?.pages.flatMap((p) => p.data) ?? comment.replies ?? [])
@@ -85,7 +92,17 @@ export function CommentItem({
   const remove = async (as: Confirm) => {
     setProblem(null);
     try {
+      // Reported first: a removed comment can't be reported any more (D-497); a report error
+      // never stops the removal.
+      const failed =
+        as === MODERATOR
+          ? await also.send().then(
+              () => null,
+              (e: unknown) => e,
+            )
+          : null;
       await actions.remove.mutateAsync({ id: comment.id, as });
+      if (failed) reportFailed(failed);
       setConfirm(null);
       void showToast((toast) => toast.success(t(DONE[as])));
     } catch (error) {
@@ -96,6 +113,7 @@ export function CommentItem({
 
   return (
     <li className="flex flex-col gap-2">
+      {comment.moderation && <ModerationNotice notice={comment.moderation} />}
       {comment.state !== 'visible' ? (
         <p className="text-sm text-muted-foreground">{t(PLACEHOLDER[comment.state])}</p>
       ) : !shown ? (
@@ -129,7 +147,7 @@ export function CommentItem({
               {comment.editedAt && (
                 <span className="text-muted-foreground">{t('feed:post.edited')}</span>
               )}
-              {(own || moderate) && (
+              {(own || moderate || reportable) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -158,6 +176,7 @@ export function CommentItem({
                         {t('feed:comments.remove')}
                       </DropdownMenuItem>
                     )}
+                    {reportable && report.item}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -240,6 +259,7 @@ export function CommentItem({
                 {t(confirm === AUTHOR ? 'feed:comments.deleteText' : 'feed:comments.removeText')}
               </DialogDescription>
             </DialogHeader>
+            {confirm === MODERATOR && also.field}
             <div role="alert" className="text-sm text-destructive empty:hidden">
               {problem}
             </div>
@@ -250,7 +270,7 @@ export function CommentItem({
               <Button
                 type="button"
                 variant="destructive"
-                disabled={actions.remove.isPending}
+                disabled={actions.remove.isPending || (confirm === MODERATOR && also.incomplete)}
                 onClick={() => void remove(confirm)}
               >
                 {t(confirm === AUTHOR ? 'feed:deleteComment' : 'feed:comments.removeConfirm')}
@@ -259,6 +279,7 @@ export function CommentItem({
           </DialogContent>
         </Dialog>
       )}
+      {report.dialog}
     </li>
   );
 }

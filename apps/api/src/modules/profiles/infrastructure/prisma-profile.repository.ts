@@ -22,7 +22,7 @@ export class PrismaProfileRepository implements ProfileRepository {
   async load(userId: string): Promise<ProfileRecord | null> {
     const row = await this.prisma.profile.findUnique({
       where: { userId },
-      omit: { createdAt: true, updatedAt: true },
+      omit: { createdAt: true, updatedAt: true, hiddenBy: true },
       include: {
         user: { select: { status: true } },
         tags: { select: { kind: true, code: true }, orderBy: [{ kind: 'asc' }, { code: 'asc' }] },
@@ -35,8 +35,13 @@ export class PrismaProfileRepository implements ProfileRepository {
       },
     });
     if (!row) return null;
-    const { user, skills, ...rest } = row;
-    return { ...rest, ownerStatus: user.status, skills: skills.map((s) => s.skill.name) };
+    const { user, skills, moderationStatus, ...rest } = row;
+    return {
+      ...rest,
+      moderation: moderationStatus,
+      ownerStatus: user.status,
+      skills: skills.map((s) => s.skill.name),
+    };
   }
 
   async markOnboardingComplete(userId: string, at: Date): Promise<void> {

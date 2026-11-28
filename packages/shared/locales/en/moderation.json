@@ -1,0 +1,133 @@
+{
+  "report": {
+    "title": {
+      "post": "Report post",
+      "comment": "Report comment",
+      "project_update": "Report update",
+      "project": "Report project",
+      "profile": "Report profile",
+      "opportunity": "Report opportunity",
+      "connection_request_note": "Report note",
+      "join_request_message": "Report message",
+      "join_request_decline_note": "Report note"
+    },
+    "intro": "Tell us what’s wrong. Reports are private: nobody is told who reported.",
+    "reason": "What’s the problem?",
+    "chooseReason": "Choose what the problem is.",
+    "details": "Details (optional)",
+    "detailsCount": "{{used}} of {{max}} characters",
+    "thanks": "Thanks — we’ll review your report.",
+    "more": "More actions",
+    "alsoComment": "Also report this comment",
+    "alsoUpdate": "Also report this update",
+    "alsoProfile": "Also report {{name}}",
+    "alsoPrivate": "The report is private: nobody is told who sent it."
+  },
+  "reasons": {
+    "spam": {
+      "label": "Spam",
+      "hint": "Ads, repeated posts or links that don’t belong here"
+    },
+    "scam_fraud": {
+      "label": "Scam or fraud",
+      "hint": "Asks for money or personal details, fake funding or job offers"
+    },
+    "harassment": {
+      "label": "Harassment",
+      "hint": "Insults, threats or attacks on someone"
+    },
+    "impersonation": {
+      "label": "Impersonation",
+      "hint": "Pretends to be another person or organization"
+    },
+    "ip_concern": {
+      "label": "Intellectual property",
+      "hint": "Uses someone else’s work, brand or idea without permission"
+    },
+    "false_information": {
+      "label": "False information",
+      "hint": "Misleading claims, or details that aren’t true"
+    },
+    "other": {
+      "label": "Something else",
+      "hint": "Breaks the Code of Conduct in another way"
+    }
+  },
+  "itemTypes": {
+    "post": "Post",
+    "comment": "Comment",
+    "project_update": "Project update",
+    "project": "Project",
+    "profile": "Profile",
+    "opportunity": "Opportunity",
+    "connection_request_note": "Connection request note",
+    "join_request_message": "Join request message",
+    "join_request_decline_note": "Decline note"
+  },
+  "myReports": {
+    "title": "My reports",
+    "description": "Reports you sent in the last 90 days",
+    "intro": "Reports you sent in the last 90 days. We don’t share who else reported, or what action was taken.",
+    "emptyTitle": "No reports",
+    "emptyText": "You haven’t reported anything in the last 90 days.",
+    "status": {
+      "open": "Open",
+      "reviewed": "Reviewed"
+    },
+    "view": "View"
+  },
+  "groups": {
+    "spam_scams": "Spam and scams",
+    "abuse": "Harassment and impersonation",
+    "rights": "Intellectual property",
+    "misinformation": "False information",
+    "other": "Other"
+  },
+  "actions": {
+    "dismiss": "Dismissed",
+    "hide_content": "Hidden",
+    "remove_content": "Removed",
+    "restore_content": "Restored",
+    "warn_user": "Warned",
+    "suspend_user": "Suspended",
+    "unsuspend_user": "Suspension lifted",
+    "ban_user": "Banned",
+    "close_listing": "Listing closed",
+    "archive_listing": "Listing archived",
+    "mark_checked": "Listing checked"
+  },
+  "appeal": {
+    "title": "Appeal a decision",
+    "badLink": "This appeal link is incomplete. Open it again from your notification or email.",
+    "linkUsed": "This appeal link has expired or was already used. Sign in to see your account, or use the newest link we emailed you.",
+    "decision": "Decision",
+    "actions": {
+      "hide_content": "Moderators hid your content",
+      "remove_content": "Moderators removed your content",
+      "warn_user": "Moderators warned you",
+      "suspend_user": "Your account was suspended until {{date}}",
+      "ban_user": "Your account was banned"
+    },
+    "reason": "Reason",
+    "on": "Decided on",
+    "reviewed": "What moderators reviewed",
+    "conduct": "Read the Code of Conduct",
+    "until": "You can appeal until {{date}}.",
+    "message": "Why should we look at this again?",
+    "send": "Send appeal",
+    "sentEmail": "Thanks — we’ll review your appeal within 7 days and let you know by email.",
+    "sentSignedIn": "Thanks — we’ll review your appeal within 7 days and let you know in your notifications and by email.",
+    "refusals": {
+      "ALREADY_APPEALED": "You’ve already appealed this decision. We’ll let you know the outcome.",
+      "WINDOW_CLOSED": "The time to appeal this decision has ended.",
+      "REVERSED": "This decision has already been reversed.",
+      "NOT_APPEALABLE": "This decision can’t be appealed."
+    }
+  },
+  "notice": {
+    "hidden": "Hidden by moderators — only you can see this.",
+    "removed": "Removed by moderators.",
+    "reason": "Reason: {{reason}}.",
+    "appeal": "Appeal"
+  }
+}

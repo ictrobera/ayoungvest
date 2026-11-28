@@ -23,6 +23,8 @@ export function ConfirmDialog({
   done,
   run,
   onClose,
+  extra,
+  waiting = false,
 }: {
   title: string;
   text: string;
@@ -30,6 +32,10 @@ export function ConfirmDialog({
   done: string;
   run: () => Promise<unknown>;
   onClose: () => void;
+  /** More fields under the text (PP1.11-S07b: "Also report"). */
+  extra?: React.ReactNode;
+  /** The confirm button waits (e.g. a reason is still missing). */
+  waiting?: boolean;
 }) {
   const { t } = useTranslation(['common', 'errors']);
   const [busy, setBusy] = useState(false);
@@ -54,6 +60,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{text}</DialogDescription>
         </DialogHeader>
+        {extra}
         <div role="alert" className="text-sm text-destructive empty:hidden">
           {problem}
         </div>
@@ -61,7 +68,12 @@ export function ConfirmDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             {t('common:actions.cancel')}
           </Button>
-          <Button type="button" variant="destructive" disabled={busy} onClick={() => void go()}>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy || waiting}
+            onClick={() => void go()}
+          >
             {confirm}
           </Button>
         </DialogFooter>

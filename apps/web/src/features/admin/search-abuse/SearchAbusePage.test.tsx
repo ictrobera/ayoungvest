@@ -1,5 +1,5 @@
 import type { SearchAbuseRowDto } from '@ayoungvest/shared';
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { renderApp, setupAppTest } from '../../../test/render-app';
@@ -87,5 +87,67 @@ describe('Search abuse', () => {
   it('shows the empty state', async () => {
     show({ first: { data: [], nextCursor: null } });
     expect(await screen.findByText('No one has reached a search limit')).toBeTruthy();
+  });
+});
+
+describe('actions (PP1.11-S09c, D-509)', () => {
+  const HASH = '0123456789abcdef0123456789abcdef';
+  function withActions() {
+    const posts: { path: string; body: unknown }[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = new URL(String(input), 'http://x');
+      if (url.pathname.endsWith('/auth/session')) return json({ data: sessionFor('admin') });
+      if (init?.method === 'POST') {
+        posts.push({ path: url.pathname, body: JSON.parse(String(init.body)) as unknown });
+        return json({ data: { until: '2026-12-01T00:00:00.000Z' } });
+      }
+      if (url.pathname.endsWith('/admin/search-abuse/blocks')) {
+        return json({
+          data: {
+            ipBlocks: [],
+            restrictions: [
+              {
+                userId: 'u-sara',
+                displayName: 'Sara Tadesse',
+                until: '2026-12-05T00:00:00.000Z',
+                reason: 'Mass scraping',
+                createdAt: '2026-11-28T00:00:00.000Z',
+              },
+            ],
+          },
+        });
+      }
+      return json({
+        data: [
+          row({ id: 'v', ipHash: HASH, tier: 'searchVisitor' }),
+          row({ id: 'r', userId: 'u-abel', displayName: 'Abel', tier: 'report_abuse' }),
+        ],
+        nextCursor: null,
+      });
+    });
+    renderApp(<SearchAbusePage />, { path: '/admin/search-abuse' });
+    return posts;
+  }
+
+  it('lists what is in force, labels report abuse, and blocks a visitor’s IP for 24 hours', async () => {
+    const posts = withActions();
+    expect(await screen.findByText('Sara Tadesse')).toBeTruthy();
+    expect(screen.getByText('Report abuse')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Block IP' }));
+    expect(await screen.findByRole('button', { name: '24 hours' })).toHaveProperty(
+      'ariaPressed',
+      'true',
+    );
+    fireEvent.change(screen.getByLabelText('Reason for the record'), {
+      target: { value: 'Scraping the Marketplace' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Block IP' }).at(-1)!);
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts).toEqual([
+      {
+        path: '/api/v1/admin/search-abuse/ip-blocks',
+        body: { ipHash: HASH, hours: 24, reason: 'Scraping the Marketplace' },
+      },
+    ]);
   });
 });

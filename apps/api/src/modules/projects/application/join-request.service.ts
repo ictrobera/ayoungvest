@@ -98,7 +98,15 @@ export class JoinRequestService {
       teamFull: capReached(usage, teamCap(project, defaultCap)),
     });
     const declined = until ? requests.find((r) => r.status === 'declined') : undefined;
-    return { state, pending, until, declineNote: declined?.declineNote ?? null };
+    // A decline note moderators hid or removed is no longer shown (PP1.11-S02c, D-455).
+    const shown = declined && (declined.declineNoteStatus ?? 'visible') === 'visible';
+    return {
+      state,
+      pending,
+      until,
+      declineNote: shown ? declined.declineNote : null,
+      declinedId: shown ? declined.id : null,
+    };
   }
 
   private async load(actor: Actor, id: string) {
@@ -113,7 +121,8 @@ export class JoinRequestService {
     if (f.state === 'unavailable') throw new NotFoundError('PROJECT_NOT_FOUND');
     return {
       state: f.state,
-      requestId: f.pending?.id ?? null,
+      // While cooling down with a note: the declined request, so the note can be reported (S07b).
+      requestId: f.pending?.id ?? (f.state === 'cooldown' && f.declineNote ? f.declinedId : null),
       until: f.until?.toISOString() ?? null,
       declineNote: f.state === 'cooldown' ? f.declineNote : null,
     };
@@ -204,7 +213,8 @@ export class JoinRequestService {
           avatarUrl: r.member.avatarKey ? publicUrl(r.member.avatarKey) : null,
         },
         roleTitle: r.roleTitle,
-        message: r.message,
+        // A message moderators hid or removed is no longer shown to deciders (S02c, D-455).
+        message: (r.messageStatus ?? 'visible') === 'visible' ? r.message : null,
         status: shownStatus('join', r, clock.now(), rules) as JoinRequestDto['status'],
         createdAt: r.createdAt.toISOString(),
         expiresAt: expiresAt('join', r, rules).toISOString(),

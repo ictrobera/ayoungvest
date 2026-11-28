@@ -39,6 +39,7 @@ const update = (over: Partial<ProjectUpdateDto> = {}): ProjectUpdateDto => ({
   likedByMe: false,
   createdAt: new Date(Date.now() - 3_600_000).toISOString(),
   editedAt: null,
+  moderation: null,
   project: { id: PROJECT.id, title: PROJECT.title },
   authorRole: 'editor',
   collapsed: false,

@@ -122,3 +122,14 @@ export type Audit = {
     },
   ): Promise<unknown>;
 };
+
+/** Closes a reported listing's open case in a curator step's transaction (P1.11, D-475). */
+export interface ListingCases {
+  closeForListing(
+    tx: Tx,
+    actor: Actor,
+    listingId: string,
+    step: 'hide' | 'unhide' | 'close' | 'archive' | 'mark_checked',
+    reason: string | null,
+  ): Promise<void>;
+}

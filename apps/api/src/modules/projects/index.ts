@@ -8,6 +8,7 @@ import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
 import { auditService } from '../audit/index.js';
 import { currentLegalVersion } from '../identity/index.js';
+import { moderationNotices } from '../moderation/index.js';
 import { blockQuery, followQuery, registerFollowTarget } from '../network/index.js';
 import { profileGuard } from '../profiles/index.js';
 
@@ -77,6 +78,7 @@ export function projectService(container: Container): ProjectService {
     clock: container.clock,
     newId,
     invitationExpiryDays: container.config.INVITATION_EXPIRY_DAYS,
+    notices: moderationNotices(container),
   });
 }
 
@@ -133,6 +135,37 @@ export function registerOutboxHandlers(registry: OutboxHandlerRegistry, containe
   registry.on('ProjectMemberRemoved', (event) =>
     ownership.cancelSilently(event.payload.projectId, event.payload.userId),
   );
+  // A ban (PP1.11-S05b, D-487): shared projects the person owned pass to the longest-serving
+  // admin, or are archived without one (P1.7); then each of their teams is told.
+  registry.on('ModerationActionTaken', async ({ payload }) => {
+    if (payload.action !== 'ban_user') return;
+    const userId = payload.subjectUserId;
+    const owned = await container.prisma.project.findMany({
+      where: { ownerId: userId, deletedAt: null, members: { some: { userId: { not: userId } } } },
+      select: { id: true },
+    });
+    for (const { id } of owned) {
+      await ownership.systemTransferOnAccountDeletion(id, userId, 'account_ban');
+    }
+    const teams = await container.prisma.projectMember.findMany({
+      where: { userId, project: { deletedAt: null } },
+      select: { projectId: true, project: { select: { ownerId: true } } },
+    });
+    const ownedIds = new Set(owned.map((p) => p.id));
+    await container.tx.run(async (tx) => {
+      for (const team of teams) {
+        const moved = ownedIds.has(team.projectId) && team.project.ownerId !== userId;
+        await container.events.publish(tx, {
+          type: 'ProjectMemberBanned',
+          payload: {
+            projectId: team.projectId,
+            userId,
+            newOwnerId: moved ? team.project.ownerId : null,
+          },
+        });
+      }
+    });
+  });
   // Blocks inside teams: silent closures, membership untouched (PP1.7-S07, TRS-02, D-d).
   const blocks = new TeamBlocksService({
     requests: new PrismaTeamRepository(container.prisma),

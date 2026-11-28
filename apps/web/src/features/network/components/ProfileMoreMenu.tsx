@@ -7,6 +7,8 @@ import { useNavigate } from 'react-router';
 import { blockMember } from '../api';
 
 import { ROUTES } from '@/app/routes';
+import { useAlsoReport } from '@/features/reports/components/AlsoReport';
+import { useReport } from '@/features/reports/components/ReportDialog';
 import { errorMessage } from '@/shared/api/error-messages';
 import { keys } from '@/shared/api/keys';
 import { Button } from '@/shared/ui/button';
@@ -28,7 +30,7 @@ import { showToast } from '@/shared/ui/toast';
 
 // "More" on someone's profile (PP1.5-S06, TRS-02, D-288): Block, after a confirmation that says
 // what it does. Afterwards their profile is gone for this member, so the page moves on to Home.
-// Report comes with P1.11 (no dead buttons).
+// Report before Block (PP1.11-S07a).
 
 export function ProfileMoreMenu({
   userId,
@@ -48,10 +50,14 @@ export function ProfileMoreMenu({
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const report = useReport('profile', userId);
+  const also = useAlsoReport('profile', userId, t('moderation:report.alsoProfile', { name }));
 
   const block = async () => {
     setBusy(true);
     try {
+      // Reported first: after the block the profile can't be reported any more (D-497).
+      await also.send();
       await blockMember(userId);
       await queryClient.invalidateQueries({ queryKey: keys.network.all() });
       queryClient.removeQueries({ queryKey: keys.profile(userId) });
@@ -80,11 +86,13 @@ export function ProfileMoreMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {extra}
+          {report.item}
           <DropdownMenuItem onSelect={() => setConfirming(true)}>
             {t('network:block')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {report.dialog}
       {confirming && (
         <Dialog open onOpenChange={setConfirming}>
           <DialogContent>
@@ -92,6 +100,7 @@ export function ProfileMoreMenu({
               <DialogTitle>{t('network:blockTitle', { name })}</DialogTitle>
               <DialogDescription>{t('network:blockText', { name })}</DialogDescription>
             </DialogHeader>
+            {also.field}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
                 {t('common:actions.cancel')}
@@ -99,7 +108,7 @@ export function ProfileMoreMenu({
               <Button
                 type="button"
                 variant="destructive"
-                disabled={busy}
+                disabled={busy || also.incomplete}
                 onClick={() => void block()}
               >
                 {t('network:blockConfirm', { name })}

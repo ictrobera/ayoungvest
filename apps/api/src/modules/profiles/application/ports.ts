@@ -1,4 +1,4 @@
-import type { ProfilePatch } from '@ayoungvest/shared';
+import type { ProfilePatch, ReportReason } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import type { OwnerStatus, ProfileVisibility } from '../domain/profile.js';
@@ -27,6 +27,8 @@ export type ProfileRecord = {
   visibility: ProfileVisibility;
   onboardingCompletedAt: Date | null;
   deletedAt: Date | null;
+  /** Set by moderation (PP1.11-S02c, D-455): others never see a hidden or removed profile. */
+  moderation: 'visible' | 'hidden' | 'removed';
   ownerStatus: OwnerStatus;
   tags: { kind: TagKind; code: string }[];
   languages: { code: string; proficiency: string | null }[];
@@ -102,4 +104,12 @@ export interface ImageProcessor {
 export interface AvatarStore {
   /** Sets the profile's avatar key in `tx`; returns the previous key. */
   setAvatarKey(tx: Tx, userId: string, key: string | null): Promise<string | null>;
+}
+
+/** The reason and action behind the owner's notice (PP1.11-S02c); provided by moderation. */
+export interface ProfileNotices {
+  latest(
+    targetType: 'profile',
+    ids: readonly string[],
+  ): Promise<Map<string, { reasonCode: ReportReason | null; actionId: string }>>;
 }

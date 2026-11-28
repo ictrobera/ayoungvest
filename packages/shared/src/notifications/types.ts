@@ -41,6 +41,24 @@ export const NOTIFICATION_TYPES = [
   // A curator marked an opportunity source as not permitted; its open listings went back to
   // drafts (PP1.10-S03a, C-6). To the other curators.
   'opportunity.source_not_permitted',
+  // Your report was reviewed (PP1.11-S03b, D-i): the same words for every item type, never
+  // naming anyone or the action; a report rejected as abusive gets the second one (A-5).
+  'report.reviewed_action_taken',
+  'report.reviewed_no_violation',
+  // The owner's notices (PP1.11-S04c, D-482): hidden by moderators, hidden automatically while
+  // moderators review (D-473), and visible again; the reason code is in `data`.
+  'moderation.content_hidden',
+  'moderation.content_auto_hidden',
+  'moderation.content_restored',
+  // A suspension ended, by itself or lifted by a moderator (PP1.11-S05a, D-484).
+  'moderation.account_reinstated',
+  // A teammate was banned (PP1.11-S05b, D-487): to the project's owners and admins; the second
+  // when the project passed to the reader.
+  'project.member_restricted',
+  'project.member_restricted_owner',
+  // The appeal decision (PP1.11-S06b, D-493): the outcome only.
+  'moderation.appeal_upheld',
+  'moderation.appeal_overturned',
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];

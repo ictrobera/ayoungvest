@@ -97,17 +97,25 @@ export class PrismaProjectUpdateRepository implements UpdateRepository {
     return (await this.withRoles(db, [row]))[0]!;
   }
 
-  /** The visible log, newest first, `limit` rows after the cursor. */
+  /**
+   * The log, newest first, `limit` rows after the cursor: visible updates, plus hidden or removed
+   * ones for `moderatedFor` (all of them for the owner and admins, else the reader's own; D-461).
+   */
   async list(
     projectId: string,
     page: { after: { at: Date; id: string } | null; limit: number },
+    moderatedFor: { readerId: string; all: boolean } | null = null,
   ): Promise<UpdateRecord[]> {
     const rows = await this.prisma.projectUpdate.findMany({
       where: {
         projectId,
         deletedAt: null,
         removedAt: null,
-        moderationStatus: 'visible',
+        ...(moderatedFor?.all
+          ? {}
+          : moderatedFor
+            ? { OR: [{ moderationStatus: 'visible' }, { authorId: moderatedFor.readerId }] }
+            : { moderationStatus: 'visible' }),
         ...(page.after
           ? {
               OR: [
@@ -124,17 +132,21 @@ export class PrismaProjectUpdateRepository implements UpdateRepository {
     return this.withRoles(this.prisma, rows);
   }
 
-  /** A member's visible updates, newest first (their activity, PP1.8-S10). */
+  /**
+   * A member's visible updates, newest first (their activity, PP1.8-S10); with `withModerated`
+   * (their own activity) also the hidden or removed ones (D-459).
+   */
   async updatesBy(
     authorId: string,
     page: { after: { createdAt: Date; id: string } | null; limit: number },
+    withModerated = false,
   ): Promise<UpdateRecord[]> {
     const rows = await this.prisma.projectUpdate.findMany({
       where: {
         authorId,
         deletedAt: null,
         removedAt: null,
-        moderationStatus: 'visible',
+        ...(withModerated ? {} : { moderationStatus: 'visible' as const }),
         project: { deletedAt: null },
         ...(page.after
           ? {

@@ -10,6 +10,8 @@ export const USERS_ROLES: readonly StaffRole[] = ['admin', 'moderator'];
 export const ADMIN_ONLY: readonly StaffRole[] = ['admin'];
 /** Who may curate the Opportunity Hub (PP1.10-S08). */
 export const CURATION_ROLES: readonly StaffRole[] = ['curator', 'admin'];
+/** Who may work the moderation queues (PP1.11-S08a). */
+export const MODERATION_ROLES: readonly StaffRole[] = ['moderator', 'admin'];
 
 export type AdminSection = {
   id: string;
@@ -56,7 +58,8 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     labelKey: 'admin:nav.moderation',
     path: '/admin/moderation',
     roles: ['moderator', 'admin'],
-    available: false,
+    // The moderation queues (PP1.11-S08a).
+    available: true,
   },
   {
     id: 'opportunities',

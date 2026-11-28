@@ -15,6 +15,7 @@ const PROFILE: ProfileFacts = {
   accountActive: true,
   emailVerified: true,
   deleted: false,
+  moderationVisible: true,
   visibility: 'public',
   displayName: 'ሀና Girma',
   headline: 'UX/UI Designer',
@@ -68,6 +69,7 @@ describe('profile documents', () => {
     ['suspended', { accountActive: false }],
     ['unverified', { emailVerified: false }],
     ['deleted', { deleted: true }],
+    ['moderated (PP1.11-S02c)', { moderationVisible: false }],
   ])('a %s account has no document', (_label, change) => {
     expect(profileDocument({ ...PROFILE, ...change }, labels)).toBeNull();
   });

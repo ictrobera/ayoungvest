@@ -15,6 +15,7 @@ import {
 } from '../components/ListingLabels';
 import { SaveButton } from '../components/SaveButton';
 
+import { ReportMenu } from '@/features/reports/components/ReportMenu';
 import { isApiError } from '@/shared/api/api-error';
 import { keys } from '@/shared/api/keys';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
@@ -30,6 +31,9 @@ import { buttonVariants } from '@/shared/ui/button';
 // verification label, the deadline, when it was last checked, "Closed" and "Under review", and the
 // links to the source and to apply there. Summaries link to the full details on the source (LEG-05).
 // Drafts, hidden and archived listings, and unknown links, are the generic "not found".
+
+/** The reportable type of a listing (PP1.11-S07a). */
+const OPPORTUNITY = 'opportunity';
 
 // External sites: a new tab, no access back to us and no ranking credit (P1.8 rule).
 const REL = 'noopener noreferrer nofollow ugc';
@@ -82,6 +86,7 @@ function Listing({ listing }: { listing: OpportunityDto }) {
         <LastChecked at={listing.lastCheckedAt} />
         <div className="flex flex-wrap gap-2 pt-1">
           <SaveButton id={listing.id} />
+          <ReportMenu targetType={OPPORTUNITY} targetId={listing.id} />
           <a
             href={listing.sourceUrl}
             target="_blank"
