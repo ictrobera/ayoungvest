@@ -97,6 +97,7 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
       holds: moderation.moderationHolds(container), // an open case keeps the project (PP1.11-S02a)
       storage: container.storage,
       deleteFollows: (id) => network.deleteFollowsOf(container, 'project', id),
+      removeUpdates: (id) => content.removeProjectUpdates(container, id),
       restoreDays: container.config.PROJECT_RESTORE_DAYS,
       logger: container.logger,
       clock: container.clock,

@@ -4,6 +4,7 @@ import { registerIdentityPrivacy } from './identity/privacy-adapter.js';
 import { registerNetworkPrivacy } from './network/privacy-adapter.js';
 import { registerNotificationPrivacy } from './notifications/privacy-adapter.js';
 import { registerProfilePrivacy } from './profiles/privacy-adapter.js';
+import { registerProjectPrivacy } from './projects/privacy-adapter.js';
 import { registerSearchPrivacy } from './search/privacy-adapter.js';
 
 // What each module gives account deletion and export (PP1.12-S02): its eraser and exporter.
@@ -11,6 +12,7 @@ import { registerSearchPrivacy } from './search/privacy-adapter.js';
 // replaces. Outside the module indexes to avoid cycles (as moderation-hooks.ts).
 
 export function registerPrivacyHooks(container: Container): void {
+  registerProjectPrivacy(container);
   registerIdentityPrivacy(container);
   registerProfilePrivacy(container);
   registerNetworkPrivacy(container);
