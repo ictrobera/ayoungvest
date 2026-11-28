@@ -30,6 +30,7 @@ const valid = (): Record<string, string | undefined> => ({
   SESSION_COOKIE_NAME: 'av_sid',
   RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
   IP_HASH_SALT: 'change-me-ip-hash-salt',
+  PSEUDONYM_SECRET: 'change-me-pseudonym-secret',
   SENTRY_DSN: '',
 });
 
@@ -51,6 +52,7 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   SESSION_SECRET: SECRET,
   RATE_LIMIT_PEPPER: `${SECRET}-rl`,
   IP_HASH_SALT: `${SECRET}-ip`,
+  PSEUDONYM_SECRET: `${SECRET}-pseudonym`,
 });
 
 const omit = (source: Record<string, string | undefined>, ...names: string[]) =>
@@ -139,6 +141,22 @@ describe('loadConfig', () => {
       RESEND_API_KEY: 're_test_123',
     }); // gitleaks:allow fake Resend key, only for config validation
     expect(config.RESEND_API_KEY).toBe('re_test_123');
+  });
+
+  it('requires PSEUDONYM_SECRET (32+ characters when hosted; PP1.12-S01, D-517)', () => {
+    expect(() => loadConfig(omit(valid(), 'PSEUDONYM_SECRET'))).toThrow(
+      'PSEUDONYM_SECRET — missing',
+    );
+    expect(() => loadConfig({ ...hosted('preview'), PSEUDONYM_SECRET: 'short' })).toThrow(
+      'PSEUDONYM_SECRET — invalid (expected at least 32 characters in preview)',
+    );
+  });
+
+  it('rejects a deletion grace period over 23 days (D-f)', () => {
+    expect(() => loadConfig({ ...valid(), DELETION_GRACE_DAYS: '24' })).toThrow(
+      'DELETION_GRACE_DAYS',
+    );
+    expect(loadConfig({ ...valid(), DELETION_GRACE_DAYS: '23' }).DELETION_GRACE_DAYS).toBe(23);
   });
 
   it('requires IP_HASH_SALT (32+ characters when hosted)', () => {
