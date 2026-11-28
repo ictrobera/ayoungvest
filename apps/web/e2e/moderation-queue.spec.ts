@@ -6,7 +6,7 @@ import { openAs } from './support/accounts';
 // its case page shows the reported version and earlier versions (S08b).
 test.describe.configure({ timeout: 90_000 });
 
-test('a reported post shows up in the Moderation queue, urgent, and opens as a case', async ({
+test('a reported post shows up in the queue, opens as a case and is hidden from it', async ({
   page,
   browser,
 }) => {
@@ -55,4 +55,15 @@ test('a reported post shows up in the Moderation queue, urgent, and opens as a c
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await page.screenshot({ path: test.info().outputPath('case-page.png'), fullPage: true });
+
+  // The action form (S08c): hide it, then back to the queue, where the case is closed.
+  await page.getByRole('radio', { name: 'Hide it' }).check();
+  await page.getByLabel('Reason for the record').fill('Asks for a fee before the grant.');
+  await page.screenshot({ path: test.info().outputPath('action-form.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Hide the item' }).click();
+  await expect(page.getByText('Done — the case is closed.')).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/moderation$/);
+  await expect(page.getByRole('listitem').filter({ hasText: text })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Closed' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: text })).toBeVisible();
 });

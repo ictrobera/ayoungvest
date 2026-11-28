@@ -234,7 +234,44 @@
       "history": "Owner’s recent history",
       "warnings_one": "{{count}} warning that counts",
       "warnings_other": "{{count}} warnings that count",
-      "reversed": "Reversed on appeal"
+      "reversed": "Reversed on appeal",
+      "editListing": "Open the listing in the editor"
+    },
+    "form": {
+      "title": "Decide",
+      "action": "What to do",
+      "actions": {
+        "dismiss": "Dismiss — no violation",
+        "hide_content": "Hide it",
+        "remove_content": "Remove it",
+        "restore_content": "Restore it",
+        "warn_user": "Warn the owner",
+        "suspend_user": "Suspend the owner",
+        "ban_user": "Ban the owner"
+      },
+      "confirm": {
+        "dismiss": "Dismiss the reports",
+        "hide_content": "Hide the item",
+        "remove_content": "Remove the item",
+        "restore_content": "Restore the item",
+        "warn_user": "Warn the owner",
+        "suspend_user": "Suspend the owner",
+        "ban_user": "Ban the owner"
+      },
+      "until": "Suspended for",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "otherDate": "Other date",
+      "endDate": "Ends on",
+      "alsoWarn": "Also warn the owner",
+      "abusive": "Reports made in bad faith (optional)",
+      "reportN": "Report {{n}}: {{reason}}",
+      "reason": "Reason for the record",
+      "reasonHint": "At least 5 characters. Kept with the action and in the audit log; the owner never sees it.",
+      "suggestTitle_one": "The owner has {{count}} warning that counts. A suspension is suggested.",
+      "suggestTitle_other": "The owner has {{count}} warnings that count. A suspension is suggested.",
+      "override": "Why not suspend? (required)",
+      "done": "Done — the case is closed."
     }
   }
 }

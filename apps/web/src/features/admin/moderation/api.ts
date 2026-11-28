@@ -1,4 +1,5 @@
 import type {
+  CaseActionInput,
   ModerationCaseDetailDto,
   ModerationCaseDto,
   ModerationQueue,
@@ -27,4 +28,12 @@ export type RevisionDto = { id: string; body: string; createdAt: string; frozen:
 /** `href` is the case's `revisionsHref` (`/api/v1/…`); reading it is audited. */
 export function listRevisions(href: string): Promise<RevisionDto[]> {
   return apiFetch<RevisionDto[]>(href.replace(/^\/api\/v1/, ''));
+}
+
+/** An action on an open case (S04a); the case closes. */
+export function actOnCase(id: string, body: CaseActionInput): Promise<{ actionIds: string[] }> {
+  return apiFetch<{ actionIds: string[] }>(`/moderation/cases/${encodeURIComponent(id)}/actions`, {
+    method: 'POST',
+    body,
+  });
 }

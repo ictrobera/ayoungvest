@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import { getCase } from '../api';
+import { ActionForm } from '../components/ActionForm';
 import { RevisionsDialog } from '../components/RevisionsDialog';
 
 import { keys } from '@/shared/api/keys';
@@ -18,7 +19,7 @@ import { Badge } from '@/shared/ui/badge';
 // admins and curators (their curation cases; the server checks). Every reported version with its
 // evidence images (links last 5 minutes), earlier versions on request (audited), the reports, the
 // actions on the case, and the owner's history in the warning window by reason group. Opening the
-// case is audited. The action form comes in S08c.
+// case is audited. An open case has the action form (S08c); a listing links to its editor.
 
 const CURATION = 'curation';
 const ADMIN = 'admin';
@@ -89,6 +90,12 @@ function CaseDetail({ item }: { item: ModerationCaseDetailDto }) {
           </p>
         )}
       </header>
+
+      {item.targetType === 'opportunity' && (
+        <Link to={`/admin/opportunities/${item.targetId}`} className="self-start text-sm underline">
+          {t('admin:moderation.case.editListing')}
+        </Link>
+      )}
 
       <Part title={t('admin:moderation.case.versions')}>
         {item.snapshots.map((s) => (
@@ -166,6 +173,9 @@ function CaseDetail({ item }: { item: ModerationCaseDetailDto }) {
           ))}
         </Part>
       )}
+
+      {/* Last, after the evidence and the history (read first, then decide). */}
+      {item.status === 'open' && <ActionForm item={item} />}
     </>
   );
 }
