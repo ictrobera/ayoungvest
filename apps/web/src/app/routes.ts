@@ -46,6 +46,8 @@ export const ROUTES = {
   adminCurationReports: '/admin/opportunities/reports',
   adminModeration: '/admin/moderation',
   adminCase: '/admin/moderation/cases/:id',
+  adminAppeals: '/admin/moderation/appeals',
+  adminSelfReviews: '/admin/moderation/self-reviews',
   adminSources: '/admin/opportunities/sources',
   adminVerifications: '/admin/opportunities/verifications',
 } as const;

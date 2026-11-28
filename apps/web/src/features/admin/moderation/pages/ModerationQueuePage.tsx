@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import { CaseList } from '../components/CaseList';
+import { ModerationTabs } from '../components/ModerationTabs';
 import { StatusSwitch } from '../components/StatusSwitch';
 
 import { useSession } from '@/features/auth/useSession';
@@ -37,6 +38,7 @@ export function ModerationQueuePage() {
   return (
     <section className="mx-auto flex w-full max-w-4xl flex-col gap-4">
       <PageMeta title={t('admin:moderation.title')} />
+      <ModerationTabs />
       <h1 className="text-2xl font-semibold tracking-tight">{t('admin:moderation.title')}</h1>
       <p className="text-muted-foreground">{t('admin:moderation.intro')}</p>
       <StatusSwitch value={status} onChange={(value) => set(STATUS, value)} />

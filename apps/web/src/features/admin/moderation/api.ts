@@ -1,5 +1,7 @@
 import type {
   CaseActionInput,
+  DecideAppealInput,
+  ModerationAppealDto,
   ModerationCaseDetailDto,
   ModerationCaseDto,
   ModerationQueue,
@@ -33,6 +35,22 @@ export function listRevisions(href: string): Promise<RevisionDto[]> {
 /** An action on an open case (S04a); the case closes. */
 export function actOnCase(id: string, body: CaseActionInput): Promise<{ actionIds: string[] }> {
   return apiFetch<{ actionIds: string[] }>(`/moderation/cases/${encodeURIComponent(id)}/actions`, {
+    method: 'POST',
+    body,
+  });
+}
+
+/** Appeals for reviewers (S09a): open ones the viewer may decide, or decided ones. */
+export function listAppeals(status: 'open' | 'decided'): Promise<ModerationAppealDto[]> {
+  return apiFetch<ModerationAppealDto[]>(`/moderation/appeals?status=${status}`);
+}
+
+export function listSelfReviews(): Promise<ModerationAppealDto[]> {
+  return apiFetch<ModerationAppealDto[]>('/admin/appeals/self-reviews');
+}
+
+export function decideAppeal(id: string, body: DecideAppealInput) {
+  return apiFetch<{ selfReview: boolean }>(`/moderation/appeals/${encodeURIComponent(id)}/decide`, {
     method: 'POST',
     body,
   });

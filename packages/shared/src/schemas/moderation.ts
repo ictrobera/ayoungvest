@@ -219,3 +219,29 @@ export type AppealContextDto = {
   refusal: 'NOT_APPEALABLE' | 'ALREADY_APPEALED' | 'REVERSED' | 'WINDOW_CLOSED' | null;
   snapshot: { title: string | null; text: string; links: string[] } | null;
 };
+
+/** An appeal for reviewers (PP1.11-S06b, S09a; D-493, D-505). */
+export type ModerationAppealDto = {
+  id: string;
+  userId: string;
+  message: string;
+  status: AppealStatus;
+  selfReview: boolean;
+  decidedBy: string | null;
+  overdue: boolean;
+  reviewDueAt: string;
+  createdAt: string;
+  decidedAt: string | null;
+  action: {
+    id: string;
+    action: ModerationAction;
+    actorId: string;
+    actorRole: string;
+    targetType: ReportTargetType;
+    targetId: string;
+    reasonCode: ReportReason | null;
+    reason: string;
+    caseId: string | null;
+    createdAt: string;
+  };
+};

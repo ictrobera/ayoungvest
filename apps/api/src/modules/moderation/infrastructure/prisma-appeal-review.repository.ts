@@ -25,6 +25,8 @@ const select = {
       targetType: true,
       targetId: true,
       reasonCode: true,
+      reason: true,
+      caseId: true,
       createdAt: true,
     },
   },

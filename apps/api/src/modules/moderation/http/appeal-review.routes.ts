@@ -1,4 +1,8 @@
-import { decideAppealSchema, type DecideAppealInput } from '@ayoungvest/shared';
+import {
+  decideAppealSchema,
+  type DecideAppealInput,
+  type ModerationAppealDto,
+} from '@ayoungvest/shared';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 
@@ -15,7 +19,7 @@ import type { AppealReviewService, AppealRow } from '../application/appeal-revie
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const listQuery = z.object({ status: z.enum(['open', 'decided']).default('open') });
 
-const dto = (row: AppealRow, now: Date) => ({
+const dto = (row: AppealRow, now: Date): ModerationAppealDto => ({
   id: row.id,
   userId: row.userId,
   message: row.message,

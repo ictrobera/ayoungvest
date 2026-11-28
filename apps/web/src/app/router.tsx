@@ -383,6 +383,27 @@ export const routes: RouteObject[] = [
                                 (m) => ({ Component: m.ModerationQueuePage }),
                               ),
                           },
+                          {
+                            // Appeals (PP1.11-S09a).
+                            path: ROUTES.adminAppeals,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/AppealsPage').then((m) => ({
+                                Component: m.AppealsPage,
+                              })),
+                          },
+                          {
+                            // Self-reviews, admins only (PP1.11-S09a).
+                            element: <RequireRole roles={ADMIN_ONLY} bare />,
+                            children: [
+                              {
+                                path: ROUTES.adminSelfReviews,
+                                lazy: () =>
+                                  import('@/features/admin/moderation/pages/AppealsPage').then(
+                                    (m) => ({ Component: m.SelfReviewsPage }),
+                                  ),
+                              },
+                            ],
+                          },
                         ],
                       },
                       {

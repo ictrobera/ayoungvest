@@ -54,6 +54,9 @@ export type AppealRow = {
     targetType: ReportTargetType;
     targetId: string;
     reasonCode: ReportReason | null;
+    /** The moderator's reason for the record, and the case (S09a: the decide view, D-505). */
+    reason: string;
+    caseId: string | null;
     createdAt: Date;
   };
 };

@@ -272,6 +272,53 @@
       "suggestTitle_other": "The owner has {{count}} warnings that count. A suspension is suggested.",
       "override": "Why not suspend? (required)",
       "done": "Done — the case is closed."
+    },
+    "tabs": {
+      "label": "Moderation",
+      "cases": "Cases",
+      "appeals": "Appeals",
+      "selfReviews": "Self-reviews"
+    },
+    "appeals": {
+      "title": "Appeals",
+      "intro": "Appeals you may decide, oldest due first. You never decide an appeal against your own action.",
+      "statuses": {
+        "open": "Open",
+        "decided": "Decided"
+      },
+      "against": "{{action}} · {{item}}",
+      "self": "Self-review",
+      "outcome": {
+        "upheld": "Upheld",
+        "overturned": "Overturned"
+      },
+      "openCase": "Open the case",
+      "decide": "Decide",
+      "decideTitle": "Decide the appeal",
+      "action": "Decision appealed",
+      "record": "Reason for the record",
+      "message": "Their appeal",
+      "dueLabel": "Review due",
+      "decision": "Decision",
+      "choices": {
+        "upheld": {
+          "label": "Uphold",
+          "hint": "The decision stands."
+        },
+        "overturned": {
+          "label": "Overturn",
+          "hint": "The decision is reversed: content or account restored, a warning no longer counts."
+        }
+      },
+      "uphold": "Uphold the decision",
+      "overturn": "Overturn the decision",
+      "done": "Done — the person is told the outcome.",
+      "emptyTitle": "No appeals",
+      "emptyText": "Appeals show up here when people ask for a decision to be looked at again."
+    },
+    "selfReviews": {
+      "title": "Self-reviews",
+      "intro": "Appeals an admin decided on their own action because nobody else could. Listed so they can be checked."
     }
   }
 }
