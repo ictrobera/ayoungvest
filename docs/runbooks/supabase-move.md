@@ -93,6 +93,7 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
 | `npm.cmd run db:remote -- seed` | Reference data (the legal documents). |
 | `npm.cmd run db:remote -- account --admin` | Your verified admin account: asks for email, name and password (twice). Records the consents a sign-up records. Without `--admin`: a normal verified account (the colleagues, later). Refuses e2e test addresses. |
 | `npm.cmd run db:remote -- smoke` | Also run by `roles`. On its own it shows the `app_user` login (transaction pooler, 6543) and asks for the `app_user` password (the one in Render's `DATABASE_URL`). Read-only: correct login over SSL, parallel reads, a transaction, audit rows protected. |
+| `npm.cmd run db:remote -- backup` | The backup by hand from this PC (D-518; daily while GitHub Actions is unavailable). Shows the owner login to confirm, asks for the owner password and `BACKUP_PASSPHRASE` (twice), nothing stored. Same dump and gpg encryption as the nightly workflow, through pipes only; decrypts it again and lists it with `pg_restore` before saving to `Documents/ayoungvest-backups/supabase/`. Deletes files there older than 30 days. Needs Docker running. |
 
 ## 6. Secrets and `render.yaml`
 
@@ -117,6 +118,7 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
     **"AyoungVest backup encryption key"**. Without it no backup can be opened, so it must stay in
     the password manager (not only in GitHub, which can't show it again).
 - About 4 Actions minutes a night (≈ 120 of the 2,000 free minutes a month).
+- **When Actions is unavailable** (minutes used up, D-515): run `npm.cmd run db:remote -- backup` (§5) once a day instead. Its files open with the same `gpg --decrypt` as below.
 - **Restore by hand** (if ever needed): download the artifact; `gpg --decrypt` with the passphrase;
   `pg_restore --no-owner --no-privileges` into the target database (after `CREATE EXTENSION pg_trgm`).
 
