@@ -61,6 +61,16 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'content.comment_removed': plain,
   'project.featured': plain,
   'opportunity.source_not_permitted': plain,
+  'report.reviewed_action_taken': plain,
+  'report.reviewed_no_violation': plain,
+  'moderation.content_hidden': moderation,
+  'moderation.content_auto_hidden': moderation,
+  'moderation.content_restored': { ...plain, dataKeys: ['reasonCode'] },
+  'moderation.account_reinstated': { ...plain, dataKeys: ['reasonCode'] },
+  'project.member_restricted': plain,
+  'moderation.appeal_upheld': moderation,
+  'moderation.appeal_overturned': moderation,
+  'project.member_restricted_owner': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

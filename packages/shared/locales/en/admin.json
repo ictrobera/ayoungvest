@@ -144,18 +144,33 @@
   },
   "searchAbuse": {
     "title": "Search abuse",
-    "intro": "Accounts and visitors who reached a search limit, newest first, one row per hour. Visitors appear only as a short code from their hashed IP address. Actions on these come later.",
+    "intro": "Accounts and visitors who reached a search limit, newest first, one row per hour. Visitors appear only as a short code from their hashed IP address. Block a visitor’s IP or restrict an account’s search for a while.",
     "visitor": "Visitor {{code}}",
     "tiers": {
       "searchVisitor": "Visitor limit",
       "searchNewAccount": "New account limit",
-      "searchMember": "Member limit"
+      "searchMember": "Member limit",
+      "report_abuse": "Report abuse"
     },
     "hits_one": "{{count}} time",
     "hits_other": "{{count}} times",
     "hour": "Hour from {{time}}",
     "lastHit": "Last: {{time}}",
-    "empty": "No one has reached a search limit"
+    "empty": "No one has reached a search limit",
+    "blockIp": "Block IP",
+    "liftIp": "Lift the IP block",
+    "blockFor": "Blocked for",
+    "durations": {
+      "h1": "1 hour",
+      "h24": "24 hours",
+      "h168": "7 days",
+      "h720": "30 days"
+    },
+    "inForce": "In force",
+    "noneInForce": "No IP blocks or search restrictions in force.",
+    "until": "Until {{time}}",
+    "account": "Account",
+    "lift": "Lift"
   },
   "curation": {
     "title": "Opportunities",
@@ -183,6 +198,169 @@
     "empty": {
       "title": "No listings here",
       "text": "Listings you or other curators add appear here. Change the filters, or add a new listing."
+    },
+    "tabs": {
+      "label": "Opportunities",
+      "listings": "Listings",
+      "reports": "Reports"
+    },
+    "reportsTitle": "Reports about listings",
+    "reportsIntro": "Members’ reports about listings, urgent first. A scam report on an unverified listing hides it at once."
+  },
+  "moderation": {
+    "title": "Moderation",
+    "intro": "Reported items, urgent first, then by review target. Open a case to review it.",
+    "queues": {
+      "moderation": "Moderation",
+      "admin": "Admin"
+    },
+    "statusLabel": "Show",
+    "statuses": {
+      "open": "Open",
+      "resolved": "Closed"
+    },
+    "urgent": "Urgent",
+    "overdue": "Overdue",
+    "reports_one": "{{count}} report",
+    "reports_other": "{{count}} reports",
+    "owner": "By {{name}} ({{role}})",
+    "noName": "Account removed",
+    "status": {
+      "suspended": "Suspended",
+      "banned": "Banned",
+      "pending_deletion": "Being deleted",
+      "deleted": "Deleted"
+    },
+    "due": "Review due {{when}}",
+    "opened": "Opened {{when}}",
+    "closed": "Closed {{when}}",
+    "emptyOpen": "No open cases",
+    "emptyClosed": "No closed cases",
+    "emptyText": "Reports show up here as members send them.",
+    "case": {
+      "back": "Back to the queue",
+      "title": "Case: {{item}}",
+      "versions": "Reported versions",
+      "reported": "As reported on {{date}}",
+      "image": "Image {{n}} (opens full size)",
+      "earlier": "View earlier versions",
+      "reporter": "Reporter",
+      "actions": "Actions on this case",
+      "history": "Owner’s recent history",
+      "warnings_one": "{{count}} warning that counts",
+      "warnings_other": "{{count}} warnings that count",
+      "reversed": "Reversed on appeal",
+      "editListing": "Open the listing in the editor"
+    },
+    "form": {
+      "title": "Decide",
+      "action": "What to do",
+      "actions": {
+        "dismiss": "Dismiss — no violation",
+        "hide_content": "Hide it",
+        "remove_content": "Remove it",
+        "restore_content": "Restore it",
+        "warn_user": "Warn the owner",
+        "suspend_user": "Suspend the owner",
+        "ban_user": "Ban the owner"
+      },
+      "confirm": {
+        "dismiss": "Dismiss the reports",
+        "hide_content": "Hide the item",
+        "remove_content": "Remove the item",
+        "restore_content": "Restore the item",
+        "warn_user": "Warn the owner",
+        "suspend_user": "Suspend the owner",
+        "ban_user": "Ban the owner"
+      },
+      "until": "Suspended for",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "otherDate": "Other date",
+      "endDate": "Ends on",
+      "alsoWarn": "Also warn the owner",
+      "abusive": "Reports made in bad faith (optional)",
+      "reportN": "Report {{n}}: {{reason}}",
+      "reason": "Reason for the record",
+      "reasonHint": "At least 5 characters. Kept with the action and in the audit log; the owner never sees it.",
+      "suggestTitle_one": "The owner has {{count}} warning that counts. A suspension is suggested.",
+      "suggestTitle_other": "The owner has {{count}} warnings that count. A suspension is suggested.",
+      "override": "Why not suspend? (required)",
+      "done": "Done — the case is closed."
+    },
+    "tabs": {
+      "label": "Moderation",
+      "cases": "Cases",
+      "appeals": "Appeals",
+      "selfReviews": "Self-reviews"
+    },
+    "appeals": {
+      "title": "Appeals",
+      "intro": "Appeals you may decide, oldest due first. You never decide an appeal against your own action.",
+      "statuses": {
+        "open": "Open",
+        "decided": "Decided"
+      },
+      "against": "{{action}} · {{item}}",
+      "self": "Self-review",
+      "outcome": {
+        "upheld": "Upheld",
+        "overturned": "Overturned"
+      },
+      "openCase": "Open the case",
+      "decide": "Decide",
+      "decideTitle": "Decide the appeal",
+      "action": "Decision appealed",
+      "record": "Reason for the record",
+      "message": "Their appeal",
+      "dueLabel": "Review due",
+      "decision": "Decision",
+      "choices": {
+        "upheld": {
+          "label": "Uphold",
+          "hint": "The decision stands."
+        },
+        "overturned": {
+          "label": "Overturn",
+          "hint": "The decision is reversed: content or account restored, a warning no longer counts."
+        }
+      },
+      "uphold": "Uphold the decision",
+      "overturn": "Overturn the decision",
+      "done": "Done — the person is told the outcome.",
+      "emptyTitle": "No appeals",
+      "emptyText": "Appeals show up here when people ask for a decision to be looked at again."
+    },
+    "selfReviews": {
+      "title": "Self-reviews",
+      "intro": "Appeals an admin decided on their own action because nobody else could. Listed so they can be checked."
+    },
+    "user": {
+      "title": "Moderation",
+      "suspendedUntil": "Suspended until {{date}}",
+      "searchUntil": "Search restricted until {{date}}",
+      "act": "Act on this account",
+      "actTitle": "Act on {{name}}",
+      "choices": {
+        "warn_user": "Warn",
+        "suspend_user": "Suspend",
+        "ban_user": "Ban",
+        "unsuspend_user": "Lift the suspension"
+      },
+      "confirm": {
+        "warn_user": "Warn {{name}}",
+        "suspend_user": "Suspend {{name}}",
+        "ban_user": "Ban {{name}}",
+        "unsuspend_user": "Lift {{name}}’s suspension"
+      },
+      "suggest": "This person has reached the warning threshold. A suspension is suggested.",
+      "restrictSearch": "Restrict search",
+      "liftSearch": "Lift the search restriction",
+      "searchFor": "Restricted for",
+      "actions": "Actions on this person",
+      "cases": "Reports about their items",
+      "none": "None.",
+      "done": "Done."
     }
   }
 }

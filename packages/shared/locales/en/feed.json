@@ -70,6 +70,7 @@
     "deleted": "This comment was deleted.",
     "removedByAuthor": "The post’s author removed this comment.",
     "removedByTeam": "The project team removed this comment.",
+    "removedByModerators": "This comment was removed by moderators.",
     "folded": "Comment from a member you blocked",
     "show": "Show comment",
     "menu": "Options for {{name}}’s comment",

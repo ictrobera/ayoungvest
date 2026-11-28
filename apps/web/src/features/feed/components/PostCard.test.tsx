@@ -42,6 +42,7 @@ const POST: PostDto = {
   likedByMe: false,
   createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
   editedAt: new Date().toISOString(),
+  moderation: null,
 };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -141,5 +142,19 @@ describe('[NET-05] post card', () => {
     open({ ...POST, author: { ...POST.author, id: 'someone-else' } });
     await screen.findByRole('link', { name: 'Hanna Girma' }, SLOW);
     expect(screen.queryByRole('button', { name: 'Post options' })).toBeNull();
+  });
+});
+
+describe('the owner’s moderation notice (PP1.11-S10b, D-513)', () => {
+  it('a hidden post shows the notice, the reason and the appeal link', async () => {
+    open({
+      ...POST,
+      moderation: { state: 'hidden', reasonCode: 'scam_fraud', actionId: 'act-1' },
+    });
+    expect(await screen.findByText('Hidden by moderators — only you can see this.')).toBeTruthy();
+    expect(screen.getByText('Reason: Scam or fraud.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Appeal' }).getAttribute('href')).toBe(
+      '/appeals/act-1',
+    );
   });
 });

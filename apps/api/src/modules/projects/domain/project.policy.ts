@@ -28,6 +28,9 @@ export type ViewerContext = {
 
 export function view(project: ProjectFacts, ctx: ViewerContext): ProjectView {
   if (project.deleted) return 'none'; // only the owner's restore list shows it (S04)
+  // Removed by moderators: nothing for anyone, the team included (D-465; the team's placeholder
+  // is served by ProjectService.get).
+  if (project.moderation === 'removed') return 'none';
   if (ctx.membership) return 'full'; // drafts and archived projects too
   if (project.status === 'draft' || ctx.blocked || project.moderation !== 'visible') return 'none';
   switch (project.visibility) {

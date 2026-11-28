@@ -1,3 +1,5 @@
+import type { ModerationNoticeDto, ReportReason } from '@ayoungvest/shared';
+
 import type { Clock } from '../../../shared/domain/clock.js';
 import {
   expiresAt,
@@ -8,7 +10,7 @@ import {
 } from '../domain/connection.js';
 
 import type { CachedBlockQuery } from './block-query.js';
-import type { ConnectionReader, Page, RequestListRow } from './connection-ports.js';
+import type { ConnectionReader, NoteNotices, Page, RequestListRow } from './connection-ports.js';
 
 // The read side of requests (PP1.5-S03, NET-01–02, A-4, A-8): incoming and outgoing lists and the
 // relationship status that drives the profile buttons. The requester never learns of a decline:
@@ -21,6 +23,8 @@ export type RequestView = {
   id: string;
   other: RequestListRow['other'];
   note: string | null;
+  /** On the writer's outgoing request whose note moderators hid or removed (D-461). */
+  noteModeration?: ModerationNoticeDto;
   status: 'pending' | 'expired';
   createdAt: Date;
   expiresAt: Date;
@@ -33,6 +37,7 @@ export class NetworkQueryService {
       blocks: CachedBlockQuery;
       clock: Clock;
       rules: ConnectionRules;
+      notices?: NoteNotices;
     },
   ) {}
 
@@ -43,11 +48,29 @@ export class NetworkQueryService {
       direction === 'incoming'
         ? await reader.incoming(userId, expiryStart(now, rules), page)
         : await reader.outgoing(userId, page);
+    // The recipient sees the note unless moderators hid or removed it; the writer sees their own,
+    // with the notice (PP1.11-S02c; D-455, D-461), and a removed one not at all.
+    const moderated = rows.filter((r) => r.note && r.noteStatus !== 'visible').map((r) => r.id);
+    const notices =
+      direction === 'outgoing' && moderated.length > 0 && this.deps.notices
+        ? await this.deps.notices.latest('connection_request_note', moderated)
+        : new Map<string, { reasonCode: ReportReason | null; actionId: string }>();
     return rows.map((row): RequestView => ({
       id: row.id,
       other: row.other,
-      // The recipient sees the note; the requester sees their own.
-      note: row.note,
+      note:
+        row.noteStatus === 'visible' || (direction === 'outgoing' && row.noteStatus === 'hidden')
+          ? row.note
+          : null,
+      ...(direction === 'outgoing' && row.note && row.noteStatus !== 'visible'
+        ? {
+            noteModeration: {
+              state: row.noteStatus,
+              reasonCode: notices.get(row.id)?.reasonCode ?? null,
+              actionId: notices.get(row.id)?.actionId ?? null,
+            },
+          }
+        : {}),
       status: isLiveForRequester(row, now, rules) ? 'pending' : 'expired',
       createdAt: row.createdAt,
       expiresAt: expiresAt(row, rules),

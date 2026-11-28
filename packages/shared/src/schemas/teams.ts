@@ -97,6 +97,7 @@ export const teamItemParamsSchema = z.object({ id, itemId: id });
 /** A-9: what the Join button shows for this member. */
 export type JoinStatusDto = {
   state: 'can_request' | 'pending' | 'cooldown' | 'not_accepting' | 'team_full' | 'member';
+  /** The pending request; while cooling down with a note, the declined one (PP1.11-S07b). */
   requestId: string | null;
   /** While cooling down: when a new request is possible. */
   until: string | null;

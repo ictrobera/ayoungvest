@@ -36,4 +36,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     descriptionKey: 'common:settings.blockedDescription',
     path: '/settings/blocked',
   },
+  {
+    // What I reported in the last 90 days (PP1.11-S07a, D-473).
+    id: 'reports',
+    labelKey: 'moderation:myReports.title',
+    descriptionKey: 'moderation:myReports.description',
+    path: '/settings/reports',
+  },
 ];

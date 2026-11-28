@@ -170,5 +170,9 @@
   },
   "search": {
     "clearFilters": "Clear filters"
+  },
+  "report": {
+    "open": "Report",
+    "submit": "Send report"
   }
 }

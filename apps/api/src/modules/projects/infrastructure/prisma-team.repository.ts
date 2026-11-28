@@ -13,6 +13,8 @@ const REQUEST = {
   message: true,
   status: true,
   declineNote: true,
+  messageStatus: true,
+  declineNoteStatus: true,
   createdAt: true,
   respondedAt: true,
 } as const;

@@ -13,6 +13,8 @@ export const keys = {
   session: () => ['session'] as const,
   legalCurrent: (locale: string) => ['legal', 'current', locale] as const,
   myProfile: () => ['profile', 'me'] as const,
+  /** My reports (PP1.11-S07a). */
+  myReports: () => ['reports', 'mine'] as const,
   profile: (userId: string) => ['profile', 'id', userId] as const,
   admin: {
     all: () => ['admin'] as const,
@@ -22,6 +24,18 @@ export const keys = {
     user: (id: string) => ['admin', 'user', id] as const,
     featured: () => ['admin', 'featured'] as const,
     searchAbuse: () => ['admin', 'search-abuse'] as const,
+    /** IP blocks and search restrictions in force (PP1.11-S09c). */
+    searchBlocks: () => ['admin', 'search-abuse', 'blocks'] as const,
+    /** A moderation queue (PP1.11-S08a). */
+    cases: (filters: Record<string, string>) => ['admin', 'cases', filters] as const,
+    /** One case (PP1.11-S08b). */
+    case: (id: string) => ['admin', 'case', id] as const,
+    revisions: (href: string) => ['admin', 'revisions', href] as const,
+    /** Appeals for reviewers (PP1.11-S09a). */
+    appeals: (status: string) => ['admin', 'appeals', status] as const,
+    selfReviews: () => ['admin', 'self-reviews'] as const,
+    /** A person's moderation overview (PP1.11-S09b). */
+    userModeration: (id: string) => ['admin', 'user-moderation', id] as const,
     curation: (filters: Record<string, string>) => ['admin', 'curation', filters] as const,
     curationListing: (id: string) => ['admin', 'curation-listing', id] as const,
     sources: () => ['admin', 'sources'] as const,

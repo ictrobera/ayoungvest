@@ -4,7 +4,7 @@
 **Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
 **Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.10/` (planned, **not built**; their slice specs are the baseline).
 **Slice ID format:** `PP1.11-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
-**Status:** planning only. No code has been written.
+**Status:** in progress (D-446). S01 split into S01a (vocab, schemas, config, migration) and S01b (domain rules); report reason labels moved to S07; A-1 to A-11 confirmed by the founder on 2026-11-25.
 
 ---
 
@@ -114,6 +114,8 @@
     - `hierarchy.ts`: `canAct(actor, subjectRole)` — moderators on members/curators; admins on moderators and other admins (not themselves); curators only `dismiss` on curation cases (plan); nobody on themselves.
     - `warnings.ts`: `suggestSuspension(priorWarningsInWindow) ≥ threshold`.
     - `appeal-rules.ts`: eligible actions (hide, remove, warn, suspend, ban), within window, one per action; reviewer must differ from the actor unless no other moderator/admin exists → `selfReview = true`.
+- **Founder choices for S01a (D-447):** five reason groups for display, exact reason stored on reports and actions; IP blocks keyed by IP hash + scope; `OPP_UNDER_REVIEW_REPORTERS` (3, 2–10) and `OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS` (7, 1–30) as settings, changes audited by a check at API start; `AUTO_HIDE_THRESHOLDS` empty by default; the "hidden by" column (A-7) in this migration; plain account IDs (P1.12 note and counsel item added).
+- **Founder rules for S01b (D-449):** urgent review target from the first scam report; curators dismiss/hide/restore on curation cases only; moderators not on the curation queue; suggestion counts warnings only, overturned ones excluded; appeal reviewer: moderator action → another moderator or admin, admin action → another admin, else self-review, marked in the case and audited; appeals allowed after a suspension ended (within 30 days); highest role counts.
 - **Excluded:** services and routes.
 - **Behavior after:** schema applied; rules exhaustively tested.
 - **Edge cases:** a case's target owner promoted to moderator while the case is open → queue stays as opened (A-2); report on a target with an open case → attaches.
@@ -147,7 +149,7 @@
 
 **9. Dependencies and integration:** prerequisites P1.2 (audit, roles), P1.4; provides model and rules; downstream all slices. Unresolved: A-1, A-2.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S01a 777 added** (≈516 hand-written + 202 generated migration + 59 re-aligned; kept as one slice, D-448; auto-hide counts 3–1,000); **S01b 324** (28 rule tests; choices D-449, D-451).
 
 ---
 
@@ -202,7 +204,7 @@
 
 **9. Dependencies and integration:** prerequisites S01, P1.3, P1.5–P1.8, P1.10; provides adapters and hold query; downstream S03–S06, P2.3/P2.8 (more adapters). Unresolved: A-3.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S02a 490** (ports, registry, nine targets, holds; 10 contract tests; D-455 to D-458); **S02b 369** (columns in 0014, owner views for posts/updates/comments; D-459 to D-464); **S02c 390** (projects, profiles, notes, search/previews; D-465 to D-468).
 
 ---
 
@@ -269,11 +271,13 @@
 
 **9. Dependencies and integration:** prerequisites S01, S02, P1.8 (`ContentSnapshots`), P1.10 hooks, P1.9 abuse list; provides report API, cases, notices; downstream S04, S07, S08. Unresolved: A-4, A-5, A-6.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: **S03a 479** (reporting, cases, snapshots; D-469 to D-472); **S03b 512** (opportunity report rules, dormant auto-hide, report abuse, My reports, reporter notices; D-473, D-474: kept as one slice, a recorded exception).
 
 ---
 
 ### PP1.11-S04 — Case actions on content and warnings
+
+> **Split (D-475, D-478):** **S04a** the actions (dismiss, hide, remove, restore, warn; "also warn" with hide or remove, D-476; single reports marked abusive, D-475; the suggestion check with its reason on the action, D-476) and P1.10's curator steps closing a reported listing's case with their own codes (D-477); **S04b** the queue list and the case view; **S04c** the owner notices, the essential email, appeal links and the `moderation_case` resolver (with a per-action event). Actual LOC: **S04a 496**; **S04b 446** (queues with the closed-case filter, case view with 5-minute evidence links, the view audit and the owner's name/role/status, D-480); **S04c 170** plus 42 lines of texts (owner notices and essential emails, the reason group in plain words, sign-in appeal links, restore in-app only, the automatic-hide wording; D-482).
 
 **1. Identity**
 - **Feature:** moderators (and curators for dismissals on curation cases, admins on the admin queue) act on cases: dismiss, hide, remove, restore, or warn, always with a reason (≥ 5 characters) and reason category. The action applies its effect through the target port, writes `moderation_actions` with actor and subject roles, audits, resolves the case and sets each report's status (`actioned`, `no_violation`, or `rejected_abusive`). Owners are notified in-app and by essential email with the reason and an appeal link (signed token, single-use, 30 days). Warning history and the suspension suggestion are returned for the case; declining the suggestion requires an audited reason.
@@ -386,7 +390,7 @@
 
 **9. Dependencies and integration:** prerequisites S01, S02, S04, P1.1, P1.5, P1.7 (system transfer), P1.9; provides restriction API, events, CLI; downstream S06, S09, S10. Unresolved: A-7, A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-484): S05a core restrictions, S05b ban extras and the CLI, S05c IP blocks and search restriction. Actual LOC: **S05a 593** (kept as one, D-486; includes the worker registration fix); **S05b 170** (ban: shared projects pass to the longest-serving admin or are archived, pending requests and invitations end silently, the teams are told; the single-admin command; D-487); **S05c 316** (IP blocks and account search restrictions for admins, audited and expiring, 403 SEARCH_RESTRICTED; D-489).
 
 ---
 
@@ -439,7 +443,7 @@
 
 **9. Dependencies and integration:** prerequisites S04, S05; provides appeals API; downstream S09, S10. Unresolved: A-9, A-10.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-491): S06a the appeal context and making appeals (signed in or by token; appeals are their own list, not a case), S06b reviewing, deciding, reversing, self-review (admins only) and the decision notices. Actual LOC: **S06a 368**; **S06b 467** (reviewers' list, deciding with reviewer separation and admin-only self-review, overturns reversing the effect, outcome-only notices and email; D-493).
 
 ---
 
@@ -488,7 +492,7 @@
 
 **9. Dependencies and integration:** prerequisites S03; P1.5–P1.10 UI components; provides reporting UI; downstream S08. Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-495): S07a the dialog, the menu item, My reports and the public items; S07b the private notes, "also report" and the block link. Actual LOC: **S07a 359** (web; plus the API profile link fixed to `/u/<id>`); **S07b 187** (the three private notes, "also report" in the comment and update remove dialogs and the block dialog, reported first since a removed item or blocked profile can no longer be reported; D-497).
 
 ---
 
@@ -538,7 +542,7 @@
 
 **9. Dependencies and integration:** prerequisites S04, S05, P1.2-S03, P1.10-S08; provides console; downstream S09. Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-499): S08a queues, S08b case page, S08c action form. Actual LOC: **S08a 309** (queue page with the Admin tab for admins and the closed filter, the curators' Reports tab; e2e `moderation-queue.spec.ts`); **S08b 304** (the case page: reported versions with evidence thumbnails, earlier versions dialog, reports with reporter links, actions on the case, the owner's history and counting warnings; D-501); **S08c 302** (the action form, last on the case page after the evidence: per-action fields, reason preselected, suspension presets, abusive reports, the suggestion banner; back to the queue; D-503).
 
 ---
 
@@ -586,7 +590,7 @@
 
 **9. Dependencies and integration:** prerequisites S05, S06, S08, P1.2-S04, P1.9-S05; provides console extensions; downstream P1.13 (metrics on reports). Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-505): S09a appeals and self-reviews, S09b user page extras with a small API, S09c search-abuse actions. Actual LOC: **S09a 430** (Cases / Appeals / Self-reviews tabs, the appeals list and decide dialog; the appeals API gains the record's reason and the case id); **S09b 639** (kept as one, D-508: the user page Moderation panel, direct actions, search restriction, `GET /moderation/users/:id`, the shared suspension picker); **S09c 279** (search-abuse page: "In force" with lift, Block IP and Restrict search on rows, the report-abuse label; the blocks list carries display names; D-509).
 
 ---
 
@@ -635,7 +639,7 @@
 
 **9. Dependencies and integration:** prerequisites S04–S06, P1.1-S10 (sign-in page); provides user-facing moderation UI. Unresolved: A-11.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Split (D-511): S10a restricted-account and appeal pages, S10b owner notices. Actual LOC: **S10a 302** (the restricted page after sign-in, the appeal page by id or emailed link, read-only reviewed version, confirmation; e2e appeal from the notice); **S10b 57** (the owner's notice on posts, updates, comments, projects and the own profile; the removed-project view; D-513).
 
 ---
 
@@ -794,7 +798,7 @@ No cycles.
 
 **Gaps:** **G-1** message and organization targets (P2.3, P2.8); **G-2** automated scam signals (P2.4); **G-3** AI-error queue (P3.12); **G-4** retention of moderation evidence (counsel confirmation, P1.12).
 
-**Unresolved questions:** none block S01–S10. A-1 to A-11 are open for your confirmation.
+**Unresolved questions:** none block S01–S10. A-1 to A-11 confirmed by the founder on 2026-11-25 (D-446).
 
 ---
 

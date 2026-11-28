@@ -32,6 +32,8 @@ declare module '../../../shared/application/events.js' {
     ProjectOwnershipAccepted: OfferEvent;
     ProjectOwnershipDeclined: OfferEvent;
     ProjectOwnershipOfferExpired: OfferEvent;
+    /** A teammate was banned (PP1.11-S05b, D-487); `newOwnerId` when the project passed to them. */
+    ProjectMemberBanned: { projectId: string; userId: string; newOwnerId: string | null };
   }
 }
 
@@ -236,11 +238,13 @@ export class OwnershipService {
   /**
    * Account deletion (P1.12, D-c): the longest-serving admin becomes the owner (audited as the
    * system); with no admin, a published project is archived and the team told. Open offers end.
-   * Drafts without an admin stay as they are; P1.12 decides what happens to them.
+   * Drafts without an admin stay as they are; P1.12 decides what happens to them. A ban uses the
+   * same path (PP1.11-S05b, D-487).
    */
   async systemTransferOnAccountDeletion(
     projectId: string,
     ownerId: string,
+    reason: 'account_deletion' | 'account_ban' = 'account_deletion',
   ): Promise<'transferred' | 'archived' | 'unchanged'> {
     const { offers, projects, tx, events, clock } = this.deps;
     return tx.run(async (t) => {
@@ -252,7 +256,7 @@ export class OwnershipService {
       const heir = await offers.longestServingAdmin(t, projectId);
       if (heir) {
         await offers.transfer(t, projectId, ownerId, heir);
-        await this.record(t, 'system', projectId, ownerId, heir, { reason: 'account_deletion' });
+        await this.record(t, 'system', projectId, ownerId, heir, { reason });
         return 'transferred';
       }
       if (project.status !== 'published') return 'unchanged';

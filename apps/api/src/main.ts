@@ -5,6 +5,7 @@ import { exitOnSignals, run } from './bootstrap.js';
 import { loadConfig } from './config/env.js';
 import { buildContainer } from './container.js';
 import { startJobWorkers } from './jobs/runner.js';
+import { recordModerationSettings } from './modules/moderation/index.js';
 
 // Bootstrap (PM0.2-S01): validated config → container → HTTP → graceful shutdown.
 function main(): void {
@@ -27,6 +28,12 @@ function main(): void {
   if (config.PREVIEW_MODE) {
     // Render PR preview: live credentials replaced, no database, Redis, storage or email (D-189).
     logger.info({ previewMode: true }, 'preview mode: data services disabled');
+  } else {
+    // Audit-logs changed opportunity report settings (PP1.11-S01a, D-447); never stops the start.
+    recordModerationSettings(container).then(
+      (written) => logger.info({ written }, 'moderation settings checked'),
+      (error: unknown) => logger.error({ err: error }, 'moderation settings check failed'),
+    );
   }
 
   // D-178: on Render's free plan the API can run the job workers itself.

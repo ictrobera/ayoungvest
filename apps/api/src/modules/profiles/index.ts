@@ -4,6 +4,7 @@ import type { Container } from '../../container.js';
 import type { Actor } from '../../shared/domain/actor.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
+import { moderationNotices } from '../moderation/index.js';
 import { blockQuery } from '../network/index.js';
 
 import { AvatarService } from './application/avatar.service.js';
@@ -14,6 +15,7 @@ import { avatarRoutes } from './http/avatar.routes.js';
 import { entryRoutes } from './http/entries.routes.js';
 import { metaRoutes } from './http/meta.routes.js';
 import { profileRoutes } from './http/profiles.routes.js';
+import { removedProfileGuard } from './http/removed-guard.js';
 import { PrismaProfileEntriesRepository } from './infrastructure/prisma-profile-entries.repository.js';
 import {
   PrismaAvatarStore,
@@ -39,6 +41,7 @@ export function profileGuard(container: Container) {
     clock: container.clock,
     tx: container.tx,
     events: container.events,
+    notices: moderationNotices(container),
   });
   return async (viewer: Actor, userId: string): Promise<void> => {
     await profiles.getProfile(viewer, userId);
@@ -52,8 +55,18 @@ export function register(container: Container, router: Router): void {
     clock: container.clock,
     tx: container.tx,
     events: container.events,
+    notices: moderationNotices(container),
   });
   router.use(metaRoutes(metaService(container)));
+  router.use(
+    removedProfileGuard(async (userId) => {
+      const row = await container.prisma.profile.findUnique({
+        where: { userId },
+        select: { moderationStatus: true },
+      });
+      return row?.moderationStatus === 'removed';
+    }),
+  );
   router.use(profileRoutes({ profiles, publicUrl: (key) => container.storage.publicUrl(key) }));
   const entries = new ProfileEntriesService({
     entries: new PrismaProfileEntriesRepository(),

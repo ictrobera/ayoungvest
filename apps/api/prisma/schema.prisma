@@ -197,20 +197,23 @@ model Consent {
 /// A member's profile (PP1.1-S01 minimal; PP1.3-S02 adds the rest, PRF-01). Members only by
 /// default, whatever created the account (sign-up, CLI, seed, import; PRF-06).
 model Profile {
-  userId                String            @id @map("user_id")
-  displayName           String            @map("display_name")
+  userId                String              @id @map("user_id")
+  displayName           String              @map("display_name")
   headline              String?
   bio                   String?
-  statusLine            String?           @map("status_line")
-  countryCode           String?           @map("country_code")
+  statusLine            String?             @map("status_line")
+  countryCode           String?             @map("country_code")
   city                  String?
-  avatarKey             String?           @map("avatar_key")
-  visibility            ProfileVisibility @default(members)
-  onboardingCompletedAt DateTime?         @map("onboarding_completed_at")
-  deletedAt             DateTime?         @map("deleted_at")
-  createdAt             DateTime          @default(now()) @map("created_at")
-  updatedAt             DateTime          @updatedAt @map("updated_at")
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatarKey             String?             @map("avatar_key")
+  visibility            ProfileVisibility   @default(members)
+  onboardingCompletedAt DateTime?           @map("onboarding_completed_at")
+  deletedAt             DateTime?           @map("deleted_at")
+  /// Set by moderation (PP1.11-S02b, D-455): a hidden or removed profile is "not found" to others.
+  moderationStatus      ModerationStatus    @default(visible) @map("moderation_status")
+  hiddenBy              ModerationHiddenBy? @map("hidden_by")
+  createdAt             DateTime            @default(now()) @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+  user                  User                @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   tags         ProfileTag[]
   languages    ProfileLanguage[]
@@ -496,6 +499,8 @@ model Connection {
   addresseeId           String           @map("addressee_id")
   pairKey               String           @unique @map("pair_key")
   note                  String?
+  /// Set by moderation (PP1.11-S02b, D-455): a hidden or removed note is not shown to the recipient.
+  noteStatus            ModerationStatus @default(visible) @map("note_status")
   status                ConnectionStatus
   /// A re-send during the decline cooldown, held silently (S02).
   held                  Boolean          @default(false)
@@ -571,6 +576,12 @@ enum ModerationStatus {
   removed
 }
 
+/// Who hid a post, comment, project or update (PP1.11-S01a, A-7).
+enum ModerationHiddenBy {
+  moderation
+  account_restriction
+}
+
 enum ProjectTagKind {
   support_needed
   impact
@@ -594,38 +605,40 @@ enum ProjectPermission {
 /// its version, read and written whole under a row lock (D-295 A-3). Deleted projects can be
 /// restored by the owner until `deletedAt` + 30 days, then they are purged with their media.
 model Project {
-  id                    String            @id
-  ownerId               String            @map("owner_id")
+  id                    String              @id
+  ownerId               String              @map("owner_id")
   title                 String
   summary               String
   type                  String
   stage                 String
-  primarySector         String            @map("primary_sector")
-  status                ProjectStatus     @default(draft)
-  visibility            ProjectVisibility @default(private)
-  visibilitySetAt       DateTime?         @map("visibility_set_at")
+  primarySector         String              @map("primary_sector")
+  status                ProjectStatus       @default(draft)
+  visibility            ProjectVisibility   @default(private)
+  visibilitySetAt       DateTime?           @map("visibility_set_at")
   problem               String?
   solution              String?
-  targetUsers           String?           @map("target_users")
+  targetUsers           String?             @map("target_users")
   evidence              String?
-  countryCode           String?           @map("country_code")
+  countryCode           String?             @map("country_code")
   city                  String?
-  coverMediaId          String?           @map("cover_media_id")
-  publishedAt           DateTime?         @map("published_at")
-  lastActivityAt        DateTime          @map("last_activity_at")
-  followersCount        Int               @default(0) @map("followers_count")
-  moderationStatus      ModerationStatus  @default(visible) @map("moderation_status")
-  sectionVersions       Json              @default("{}") @map("section_versions")
+  coverMediaId          String?             @map("cover_media_id")
+  publishedAt           DateTime?           @map("published_at")
+  lastActivityAt        DateTime            @map("last_activity_at")
+  followersCount        Int                 @default(0) @map("followers_count")
+  moderationStatus      ModerationStatus    @default(visible) @map("moderation_status")
+  /// Why it is hidden (A-7): lifting an account restriction restores only its own.
+  hiddenBy              ModerationHiddenBy? @map("hidden_by")
+  sectionVersions       Json                @default("{}") @map("section_versions")
   /// PRJ-10 (D-g): the team's "Accepting join requests" switch; invitations work either way.
-  acceptingJoinRequests Boolean           @default(true) @map("accepting_join_requests")
+  acceptingJoinRequests Boolean             @default(true) @map("accepting_join_requests")
   /// D-h: a platform admin's per-project team cap (audited); null means TEAM_CAP.
-  teamCapOverride       Int?              @map("team_cap_override")
-  createdAt             DateTime          @map("created_at")
-  updatedAt             DateTime          @updatedAt @map("updated_at")
-  deletedAt             DateTime?         @map("deleted_at")
+  teamCapOverride       Int?                @map("team_cap_override")
+  createdAt             DateTime            @map("created_at")
+  updatedAt             DateTime            @updatedAt @map("updated_at")
+  deletedAt             DateTime?           @map("deleted_at")
   /// The team keeps the project out of featured picks (PP1.8).
-  featureOptOut         Boolean           @default(false) @map("feature_opt_out")
-  owner                 User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  featureOptOut         Boolean             @default(false) @map("feature_opt_out")
+  owner                 User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   tags            ProjectTag[]
   skills          ProjectSkill[]
@@ -782,24 +795,28 @@ enum OwnershipOfferStatus {
 
 /// A member asks to join a project with a role (PRJ-10). `activeKey` = "projectId:userId" while pending.
 model ProjectJoinRequest {
-  id               String                  @id
-  projectId        String                  @map("project_id")
-  userId           String                  @map("user_id")
-  roleTitle        String                  @map("role_title")
-  message          String?
-  status           JoinRequestStatus       @default(pending)
+  id                String                  @id
+  projectId         String                  @map("project_id")
+  userId            String                  @map("user_id")
+  roleTitle         String                  @map("role_title")
+  message           String?
+  /// Set by moderation (PP1.11-S02b, D-455): hidden or removed messages are not shown to deciders.
+  messageStatus     ModerationStatus        @default(visible) @map("message_status")
+  status            JoinRequestStatus       @default(pending)
   /// A-1: optional, polite, ≤ 200 characters; shown only to the requester.
-  declineNote      String?                 @map("decline_note")
-  closeReason      JoinRequestCloseReason? @map("close_reason")
-  activeKey        String?                 @unique @map("active_key")
-  createdAt        DateTime                @map("created_at")
-  respondedAt      DateTime?               @map("responded_at")
+  declineNote       String?                 @map("decline_note")
+  /// Set by moderation (PP1.11-S02b, D-455).
+  declineNoteStatus ModerationStatus        @default(visible) @map("decline_note_status")
+  closeReason       JoinRequestCloseReason? @map("close_reason")
+  activeKey         String?                 @unique @map("active_key")
+  createdAt         DateTime                @map("created_at")
+  respondedAt       DateTime?               @map("responded_at")
   /// Never exposed to the requester (D-b).
-  respondedBy      String?                 @map("responded_by")
-  reminderSentAt   DateTime?               @map("reminder_sent_at")
-  expiryNotifiedAt DateTime?               @map("expiry_notified_at")
-  project          Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  respondedBy       String?                 @map("responded_by")
+  reminderSentAt    DateTime?               @map("reminder_sent_at")
+  expiryNotifiedAt  DateTime?               @map("expiry_notified_at")
+  project           Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user              User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([projectId, status, createdAt])
   @@index([userId, createdAt])
@@ -880,17 +897,19 @@ enum RemovedBy {
 }
 
 model Post {
-  id               String           @id
-  authorId         String           @map("author_id")
+  id               String              @id
+  authorId         String              @map("author_id")
   body             String
   category         String
-  moderationStatus ModerationStatus @default(visible) @map("moderation_status")
-  likeCount        Int              @default(0) @map("like_count")
-  commentCount     Int              @default(0) @map("comment_count")
-  createdAt        DateTime         @map("created_at")
-  editedAt         DateTime?        @map("edited_at")
-  deletedAt        DateTime?        @map("deleted_at")
-  author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  moderationStatus ModerationStatus    @default(visible) @map("moderation_status")
+  /// Why it is hidden (A-7): lifting an account restriction restores only its own.
+  hiddenBy         ModerationHiddenBy? @map("hidden_by")
+  likeCount        Int                 @default(0) @map("like_count")
+  commentCount     Int                 @default(0) @map("comment_count")
+  createdAt        DateTime            @map("created_at")
+  editedAt         DateTime?           @map("edited_at")
+  deletedAt        DateTime?           @map("deleted_at")
+  author           User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
   media            PostMedia[]
   links            PostLink[]
 
@@ -932,20 +951,22 @@ model PostLink {
 }
 
 model ProjectUpdate {
-  id               String           @id
-  projectId        String           @map("project_id")
-  authorId         String           @map("author_id")
+  id               String              @id
+  projectId        String              @map("project_id")
+  authorId         String              @map("author_id")
   body             String
-  moderationStatus ModerationStatus @default(visible) @map("moderation_status")
-  likeCount        Int              @default(0) @map("like_count")
-  commentCount     Int              @default(0) @map("comment_count")
-  createdAt        DateTime         @map("created_at")
-  editedAt         DateTime?        @map("edited_at")
-  deletedAt        DateTime?        @map("deleted_at")
-  removedBy        RemovedBy?       @map("removed_by")
-  removedAt        DateTime?        @map("removed_at")
-  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  moderationStatus ModerationStatus    @default(visible) @map("moderation_status")
+  /// Why it is hidden (A-7): lifting an account restriction restores only its own.
+  hiddenBy         ModerationHiddenBy? @map("hidden_by")
+  likeCount        Int                 @default(0) @map("like_count")
+  commentCount     Int                 @default(0) @map("comment_count")
+  createdAt        DateTime            @map("created_at")
+  editedAt         DateTime?           @map("edited_at")
+  deletedAt        DateTime?           @map("deleted_at")
+  removedBy        RemovedBy?          @map("removed_by")
+  removedAt        DateTime?           @map("removed_at")
+  project          Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  author           User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
   media            PostMedia[]
 
   @@index([projectId, createdAt])
@@ -955,23 +976,25 @@ model ProjectUpdate {
 
 /// A comment on a post or an update; parentId is the top comment for replies (one level).
 model Comment {
-  id               String           @id
-  authorId         String           @map("author_id")
-  targetType       CommentTarget    @map("target_type")
-  targetId         String           @map("target_id")
-  parentId         String?          @map("parent_id")
+  id               String              @id
+  authorId         String              @map("author_id")
+  targetType       CommentTarget       @map("target_type")
+  targetId         String              @map("target_id")
+  parentId         String?             @map("parent_id")
   body             String
-  moderationStatus ModerationStatus @default(visible) @map("moderation_status")
-  replyCount       Int              @default(0) @map("reply_count")
-  likeCount        Int              @default(0) @map("like_count")
-  createdAt        DateTime         @map("created_at")
-  editedAt         DateTime?        @map("edited_at")
-  deletedAt        DateTime?        @map("deleted_at")
-  removedBy        RemovedBy?       @map("removed_by")
-  removedAt        DateTime?        @map("removed_at")
-  author           User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  parent           Comment?         @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies          Comment[]        @relation("Replies")
+  moderationStatus ModerationStatus    @default(visible) @map("moderation_status")
+  /// Why it is hidden (A-7): lifting an account restriction restores only its own.
+  hiddenBy         ModerationHiddenBy? @map("hidden_by")
+  replyCount       Int                 @default(0) @map("reply_count")
+  likeCount        Int                 @default(0) @map("like_count")
+  createdAt        DateTime            @map("created_at")
+  editedAt         DateTime?           @map("edited_at")
+  deletedAt        DateTime?           @map("deleted_at")
+  removedBy        RemovedBy?          @map("removed_by")
+  removedAt        DateTime?           @map("removed_at")
+  author           User                @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent           Comment?            @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies          Comment[]           @relation("Replies")
 
   @@index([targetType, targetId, parentId, createdAt])
   @@index([authorId, createdAt])
@@ -1277,4 +1300,193 @@ model SavedOpportunity {
   @@id([userId, opportunityId])
   @@index([userId, createdAt])
   @@map("saved_opportunities")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Moderation (PP1.11-S01a; TRS-01, TRS-03–06; D-446, D-447). Reporters, actors and appellants are
+// plain account IDs, like curators in P1.10 (D-447 answer 6: deletion and retention in P1.12).
+// Target types, reasons and actions are append-only codes (packages/shared vocab/moderation.ts).
+
+enum ModerationQueue {
+  moderation
+  curation
+  admin
+}
+
+enum ModerationCaseStatus {
+  open
+  resolved
+}
+
+enum ReportStatus {
+  pending
+  actioned
+  no_violation
+  rejected_abusive
+}
+
+enum AppealStatus {
+  open
+  upheld
+  overturned
+}
+
+enum IpBlockScope {
+  search
+}
+
+/// One case per reported item at a time (activeKey), in the queue it was opened in (A-2).
+model ModerationCase {
+  id                    String               @id
+  targetType            String               @map("target_type")
+  targetId              String               @map("target_id")
+  /// The owner, or a note's author; none for opportunities (A-3).
+  targetOwnerId         String?              @map("target_owner_id")
+  queue                 ModerationQueue
+  status                ModerationCaseStatus @default(open)
+  urgent                Boolean              @default(false)
+  reportCount           Int                  @default(0) @map("report_count")
+  distinctReporterCount Int                  @default(0) @map("distinct_reporter_count")
+  /// Urgent cases only: openedAt + URGENT_REVIEW_TARGET_HOURS.
+  reviewDueAt           DateTime?            @map("review_due_at")
+  openedAt              DateTime             @map("opened_at")
+  resolvedAt            DateTime?            @map("resolved_at")
+  resolvedBy            String?              @map("resolved_by")
+  /// "<targetType>:<targetId>" while open, null once resolved: one open case per item.
+  activeKey             String?              @unique @map("active_key")
+  reports               Report[]
+  actions               ModerationAction[]
+  snapshots             CaseSnapshot[]
+
+  @@index([queue, status, urgent, openedAt])
+  @@index([targetType, targetId])
+  @@index([targetOwnerId])
+  @@map("moderation_cases")
+}
+
+/// Each reported version of the item (D-457, D-469, D-471): what moderators review, kept even if the
+/// owner edits or deletes it. Images are copies in the private evidence folder (D-458).
+model CaseSnapshot {
+  id          String         @id
+  caseId      String         @map("case_id")
+  title       String?
+  text        String
+  links       Json           @default("[]")
+  /// Evidence keys in the private bucket.
+  images      Json           @default("[]")
+  /// Of title, text, links and source images: a later report adds a snapshot only if it changed.
+  contentHash String         @map("content_hash")
+  createdAt   DateTime       @map("created_at")
+  case        ModerationCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@index([caseId, createdAt])
+  @@map("case_snapshots")
+}
+
+/// One report per reporter and item; the exact reason is kept (D-447 answer 1).
+model Report {
+  id         String         @id
+  caseId     String         @map("case_id")
+  reporterId String         @map("reporter_id")
+  targetType String         @map("target_type")
+  targetId   String         @map("target_id")
+  reason     String
+  details    String?
+  status     ReportStatus   @default(pending)
+  createdAt  DateTime       @map("created_at")
+  resolvedAt DateTime?      @map("resolved_at")
+  case       ModerationCase @relation(fields: [caseId], references: [id], onDelete: Restrict)
+
+  @@unique([reporterId, targetType, targetId])
+  @@index([reporterId, createdAt])
+  @@index([caseId])
+  @@map("reports")
+}
+
+/// Every action with the actor's and subject's roles (TRS-04, TRS-06, D-f).
+model ModerationAction {
+  id                       String          @id
+  caseId                   String?         @map("case_id")
+  actorId                  String          @map("actor_id")
+  actorRole                String          @map("actor_role")
+  action                   String
+  targetType               String          @map("target_type")
+  targetId                 String          @map("target_id")
+  subjectUserId            String?         @map("subject_user_id")
+  subjectRole              String?         @map("subject_role")
+  reason                   String
+  /// The exact reason code and its display group (D-447 answer 1, B); none for dismiss.
+  reasonCode               String?         @map("reason_code")
+  reasonCategory           String?         @map("reason_category")
+  expiresAt                DateTime?       @map("expires_at")
+  suggestionOverrideReason String?         @map("suggestion_override_reason")
+  reversedByAppealId       String?         @map("reversed_by_appeal_id")
+  createdAt                DateTime        @map("created_at")
+  case                     ModerationCase? @relation(fields: [caseId], references: [id], onDelete: Restrict)
+  appeal                   Appeal?
+  appealTokens             AppealToken[]
+
+  @@index([subjectUserId, createdAt])
+  @@index([targetType, targetId])
+  @@index([caseId])
+  @@map("moderation_actions")
+}
+
+/// One appeal per action; the reviewer is never the actor unless nobody else can (selfReview).
+model Appeal {
+  id             String           @id
+  actionId       String           @unique @map("action_id")
+  userId         String           @map("user_id")
+  message        String
+  status         AppealStatus     @default(open)
+  decidedBy      String?          @map("decided_by")
+  decisionReason String?          @map("decision_reason")
+  selfReview     Boolean          @default(false) @map("self_review")
+  reviewDueAt    DateTime         @map("review_due_at")
+  createdAt      DateTime         @map("created_at")
+  decidedAt      DateTime?        @map("decided_at")
+  action         ModerationAction @relation(fields: [actionId], references: [id], onDelete: Restrict)
+
+  @@index([status, reviewDueAt])
+  @@index([userId])
+  @@map("appeals")
+}
+
+/// Signed, single-use appeal links for signed-out restricted users (D-e); only the hash is kept.
+model AppealToken {
+  id        String           @id
+  actionId  String           @map("action_id")
+  tokenHash String           @unique @map("token_hash")
+  expiresAt DateTime         @map("expires_at")
+  usedAt    DateTime?        @map("used_at")
+  action    ModerationAction @relation(fields: [actionId], references: [id], onDelete: Restrict)
+
+  @@index([actionId])
+  @@map("appeal_tokens")
+}
+
+/// An account kept out of search results until `until` (P1.9 commitment).
+model UserSearchRestriction {
+  userId    String   @id @map("user_id")
+  until     DateTime
+  reason    String
+  createdBy String   @map("created_by")
+  createdAt DateTime @map("created_at")
+
+  @@index([until])
+  @@map("user_search_restrictions")
+}
+
+/// A temporary block of a hashed IP, per scope (D-447 answer 2; `search` only, A-1). Never a raw IP.
+model IpBlock {
+  ipHash    String       @map("ip_hash")
+  scope     IpBlockScope
+  until     DateTime
+  reason    String
+  createdBy String       @map("created_by")
+  createdAt DateTime     @map("created_at")
+
+  @@id([ipHash, scope])
+  @@index([until])
+  @@map("ip_blocks")
 }

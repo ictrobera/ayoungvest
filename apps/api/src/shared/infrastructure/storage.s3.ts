@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   PutObjectCommand,
@@ -100,6 +101,22 @@ export class S3Storage implements Storage {
     this.assertConfigured();
     await this.client.send(
       new DeleteObjectCommand({ Bucket: this.bucket(input.bucket), Key: input.key }),
+    );
+  }
+
+  async copy(
+    from: { bucket: BucketKind; key: string },
+    to: { bucket: BucketKind; key: string },
+  ): Promise<void> {
+    assertValidKey(from.key);
+    assertValidKey(to.key);
+    this.assertConfigured();
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: this.bucket(to.bucket),
+        Key: to.key,
+        CopySource: encodeURI(`${this.bucket(from.bucket)}/${from.key}`),
+      }),
     );
   }
 

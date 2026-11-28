@@ -10,7 +10,13 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
 
-import { ADMIN_ONLY, CURATION_ROLES, STAFF_ROLES, USERS_ROLES } from '@/features/admin/sections';
+import {
+  ADMIN_ONLY,
+  CURATION_ROLES,
+  MODERATION_ROLES,
+  STAFF_ROLES,
+  USERS_ROLES,
+} from '@/features/admin/sections';
 import { signInPath } from '@/features/auth/next-path';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
@@ -101,6 +107,21 @@ export const routes: RouteObject[] = [
             lazy: () =>
               import('@/features/auth/pages/CheckEmailPage').then((m) => ({
                 Component: m.CheckEmailPage,
+              })),
+          },
+          // A suspended or banned person after sign-in, and the emailed appeal link (PP1.11-S10a).
+          {
+            path: ROUTES.accountRestricted,
+            lazy: () =>
+              import('@/features/auth/pages/AccountRestrictedPage').then((m) => ({
+                Component: m.AccountRestrictedPage,
+              })),
+          },
+          {
+            path: ROUTES.appealByLink,
+            lazy: () =>
+              import('@/features/appeals/pages/AppealPage').then((m) => ({
+                Component: m.AppealPage,
               })),
           },
           {
@@ -217,6 +238,14 @@ export const routes: RouteObject[] = [
                         Component: m.NetworkPage,
                       })),
                   },
+                  // An appeal, signed in (PP1.11-S10a).
+                  {
+                    path: ROUTES.appeal,
+                    lazy: () =>
+                      import('@/features/appeals/pages/AppealPage').then((m) => ({
+                        Component: m.AppealPage,
+                      })),
+                  },
                   // Notifications (PP1.4-S03).
                   {
                     path: ROUTES.notifications,
@@ -259,6 +288,13 @@ export const routes: RouteObject[] = [
                     lazy: () =>
                       import('@/features/network/pages/BlockedMembersPage').then((m) => ({
                         Component: m.BlockedMembersPage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.myReports,
+                    lazy: () =>
+                      import('@/features/reports/pages/MyReportsPage').then((m) => ({
+                        Component: m.MyReportsPage,
                       })),
                   },
                   {
@@ -352,6 +388,48 @@ export const routes: RouteObject[] = [
                         ],
                       },
                       {
+                        // One case (PP1.11-S08b): every staff role; the server decides which.
+                        path: ROUTES.adminCase,
+                        lazy: () =>
+                          import('@/features/admin/moderation/pages/CaseDetailPage').then((m) => ({
+                            Component: m.CaseDetailPage,
+                          })),
+                      },
+                      {
+                        // The moderation queues (PP1.11-S08a): moderators and admins.
+                        element: <RequireRole roles={MODERATION_ROLES} bare />,
+                        children: [
+                          {
+                            path: ROUTES.adminModeration,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/ModerationQueuePage').then(
+                                (m) => ({ Component: m.ModerationQueuePage }),
+                              ),
+                          },
+                          {
+                            // Appeals (PP1.11-S09a).
+                            path: ROUTES.adminAppeals,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/AppealsPage').then((m) => ({
+                                Component: m.AppealsPage,
+                              })),
+                          },
+                          {
+                            // Self-reviews, admins only (PP1.11-S09a).
+                            element: <RequireRole roles={ADMIN_ONLY} bare />,
+                            children: [
+                              {
+                                path: ROUTES.adminSelfReviews,
+                                lazy: () =>
+                                  import('@/features/admin/moderation/pages/AppealsPage').then(
+                                    (m) => ({ Component: m.SelfReviewsPage }),
+                                  ),
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                      {
                         // The Opportunity Hub console (PP1.10-S08): curators and admins.
                         element: <RequireRole roles={CURATION_ROLES} bare />,
                         children: [
@@ -360,6 +438,14 @@ export const routes: RouteObject[] = [
                             lazy: () =>
                               import('@/features/admin/curation/pages/CurationListPage').then(
                                 (m) => ({ Component: m.CurationListPage }),
+                              ),
+                          },
+                          {
+                            // The curation queue (PP1.11-S08a); before /:id, like "sources".
+                            path: ROUTES.adminCurationReports,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/CurationReportsPage').then(
+                                (m) => ({ Component: m.CurationReportsPage }),
                               ),
                           },
                           {

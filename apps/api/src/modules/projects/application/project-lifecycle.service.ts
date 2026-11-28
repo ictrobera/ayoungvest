@@ -50,10 +50,12 @@ export class ProjectLifecycleService {
     id: string,
     allowed: (p: Permission | null) => boolean,
     step: (t: Tx, project: ProjectRecord) => Promise<LifecycleEvent | null>,
+    /** Delete and restore also work on a project moderators removed (D-465). */
+    includeRemoved = false,
   ): Promise<void> {
     const { projects, tx, events } = this.deps;
     await tx.run(async (t) => {
-      const project = await projects.lockAndRead(t, id);
+      const project = await projects.lockAndRead(t, id, includeRemoved);
       const permission = project
         ? ((await projects.memberships(actor.userId!, [id])).get(id) ?? null)
         : null;
@@ -100,24 +102,36 @@ export class ProjectLifecycleService {
 
   /** The owner types the title exactly (trimmed, case-sensitive). */
   delete(actor: Actor, id: string, confirmTitle: string) {
-    return this.run(actor, id, can.delete, async (t, p) => {
-      if (p.deletedAt) throw new NotFoundError('PROJECT_NOT_FOUND');
-      if (confirmTitle.trim() !== p.title.trim()) {
-        throw new ValidationError({ confirmTitle: ['MISMATCH'] }, 'CONFIRMATION_MISMATCH');
-      }
-      await this.deps.projects.setDeleted(t, id, this.deps.clock.now());
-      return 'ProjectDeleted';
-    });
+    return this.run(
+      actor,
+      id,
+      can.delete,
+      async (t, p) => {
+        if (p.deletedAt) throw new NotFoundError('PROJECT_NOT_FOUND');
+        if (confirmTitle.trim() !== p.title.trim()) {
+          throw new ValidationError({ confirmTitle: ['MISMATCH'] }, 'CONFIRMATION_MISMATCH');
+        }
+        await this.deps.projects.setDeleted(t, id, this.deps.clock.now());
+        return 'ProjectDeleted';
+      },
+      true,
+    );
   }
 
   /** Within the restore window; revisions and everything else come back as they were. */
   restore(actor: Actor, id: string) {
-    return this.run(actor, id, can.restore, async (t, p) => {
-      if (!p.deletedAt) return null;
-      const deadline = p.deletedAt.getTime() + this.deps.restoreDays * DAY_MS;
-      if (this.deps.clock.now().getTime() > deadline) throw new GoneError('RESTORE_EXPIRED');
-      await this.deps.projects.setDeleted(t, id, null);
-      return 'ProjectRestored';
-    });
+    return this.run(
+      actor,
+      id,
+      can.restore,
+      async (t, p) => {
+        if (!p.deletedAt) return null;
+        const deadline = p.deletedAt.getTime() + this.deps.restoreDays * DAY_MS;
+        if (this.deps.clock.now().getTime() > deadline) throw new GoneError('RESTORE_EXPIRED');
+        await this.deps.projects.setDeleted(t, id, null);
+        return 'ProjectRestored';
+      },
+      true,
+    );
   }
 }

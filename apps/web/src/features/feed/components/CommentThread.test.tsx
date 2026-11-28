@@ -35,6 +35,7 @@ const comment = (over: Partial<CommentDto> = {}): CommentDto => ({
   likedByMe: false,
   createdAt: new Date(Date.now() - 60_000).toISOString(),
   editedAt: null,
+  moderation: null,
   collapsed: false,
   state: 'visible',
   ...over,
@@ -157,7 +158,7 @@ describe('[NET-07] comments', () => {
     await waitFor(() => expect(sent[1]).toMatchObject({ method: 'DELETE' }));
   });
 
-  it('the post’s author removes someone else’s comment; others get no menu', async () => {
+  it('the post’s author removes someone else’s comment; other readers can only report it', async () => {
     const theirs = comment();
     const sent = open([theirs], { canModerate: true });
     await openMenu('Options for Abel’s comment');
@@ -168,6 +169,9 @@ describe('[NET-07] comments', () => {
     cleanup();
     open([comment()]);
     await screen.findByText('Nice work.', {}, SLOW);
-    expect(screen.queryByRole('button', { name: /Options for/ })).toBeNull();
+    await openMenu('Options for Abel’s comment');
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      'Report',
+    ]); // PP1.11-S07a
   });
 });

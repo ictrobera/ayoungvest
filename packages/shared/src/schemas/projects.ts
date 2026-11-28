@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { limits } from '../constants/limits.js';
 import { isValidCode, type VocabKind } from '../vocab/index.js';
 
+import type { ModerationNoticeDto } from './moderation.js';
+
 // Project contracts (PP1.6-S01, PRJ-01–07, PRJ-14, PRJ-15, D-295, D-296). Drafts are always
 // private; a visibility level is chosen when publishing. Edits are saved one section at a time,
 // each with the version it started from, so two editors can't overwrite each other unseen.
@@ -182,6 +184,19 @@ export type ProjectDto = Omit<ProjectSummaryDto, 'access'> & {
   acceptingJoinRequests: boolean;
   /** The viewer's team permission, for teammates only (PP1.7-S08). */
   myPermission?: 'owner' | 'admin' | 'editor' | 'member';
+  /** For the team, on a project moderators hid (PP1.11-S02c, D-459). */
+  moderation?: ModerationNoticeDto;
+};
+
+/**
+ * What the team gets for a project moderators removed (D-459, D-465, D-466): its title and the
+ * notice, nothing else. Everyone else gets "not found".
+ */
+export type RemovedProjectDto = {
+  access: 'removed';
+  id: string;
+  title: string;
+  moderation: ModerationNoticeDto;
 };
 
 /** A row of My projects (`GET /me/projects`, PP1.6-S03, S14). */

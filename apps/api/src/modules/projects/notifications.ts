@@ -84,6 +84,26 @@ export function registerProjectNotifications(container: Container): void {
   registerNotificationHandler('ProjectArchived', toTeam('project.archived'));
   registerNotificationHandler('ProjectDeleted', toTeam('project.deleted'));
   registerNotificationHandler('ProjectRestored', toTeam('project.restored'));
+  // A banned teammate (PP1.11-S05b, D-487): the owners and admins hear, never the reason or name.
+  registerNotificationHandler('ProjectMemberBanned', async ({ payload: p }) => {
+    const deciders = await container.prisma.projectMember.findMany({
+      where: {
+        projectId: p.projectId,
+        permission: { in: ['owner', 'admin'] },
+        userId: { not: p.userId },
+      },
+      select: { userId: true },
+    });
+    return deciders.map(({ userId }) => ({
+      kind: 'notify' as const,
+      type:
+        userId === p.newOwnerId
+          ? ('project.member_restricted_owner' as const)
+          : ('project.member_restricted' as const),
+      recipientId: userId,
+      target: { type: 'project', id: p.projectId },
+    }));
+  });
 
   // Join requests (PP1.7-S02, PRJ-10, D-b, A-3): the deciders hear of a request (not those in a
   // block with the requester); the answer goes to the requester without naming who gave it.

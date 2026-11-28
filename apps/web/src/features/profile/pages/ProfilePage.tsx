@@ -17,6 +17,7 @@ import { NetworkSummary } from '@/features/network/components/NetworkSummary';
 import { ProfileNetworkActions } from '@/features/network/components/ProfileNetworkActions';
 import { ActivityTab } from '@/features/profile/components/ActivityTab';
 import { ProfileProjects } from '@/features/projects/team/ProfileProjects';
+import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { isApiError } from '@/shared/api/api-error';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PageMeta } from '@/shared/components/PageMeta';
@@ -82,6 +83,7 @@ export function ProfilePage() {
         {(data) => (
           <>
             <PageMeta title={data.displayName} />
+            {own && data.moderation && <ModerationNotice notice={data.moderation} />}
             <ProfileHeader
               profile={data}
               details={<NetworkSummary userId={data.userId} own={own} />}

@@ -1,3 +1,5 @@
+import type { ReportReason } from '@ayoungvest/shared';
+
 import type { Tx } from '../../../shared/application/ports.js';
 import type { ConnectionRow, ConnectionStatus } from '../domain/connection.js';
 
@@ -50,7 +52,21 @@ export interface ConnectionRepository {
 // Read side (PP1.5-S03).
 
 export type MemberSummary = { id: string; displayName: string; avatarKey: string | null };
-export type RequestListRow = ConnectionRow & { note: string | null; other: MemberSummary };
+/** A note moderators hid or removed (PP1.11-S02c): the recipient no longer sees it (D-455). */
+export type NoteStatus = 'visible' | 'hidden' | 'removed';
+export type RequestListRow = ConnectionRow & {
+  note: string | null;
+  noteStatus: NoteStatus;
+  other: MemberSummary;
+};
+
+/** The reason and action behind the writer's notice (S02c); provided by moderation. */
+export interface NoteNotices {
+  latest(
+    targetType: 'connection_request_note',
+    ids: readonly string[],
+  ): Promise<Map<string, { reasonCode: ReportReason | null; actionId: string }>>;
+}
 export type Page = { after: { at: Date; id: string } | null; limit: number };
 
 export interface ConnectionReader {

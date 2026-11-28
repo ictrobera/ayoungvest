@@ -1,4 +1,5 @@
 import {
+  type ModerationNoticeDto,
   checkLink,
   createPostSchema,
   editPostSchema,
@@ -91,8 +92,34 @@ type Extras = {
 };
 type Item = Pick<
   PostRecord,
-  'id' | 'authorId' | 'body' | 'media' | 'likeCount' | 'commentCount' | 'createdAt' | 'editedAt'
+  | 'id'
+  | 'authorId'
+  | 'body'
+  | 'media'
+  | 'likeCount'
+  | 'commentCount'
+  | 'createdAt'
+  | 'editedAt'
+  | 'moderation'
+  | 'notice'
 >;
+
+const removed = (item: Pick<Item, 'moderation'>) => item.moderation === 'removed';
+
+/**
+ * The owner's notice on their hidden or removed item (S02b, D-456); the services pass such items
+ * only to readers who may see them. A removed one keeps no body, media or links.
+ */
+export function moderationNotice(
+  item: Pick<Item, 'moderation' | 'notice'>,
+): ModerationNoticeDto | null {
+  if (item.moderation === 'visible') return null;
+  return {
+    state: item.moderation,
+    reasonCode: item.notice?.reasonCode ?? null,
+    actionId: item.notice?.actionId ?? null,
+  };
+}
 
 /** What posts and updates share: author, text, images as 10-minute links, counts, dates. */
 async function contentBase(item: Item, extras: Extras) {
@@ -103,9 +130,9 @@ async function contentBase(item: Item, extras: Extras) {
       displayName: extras.author?.displayName ?? '',
       avatarUrl: extras.author?.avatarKey ? extras.publicUrl(extras.author.avatarKey) : null,
     },
-    body: item.body,
+    body: removed(item) ? '' : item.body,
     media: await Promise.all(
-      item.media.map(async (m) => ({
+      (removed(item) ? [] : item.media).map(async (m) => ({
         id: m.id,
         url: await extras.signedUrl(m.storageKey, LINK_TTL_SEC),
         width: m.width,
@@ -117,6 +144,7 @@ async function contentBase(item: Item, extras: Extras) {
     likedByMe: extras.likedByMe,
     createdAt: item.createdAt.toISOString(),
     editedAt: item.editedAt?.toISOString() ?? null,
+    moderation: moderationNotice(item),
   };
 }
 
@@ -125,7 +153,9 @@ export async function toPostDto(post: PostRecord, extras: Extras): Promise<PostD
   return {
     ...(await contentBase(post, extras)),
     category: post.category,
-    links: post.links.map((url) => ({ url, host: checkLink(url)?.host ?? '' })),
+    links: removed(post)
+      ? []
+      : post.links.map((url) => ({ url, host: checkLink(url)?.host ?? '' })),
   };
 }
 

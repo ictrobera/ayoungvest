@@ -5,6 +5,7 @@ import {
   publishSchema,
   sectionUpdateSchema,
   type CreateProjectInput,
+  type RemovedProjectDto,
 } from '@ayoungvest/shared';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
@@ -195,7 +196,26 @@ export function projectRoutes(deps: {
   router.get('/projects/:id', async (req, res) => {
     const id = String(req.params.id);
     if (!UUID.test(id)) throw new NotFoundError('PROJECT_NOT_FOUND');
-    const { view, project } = await projects.get(req.actor, id.toLowerCase());
+    const { view, project, notice } = await projects.get(req.actor, id.toLowerCase());
+    const moderation =
+      project.moderationStatus === 'visible'
+        ? null
+        : {
+            state: project.moderationStatus,
+            reasonCode: notice?.reasonCode ?? null,
+            actionId: notice?.actionId ?? null,
+          };
+    if (view === 'removed' && moderation) {
+      // The team's placeholder: the title and the notice only (D-465, D-466).
+      res.setHeader('X-Robots-Tag', 'noindex');
+      const removed: RemovedProjectDto = {
+        access: 'removed',
+        id: project.id,
+        title: project.title,
+        moderation,
+      };
+      return ok(res, removed);
+    }
     const indexable = project.status !== 'draft' && project.visibility === 'public_summary';
     if (!indexable) res.setHeader('X-Robots-Tag', 'noindex');
     if (view === 'summary') return ok(res, toSummaryDto(project));
@@ -211,6 +231,7 @@ export function projectRoutes(deps: {
       ...toProjectDto(project, editor),
       following,
       ...(permission ? { myPermission: permission } : {}),
+      ...(moderation ? { moderation } : {}),
     });
   });
 

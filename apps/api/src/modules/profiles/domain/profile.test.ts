@@ -56,7 +56,15 @@ describe('canViewProfile (PRF-06, T3 matrix)', () => {
     visibility: 'members',
     deletedAt: null,
     ownerStatus: 'active',
+    moderation: 'visible',
     ...overrides,
+  });
+
+  it('[PP1.11-S02c] a hidden or removed profile: only its owner sees it', () => {
+    for (const moderation of ['hidden', 'removed'] as const) {
+      expect(canViewProfile(member, profile({ moderation }), false)).toBe(false);
+      expect(canViewProfile(self, profile({ moderation }), false)).toBe(true);
+    }
   });
 
   it('owners always see their own profile, whatever its state', () => {

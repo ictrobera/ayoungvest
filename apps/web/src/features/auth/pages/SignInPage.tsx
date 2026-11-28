@@ -1,4 +1,4 @@
-import { signInRequestSchema, type SignInRequest } from '@ayoungvest/shared';
+import { signInRequestSchema, type SignInRequest, type ReportReason } from '@ayoungvest/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -11,12 +11,13 @@ import { safeNextPath } from '../next-path';
 import { useCountdown } from '../useCountdown';
 import { useSession } from '../useSession';
 
+import type { RestrictedState } from './AccountRestrictedPage';
+
 import { ROUTES } from '@/app/routes';
 import { isApiError } from '@/shared/api/api-error';
 import { errorMessage } from '@/shared/api/error-messages';
 import { PageMeta } from '@/shared/components/PageMeta';
 import { applyServerErrors } from '@/shared/lib/form-errors';
-import { useFormat } from '@/shared/lib/useFormat';
 import { Button } from '@/shared/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, useFormField } from '@/shared/ui/form';
 import { Input } from '@/shared/ui/input';
@@ -43,7 +44,6 @@ function FieldError() {
 /** Seconds left on a lock: set from Retry-After when it arrives, then one less each second. */
 export function SignInPage() {
   const { t } = useTranslation(['auth', 'errors', 'common']); // loads the auth namespace
-  const { formatDate } = useFormat();
   const [params] = useSearchParams();
   const { state } = useLocation() as { state: { passwordChanged?: unknown } | null };
   const passwordChanged = state?.passwordChanged === true; // set by the reset page (S12, D-246)
@@ -83,10 +83,16 @@ export function SignInPage() {
         setProblem({ kind: 'unverified', email: values.email });
         return;
       }
-      const until = error.details?.suspendedUntil;
-      if (error.code === 'ACCOUNT_SUSPENDED' && typeof until === 'string') {
-        const date = formatDate(new Date(until), 'long');
-        setProblem({ kind: 'message', text: t('errors:ACCOUNT_SUSPENDED_UNTIL', { date }) });
+      // Suspended or banned (PP1.11-S10a, D-511): their own page, with the reason and appeal link.
+      if (error.code === 'ACCOUNT_SUSPENDED' || error.code === 'ACCOUNT_BANNED') {
+        const d = error.details ?? {};
+        const state: RestrictedState = {
+          kind: error.code === 'ACCOUNT_BANNED' ? 'banned' : 'suspended',
+          until: typeof d.suspendedUntil === 'string' ? d.suspendedUntil : null,
+          reasonCode: typeof d.reasonCode === 'string' ? (d.reasonCode as ReportReason) : null,
+          appealUrl: typeof d.appealUrl === 'string' ? d.appealUrl : null,
+        };
+        void navigate(ROUTES.accountRestricted, { state });
         return;
       }
       const { key, values: vars } = errorMessage(error);

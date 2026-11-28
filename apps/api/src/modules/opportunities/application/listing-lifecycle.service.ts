@@ -8,7 +8,7 @@ import type { Actor } from '../../../shared/domain/actor.js';
 import type { Clock } from '../../../shared/domain/clock.js';
 import { checkPublish } from '../domain/publish-rules.js';
 
-import type { Audit, ListingRecord, ListingRepository } from './ports.js';
+import type { Audit, ListingCases, ListingRecord, ListingRepository } from './ports.js';
 
 // A listing's states (PP1.10-S02b; OPP-01, OPP-03, OPP-07 hooks, TRS-06; D-422). Curators and
 // admins (checked by the routes) publish a draft once it passes the publish rules and its deadline
@@ -41,6 +41,7 @@ export class ListingLifecycleService {
       tx: TransactionRunner;
       events: EventPublisher;
       clock: Clock;
+      cases?: ListingCases;
     },
   ) {}
 
@@ -92,6 +93,7 @@ export class ListingLifecycleService {
             ? 'OpportunityClosed'
             : 'OpportunityArchived';
       await events.publish(t, { type, payload: { opportunityId: id } });
+      if (change !== 'publish') await this.deps.cases?.closeForListing(t, actor, id, change, null);
     });
   }
 
@@ -146,6 +148,7 @@ export class ListingLifecycleService {
         type: 'OpportunityHiddenChanged',
         payload: { opportunityId: id, hidden },
       });
+      await this.deps.cases?.closeForListing(t, actor, id, hidden ? 'hide' : 'unhide', reason);
     });
   }
 }

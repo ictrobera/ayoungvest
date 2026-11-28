@@ -85,4 +85,12 @@ export const limits = deepFreeze({
     checkNoteMax: 500,
     source: { nameMax: 200, domainsMax: 10, domainMax: 253, termsNoteMax: 1_000 },
   },
+  /** Reports, moderator actions and appeals (PP1.11-S01a; plan P1.11 T1). */
+  moderation: {
+    reportDetailsMax: 1_000,
+    actionReasonMax: 1_000,
+    overrideReasonMax: 300,
+    appealMessageMax: 2_000,
+    decisionReasonMax: 1_000,
+  },
 } as const);

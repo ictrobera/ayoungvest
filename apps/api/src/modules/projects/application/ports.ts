@@ -1,4 +1,9 @@
-import type { ProjectSection, ProjectStatus, ProjectVisibility } from '@ayoungvest/shared';
+import type {
+  ProjectSection,
+  ProjectStatus,
+  ProjectVisibility,
+  ReportReason,
+} from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import type { Permission } from '../domain/project.policy.js';
@@ -86,7 +91,8 @@ export type TeamMembership = {
 
 export interface ProjectRepository {
   create(tx: Tx, project: NewProject): Promise<void>;
-  find(id: string): Promise<ProjectRecord | null>;
+  /** Removed projects count as missing unless `includeRemoved` (D-465). */
+  find(id: string, includeRemoved?: boolean): Promise<ProjectRecord | null>;
   /** The viewer's team permission on each of these projects. */
   memberships(userId: string, projectIds: readonly string[]): Promise<Map<string, Permission>>;
   /** Projects among these with a pending invitation for the user sent after `since` (PP1.7). */
@@ -102,7 +108,7 @@ export interface ProjectRepository {
 
   // Section saves (PP1.6-S04).
   /** Takes the project's row lock, then reads it (sections and versions read whole, A-3). */
-  lockAndRead(tx: Tx, id: string): Promise<ProjectRecord | null>;
+  lockAndRead(tx: Tx, id: string, includeRemoved?: boolean): Promise<ProjectRecord | null>;
   /** Writes one section's values, the new versions map and the activity time. */
   saveSection(
     tx: Tx,
@@ -210,3 +216,11 @@ export interface ModerationHoldQuery {
   hasOpenCase(targetType: 'project', id: string): Promise<boolean>;
 }
 export const noModerationHolds: ModerationHoldQuery = { hasOpenCase: async () => false };
+
+/** The reason and action behind the team's notice (PP1.11-S02c); provided by moderation. */
+export interface ProjectNotices {
+  latest(
+    targetType: 'project',
+    ids: readonly string[],
+  ): Promise<Map<string, { reasonCode: ReportReason | null; actionId: string }>>;
+}

@@ -14,6 +14,7 @@ export * from './display-names.js';
 export * from './projects.js';
 export * from './content.js';
 export * from './opportunities.js';
+export * from './moderation.js';
 
 export const VOCABS = Object.freeze({
   roles: ROLES,

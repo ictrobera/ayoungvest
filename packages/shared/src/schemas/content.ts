@@ -4,6 +4,8 @@ import { limits } from '../constants/limits.js';
 import { checkLink } from '../content/links.js';
 import { isValidCode } from '../vocab/index.js';
 
+import type { ModerationNoticeDto } from './moderation.js';
+
 // Posts, project updates and comments (PP1.8-S01, NET-05, NET-07, NET-14, PRJ-08; D-339 A-2,
 // D-340). Bodies are plain text with mention tokens `@[name](id)`; the server keeps or downgrades
 // each mention. Links are checked with the shared link checker. All content is members-only.
@@ -87,6 +89,8 @@ type ContentBase = {
   createdAt: string;
   /** Set when edited: shown as "Edited". */
   editedAt: string | null;
+  /** Only on the owner's own hidden or removed item; a removed one has no body, media or links. */
+  moderation: ModerationNoticeDto | null;
 };
 
 export type PostDto = ContentBase & { category: string; links: ContentLinkDto[] };
@@ -112,7 +116,15 @@ export type CommentDto = {
   /** Hidden behind "Show comment" for a reader who blocked the author (teammates, P1.7). */
   collapsed: boolean;
   /** Deleted and removed comments stay as placeholders (body empty), so replies keep their place. */
-  state: 'visible' | 'deleted' | 'removed_by_post_author' | 'removed_by_project_team';
+  state:
+    | 'visible'
+    | 'deleted'
+    | 'removed_by_post_author'
+    | 'removed_by_project_team'
+    /** A hidden or removed comment with replies, for readers other than its author (D-460). */
+    | 'removed_by_moderators';
+  /** Only on the author's own hidden or removed comment (D-459). */
+  moderation: ModerationNoticeDto | null;
   /** The first replies (oldest first) of a top comment; the rest via its replies list. */
   replies?: CommentDto[];
 };

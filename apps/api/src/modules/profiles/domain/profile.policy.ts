@@ -12,6 +12,8 @@ export type ViewableProfile = {
   visibility: ProfileVisibility;
   deletedAt: Date | null;
   ownerStatus: OwnerStatus;
+  /** Hidden or removed by moderators: "not found" to everyone but the owner (PP1.11-S02c). */
+  moderation: 'visible' | 'hidden' | 'removed';
 };
 
 export function canViewProfile(
@@ -21,6 +23,7 @@ export function canViewProfile(
 ): boolean {
   if (viewer.userId !== null && viewer.userId === profile.ownerId) return true;
   if (profile.ownerStatus !== 'active' || profile.deletedAt !== null || blockedEither) return false;
+  if (profile.moderation !== 'visible') return false;
   if (profile.visibility === 'public') return true;
   return viewer.userId !== null && viewer.status === 'active';
 }

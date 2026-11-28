@@ -9,6 +9,7 @@ import { RoleEditor } from '../components/RoleEditor';
 
 import { UserSummary } from './AdminUsersPage';
 
+import { UserModerationPanel } from '@/features/admin/moderation/components/UserModerationPanel';
 import { useSession } from '@/features/auth/useSession';
 import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
@@ -16,6 +17,7 @@ import { useFormat } from '@/shared/lib/useFormat';
 
 // /admin/users/:id (PP1.2-S04, ADM-01): one account's basics and audit-derived counts, with a link
 // to its audit entries. Admins also edit roles (PP1.2-S05); moderators see it read-only (D-255 A-9).
+// PP1.11-S09b: the Moderation panel (state, actions, cases, direct actions; D-507).
 
 export function AdminUserDetailPage() {
   const { t } = useTranslation(['admin']);
@@ -66,6 +68,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
       {/* Only admins can open the audit log (S03), so moderators get no link (no dead links). */}
       {isAdmin && <AuditLink to={auditLink} />}
       {isAdmin && <RoleEditor user={user} isSelf={viewer?.id === user.id} />}
+      <UserModerationPanel user={user} />
     </>
   );
 }

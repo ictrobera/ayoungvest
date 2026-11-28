@@ -47,6 +47,16 @@
     "content.removed_by_owner": "{{actor}} removed your update from {{target}}.",
     "content.comment_removed": "{{actor}} removed your comment on {{target}}.",
     "project.featured": "The AyoungVest team featured {{target}} for new members.",
-    "opportunity.source_not_permitted": "{{actor}} marked the source {{target}} as not permitted. Its open listings went back to drafts."
+    "opportunity.source_not_permitted": "{{actor}} marked the source {{target}} as not permitted. Its open listings went back to drafts.",
+    "report.reviewed_action_taken": "Thanks — we reviewed your report and took action.",
+    "report.reviewed_no_violation": "Thanks — we reviewed your report and found no violation.",
+    "moderation.content_hidden": "Moderators hid some of your content. Open it to see why and how to appeal.",
+    "moderation.content_auto_hidden": "Some of your content is hidden while moderators review reports about it.",
+    "moderation.content_restored": "Moderators reviewed your content and made it visible again.",
+    "moderation.account_reinstated": "Your suspension has ended. Your profile and content are visible again.",
+    "project.member_restricted": "A member of {{target}} can no longer take part in AyoungVest.",
+    "moderation.appeal_upheld": "We reviewed your appeal and kept the decision.",
+    "moderation.appeal_overturned": "We reviewed your appeal and reversed the decision.",
+    "project.member_restricted_owner": "A member of {{target}} can no longer take part in AyoungVest, so you’re now its owner."
   }
 }

@@ -29,6 +29,7 @@ const base = {
   likedByMe: false,
   createdAt: new Date(Date.now() - 3_600_000).toISOString(),
   editedAt: null,
+  moderation: null,
 };
 const POST: PostDto = {
   ...base,

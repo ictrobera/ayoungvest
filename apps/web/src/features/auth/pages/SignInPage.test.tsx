@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { setupAppTest } from '../../../test/render-app';
 import { sessionFor } from '../../../test/session';
 
+import { AccountRestrictedPage } from './AccountRestrictedPage';
 import { SignInPage } from './SignInPage';
 
 import { ROUTES } from '@/app/routes';
@@ -65,6 +66,7 @@ function renderPage(path = '/sign-in') {
           <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route path={ROUTES.signIn} element={<SignInPage />} />
+              <Route path={ROUTES.accountRestricted} element={<AccountRestrictedPage />} />
               <Route path={ROUTES.home} element={<h1>{HOME_PAGE}</h1>} />
               <Route path={ROUTES.projects} element={<h1>{PROJECTS_PAGE}</h1>} />
             </Routes>
@@ -144,22 +146,31 @@ describe('SignInPage (PP1.1-S10)', () => {
     expect((resend as HTMLButtonElement).disabled).toBe(true); // rests for 60 seconds
   });
 
-  it('suspended with an end date, and banned, show their approved messages', async () => {
+  it('suspended or banned: their own page with the reason and appeal link (PP1.11-S10a)', async () => {
     fakeApi(() =>
-      apiError(403, 'ACCOUNT_SUSPENDED', { suspendedUntil: '2026-03-15T00:00:00.000Z' }),
+      apiError(403, 'ACCOUNT_SUSPENDED', {
+        suspendedUntil: '2026-03-15T00:00:00.000Z',
+        reasonCode: 'scam_fraud',
+        appealUrl: 'https://app.example.com/appeal?token=abc123',
+      }),
     );
     renderPage();
     await submit();
-    expect(await screen.findByText(/^Your account is suspended until .*2026.*\.$/)).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: /^Your account is suspended until .*2026/ }),
+    ).toBeTruthy();
+    expect(screen.getByText('Reason: Scam or fraud')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Appeal this decision' }).getAttribute('href')).toBe(
+      '/appeal?token=abc123',
+    );
     cleanup();
     vi.restoreAllMocks();
 
-    fakeApi(() => apiError(403, 'ACCOUNT_BANNED'));
+    fakeApi(() => apiError(403, 'ACCOUNT_BANNED', { reasonCode: 'spam', appealUrl: null }));
     renderPage();
     await submit();
-    expect(
-      await screen.findByText('This account has been banned and can no longer sign in.'),
-    ).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Your account is banned' })).toBeTruthy();
+    expect(screen.getByText(/use the link in the email we sent you/)).toBeTruthy();
   });
 
   it('success goes to a same-origin next, and an unsafe next falls back to /home', async () => {

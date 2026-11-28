@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { ModerationNoticeDto } from './moderation.js';
+
 // Network API contracts (PP1.5): blocks (S01); connections and follows follow in S02–S03.
 
 export const userIdParamsSchema = z.object({ userId: z.string().min(1).max(64) });
@@ -39,6 +41,11 @@ export type ConnectionRequestDto = {
   id: string;
   member: MemberSummaryDto;
   note: string | null;
+  /**
+   * On the writer's own outgoing request whose note moderators hid or removed (PP1.11-S02c,
+   * D-461); a removed note comes as null. The recipient sees the request without the note.
+   */
+  noteModeration?: ModerationNoticeDto;
   status: 'pending' | 'expired';
   createdAt: string;
   expiresAt: string;

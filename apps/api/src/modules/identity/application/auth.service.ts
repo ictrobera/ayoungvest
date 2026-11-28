@@ -37,6 +37,7 @@ import type {
   UserRepository,
 } from './ports.js';
 import type { ClientInfo, SessionService } from './session.service.js';
+import { signInRestriction } from './sign-in-restriction.js';
 
 // Sign-up (PP1.1-S04, ACC-01, TRS-08, LEG-01). Every valid request gets the same answer, "check
 // your email", whether the address is new, unverified or already verified; what differs is the
@@ -132,11 +133,13 @@ export class AuthService {
     if (eligibility.kind === 'unverified') {
       throw new EmailNotVerifiedError('EMAIL_NOT_VERIFIED', { canResend: true });
     }
-    if (eligibility.kind === 'suspended') {
+    if (eligibility.kind === 'suspended' || eligibility.kind === 'banned') {
+      // The reason code and a signed-out appeal link (PP1.11-S05a, D-485), after the password only.
+      const restriction = (await signInRestriction(account.id)) ?? {};
+      if (eligibility.kind === 'banned') throw new ForbiddenError('ACCOUNT_BANNED', restriction);
       const suspendedUntil = eligibility.until?.toISOString() ?? null;
-      throw new ForbiddenError('ACCOUNT_SUSPENDED', { suspendedUntil });
+      throw new ForbiddenError('ACCOUNT_SUSPENDED', { suspendedUntil, ...restriction });
     }
-    if (eligibility.kind === 'banned') throw new ForbiddenError('ACCOUNT_BANNED');
 
     // Hashing is slow, so it stays outside the transaction.
     const newHash = hasher.needsRehash(passwordHash) ? await hasher.hash(input.password) : null;
