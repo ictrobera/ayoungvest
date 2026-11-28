@@ -4,7 +4,7 @@
 **Authoritative SRS:** `docs/EditedAyoungVest — Software Requirements Specification.docx` (v0.1, Oct 11, 2026).
 **Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.9/` (planned, **not built**; their slice specs are the baseline).
 **Slice ID format:** `PP1.10-Sxx`. **Sizing rule:** 300–500 production LOC per slice.
-**Status:** in progress (D-422). A-1 to A-9 confirmed by the founder on 2026-11-22. S01 is split in two: **S01a** (vocabularies, contracts, migration, seed templates) and **S01b** (the domain rules: deadlines and time zones, source URLs and domains, publish rules, key-field changes, field views).
+**Status:** complete and live (D-445; API PR #84, web PR #85). A-1 to A-9 confirmed by the founder on 2026-11-22. S01 is split in two: **S01a** (vocabularies, contracts, migration, seed templates) and **S01b** (the domain rules: deadlines and time zones, source URLs and domains, publish rules, key-field changes, field views).
 
 **PP1.10-S01a (2026-11-22, branch `slice/pp1.10-s01a`):**
 - Vocab `opportunityTypes` (10), `geographyRegions` (11, A-1), `checkMethods` (4) with English labels; `isGeographyCode` (region lowercase or ISO country uppercase).
