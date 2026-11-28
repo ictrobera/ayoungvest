@@ -3,6 +3,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import type { Container } from '../../container.js';
+import { registerPrivacyHooks } from '../privacy-hooks.js';
+
 import { claimedModels } from './application/deletion-plan.registry.js';
 import { PENDING_S02, RETAINED_MODELS } from './retained-models.js';
 
@@ -47,6 +50,7 @@ describe('personal-data coverage (PP1.12-S01)', () => {
   });
 
   it('every one is erased, retained with a reason, or pending S02', () => {
+    registerPrivacyHooks({} as Container); // registering reads nothing from the container
     const claimed = claimedModels();
     const unmapped = personalModels().filter(
       (m) => !claimed.has(m) && !(m in RETAINED_MODELS) && !PENDING_S02.includes(m),
@@ -59,5 +63,9 @@ describe('personal-data coverage (PP1.12-S01)', () => {
     const listed = [...Object.keys(RETAINED_MODELS), ...PENDING_S02];
     expect(listed.filter((m) => !models.has(m))).toEqual([]);
     expect(new Set(listed).size).toBe(listed.length);
+    registerPrivacyHooks({} as Container);
+    const claimed = [...claimedModels()];
+    expect(claimed.filter((m) => !models.has(m))).toEqual([]);
+    expect(claimed.filter((m) => listed.includes(m))).toEqual([]);
   });
 });

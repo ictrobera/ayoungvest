@@ -11,33 +11,9 @@ export const RETAINED_MODELS: Readonly<Record<string, string>> = {
 
 /**
  * Models S02's erasers will cover (D-517): listed so the test passes in S01 and still fails for any
- * new unmapped table. S02 empties this list, and the test then requires it to be empty.
+ * new unmapped table. S02a took identity, profiles, notifications, network and search; S02d empties the list.
  */
 export const PENDING_S02: readonly string[] = [
-  // identity
-  'User',
-  'UserRole',
-  'Session',
-  'AuthToken',
-  'UserActivityDay',
-  'UserPreference',
-  // profiles
-  'Profile',
-  'ProfileTag',
-  'ProfileLanguage',
-  'ProfileSkill',
-  'ProfileLink',
-  'Experience',
-  'Education',
-  'Publication',
-  // notifications
-  'Notification',
-  'NotificationActor',
-  // network
-  'Connection',
-  'ConnectionRequestLog',
-  'Follow',
-  'Block',
   // projects and teams
   'Project',
   'ProjectMedia',
@@ -56,8 +32,6 @@ export const PENDING_S02: readonly string[] = [
   'Comment',
   'Like',
   'Mention',
-  // search (profile documents are keyed by entity, not account: S02's eraser removes them anyway)
-  'SearchAbuseEvent',
   // opportunities
   'Opportunity',
   'OpportunitySource',
