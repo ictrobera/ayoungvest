@@ -11,15 +11,9 @@ export const RETAINED_MODELS: Readonly<Record<string, string>> = {
 
 /**
  * Models S02's erasers will cover (D-517): listed so the test passes in S01 and still fails for any
- * new unmapped table. S02a took identity, profiles, notifications, network and search, S02b1 projects and teams; S02d empties the list.
+ * new unmapped table. S02a took identity, profiles, notifications, network and search, S02b1 projects and teams, S02c1 content; S02d empties the list.
  */
 export const PENDING_S02: readonly string[] = [
-  // content
-  'Post',
-  'PostMedia',
-  'Comment',
-  'Like',
-  'Mention',
   // opportunities
   'Opportunity',
   'OpportunitySource',
