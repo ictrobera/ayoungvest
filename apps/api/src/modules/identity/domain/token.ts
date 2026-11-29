@@ -3,14 +3,18 @@ import { createHash, randomBytes } from 'node:crypto';
 // Single-use tokens (PP1.1-S02, ACC-02, ACC-05): 32 random bytes sent as base64url; only the
 // SHA-256 hash is stored, so a database leak reveals no usable link.
 
-export type TokenPurpose = 'email_verify' | 'password_reset';
+export type TokenPurpose = 'email_verify' | 'password_reset' | 'account_delete';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** How long each kind of link stays valid: 24 h to verify an email, 1 h to reset a password. */
+/**
+ * How long each kind of link stays valid: 24 h to verify an email or confirm an account deletion
+ * (PP1.12-S03a), 1 h to reset a password.
+ */
 export const TOKEN_TTL_MS: Readonly<Record<TokenPurpose, number>> = Object.freeze({
   email_verify: 24 * HOUR_MS,
   password_reset: HOUR_MS,
+  account_delete: 24 * HOUR_MS,
 });
 
 /** Hex SHA-256 of a raw token, as stored in `auth_tokens.token_hash`. */

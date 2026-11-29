@@ -196,7 +196,12 @@ export class PrismaAccounts implements AccountRepository {
     return (row?.status as AccountStatus | undefined) ?? null;
   }
 
-  async set(tx: Tx, userId: string, status: 'active' | 'suspended' | 'banned', until: Date | null) {
+  async set(
+    tx: Tx,
+    userId: string,
+    status: 'active' | 'suspended' | 'banned' | 'pending_deletion',
+    until: Date | null,
+  ) {
     await asPrismaTx(tx).user.update({
       where: { id: userId },
       data: { status, suspendedUntil: status === 'suspended' ? until : null },

@@ -31,6 +31,11 @@ export const defaultRateLimitPolicies = {
   comment: [{ windowSec: H, max: 60, keyBy: 'user' }],
   connectionRequest: [{ windowSec: H, max: 30, keyBy: 'user' }], // + NET-03 (P1.5)
   // Reports (PP1.11-S03a, D-470): a burst limit; the 10-a-day limit is the report rule itself.
+  // The account-deletion email link (PP1.12-S03a), as the password reset link.
+  deletionLink: [
+    { windowSec: H, max: 5, keyBy: 'token' },
+    { windowSec: H, max: 30, keyBy: 'ip' },
+  ],
   appeal: [{ windowSec: H, max: 10, keyBy: 'ip' }], // PP1.11-S06a: also signed out, by token
   report: [
     { windowSec: 60, max: 5, keyBy: 'user' },

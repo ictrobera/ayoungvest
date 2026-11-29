@@ -11,6 +11,7 @@ import { registerNetworkNotifications } from '../modules/network/notifications.j
 import * as notifications from '../modules/notifications/index.js';
 import * as opportunities from '../modules/opportunities/index.js';
 import { registerOpportunityNotifications } from '../modules/opportunities/notifications.js';
+import * as privacy from '../modules/privacy/index.js';
 import { registerPrivacyHooks } from '../modules/privacy-hooks.js';
 import * as profiles from '../modules/profiles/index.js';
 import * as projects from '../modules/projects/index.js';
@@ -53,6 +54,7 @@ import {
 export function registerJobs(registry: JobRegistry, container: Container): void {
   identity.registerEmailTemplates(container.emailTemplates);
   moderation.registerEmailTemplates(container.emailTemplates);
+  privacy.registerEmailTemplates(container.emailTemplates); // PP1.12-S03a
   registry.process(
     'email.send',
     emailSendProcessor({

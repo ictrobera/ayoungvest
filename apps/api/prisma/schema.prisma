@@ -580,6 +580,8 @@ enum ModerationStatus {
 enum ModerationHiddenBy {
   moderation
   account_restriction
+  /// PP1.12-S03a (D-535): hidden while the account waits for its purge; cancelling restores it.
+  account_deletion
 }
 
 enum ProjectTagKind {

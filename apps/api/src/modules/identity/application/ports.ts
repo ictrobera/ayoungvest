@@ -3,6 +3,7 @@
 import type { LegalDocumentSummary, SessionUser } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
+import type { TokenPurpose } from '../domain/token.js';
 
 /** Password hashing (SEC-03). The adapter is Argon2id (`infrastructure/argon2.hasher.ts`). */
 export interface PasswordHasher {
@@ -112,7 +113,7 @@ export interface AttemptCounter {
 export type NewAuthToken = {
   id: string;
   userId: string;
-  purpose: 'email_verify' | 'password_reset';
+  purpose: TokenPurpose;
   tokenHash: string;
   expiresAt: Date;
 };
@@ -147,6 +148,8 @@ export type NewConsent = {
 
 export interface ConsentRepository {
   createMany(consents: NewConsent[], tx: Tx): Promise<void>;
+  /** Records the withdrawal of every current consent of `kind` (an account deletion, PP1.12-S03a). */
+  withdraw(userId: string, kind: ConsentKind, at: Date, tx: Tx): Promise<void>;
 }
 
 /** An email for the `email.send` job (wired to `enqueueEmail` in the module's index). */

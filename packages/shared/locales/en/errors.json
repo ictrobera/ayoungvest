@@ -98,5 +98,7 @@
   "SERVICE_UNAVAILABLE": "AyoungVest is starting up or briefly unavailable. Please try again in a minute.",
   "INTERNAL_ERROR": "Something went wrong on our side. Please try again.",
   "NETWORK_ERROR": "We couldn't connect. Check your connection and try again.",
-  "OFFLINE": "You're offline. Check your connection and try again."
+  "OFFLINE": "You're offline. Check your connection and try again.",
+  "DELETION_LINK_INVALID": "This link isn't valid or has already been used. To delete your account, start again from Settings.",
+  "DELETION_NOT_REQUESTED": "There is no deletion request to confirm. To delete your account, start again from Settings."
 }

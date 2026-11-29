@@ -57,8 +57,18 @@ export type {
   TargetSnapshot,
 } from './application/ports.js';
 export { canOpen, moderationTarget, registerModerationTarget } from './application/registry.js';
-export { registerAccountContent, registerSessionRevoker } from './application/accounts.js';
+export {
+  hiddenReason,
+  registerAccountContent,
+  registerSessionRevoker,
+} from './application/accounts.js';
+export type { AccountEffects, HiddenReason } from './application/accounts.js';
 export type { ModerationService } from './application/moderation.service.js';
+
+/** Account status, sessions and hidden content for a pending deletion too (PP1.12-S03a). */
+export function accountEffects(container: Pick<Container, 'prisma'>): AccountEffects {
+  return new AccountEffects(new PrismaAccounts(container.prisma));
+}
 
 /** Open cases hold purges of the reported item (D-457). */
 export function moderationHolds(container: Pick<Container, 'prisma'>): ModerationHoldQuery {

@@ -3,6 +3,7 @@ import type { Tx } from '../../shared/application/ports.js';
 import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
 import {
   canOpen,
+  hiddenReason,
   registerAccountContent,
   registerModerationTarget,
   type ModerationTarget,
@@ -151,7 +152,7 @@ export function registerProjectModerationTargets(container: Container): void {
     );
   registerAccountContent('projects', {
     async hide(tx, userId, kind) {
-      if (kind !== 'ban') return;
+      if (kind === 'suspend') return; // a ban or a deletion (PP1.12-S03a)
       const db = asPrismaTx(tx);
       const alone = await db.project.findMany({
         where: {
@@ -165,7 +166,7 @@ export function registerProjectModerationTargets(container: Container): void {
       const ids = alone.map((p) => p.id);
       await db.project.updateMany({
         where: { id: { in: ids } },
-        data: { moderationStatus: 'hidden' as const, hiddenBy: 'account_restriction' as const },
+        data: { moderationStatus: 'hidden' as const, hiddenBy: hiddenReason(kind) },
       });
       await changed(tx, ids);
       // Their pending join requests and invitations end silently (S05b, D-487).
@@ -179,10 +180,10 @@ export function registerProjectModerationTargets(container: Container): void {
         data: { status: 'revoked' },
       });
     },
-    async restore(tx, userId) {
+    async restore(tx, userId, reason) {
       const db = asPrismaTx(tx);
       const rows = await db.project.findMany({
-        where: { ownerId: userId, hiddenBy: 'account_restriction' },
+        where: { ownerId: userId, hiddenBy: reason },
         select: { id: true },
       });
       const ids = rows.map((p) => p.id);

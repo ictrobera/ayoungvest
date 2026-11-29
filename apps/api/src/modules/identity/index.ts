@@ -2,6 +2,7 @@ import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
 import { enqueueEmail } from '../../jobs/email.send.js';
+import type { Tx } from '../../shared/application/ports.js';
 import { newId } from '../../shared/domain/ids.js';
 import { csrf } from '../../shared/http/middleware/csrf.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
@@ -11,6 +12,7 @@ import { ActivityService } from './application/activity.service.js';
 import { AuthService } from './application/auth.service.js';
 import { identityHandlers } from './application/handlers.js';
 import { SessionService } from './application/session.service.js';
+import { generateToken, hashToken, tokenExpiresAt, tokenState } from './domain/token.js';
 import { identityEmailTemplates } from './email/templates.js';
 import { activityMiddleware } from './http/activity.middleware.js';
 import { authRoutes } from './http/auth.routes.js';
@@ -114,4 +116,47 @@ export async function currentLegalVersion(
 ): Promise<string | null> {
   const docs = await new PrismaLegalDocumentRepository(container.prisma).current('en');
   return docs.find((doc) => doc.type === type)?.version ?? null;
+}
+
+/**
+ * What account deletion needs from identity (PP1.12-S03a): the 24-hour confirmation link (same rules
+ * as the other email links: hash stored, single use, a new one replaces the old), a random token for
+ * the cancel link, and the data-hosting consent withdrawal.
+ */
+export function deletionLinks(container: Pick<Container, 'prisma'>) {
+  const tokens = new PrismaAuthTokenRepository(container.prisma);
+  const consents = new PrismaConsentRepository();
+  return {
+    /** A new confirmation link for the account; older unused ones stop working. Returns the raw token. */
+    async issue(userId: string, now: Date): Promise<string> {
+      await tokens.invalidateUnused(userId, 'account_delete', now);
+      const { raw, hash } = generateToken();
+      await tokens.create({
+        id: newId(),
+        userId,
+        purpose: 'account_delete',
+        tokenHash: hash,
+        expiresAt: tokenExpiresAt('account_delete', now),
+      });
+      return raw;
+    },
+    /** Uses a confirmation link: the account ID, or why it can't be used. */
+    async consume(
+      raw: string,
+      now: Date,
+      tx: Tx,
+    ): Promise<{ userId: string } | { problem: 'invalid' | 'expired' }> {
+      const token = await tokens.findByHash(hashToken(raw), 'account_delete');
+      if (!token) return { problem: 'invalid' };
+      const state = tokenState(token, now);
+      if (state !== 'valid') return { problem: state === 'expired' ? 'expired' : 'invalid' };
+      if (!(await tokens.markUsed(token.id, now, tx))) return { problem: 'invalid' };
+      return { userId: token.userId };
+    },
+    /** A random token and its hash, for links kept elsewhere (the cancel link). */
+    newToken: generateToken,
+    hashToken,
+    withdrawDataHosting: (tx: Tx, userId: string, at: Date) =>
+      consents.withdraw(userId, 'data_hosting', at, tx),
+  };
 }

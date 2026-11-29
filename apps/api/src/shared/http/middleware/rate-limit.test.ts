@@ -236,6 +236,11 @@ describe('rate-limit policies (D-187, D-188)', () => {
         { windowSec: 3600, max: 200, keyBy: 'ip' },
       ],
       emailInvite: [{ windowSec: 86_400, max: 20, keyBy: 'user' }], // PP1.9-S05 (D-d)
+      // PP1.12-S03a: the account-deletion email link, as the password reset link.
+      deletionLink: [
+        { windowSec: 3600, max: 5, keyBy: 'token' },
+        { windowSec: 3600, max: 30, keyBy: 'ip' },
+      ],
       // PP1.11-S06a: appeals, also signed out by link token.
       appeal: [{ windowSec: 3600, max: 10, keyBy: 'ip' }],
       // PP1.11-S03a (D-470): a burst limit per account and per IP.

@@ -95,5 +95,21 @@
       "intro": "We reviewed your appeal about {{reason}} and reversed the decision.",
       "projects": "Projects that passed to another team admin stay with them; you can ask them to offer ownership back."
     }
+  },
+  "accountDeletion": {
+    "confirm": {
+      "subject": "Confirm deleting your AyoungVest account",
+      "intro": "You asked to delete your AyoungVest account. To go ahead, confirm with the button below.",
+      "expiry": "This link works for 24 hours and can be used once.",
+      "after": "Once you confirm, your profile and content are hidden at once and you are signed out everywhere. Your account is deleted for good {{graceDays}} days later; until then you can still cancel.",
+      "notYou": "If you didn't ask for this, ignore this email: nothing changes. You may want to change your password.",
+      "action": "Confirm deletion"
+    },
+    "scheduled": {
+      "subject": "Your AyoungVest account will be deleted on {{purgeDate}}",
+      "intro": "Your account is now hidden and you have been signed out everywhere. It will be deleted for good on {{purgeDate}}.",
+      "cancel": "Changed your mind? Cancel before then with the button below, or by signing in with your password.",
+      "action": "Cancel deletion"
+    }
   }
 }
