@@ -71,6 +71,7 @@ export const NOTIFICATION_RULES: Record<NotificationType, NotificationRule> = {
   'moderation.appeal_upheld': moderation,
   'moderation.appeal_overturned': moderation,
   'project.member_restricted_owner': plain,
+  'project.ownership_inherited': plain,
 };
 
 /** Translation key of a type's text (checked against `notifications.json` in S03). */

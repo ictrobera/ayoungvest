@@ -57,6 +57,7 @@
     "project.member_restricted": "A member of {{target}} can no longer take part in AyoungVest.",
     "moderation.appeal_upheld": "We reviewed your appeal and kept the decision.",
     "moderation.appeal_overturned": "We reviewed your appeal and reversed the decision.",
-    "project.member_restricted_owner": "A member of {{target}} can no longer take part in AyoungVest, so you’re now its owner."
+    "project.member_restricted_owner": "A member of {{target}} can no longer take part in AyoungVest, so you’re now its owner.",
+    "project.ownership_inherited": "The previous owner of {{target}} deleted their account, so you’re now its owner."
   }
 }

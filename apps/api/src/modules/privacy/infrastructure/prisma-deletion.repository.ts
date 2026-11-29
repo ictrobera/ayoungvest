@@ -89,6 +89,66 @@ export class PrismaDeletionRepository {
     });
   }
 
+  /** Scheduled deletions whose reminder is due and not yet sent (S03c). */
+  async dueReminders(now: Date, reminderHours: number) {
+    const rows = await this.prisma.accountDeletion.findMany({
+      where: {
+        status: 'scheduled',
+        reminderSentAt: null,
+        purgeAfter: { gt: now, lte: new Date(now.getTime() + reminderHours * 3_600_000) },
+      },
+      select: { id: true, userId: true, purgeAfter: true },
+    });
+    return rows.map((r) => ({ id: r.id, userId: r.userId, purgeAfter: r.purgeAfter! }));
+  }
+
+  /** The reminder went out with a fresh cancel link (the newest wins, D-537). */
+  async markReminded(id: string, cancelTokenHash: string, at: Date) {
+    await this.prisma.accountDeletion.update({
+      where: { id },
+      data: { reminderSentAt: at, cancelTokenHash },
+    });
+  }
+
+  /** Scheduled deletions past their purge date, oldest first. */
+  async duePurges(now: Date) {
+    const rows = await this.prisma.accountDeletion.findMany({
+      where: { status: 'scheduled', purgeAfter: { lte: now } },
+      orderBy: { purgeAfter: 'asc' },
+      take: 50,
+    });
+    return rows.map((r) => ({
+      ...toRow(r),
+      purgeAfter: r.purgeAfter!,
+      purgedModules: r.purgedModules,
+    }));
+  }
+
+  async markModuleDone(tx: Tx, id: string, module: string) {
+    await asPrismaTx(tx).accountDeletion.update({
+      where: { id },
+      data: { purgedModules: { push: module } },
+    });
+  }
+
+  async markPurged(tx: Tx, id: string, at: Date) {
+    await asPrismaTx(tx).accountDeletion.update({
+      where: { id },
+      data: { status: 'purged', purgedAt: at, cancelTokenHash: null },
+    });
+  }
+
+  /** The account's address for the final email; none once the account is emptied. */
+  async emailOf(userId: string): Promise<{ to: string; locale: string } | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, locale: true },
+    });
+    return user && !user.email.endsWith('@invalid')
+      ? { to: user.email, locale: user.locale }
+      : null;
+  }
+
   /** The person's updates in projects someone else is on (kept as "Former member" unless chosen). */
   sharedUpdates(userId: string) {
     return this.prisma.projectUpdate.findMany({

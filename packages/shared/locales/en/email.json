@@ -115,6 +115,18 @@
       "subject": "Your AyoungVest account will not be deleted",
       "intro": "You cancelled the deletion of your account. Your profile and content are visible again, and you can sign in as usual.",
       "notYou": "If you didn't cancel this yourself, change your password and contact us."
+    },
+    "reminder": {
+      "subject": "Reminder: your AyoungVest account will be deleted on {{purgeDate}}",
+      "intro": "Your account is scheduled to be deleted for good on {{purgeDate}}. After that, your profile, content and connections can't be recovered.",
+      "cancel": "To keep your account, cancel with the button below or sign in with your password. This link replaces any earlier one.",
+      "action": "Cancel deletion"
+    },
+    "final": {
+      "subject": "Your AyoungVest account has been deleted",
+      "intro": "Your AyoungVest account and its personal data have been deleted, as you asked.",
+      "kept": "Some records are kept without your name or email where the law or the safety of others requires it, as our Privacy Notice explains.",
+      "welcome": "You're welcome to create a new account at any time."
     }
   }
 }

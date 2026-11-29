@@ -18,6 +18,10 @@ export function registerExporter(exporter: PersonalDataExporter): void {
 export const orderedErasers = (): PersonalDataEraser[] =>
   [...erasers.values()].sort((a, b) => a.order - b.order);
 
+/** The same with their names, for a purge that records each finished module (S03c). */
+export const orderedEraserEntries = (): [string, PersonalDataEraser][] =>
+  [...erasers.entries()].sort(([, a], [, b]) => a.order - b.order);
+
 export const allExporters = (): PersonalDataExporter[] => [...exporters.values()];
 
 /** Every model some eraser claims (the coverage test). */

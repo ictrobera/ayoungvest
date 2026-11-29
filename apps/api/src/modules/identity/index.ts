@@ -14,6 +14,7 @@ import { identityHandlers } from './application/handlers.js';
 import { SessionService } from './application/session.service.js';
 import { generateToken, hashToken, tokenExpiresAt, tokenState } from './domain/token.js';
 export { setSignInDeletion } from './application/sign-in-deletion.js';
+export { generateToken } from './domain/token.js';
 export type { SignInDeletion } from './application/sign-in-deletion.js';
 import { identityEmailTemplates } from './email/templates.js';
 import { activityMiddleware } from './http/activity.middleware.js';

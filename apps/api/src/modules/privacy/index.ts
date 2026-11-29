@@ -6,13 +6,21 @@ import { newId } from '../../shared/domain/ids.js';
 import { requireRecentAuth } from '../../shared/http/middleware/require-recent-auth.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
 import { auditService } from '../audit/index.js';
-import { currentLegalVersion, deletionLinks, setSignInDeletion } from '../identity/index.js';
+import {
+  currentLegalVersion,
+  deletionLinks,
+  generateToken,
+  setSignInDeletion,
+} from '../identity/index.js';
 import { accountEffects } from '../moderation/index.js';
 
 import { AccountDeletionService } from './application/account-deletion.service.js';
+import { AccountPurgeService } from './application/account-purge.service.js';
 import type { RetentionSettings } from './domain/retention-rules.js';
 import {
   DELETION_CANCELLED_TEMPLATE,
+  DELETION_FINAL_TEMPLATE,
+  DELETION_REMINDER_TEMPLATE,
   DELETION_CONFIRM_TEMPLATE,
   DELETION_SCHEDULED_TEMPLATE,
   privacyEmailTemplates,
@@ -79,6 +87,44 @@ export function accountDeletionService(container: Container): AccountDeletionSer
     clock: container.clock,
     newId,
     graceDays: container.config.DELETION_GRACE_DAYS,
+    appOrigin: container.config.APP_ORIGIN,
+  });
+}
+
+/** The reminder and purge sweep (S03c), run by the worker every 15 minutes. */
+export function accountPurgeService(container: Container): AccountPurgeService {
+  const reminder = async (userId: string, vars: Record<string, string>, idempotencyKey: string) => {
+    const user = await container.prisma.user.findUnique({
+      where: { id: userId },
+      select: { locale: true },
+    });
+    await enqueueEmail(container.jobQueue, {
+      templateId: DELETION_REMINDER_TEMPLATE,
+      userId,
+      locale: user?.locale ?? 'en',
+      vars,
+      idempotencyKey,
+    });
+  };
+  const repo = new PrismaDeletionRepository(container.prisma);
+  return new AccountPurgeService({
+    repo,
+    newToken: generateToken,
+    audit: auditService(container),
+    sendReminder: reminder,
+    // To the address itself: the account is emptied right after (A-4).
+    sendFinal: (to, locale, idempotencyKey) =>
+      enqueueEmail(container.jobQueue, {
+        templateId: DELETION_FINAL_TEMPLATE,
+        to,
+        locale,
+        vars: {},
+        idempotencyKey,
+      }),
+    tx: container.tx,
+    clock: container.clock,
+    pseudonymSecret: container.config.PSEUDONYM_SECRET,
+    reminderHours: container.config.DELETION_REMINDER_HOURS,
     appOrigin: container.config.APP_ORIGIN,
   });
 }

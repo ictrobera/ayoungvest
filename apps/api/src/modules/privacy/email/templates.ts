@@ -7,6 +7,8 @@ import { defineEmailTemplate } from '../../../shared/infrastructure/email/templa
 export const DELETION_CONFIRM_TEMPLATE = 'privacy.deletionConfirm';
 export const DELETION_SCHEDULED_TEMPLATE = 'privacy.deletionScheduled';
 export const DELETION_CANCELLED_TEMPLATE = 'privacy.deletionCancelled';
+export const DELETION_REMINDER_TEMPLATE = 'privacy.deletionReminder';
+export const DELETION_FINAL_TEMPLATE = 'privacy.deletionFinal';
 
 export const deletionConfirmTemplate = defineEmailTemplate({
   id: DELETION_CONFIRM_TEMPLATE,
@@ -38,7 +40,32 @@ export const deletionCancelledTemplate = defineEmailTemplate({
   recipient: 'current',
 });
 
+/** DELETION_REMINDER_HOURS before the purge (S03c), with a fresh cancel link. */
+export const deletionReminderTemplate = defineEmailTemplate({
+  id: DELETION_REMINDER_TEMPLATE,
+  subjectKey: 'accountDeletion.reminder.subject',
+  paragraphKeys: ['accountDeletion.reminder.intro', 'accountDeletion.reminder.cancel'],
+  action: { labelKey: 'accountDeletion.reminder.action', urlVar: 'cancelUrl' },
+  recipient: 'current',
+  allowedAccountStates: ['deleted'],
+});
+
+/** After the purge (S03c, A-4): sent to the address read before the account was emptied. */
+export const deletionFinalTemplate = defineEmailTemplate({
+  id: DELETION_FINAL_TEMPLATE,
+  subjectKey: 'accountDeletion.final.subject',
+  paragraphKeys: [
+    'accountDeletion.final.intro',
+    'accountDeletion.final.kept',
+    'accountDeletion.final.welcome',
+  ],
+  recipient: 'current',
+  allowedAccountStates: ['deleted'],
+});
+
 export const privacyEmailTemplates = [
+  deletionReminderTemplate,
+  deletionFinalTemplate,
   deletionConfirmTemplate,
   deletionScheduledTemplate,
   deletionCancelledTemplate,

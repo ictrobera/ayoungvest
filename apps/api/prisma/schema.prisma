@@ -1589,6 +1589,8 @@ model AccountDeletion {
   cancelledAt     DateTime?             @map("cancelled_at")
   reminderSentAt  DateTime?             @map("reminder_sent_at")
   purgedAt        DateTime?             @map("purged_at")
+  /// The modules the purge has finished, so a failed purge resumes where it stopped (S03c).
+  purgedModules   String[]              @default([]) @map("purged_modules")
   /// The shared-project updates the person chose to delete (D-d).
   selection       Json                  @default("[]")
 

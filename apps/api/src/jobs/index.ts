@@ -19,6 +19,7 @@ import { registerProjectNotifications } from '../modules/projects/notifications.
 import * as search from '../modules/search/index.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
+import { ACCOUNT_DELETIONS_SCHEDULE, accountDeletionsProcessor } from './account-deletions.js';
 import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
 import {
   PURGE_REVISIONS_SCHEDULE,
@@ -181,6 +182,15 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('moderation.end-suspensions', END_SUSPENSIONS_SCHEDULE, {});
+  // Every 15 minutes: deletion reminders and purges (PP1.12-S03c, D-535).
+  registry.process(
+    'privacy.account-deletions',
+    accountDeletionsProcessor({
+      purge: privacy.accountPurgeService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('privacy.account-deletions', ACCOUNT_DELETIONS_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
