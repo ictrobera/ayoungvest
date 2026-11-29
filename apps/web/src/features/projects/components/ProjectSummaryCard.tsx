@@ -1,11 +1,10 @@
 import type { ProjectDto, ProjectSummaryDto } from '@ayoungvest/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
 import { ProjectImage } from './ProjectMedia';
 
-import { profilePath } from '@/features/profile/resolve-param';
+import { PersonLink } from '@/features/profile/components/PersonLink';
 import { useDisplayNames } from '@/shared/hooks/useDisplayNames';
 import { Badge } from '@/shared/ui/badge';
 
@@ -79,9 +78,7 @@ export function ProjectSummaryCard({
         <div>
           <dt className="text-muted-foreground">{t('projects:page.owner')}</dt>
           <dd>
-            <Link to={profilePath(project.owner.id)} className="text-primary underline">
-              {project.owner.displayName}
-            </Link>
+            <PersonLink person={project.owner} className="text-primary underline" />
           </dd>
         </div>
       </dl>

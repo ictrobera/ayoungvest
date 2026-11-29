@@ -74,7 +74,13 @@ export const editCommentSchema = z.object({ body: body(c.commentMax) }).strict()
 
 // What viewers get. Media come as 10-minute links; mentions the reader may not see are plain text.
 
-export type ContentAuthorDto = { id: string; displayName: string; avatarUrl: string | null };
+export type ContentAuthorDto = {
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  /** The account was deleted: shown as "Former member", without a link (PP1.12-S02c2, D-529). */
+  former?: boolean;
+};
 export type ContentMediaDto = { id: string; url: string; width: number; height: number };
 export type ContentLinkDto = { url: string; host: string };
 

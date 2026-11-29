@@ -11,13 +11,13 @@ import { pseudonymFor } from '../../src/modules/privacy/index.js';
 import { registerPrivacyHooks } from '../../src/modules/privacy-hooks.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
-import { createVerifiedUser, type TestUser } from '../helpers/auth.js';
+import { createVerifiedUser, signInAs, type TestUser } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.12-S02c1 contract tests (PRF-08, PRF-09; D-529): the person's posts go with their threads,
 // their comments go or (with others' replies) become placeholders, likes go, counters follow,
 // frozen evidence stays, and mentions of them anywhere become the former-member token.
-const { container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
 const { prisma } = container;
 registerPrivacyHooks(container);
 const now = new Date();
@@ -203,5 +203,32 @@ describe('[PRF-09] S02c1 content exporter', () => {
     const text = JSON.stringify(part);
     expect(text).not.toContain('Bontu');
     expect(text).not.toContain(b.id);
+  });
+});
+
+describe('S02c2 "Former member" in API answers', () => {
+  it('marks a purged author as former (placeholder comment), others not', async () => {
+    const q = await post(b.id, 'Question', { commentCount: 2 });
+    const c1 = await comment(a.id, q, 'Point', { replyCount: 1 });
+    await comment(c.id, q, 'Indeed', { parentId: c1 });
+    for (const eraser of orderedErasers()) {
+      await container.tx.run((tx) =>
+        eraser.erase(tx, a.id, {
+          pseudonym: pseudonymFor(a.id, container.config.PSEUDONYM_SECRET),
+          selectedUpdateIds: [],
+          now,
+        }),
+      );
+    }
+    const reader = await signInAs(app, container, b);
+    const res = await reader.agent
+      .get(`/api/v1/comments?targetType=post&targetId=${q}`)
+      .expect(200);
+    const top = (
+      res.body.data as { id: string; author: { former?: boolean; displayName: string } }[]
+    ).find((x) => x.id === c1);
+    expect(top?.author).toMatchObject({ former: true, displayName: '' });
+    const post200 = await reader.agent.get(`/api/v1/posts/${q}`).expect(200);
+    expect(post200.body.data.author).toMatchObject({ displayName: 'Bontu', former: false });
   });
 });

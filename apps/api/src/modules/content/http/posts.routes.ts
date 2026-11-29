@@ -129,6 +129,7 @@ async function contentBase(item: Item, extras: Extras) {
       id: item.authorId,
       displayName: extras.author?.displayName ?? '',
       avatarUrl: extras.author?.avatarKey ? extras.publicUrl(extras.author.avatarKey) : null,
+      former: !extras.author, // the profile is gone with a deleted account (PP1.12-S02c2)
     },
     body: removed(item) ? '' : item.body,
     media: await Promise.all(

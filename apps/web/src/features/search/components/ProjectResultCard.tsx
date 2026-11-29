@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { projectPath, ROUTES } from '@/app/routes';
-import { profilePath } from '@/features/profile/resolve-param';
+import { PersonLink } from '@/features/profile/components/PersonLink';
 import { useDisplayNames } from '@/shared/hooks/useDisplayNames';
 import { Badge } from '@/shared/ui/badge';
 import { buttonVariants } from '@/shared/ui/button';
@@ -102,9 +102,7 @@ export function ProjectResultCard({
       )}
       {project.owner && (
         <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-          <Link to={profilePath(project.owner.id)} className="text-primary underline">
-            {project.owner.displayName}
-          </Link>
+          <PersonLink person={project.owner} className="text-primary underline" />
           {project.followersCount !== undefined && (
             <span>{t('network:followersCount', { count: project.followersCount })}</span>
           )}

@@ -174,5 +174,9 @@
   "report": {
     "open": "Report",
     "submit": "Send report"
+  },
+  "person": {
+    "formerMember": "Former member",
+    "formerMemberMention": "@Former member"
   }
 }

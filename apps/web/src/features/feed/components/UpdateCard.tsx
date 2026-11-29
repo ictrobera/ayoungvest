@@ -9,7 +9,7 @@ import { MentionText } from './MentionText';
 import { UpdateMenu, type Permission } from './UpdateMenu';
 
 import { projectPath } from '@/app/routes';
-import { profilePath } from '@/features/profile/resolve-param';
+import { PersonLink, personName } from '@/features/profile/components/PersonLink';
 import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { useFormat } from '@/shared/lib/useFormat';
 import { Avatar, AvatarFallback, AvatarImage } from '@/shared/ui/avatar';
@@ -71,12 +71,12 @@ export function UpdateCard({
       <header className="flex items-start gap-3">
         <Avatar className="size-11 shrink-0">
           {author.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" />}
-          <AvatarFallback aria-hidden>{author.displayName.charAt(0).toUpperCase()}</AvatarFallback>
+          <AvatarFallback aria-hidden>
+            {personName(author, t).charAt(0).toUpperCase()}
+          </AvatarFallback>
         </Avatar>
         <div className="flex min-w-0 flex-1 flex-col">
-          <Link to={profilePath(author.id)} className="font-medium break-words hover:underline">
-            {author.displayName}
-          </Link>
+          <PersonLink person={author} className="font-medium break-words hover:underline" />
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             <span>
               {update.authorRole
