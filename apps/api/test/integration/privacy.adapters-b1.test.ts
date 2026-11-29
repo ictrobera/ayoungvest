@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { removeProjectUpdates } from '../../src/modules/content/index.js';
-import { orderedErasers } from '../../src/modules/privacy/application/deletion-plan.registry.js';
+import {
+  allExporters,
+  orderedErasers,
+} from '../../src/modules/privacy/application/deletion-plan.registry.js';
 import { pseudonymFor } from '../../src/modules/privacy/index.js';
 import { registerPrivacyHooks } from '../../src/modules/privacy-hooks.js';
 import { newId } from '../../src/shared/domain/ids.js';
@@ -14,7 +17,8 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.12-S02b1 contract tests (PRF-08; P1.6, P1.7; D-c, D-d, D-525): solo projects deleted with
 // everything on them (or held by an open case), shared ones transferred, drafts to the
 // longest-serving member, published ones without an admin archived; teams left silently; kept
-// records pseudonymized; chosen updates removed with their discussion; safe to run twice.
+// records pseudonymized; chosen updates removed with their discussion; safe to run twice. S02b2:
+// the export (D-527): owned projects in full, others by title, the person's own records always.
 const { container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
 const { prisma } = container;
 registerPrivacyHooks(container);
@@ -368,5 +372,95 @@ describe('the nightly project purge (D-525)', () => {
       revisions: 0,
       media: 0,
     });
+  });
+});
+
+describe('[PRF-09] S02b2 projects exporter (D-527)', () => {
+  const exportOf = () =>
+    allExporters()
+      .find((e) => e.module === 'projects')!
+      .export(a.id);
+
+  it('exports owned projects in full and others by title, the team by name only', async () => {
+    const mine = await project(a.id, [{ userId: b.id, permission: 'admin' }]);
+    await prisma.project.update({ where: { id: mine }, data: { problem: 'Dry wells' } });
+    await prisma.projectMedia.create({
+      data: {
+        id: newId(),
+        projectId: mine,
+        kind: 'document',
+        storageKey: `projects/${mine}/plan`,
+        filename: 'plan.pdf',
+        mime: 'application/pdf',
+        sizeBytes: 10,
+        position: 0,
+        uploadedBy: a.id,
+        createdAt: now,
+      },
+    });
+    const theirs = await project(c.id, [{ userId: a.id, permission: 'editor' }]);
+    await prisma.project.update({ where: { id: theirs }, data: { problem: 'Secret plan' } });
+    const u = await update(theirs, a.id);
+    await prisma.projectJoinRequest.create({
+      data: {
+        id: newId(),
+        projectId: mine,
+        userId: a.id,
+        roleTitle: 'Dev',
+        message: 'Let me in',
+        declineNote: 'Not now',
+        respondedBy: b.id,
+        createdAt: now,
+      },
+    });
+    await prisma.projectOwnershipOffer.create({
+      data: { id: newId(), projectId: mine, fromUserId: a.id, toUserId: b.id, createdAt: now },
+    });
+    await prisma.projectRevision.create({
+      data: {
+        id: newId(),
+        projectId: theirs,
+        editorId: a.id,
+        section: 'basics',
+        changedFields: { title: { before: 'x', after: 'y' } },
+        createdAt: now,
+      },
+    });
+
+    const part = await exportOf();
+    expect(part.json.ownedProjects).toEqual([
+      expect.objectContaining({
+        problem: 'Dry wells',
+        team: [
+          expect.objectContaining({ person: 'you', permission: 'owner' }),
+          expect.objectContaining({ person: 'Bontu', permission: 'admin' }),
+        ],
+        files: [expect.objectContaining({ path: `files/projects/${mine}/1-plan.pdf` })],
+      }),
+    ]);
+    expect(part.json.memberships).toHaveLength(2);
+    expect(part.json.joinRequests).toEqual([
+      expect.objectContaining({ message: 'Let me in', declineNote: 'Not now' }),
+    ]);
+    expect(part.json.ownershipOffers).toEqual([
+      expect.objectContaining({ direction: 'offered', person: 'Bontu' }),
+    ]);
+    expect(part.json.edits).toEqual([expect.objectContaining({ section: 'basics' })]);
+    expect(part.files).toEqual(
+      expect.arrayContaining([
+        {
+          path: `files/projects/${mine}/1-plan.pdf`,
+          bucket: 'private',
+          key: `projects/${mine}/plan`,
+        },
+        { path: `files/updates/${u}/1.webp`, bucket: 'private', key: `updates/${u}.webp` },
+      ]),
+    );
+    const text = JSON.stringify(part);
+    expect(text).not.toContain('Secret plan'); // someone else's project content
+    for (const other of [b, c]) {
+      expect(text).not.toContain(other.email);
+      expect(text).not.toContain(other.id); // never who answered, offered or edited
+    }
   });
 });

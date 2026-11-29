@@ -6,6 +6,8 @@ import { moderationHolds } from '../moderation/index.js';
 import { deleteFollowsOf } from '../network/index.js';
 import { registerEraser } from '../privacy/index.js';
 
+import { registerProjectExport } from './privacy-export.js';
+
 import { ownershipService } from './index.js';
 
 // Projects and teams in account deletion (PP1.12-S02b1; PRF-08; P1.6, P1.7; D-c, D-d, D-525).
@@ -19,7 +21,8 @@ import { ownershipService } from './index.js';
 // - Their updates in shared projects stay as "Former member", except the ones they chose (D-d).
 // - Records kept for others (team history, IP acknowledgements, uploads, picks, decisions) carry
 //   the pseudonymous ID instead of the account ID (A-2, A-3).
-// The exporter comes in S02b2. Outside the projects index to avoid a cycle with privacy.
+// The exporter is in privacy-export.ts (S02b2). Outside the projects index to avoid a cycle with
+// privacy.
 
 declare module '../../shared/application/events.js' {
   interface DomainEventMap {
@@ -44,6 +47,7 @@ export const PROJECT_MODELS = [
 
 export function registerProjectPrivacy(container: Container): void {
   const { prisma, storage, events } = container;
+  registerProjectExport(container);
 
   /** Projects the person owns, each with whether anyone else is on the team. */
   async function owned(db: Pick<typeof prisma, 'project'>, userId: string) {
