@@ -27,6 +27,7 @@ import {
   purgeRevisionsProcessor,
   unattachedMediaProcessor,
 } from './content-cleanup.js';
+import { dataExportProcessor } from './data-export.js';
 import { emailSendProcessor } from './email.send.js';
 import {
   NOTIFICATIONS_PURGE_SCHEDULE,
@@ -191,6 +192,11 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('privacy.account-deletions', ACCOUNT_DELETIONS_SCHEDULE, {});
+  // A data export, when asked for (PP1.12-S04a).
+  registry.process(
+    'privacy.export',
+    dataExportProcessor({ exports: privacy.dataExportService(container) }),
+  );
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the

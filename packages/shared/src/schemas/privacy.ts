@@ -37,3 +37,13 @@ export type DeletionPreviewDto = {
   /** Something of theirs is under review: kept as evidence (D-e). */
   underReview: boolean;
 };
+
+/** One data export as the person's export page lists it (PP1.12-S04a, PRF-09). */
+export type DataExportDto = {
+  id: string;
+  status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+  requestedAt: string;
+  readyAt: string | null;
+  /** Until when the download works (EXPORT_LINK_TTL_DAYS after it is ready). */
+  expiresAt: string | null;
+};

@@ -128,5 +128,14 @@
       "kept": "Some records are kept without your name or email where the law or the safety of others requires it, as our Privacy Notice explains.",
       "welcome": "You're welcome to create a new account at any time."
     }
+  },
+  "dataExport": {
+    "ready": {
+      "subject": "Your AyoungVest data export is ready",
+      "intro": "The copy of your AyoungVest data you asked for is ready to download.",
+      "expiry": "Sign in to download it. It is available until {{expiresDate}}; after that you can ask for a new one.",
+      "notYou": "If you didn't ask for this, change your password: someone may be signed in to your account.",
+      "action": "Go to my data export"
+    }
   }
 }

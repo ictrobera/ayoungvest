@@ -16,6 +16,7 @@ import { accountEffects } from '../moderation/index.js';
 
 import { AccountDeletionService } from './application/account-deletion.service.js';
 import { AccountPurgeService } from './application/account-purge.service.js';
+import { DataExportService } from './application/data-export.service.js';
 import type { RetentionSettings } from './domain/retention-rules.js';
 import {
   DELETION_CANCELLED_TEMPLATE,
@@ -23,10 +24,14 @@ import {
   DELETION_REMINDER_TEMPLATE,
   DELETION_CONFIRM_TEMPLATE,
   DELETION_SCHEDULED_TEMPLATE,
+  EXPORT_READY_TEMPLATE,
   privacyEmailTemplates,
 } from './email/templates.js';
 import { deletionRoutes } from './http/deletion.routes.js';
+import { exportRoutes } from './http/exports.routes.js';
+import { buildArchive } from './infrastructure/export-files.js';
 import { PrismaDeletionRepository } from './infrastructure/prisma-deletion.repository.js';
+import { PrismaExportRepository } from './infrastructure/prisma-export.repository.js';
 
 // Privacy module (PP1.12): account deletion, data export, data-subject requests and retention.
 // S01 adds the model, the ports and registry, the retention rules and the coverage guard; S02 the
@@ -129,6 +134,57 @@ export function accountPurgeService(container: Container): AccountPurgeService {
   });
 }
 
+const readyDate = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'long',
+  timeStyle: 'short',
+  timeZone: 'UTC',
+});
+
+/** Data exports (S04a): requests, the build job, the list and the download. */
+export function dataExportService(container: Container): DataExportService {
+  const audit = auditService(container);
+  return new DataExportService({
+    repo: new PrismaExportRepository(container.prisma),
+    storage: container.storage,
+    archive: buildArchive,
+    queue: container.jobQueue,
+    auditSelf: (action, userId, metadata) =>
+      container.tx
+        .run((tx) =>
+          audit.record(tx, {
+            actor: { userId, roles: [], emailVerified: true, status: 'active' },
+            memberAction: true,
+            action,
+            targetType: 'user',
+            targetId: userId,
+            metadata,
+          }),
+        )
+        .then(() => undefined),
+    sendReady: async (userId, expiresAt, idempotencyKey) => {
+      const user = await container.prisma.user.findUnique({
+        where: { id: userId },
+        select: { locale: true },
+      });
+      await enqueueEmail(container.jobQueue, {
+        templateId: EXPORT_READY_TEMPLATE,
+        userId,
+        locale: user?.locale ?? 'en',
+        vars: {
+          exportUrl: `${container.config.APP_ORIGIN}/settings/data-export`,
+          expiresDate: readyDate.format(expiresAt),
+        },
+        idempotencyKey,
+      });
+    },
+    clock: container.clock,
+    newId,
+    cooldownHours: container.config.EXPORT_COOLDOWN_HOURS,
+    linkTtlDays: container.config.EXPORT_LINK_TTL_DAYS,
+    dsrDueDays: container.config.DSR_DUE_DAYS,
+  });
+}
+
 export function register(container: Container, router: Router): void {
   const deletion = accountDeletionService(container);
   // The sign-in answer for an account waiting for its purge (S03b, D-537).
@@ -138,6 +194,12 @@ export function register(container: Container, router: Router): void {
       deletion,
       recentAuth: requireRecentAuth(container.clock),
       linkLimit: container.rateLimit('deletionLink'),
+    }),
+  );
+  router.use(
+    exportRoutes({
+      exports: dataExportService(container),
+      recentAuth: requireRecentAuth(container.clock),
     }),
   );
 }

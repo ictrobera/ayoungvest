@@ -102,5 +102,8 @@
   "DELETION_LINK_INVALID": "This link isn't valid or has already been used. To delete your account, start again from Settings.",
   "DELETION_NOT_REQUESTED": "There is no deletion request to confirm. To delete your account, start again from Settings.",
   "CANCEL_LINK_INVALID": "This link isn't valid or has already been used. To cancel the deletion, sign in with your password.",
-  "ACCOUNT_DELETION_SCHEDULED": "Your account is scheduled to be deleted. You can still cancel the deletion."
+  "ACCOUNT_DELETION_SCHEDULED": "Your account is scheduled to be deleted. You can still cancel the deletion.",
+  "EXPORT_ACTIVE": "Your data export is already being prepared or is ready to download. You can ask for a new one after it expires.",
+  "EXPORT_COOLDOWN": "You can ask for one data export a day. Please try again later.",
+  "EXPORT_NOT_FOUND": "This export doesn't exist or has expired. You can ask for a new one."
 }

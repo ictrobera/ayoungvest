@@ -9,6 +9,7 @@ export const DELETION_SCHEDULED_TEMPLATE = 'privacy.deletionScheduled';
 export const DELETION_CANCELLED_TEMPLATE = 'privacy.deletionCancelled';
 export const DELETION_REMINDER_TEMPLATE = 'privacy.deletionReminder';
 export const DELETION_FINAL_TEMPLATE = 'privacy.deletionFinal';
+export const EXPORT_READY_TEMPLATE = 'privacy.exportReady';
 
 export const deletionConfirmTemplate = defineEmailTemplate({
   id: DELETION_CONFIRM_TEMPLATE,
@@ -63,7 +64,18 @@ export const deletionFinalTemplate = defineEmailTemplate({
   allowedAccountStates: ['deleted'],
 });
 
+/** The data export is ready (S04a); allowed while a deletion is pending (A-5). */
+export const exportReadyTemplate = defineEmailTemplate({
+  id: EXPORT_READY_TEMPLATE,
+  subjectKey: 'dataExport.ready.subject',
+  paragraphKeys: ['dataExport.ready.intro', 'dataExport.ready.expiry', 'dataExport.ready.notYou'],
+  action: { labelKey: 'dataExport.ready.action', urlVar: 'exportUrl' },
+  recipient: 'current',
+  allowedAccountStates: ['deleted'],
+});
+
 export const privacyEmailTemplates = [
+  exportReadyTemplate,
   deletionReminderTemplate,
   deletionFinalTemplate,
   deletionConfirmTemplate,
