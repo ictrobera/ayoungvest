@@ -11,6 +11,7 @@ import { registerNetworkNotifications } from '../modules/network/notifications.j
 import * as notifications from '../modules/notifications/index.js';
 import * as opportunities from '../modules/opportunities/index.js';
 import { registerOpportunityNotifications } from '../modules/opportunities/notifications.js';
+import { registerPrivacyHooks } from '../modules/privacy-hooks.js';
 import * as profiles from '../modules/profiles/index.js';
 import * as projects from '../modules/projects/index.js';
 import { registerProjectNotifications } from '../modules/projects/notifications.js';
@@ -193,6 +194,8 @@ export function registerOutboxHandlers(
   opportunities.registerOutboxHandlers(registry, container); // Hub listings in the index (PP1.10-S04a)
   // The reportable items and account hooks the case follow-ups use (PP1.11-S05a).
   registerModerationHooks(container);
+  // The erasers and exporters the purge and export jobs run (PP1.12-S02; jobs in S03, S04).
+  registerPrivacyHooks(container);
   moderation.registerOutboxHandlers(registry, container); // case follow-ups (PP1.11-S03b)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03

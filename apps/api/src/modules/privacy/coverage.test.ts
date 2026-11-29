@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { Container } from '../../container.js';
 import { registerPrivacyHooks } from '../privacy-hooks.js';
 
-import { claimedModels } from './application/deletion-plan.registry.js';
-import { PENDING_S02, RETAINED_MODELS } from './retained-models.js';
+import { claimedModels, orderedErasers } from './application/deletion-plan.registry.js';
+import { RETAINED_MODELS } from './retained-models.js';
 
 // The personal-data coverage guard (PP1.12-S01, T2; D-517): every Prisma model that refers to a
 // person — a relation to User or Profile, or a column holding an account ID — is claimed by an
@@ -49,23 +49,24 @@ describe('personal-data coverage (PP1.12-S01)', () => {
     expect(models).not.toContain('OutboxEvent');
   });
 
-  it('every one is erased, retained with a reason, or pending S02', () => {
+  it('every one is erased or retained with a reason (PP1.12-S02d2: nothing pending)', () => {
     registerPrivacyHooks({} as Container); // registering reads nothing from the container
     const claimed = claimedModels();
-    const unmapped = personalModels().filter(
-      (m) => !claimed.has(m) && !(m in RETAINED_MODELS) && !PENDING_S02.includes(m),
-    );
+    const unmapped = personalModels().filter((m) => !claimed.has(m) && !(m in RETAINED_MODELS));
     expect(unmapped).toEqual([]);
   });
 
   it('lists only real models, none twice', () => {
     const models = new Set(personalModels());
-    const listed = [...Object.keys(RETAINED_MODELS), ...PENDING_S02];
+    const listed = Object.keys(RETAINED_MODELS);
     expect(listed.filter((m) => !models.has(m))).toEqual([]);
     expect(new Set(listed).size).toBe(listed.length);
     registerPrivacyHooks({} as Container);
     const claimed = [...claimedModels()];
     expect(claimed.filter((m) => !models.has(m))).toEqual([]);
     expect(claimed.filter((m) => listed.includes(m))).toEqual([]);
+    // Each model has one owner: no two erasers claim it.
+    const all = orderedErasers().flatMap((e) => e.models);
+    expect(all.filter((m, i) => all.indexOf(m) !== i)).toEqual([]);
   });
 });

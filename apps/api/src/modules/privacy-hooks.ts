@@ -6,6 +6,7 @@ import { registerModerationPrivacy } from './moderation/privacy-adapter.js';
 import { registerNetworkPrivacy } from './network/privacy-adapter.js';
 import { registerNotificationPrivacy } from './notifications/privacy-adapter.js';
 import { registerOpportunityPrivacy } from './opportunities/privacy-adapter.js';
+import { registerPrivacyTables } from './privacy/privacy-adapter.js';
 import { registerProfilePrivacy } from './profiles/privacy-adapter.js';
 import { registerProjectPrivacy } from './projects/privacy-adapter.js';
 import { registerSearchPrivacy } from './search/privacy-adapter.js';
@@ -19,6 +20,7 @@ export function registerPrivacyHooks(container: Container): void {
   registerContentPrivacy(container);
   registerOpportunityPrivacy(container);
   registerModerationPrivacy(container);
+  registerPrivacyTables(container);
   registerIdentityPrivacy(container);
   registerProfilePrivacy(container);
   registerNetworkPrivacy(container);
