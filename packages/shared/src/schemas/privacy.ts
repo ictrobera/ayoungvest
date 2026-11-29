@@ -15,6 +15,11 @@ export const deletionConfirmSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'DELETION_LINK_INVALID'),
 });
 
+/** The cancel link (S03b), from the email or the sign-in answer. */
+export const deletionCancelSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'CANCEL_LINK_INVALID'),
+});
+
 /** What happens to a shared project the person owns (P1.7, D-525). */
 export type SharedProjectOutcome =
   { kind: 'transfer'; newOwnerName: string | null } | { kind: 'archive' };

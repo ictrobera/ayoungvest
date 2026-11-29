@@ -6,12 +6,13 @@ import { newId } from '../../shared/domain/ids.js';
 import { requireRecentAuth } from '../../shared/http/middleware/require-recent-auth.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
 import { auditService } from '../audit/index.js';
-import { deletionLinks } from '../identity/index.js';
+import { currentLegalVersion, deletionLinks, setSignInDeletion } from '../identity/index.js';
 import { accountEffects } from '../moderation/index.js';
 
 import { AccountDeletionService } from './application/account-deletion.service.js';
 import type { RetentionSettings } from './domain/retention-rules.js';
 import {
+  DELETION_CANCELLED_TEMPLATE,
   DELETION_CONFIRM_TEMPLATE,
   DELETION_SCHEDULED_TEMPLATE,
   privacyEmailTemplates,
@@ -47,12 +48,19 @@ export function retentionSettings(config: Container['config']): RetentionSetting
   };
 }
 
-/** The account deletion flow (S03a): preview, request and email confirmation. */
+const TEMPLATES = {
+  confirm: DELETION_CONFIRM_TEMPLATE,
+  scheduled: DELETION_SCHEDULED_TEMPLATE,
+  cancelled: DELETION_CANCELLED_TEMPLATE,
+} as const;
+
+/** The account deletion flow: preview, request and email confirmation (S03a), cancel (S03b). */
 export function accountDeletionService(container: Container): AccountDeletionService {
   return new AccountDeletionService({
     repo: new PrismaDeletionRepository(container.prisma),
     links: deletionLinks(container),
     effects: accountEffects(container),
+    privacyVersion: () => currentLegalVersion(container, 'privacy'),
     audit: auditService(container),
     sendEmail: async (template, userId, vars, idempotencyKey) => {
       const user = await container.prisma.user.findUnique({
@@ -60,8 +68,7 @@ export function accountDeletionService(container: Container): AccountDeletionSer
         select: { locale: true },
       });
       await enqueueEmail(container.jobQueue, {
-        templateId:
-          template === 'confirm' ? DELETION_CONFIRM_TEMPLATE : DELETION_SCHEDULED_TEMPLATE,
+        templateId: TEMPLATES[template],
         userId,
         locale: user?.locale ?? 'en',
         vars,
@@ -77,9 +84,12 @@ export function accountDeletionService(container: Container): AccountDeletionSer
 }
 
 export function register(container: Container, router: Router): void {
+  const deletion = accountDeletionService(container);
+  // The sign-in answer for an account waiting for its purge (S03b, D-537).
+  setSignInDeletion((userId) => deletion.signInPrompt(userId));
   router.use(
     deletionRoutes({
-      deletion: accountDeletionService(container),
+      deletion,
       recentAuth: requireRecentAuth(container.clock),
       linkLimit: container.rateLimit('deletionLink'),
     }),

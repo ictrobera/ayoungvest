@@ -247,3 +247,99 @@ describe('[PRF-08] confirming by email', () => {
     expect((await confirm(token).expect(400)).body.error.code).toBe('DELETION_LINK_INVALID');
   });
 });
+
+// PP1.12-S03b (D-537): cancelling by the emailed link or from the sign-in answer.
+describe('[PRF-08] cancelling a scheduled deletion', () => {
+  const cancel = (token: string) =>
+    request(app).post('/api/v1/account/delete-cancel').send({ token });
+  const signIn = (email: string, password = PASSWORD) =>
+    request(app)
+      .post('/api/v1/auth/sign-in')
+      .set('X-Forwarded-For', '203.0.113.60')
+      .send({ email, password });
+
+  /** A member whose deletion is confirmed; returns the emailed cancel token and a post. */
+  async function scheduled() {
+    const a = await member('Abebe');
+    const postId = newId();
+    const heldId = newId();
+    await prisma.post.createMany({
+      data: [
+        {
+          id: postId,
+          authorId: a.user.id,
+          body: 'Hi',
+          category: 'progress',
+          createdAt: clock.now(),
+        },
+        // Hidden earlier by a restriction: cancelling the deletion must not show it.
+        {
+          id: heldId,
+          authorId: a.user.id,
+          body: 'Held',
+          category: 'progress',
+          createdAt: clock.now(),
+          moderationStatus: 'hidden',
+          hiddenBy: 'account_restriction',
+        },
+      ],
+    });
+    await reauth(a.client);
+    await ask(a.client).expect(202);
+    await settle(1);
+    await confirm(linkIn(mailer.sent[0]!.text, 'delete-confirm')).expect(200);
+    await settle(2);
+    return { ...a, postId, heldId, emailed: linkIn(mailer.sent[1]!.text, 'delete-cancel') };
+  }
+
+  it('the emailed link restores the account and only what the deletion hid', async () => {
+    const a = await scheduled();
+    await cancel(a.emailed).expect(204);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: a.user.id } })).status).toBe(
+      'active',
+    );
+    expect(await prisma.post.findUniqueOrThrow({ where: { id: a.postId } })).toMatchObject({
+      moderationStatus: 'visible',
+      hiddenBy: null,
+    });
+    expect(await prisma.post.findUniqueOrThrow({ where: { id: a.heldId } })).toMatchObject({
+      hiddenBy: 'account_restriction',
+    });
+    expect(await prisma.accountDeletion.findFirstOrThrow()).toMatchObject({
+      status: 'cancelled',
+      cancelTokenHash: null,
+    });
+    // A fresh data-hosting consent with a new timestamp, the withdrawn one kept as history.
+    const consents = await prisma.consent.findMany({
+      where: { userId: a.user.id, kind: 'data_hosting' },
+      orderBy: { grantedAt: 'asc' },
+    });
+    expect(consents).toHaveLength(2);
+    expect(consents[0]!.withdrawnAt).not.toBeNull();
+    expect(consents[1]!.withdrawnAt).toBeNull();
+    expect(await prisma.auditEvent.count({ where: { action: 'account.deletion.cancel' } })).toBe(1);
+    await settle(3);
+    expect(mailer.sent[2]!.subject).toBe('Your AyoungVest account will not be deleted');
+    await signIn(a.user.email).expect(200);
+    expect((await cancel(a.emailed).expect(400)).body.error.code).toBe('CANCEL_LINK_INVALID');
+  });
+
+  it('sign-in says so only after the correct password, with a cancel token; the newest wins', async () => {
+    const a = await scheduled();
+    expect((await signIn(a.user.email, 'wrong password!').expect(401)).body.error.code).toBe(
+      'INVALID_CREDENTIALS',
+    );
+    const res = await signIn(a.user.email).expect(403);
+    expect(res.body.error.code).toBe('ACCOUNT_DELETION_SCHEDULED');
+    const { purgeAfter, cancelToken } = res.body.error.details as {
+      purgeAfter: string;
+      cancelToken: string;
+    };
+    expect(new Date(purgeAfter).getTime()).toBe(clock.now().getTime() + 7 * DAY);
+    expect(res.headers['set-cookie']).toBeUndefined(); // no session
+    // The emailed link was replaced by the newer one.
+    expect((await cancel(a.emailed).expect(400)).body.error.code).toBe('CANCEL_LINK_INVALID');
+    await cancel(cancelToken).expect(204);
+    await signIn(a.user.email).expect(200);
+  });
+});

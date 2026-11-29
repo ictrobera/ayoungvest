@@ -12,7 +12,9 @@ import { orderedErasers } from './deletion-plan.registry.js';
 // request (after re-authentication) and the email confirmation. Confirming hides the account at
 // once (profile, content, search; pending requests withdrawn), ends every session, records the
 // withdrawal of the data-hosting consent and schedules the purge DELETION_GRACE_DAYS later; the
-// email then carries the single-use cancel link (S03b cancels, S03c purges).
+// email then carries the single-use cancel link. Second part (S03b; D-537): cancelling by that link
+// or from the sign-in answer (after the correct password) restores what the deletion hid and grants
+// data hosting again; the newest cancel link wins. S03c purges.
 
 export type DeletionDeps = {
   repo: {
@@ -21,6 +23,10 @@ export type DeletionDeps = {
       row: { id: string; userId: string; selection: string[]; at: Date },
     ): Promise<void>;
     latestRequested(tx: Tx, userId: string): Promise<{ id: string } | null>;
+    byCancelHash(tx: Tx, hash: string): Promise<{ id: string; userId: string } | null>;
+    scheduledFor(userId: string): Promise<{ id: string; purgeAfter: Date | null } | null>;
+    rotateCancel(id: string, hash: string): Promise<void>;
+    cancel(tx: Tx, id: string, at: Date): Promise<void>;
     schedule(
       tx: Tx,
       id: string,
@@ -40,9 +46,16 @@ export type DeletionDeps = {
       tx: Tx,
     ): Promise<{ userId: string } | { problem: 'invalid' | 'expired' }>;
     newToken(): { raw: string; hash: string };
+    hashToken(raw: string): string;
     withdrawDataHosting(tx: Tx, userId: string, at: Date): Promise<void>;
+    grantDataHosting(tx: Tx, userId: string, at: Date, documentVersion: string): Promise<void>;
   };
-  effects: { scheduleDeletion(tx: Tx, userId: string): Promise<void> };
+  effects: {
+    scheduleDeletion(tx: Tx, userId: string): Promise<void>;
+    cancelDeletion(tx: Tx, userId: string): Promise<void>;
+  };
+  /** The current Privacy Notice version (the fresh data-hosting consent on cancel). */
+  privacyVersion(): Promise<string | null>;
   audit: {
     record(
       tx: Tx,
@@ -58,7 +71,7 @@ export type DeletionDeps = {
   };
   /** Enqueues one of the deletion emails for the account's current address. */
   sendEmail(
-    template: 'confirm' | 'scheduled',
+    template: 'confirm' | 'scheduled' | 'cancelled',
     userId: string,
     vars: Record<string, string>,
     idempotencyKey: string,
@@ -180,5 +193,42 @@ export class AccountDeletionService {
       `deletion-scheduled-${done.deletionId}`,
     );
     return { purgeAfter: done.purge.toISOString() };
+  }
+
+  /** The cancel link (by email or from the sign-in answer): back to active, as before. */
+  async cancel(rawToken: string): Promise<void> {
+    const now = this.deps.clock.now();
+    const version = (await this.deps.privacyVersion()) ?? '1';
+    const userId = await this.deps.tx.run(async (tx) => {
+      const deletion = await this.deps.repo.byCancelHash(tx, this.deps.links.hashToken(rawToken));
+      if (!deletion) throw new BadRequestError('CANCEL_LINK_INVALID');
+      await this.deps.repo.cancel(tx, deletion.id, now);
+      await this.deps.effects.cancelDeletion(tx, deletion.userId);
+      await this.deps.links.grantDataHosting(tx, deletion.userId, now, version);
+      await this.deps.audit.record(tx, {
+        actor: self(deletion.userId),
+        memberAction: true,
+        action: 'account.deletion.cancel',
+        targetType: 'user',
+        targetId: deletion.userId,
+        metadata: { deletionId: deletion.id },
+      });
+      return deletion.userId;
+    });
+    await this.deps.sendEmail(
+      'cancelled',
+      userId,
+      {},
+      `deletion-cancelled-${userId}-${now.getTime()}`,
+    );
+  }
+
+  /** For the sign-in answer, after the correct password: the purge date and a fresh cancel token. */
+  async signInPrompt(userId: string): Promise<{ purgeAfter: string; cancelToken: string } | null> {
+    const deletion = await this.deps.repo.scheduledFor(userId);
+    if (!deletion?.purgeAfter) return null;
+    const cancel = this.deps.links.newToken();
+    await this.deps.repo.rotateCancel(deletion.id, cancel.hash);
+    return { purgeAfter: deletion.purgeAfter.toISOString(), cancelToken: cancel.raw };
   }
 }

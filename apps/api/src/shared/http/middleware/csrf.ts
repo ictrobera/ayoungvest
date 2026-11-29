@@ -20,6 +20,7 @@ export const CSRF_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   '/auth/verify-email',
   '/auth/verification/resend',
   '/account/delete-confirm', // PP1.12-S03a: the email link, as the password reset
+  '/account/delete-cancel', // PP1.12-S03b: the cancel link (email or sign-in answer)
 ]);
 
 /** Constant-time equality; different lengths are unequal (timingSafeEqual throws on them). */

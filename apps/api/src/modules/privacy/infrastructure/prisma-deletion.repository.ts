@@ -2,7 +2,8 @@ import type { Tx } from '../../../shared/application/ports.js';
 import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 
 // Account deletion requests in Prisma (PP1.12-S03a). A new request replaces one still waiting for
-// its email confirmation; a confirmed one is scheduled with its purge date and cancel-link hash.
+// its email confirmation; a confirmed one is scheduled with its purge date and cancel-link hash,
+// which a newer cancel link replaces (D-537) and a cancel clears (S03b).
 
 export type DeletionRow = {
   id: string;
@@ -57,6 +58,34 @@ export class PrismaDeletionRepository {
     await asPrismaTx(tx).accountDeletion.update({
       where: { id },
       data: { status: 'scheduled', ...change },
+    });
+  }
+
+  /** The scheduled deletion a cancel link belongs to (the newest link only, D-537). */
+  async byCancelHash(tx: Tx, cancelTokenHash: string): Promise<DeletionRow | null> {
+    const row = await asPrismaTx(tx).accountDeletion.findFirst({
+      where: { cancelTokenHash, status: 'scheduled' },
+    });
+    return row && toRow(row);
+  }
+
+  async scheduledFor(userId: string): Promise<DeletionRow | null> {
+    const row = await this.prisma.accountDeletion.findFirst({
+      where: { userId, status: 'scheduled' },
+      orderBy: { confirmedAt: 'desc' },
+    });
+    return row && toRow(row);
+  }
+
+  /** A fresh cancel link replaces the previous one. */
+  async rotateCancel(id: string, cancelTokenHash: string) {
+    await this.prisma.accountDeletion.update({ where: { id }, data: { cancelTokenHash } });
+  }
+
+  async cancel(tx: Tx, id: string, at: Date) {
+    await asPrismaTx(tx).accountDeletion.update({
+      where: { id },
+      data: { status: 'cancelled', cancelledAt: at, cancelTokenHash: null },
     });
   }
 

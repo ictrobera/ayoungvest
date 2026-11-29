@@ -13,6 +13,8 @@ import { AuthService } from './application/auth.service.js';
 import { identityHandlers } from './application/handlers.js';
 import { SessionService } from './application/session.service.js';
 import { generateToken, hashToken, tokenExpiresAt, tokenState } from './domain/token.js';
+export { setSignInDeletion } from './application/sign-in-deletion.js';
+export type { SignInDeletion } from './application/sign-in-deletion.js';
 import { identityEmailTemplates } from './email/templates.js';
 import { activityMiddleware } from './http/activity.middleware.js';
 import { authRoutes } from './http/auth.routes.js';
@@ -121,7 +123,7 @@ export async function currentLegalVersion(
 /**
  * What account deletion needs from identity (PP1.12-S03a): the 24-hour confirmation link (same rules
  * as the other email links: hash stored, single use, a new one replaces the old), a random token for
- * the cancel link, and the data-hosting consent withdrawal.
+ * the cancel link, and the data-hosting consent withdrawal (and its new grant on cancel, S03b).
  */
 export function deletionLinks(container: Pick<Container, 'prisma'>) {
   const tokens = new PrismaAuthTokenRepository(container.prisma);
@@ -158,5 +160,11 @@ export function deletionLinks(container: Pick<Container, 'prisma'>) {
     hashToken,
     withdrawDataHosting: (tx: Tx, userId: string, at: Date) =>
       consents.withdraw(userId, 'data_hosting', at, tx),
+    /** A cancelled deletion grants data hosting again, with a new timestamp (PP1.12-S03b). */
+    grantDataHosting: (tx: Tx, userId: string, at: Date, documentVersion: string) =>
+      consents.createMany(
+        [{ id: newId(), userId, kind: 'data_hosting', documentVersion, grantedAt: at }],
+        tx,
+      ),
   };
 }

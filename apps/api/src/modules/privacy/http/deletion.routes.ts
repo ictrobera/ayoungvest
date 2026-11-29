@@ -1,4 +1,5 @@
 import {
+  deletionCancelSchema,
   deletionConfirmSchema,
   deletionRequestSchema,
   type DeletionRequestInput,
@@ -7,12 +8,12 @@ import { Router, type RequestHandler } from 'express';
 
 import { requireAuth } from '../../../shared/http/middleware/require-auth.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
-import { ok } from '../../../shared/http/respond.js';
+import { noContent, ok } from '../../../shared/http/respond.js';
 import type { AccountDeletionService } from '../application/account-deletion.service.js';
 
 // Account deletion (PP1.12-S03a; PRF-08): the preview and the request need a session, the request
 // also the password re-entered within 10 minutes; the email link works signed out (CSRF
-// allow-listed, limited per token and IP, like the password reset link).
+// allow-listed, limited per token and IP, like the password reset link); so does the cancel link.
 
 export function deletionRoutes(deps: {
   deletion: AccountDeletionService;
@@ -40,6 +41,16 @@ export function deletionRoutes(deps: {
     ...deps.linkLimit,
     async (req, res) => {
       ok(res, await deps.deletion.confirm((req.valid.body as { token: string }).token));
+    },
+  );
+  // The cancel link (S03b): from the email or the sign-in answer; signed out, as the confirm link.
+  router.post(
+    '/account/delete-cancel',
+    validate({ body: deletionCancelSchema }),
+    ...deps.linkLimit,
+    async (req, res) => {
+      await deps.deletion.cancel((req.valid.body as { token: string }).token);
+      noContent(res);
     },
   );
   return router;

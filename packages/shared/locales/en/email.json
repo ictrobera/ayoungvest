@@ -110,6 +110,11 @@
       "intro": "Your account is now hidden and you have been signed out everywhere. It will be deleted for good on {{purgeDate}}.",
       "cancel": "Changed your mind? Cancel before then with the button below, or by signing in with your password.",
       "action": "Cancel deletion"
+    },
+    "cancelled": {
+      "subject": "Your AyoungVest account will not be deleted",
+      "intro": "You cancelled the deletion of your account. Your profile and content are visible again, and you can sign in as usual.",
+      "notYou": "If you didn't cancel this yourself, change your password and contact us."
     }
   }
 }

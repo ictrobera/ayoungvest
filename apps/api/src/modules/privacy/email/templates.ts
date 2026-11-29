@@ -6,6 +6,7 @@ import { defineEmailTemplate } from '../../../shared/infrastructure/email/templa
 
 export const DELETION_CONFIRM_TEMPLATE = 'privacy.deletionConfirm';
 export const DELETION_SCHEDULED_TEMPLATE = 'privacy.deletionScheduled';
+export const DELETION_CANCELLED_TEMPLATE = 'privacy.deletionCancelled';
 
 export const deletionConfirmTemplate = defineEmailTemplate({
   id: DELETION_CONFIRM_TEMPLATE,
@@ -29,4 +30,16 @@ export const deletionScheduledTemplate = defineEmailTemplate({
   allowedAccountStates: ['deleted'],
 });
 
-export const privacyEmailTemplates = [deletionConfirmTemplate, deletionScheduledTemplate];
+/** After a cancel (S03b): the account is active again. */
+export const deletionCancelledTemplate = defineEmailTemplate({
+  id: DELETION_CANCELLED_TEMPLATE,
+  subjectKey: 'accountDeletion.cancelled.subject',
+  paragraphKeys: ['accountDeletion.cancelled.intro', 'accountDeletion.cancelled.notYou'],
+  recipient: 'current',
+});
+
+export const privacyEmailTemplates = [
+  deletionConfirmTemplate,
+  deletionScheduledTemplate,
+  deletionCancelledTemplate,
+];
