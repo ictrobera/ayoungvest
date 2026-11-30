@@ -18,6 +18,7 @@ import { AccountDeletionService } from './application/account-deletion.service.j
 import { AccountPurgeService } from './application/account-purge.service.js';
 import { DataExportService } from './application/data-export.service.js';
 import { DataRequestService } from './application/dsr.service.js';
+import { ProcessingRestrictionService } from './application/restriction.service.js';
 import type { RetentionSettings } from './domain/retention-rules.js';
 import {
   DSR_COMPLETED_TEMPLATE,
@@ -30,15 +31,19 @@ import {
   DELETION_SCHEDULED_TEMPLATE,
   EXPORT_FAILED_TEMPLATE,
   EXPORT_READY_TEMPLATE,
+  RESTRICTION_APPLIED_TEMPLATE,
+  RESTRICTION_LIFTED_TEMPLATE,
   privacyEmailTemplates,
 } from './email/templates.js';
 import { deletionRoutes } from './http/deletion.routes.js';
 import { dsrRoutes } from './http/dsr.routes.js';
 import { exportRoutes } from './http/exports.routes.js';
+import { restrictionRoutes } from './http/restriction.routes.js';
 import { exportArchive } from './infrastructure/export-files.js';
 import { PrismaDeletionRepository } from './infrastructure/prisma-deletion.repository.js';
 import { PrismaDsrRepository } from './infrastructure/prisma-dsr.repository.js';
 import { PrismaExportRepository } from './infrastructure/prisma-export.repository.js';
+import { PrismaRestrictionRepository } from './infrastructure/prisma-restriction.repository.js';
 
 // Privacy module (PP1.12): account deletion, data export, data-subject requests and retention.
 // S01 adds the model, the ports and registry, the retention rules and the coverage guard; S02 the
@@ -240,6 +245,38 @@ export function dataRequestService(container: Container): DataRequestService {
   });
 }
 
+/** The processing restriction and the privacy switches (S05b). */
+export function processingRestrictionService(container: Container): ProcessingRestrictionService {
+  const audit = auditService(container);
+  return new ProcessingRestrictionService({
+    repo: new PrismaRestrictionRepository(container.prisma),
+    audit: { record: (tx, entry) => audit.record(tx, entry as Parameters<typeof audit.record>[1]) },
+    events: container.events,
+    sendEmail: async (template, userId, vars, idempotencyKey) => {
+      const user = await container.prisma.user.findUnique({
+        where: { id: userId },
+        select: { locale: true },
+      });
+      await enqueueEmail(container.jobQueue, {
+        templateId:
+          template === 'applied' ? RESTRICTION_APPLIED_TEMPLATE : RESTRICTION_LIFTED_TEMPLATE,
+        userId,
+        locale: user?.locale ?? 'en',
+        vars,
+        idempotencyKey,
+      });
+    },
+    tx: container.tx,
+    clock: container.clock,
+  });
+}
+
+/** Who is processing restricted (the metrics leave them out, P1.13). */
+export function processingRestrictions(container: Pick<Container, 'prisma'>) {
+  const repo = new PrismaRestrictionRepository(container.prisma);
+  return { restrictedIds: () => repo.restrictedIds() };
+}
+
 export function register(container: Container, router: Router): void {
   const deletion = accountDeletionService(container);
   // The sign-in answer for an account waiting for its purge (S03b, D-537).
@@ -255,6 +292,12 @@ export function register(container: Container, router: Router): void {
     dsrRoutes({
       requests: dataRequestService(container),
       limit: container.rateLimit('dataRequest'),
+    }),
+  );
+  router.use(
+    restrictionRoutes({
+      restrictions: processingRestrictionService(container),
+      recentAuth: requireRecentAuth(container.clock),
     }),
   );
   router.use(

@@ -164,5 +164,17 @@
       "next": "If you disagree, you can send a new request with more details, or contact your data protection authority.",
       "action": "See my requests"
     }
+  },
+  "processingRestriction": {
+    "applied": {
+      "subject": "We have restricted how we use your AyoungVest data",
+      "intro": "An administrator has restricted the processing of your data on AyoungVest. Reason: {{reason}}",
+      "effect": "While this lasts, you don't appear in people search, suggestions or statistics. Your account, profile and content stay as they are.",
+      "question": "If you have questions, send a data request from your settings."
+    },
+    "lifted": {
+      "subject": "The restriction on your AyoungVest data has been lifted",
+      "intro": "An administrator has lifted the restriction on the processing of your data. You can appear in people search and suggestions again, as your privacy settings allow."
+    }
   }
 }

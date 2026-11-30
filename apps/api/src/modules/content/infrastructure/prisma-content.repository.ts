@@ -274,9 +274,19 @@ export class PrismaContentRepository
   }
 
   async members(codes: readonly string[] | null, exclude: readonly string[], limit: number) {
+    // Not the processing restricted, nor anyone with "Show me in suggestions" off (PP1.12-S05b).
+    // The opted-out are looked up first: a NOT on the JSON path would also drop people whose
+    // settings don't have the key at all (SQL compares the missing key as NULL).
+    const [restricted, optedOut] = await Promise.all([
+      this.prisma.userProcessingRestriction.findMany({ select: { userId: true } }),
+      this.prisma.userPreference.findMany({
+        where: { settings: { path: ['showInSuggestions'], equals: false } },
+        select: { userId: true },
+      }),
+    ]);
     const rows = await this.prisma.user.findMany({
       where: {
-        id: { notIn: [...exclude] },
+        id: { notIn: [...exclude, ...[...restricted, ...optedOut].map((r) => r.userId)] },
         status: 'active',
         emailVerifiedAt: { not: null },
         profile: {

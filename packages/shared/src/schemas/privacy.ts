@@ -96,3 +96,27 @@ export type AdminDataRequestDto = DataRequestDto & {
   user: { id: string; displayName: string | null; email: string | null } | null;
   overdue: boolean;
 };
+
+// The privacy switches and the processing restriction (PP1.12-S05b; A-7; D-547).
+
+export const privacySettingsSchema = z
+  .object({
+    showInPeopleSearch: z.boolean().optional(),
+    showInSuggestions: z.boolean().optional(),
+  })
+  .refine((v) => v.showInPeopleSearch !== undefined || v.showInSuggestions !== undefined, {
+    path: ['showInPeopleSearch'],
+    message: 'REQUIRED',
+  });
+export type PrivacySettingsInput = z.infer<typeof privacySettingsSchema>;
+
+export type PrivacySettingsDto = {
+  showInPeopleSearch: boolean;
+  showInSuggestions: boolean;
+  /** An admin restricted the processing of this account's data (out of search and picks). */
+  processingRestricted: boolean;
+};
+
+export const processingRestrictionSchema = z.object({
+  reason: z.string().trim().min(3, 'TOO_SHORT').max(500, 'TOO_LONG'),
+});

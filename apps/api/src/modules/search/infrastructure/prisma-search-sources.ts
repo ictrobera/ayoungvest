@@ -20,8 +20,14 @@ export class PrismaSearchSources implements SearchSources {
       },
     });
     if (!p) return null;
+    const [restricted, preference] = await Promise.all([
+      this.prisma.userProcessingRestriction.count({ where: { userId } }),
+      this.prisma.userPreference.findUnique({ where: { userId }, select: { settings: true } }),
+    ]);
+    const settings = (preference?.settings ?? {}) as Record<string, unknown>;
     return {
       userId: p.userId,
+      hiddenFromSearch: restricted > 0 || settings.showInPeopleSearch === false,
       accountActive: p.user.status === 'active',
       emailVerified: p.user.emailVerifiedAt !== null,
       deleted: p.deletedAt !== null,

@@ -107,5 +107,6 @@
   "EXPORT_COOLDOWN": "You can ask for one data export a day. Please try again later.",
   "EXPORT_NOT_FOUND": "This export doesn't exist or has expired. You can ask for a new one.",
   "DATA_REQUEST_NOT_FOUND": "This request doesn't exist.",
-  "DATA_REQUEST_CLOSED": "This request has already been decided."
+  "DATA_REQUEST_CLOSED": "This request has already been decided.",
+  "RESTRICTION_NOT_FOUND": "This account's processing isn't restricted."
 }

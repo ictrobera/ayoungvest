@@ -14,6 +14,8 @@ export const EXPORT_FAILED_TEMPLATE = 'privacy.exportFailed';
 export const DSR_RECEIVED_TEMPLATE = 'privacy.dsrReceived';
 export const DSR_COMPLETED_TEMPLATE = 'privacy.dsrCompleted';
 export const DSR_REJECTED_TEMPLATE = 'privacy.dsrRejected';
+export const RESTRICTION_APPLIED_TEMPLATE = 'privacy.restrictionApplied';
+export const RESTRICTION_LIFTED_TEMPLATE = 'privacy.restrictionLifted';
 
 export const deletionConfirmTemplate = defineEmailTemplate({
   id: DELETION_CONFIRM_TEMPLATE,
@@ -119,7 +121,29 @@ export const dsrRejectedTemplate = defineEmailTemplate({
   allowedAccountStates: ['suspended', 'deleted'],
 });
 
+// The processing restriction (S05b): applied with its reason, and lifted.
+export const restrictionAppliedTemplate = defineEmailTemplate({
+  id: RESTRICTION_APPLIED_TEMPLATE,
+  subjectKey: 'processingRestriction.applied.subject',
+  paragraphKeys: [
+    'processingRestriction.applied.intro',
+    'processingRestriction.applied.effect',
+    'processingRestriction.applied.question',
+  ],
+  recipient: 'current',
+  allowedAccountStates: ['suspended'],
+});
+export const restrictionLiftedTemplate = defineEmailTemplate({
+  id: RESTRICTION_LIFTED_TEMPLATE,
+  subjectKey: 'processingRestriction.lifted.subject',
+  paragraphKeys: ['processingRestriction.lifted.intro'],
+  recipient: 'current',
+  allowedAccountStates: ['suspended'],
+});
+
 export const privacyEmailTemplates = [
+  restrictionAppliedTemplate,
+  restrictionLiftedTemplate,
   dsrReceivedTemplate,
   dsrCompletedTemplate,
   dsrRejectedTemplate,
