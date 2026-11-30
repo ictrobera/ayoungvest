@@ -120,3 +120,12 @@ export type PrivacySettingsDto = {
 export const processingRestrictionSchema = z.object({
   reason: z.string().trim().min(3, 'TOO_SHORT').max(500, 'TOO_LONG'),
 });
+
+/** The monthly retention review for admins (PP1.12-S05d): counts only, nothing deleted. */
+export type RetentionReviewDto = {
+  /** Records older than this many days are counted (RETENTION_REVIEW_DAYS). */
+  reviewDays: number;
+  oldestModerationAt: string | null;
+  oldestAuditAt: string | null;
+  runs: { id: string; ranAt: string; moderationCount: number; auditCount: number }[];
+};

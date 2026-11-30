@@ -22,6 +22,7 @@ import { AccountPurgeService } from './application/account-purge.service.js';
 import { DataExportService } from './application/data-export.service.js';
 import { DataRequestService } from './application/dsr.service.js';
 import { ProcessingRestrictionService } from './application/restriction.service.js';
+import { RetentionReviewService } from './application/retention-review.service.js';
 import { RetentionService } from './application/retention.service.js';
 import type { RetentionSettings } from './domain/retention-rules.js';
 import {
@@ -43,11 +44,13 @@ import { deletionRoutes } from './http/deletion.routes.js';
 import { dsrRoutes } from './http/dsr.routes.js';
 import { exportRoutes } from './http/exports.routes.js';
 import { restrictionRoutes } from './http/restriction.routes.js';
+import { reviewRoutes } from './http/review.routes.js';
 import { exportArchive } from './infrastructure/export-files.js';
 import { PrismaDeletionRepository } from './infrastructure/prisma-deletion.repository.js';
 import { PrismaDsrRepository } from './infrastructure/prisma-dsr.repository.js';
 import { PrismaExportRepository } from './infrastructure/prisma-export.repository.js';
 import { PrismaRestrictionRepository } from './infrastructure/prisma-restriction.repository.js';
+import { PrismaReviewRepository } from './infrastructure/prisma-review.repository.js';
 
 // Privacy module (PP1.12): account deletion, data export, data-subject requests and retention.
 // S01 adds the model, the ports and registry, the retention rules and the coverage guard; S02 the
@@ -330,6 +333,18 @@ export function retentionService(container: Container): RetentionService {
   });
 }
 
+/** The monthly retention review (S05d): counts, no deletion. */
+export function retentionReviewService(container: Container): RetentionReviewService {
+  return new RetentionReviewService({
+    repo: new PrismaReviewRepository(container.prisma),
+    audit: auditService(container),
+    settings: retentionSettings(container.config),
+    tx: container.tx,
+    clock: container.clock,
+    newId,
+  });
+}
+
 export function register(container: Container, router: Router): void {
   const deletion = accountDeletionService(container);
   // The sign-in answer for an account waiting for its purge (S03b, D-537).
@@ -353,6 +368,7 @@ export function register(container: Container, router: Router): void {
       recentAuth: requireRecentAuth(container.clock),
     }),
   );
+  router.use(reviewRoutes({ review: retentionReviewService(container) }));
   router.use(
     exportRoutes({
       exports: dataExportService(container),

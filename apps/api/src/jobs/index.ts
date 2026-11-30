@@ -43,7 +43,12 @@ import {
 } from './opportunities-close.js';
 import { PROJECTS_PURGE_SCHEDULE, projectsPurgeProcessor } from './projects-purge.js';
 import type { JobRegistry } from './registry.js';
-import { RETENTION_SCHEDULE, retentionProcessor } from './retention.js';
+import {
+  RETENTION_REVIEW_SCHEDULE,
+  RETENTION_SCHEDULE,
+  retentionProcessor,
+  retentionReviewProcessor,
+} from './retention.js';
 import {
   PURGE_SEARCH_ABUSE_SCHEDULE,
   purgeEmailInvitesProcessor,
@@ -220,6 +225,15 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('privacy.retention', RETENTION_SCHEDULE, {});
+  // Monthly: the 3-year retention review counts (PP1.12-S05d); nothing is deleted.
+  registry.process(
+    'privacy.retention-review',
+    retentionReviewProcessor({
+      review: privacy.retentionReviewService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('privacy.retention-review', RETENTION_REVIEW_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
