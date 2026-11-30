@@ -63,6 +63,9 @@ async function fillRequired() {
   fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2027-01-31' } });
 }
 
+// The long form fills take several seconds when the whole web suite runs in parallel (D-546).
+vi.setConfig({ testTimeout: 15_000 });
+
 describe('the listing editor', () => {
   it('checks the form first: nothing is sent while required fields are empty', async () => {
     const posts = show(() => json(201, { data: saved }));
