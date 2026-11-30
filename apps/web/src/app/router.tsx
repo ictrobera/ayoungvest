@@ -549,6 +549,21 @@ export const routes: RouteObject[] = [
                                 (m) => ({ Component: m.VerificationsPage }),
                               ),
                           },
+                          // Data requests and the retention review (PP1.12-S07b), admins only.
+                          {
+                            path: ROUTES.adminDataRequests,
+                            lazy: () =>
+                              import('@/features/admin/privacy/pages/DataRequestsAdminPage').then(
+                                (m) => ({ Component: m.DataRequestsAdminPage }),
+                              ),
+                          },
+                          {
+                            path: ROUTES.adminRetentionReview,
+                            lazy: () =>
+                              import('@/features/admin/privacy/pages/RetentionReviewPage').then(
+                                (m) => ({ Component: m.RetentionReviewPage }),
+                              ),
+                          },
                           {
                             path: ROUTES.adminSearchAbuse,
                             lazy: () =>

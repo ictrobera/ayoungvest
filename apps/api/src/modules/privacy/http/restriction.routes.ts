@@ -44,6 +44,17 @@ export function restrictionRoutes(deps: {
   );
 
   const admin = [requireAuth, requireRole('admin'), deps.recentAuth];
+  router.get(
+    '/admin/users/:id/processing-restriction',
+    requireAuth,
+    requireRole('admin'),
+    validate({ params: userParams }),
+    async (req, res) => {
+      const { id } = req.valid.params as z.infer<typeof userParams>;
+      res.set('Cache-Control', 'no-store');
+      ok(res, await deps.restrictions.status(id));
+    },
+  );
   router.put(
     '/admin/users/:id/processing-restriction',
     ...admin,

@@ -85,6 +85,12 @@ export class ProcessingRestrictionService {
     );
   }
 
+  /** For the admin user page (S07b): the restriction in force, if any. */
+  async status(userId: string): Promise<{ reason: string; appliedAt: string } | null> {
+    const row = await this.deps.repo.restriction(userId);
+    return row && { reason: row.reason, appliedAt: row.appliedAt.toISOString() };
+  }
+
   /** The person's switches and whether an admin restricted the account. */
   async settings(userId: string): Promise<PrivacySettingsDto> {
     const [settings, restriction] = await Promise.all([

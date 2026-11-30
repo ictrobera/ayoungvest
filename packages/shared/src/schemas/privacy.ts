@@ -137,3 +137,6 @@ export type ConsentDto = {
   grantedAt: string;
   withdrawnAt: string | null;
 };
+
+/** An account's processing restriction for the admin user page (PP1.12-S07b). */
+export type ProcessingRestrictionDto = { reason: string; appliedAt: string } | null;

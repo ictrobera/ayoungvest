@@ -127,7 +127,18 @@ describe('[SRS §5.3] processing restriction', () => {
       1,
     );
 
+    // The admin user page reads it (S07b); members can't.
+    const status = await admin.agent
+      .get(`/api/v1/admin/users/${a.id}/processing-restriction`)
+      .expect(200);
+    expect(status.body.data).toMatchObject({ reason: 'Objection under the data rules' });
+    await member.agent.get(`/api/v1/admin/users/${a.id}/processing-restriction`).expect(403);
+
     await lift(admin, a.id).expect(204);
+    expect(
+      (await admin.agent.get(`/api/v1/admin/users/${a.id}/processing-restriction`).expect(200)).body
+        .data,
+    ).toBeNull();
     await settle(2);
     expect(mailer.sent[1]!.subject).toBe('The restriction on your AyoungVest data has been lifted');
     expect(await inSearch(a.id)).toBe(true);

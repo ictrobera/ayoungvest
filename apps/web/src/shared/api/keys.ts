@@ -26,6 +26,10 @@ export const keys = {
   profile: (userId: string) => ['profile', 'id', userId] as const,
   admin: {
     all: () => ['admin'] as const,
+    /** Data requests, the retention review and restrictions (PP1.12-S07b). */
+    dataRequests: (filters: Record<string, string>) => ['admin', 'data-requests', filters] as const,
+    retentionReview: () => ['admin', 'retention-review'] as const,
+    processingRestriction: (userId: string) => ['admin', 'processing-restriction', userId] as const,
     audit: (filters: Record<string, string>) => ['admin', 'audit', filters] as const,
     systemStatus: () => ['admin', 'system-status'] as const,
     users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,
