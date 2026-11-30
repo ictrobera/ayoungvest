@@ -83,6 +83,16 @@ export function SignInPage() {
         setProblem({ kind: 'unverified', email: values.email });
         return;
       }
+      // Waiting for its deletion (PP1.12-S06b, D-537): the date and "Cancel deletion".
+      if (error.code === 'ACCOUNT_DELETION_SCHEDULED') {
+        const d = error.details ?? {};
+        if (typeof d.purgeAfter === 'string' && typeof d.cancelToken === 'string') {
+          void navigate(ROUTES.deletionScheduled, {
+            state: { purgeAfter: d.purgeAfter, cancelToken: d.cancelToken },
+          });
+          return;
+        }
+      }
       // Suspended or banned (PP1.11-S10a, D-511): their own page, with the reason and appeal link.
       if (error.code === 'ACCOUNT_SUSPENDED' || error.code === 'ACCOUNT_BANNED') {
         const d = error.details ?? {};

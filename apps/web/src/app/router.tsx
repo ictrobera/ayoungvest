@@ -117,6 +117,28 @@ export const routes: RouteObject[] = [
                 Component: m.AccountRestrictedPage,
               })),
           },
+          // Account deletion: the two email links and the sign-in prompt (PP1.12-S06b).
+          {
+            path: ROUTES.deleteConfirm,
+            lazy: () =>
+              import('@/features/privacy/pages/DeletionLinkPage').then((m) => ({
+                Component: m.DeleteConfirmPage,
+              })),
+          },
+          {
+            path: ROUTES.deleteCancel,
+            lazy: () =>
+              import('@/features/privacy/pages/DeletionLinkPage').then((m) => ({
+                Component: m.CancelDeletionPage,
+              })),
+          },
+          {
+            path: ROUTES.deletionScheduled,
+            lazy: () =>
+              import('@/features/privacy/pages/DeletionScheduledPage').then((m) => ({
+                Component: m.DeletionScheduledPage,
+              })),
+          },
           {
             path: ROUTES.appealByLink,
             lazy: () =>

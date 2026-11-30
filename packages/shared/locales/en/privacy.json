@@ -34,5 +34,24 @@
     "submit": "Delete my account",
     "checkEmailTitle": "Check your email",
     "checkEmail": "We sent you a link to confirm the deletion. It works for 24 hours. Your account stays as it is until you confirm."
+  },
+  "deletionLink": {
+    "confirmTitle": "Delete your account",
+    "confirmText": "Press the button to delete your account. Your profile and content are hidden at once and you're signed out everywhere. You can still cancel until the date we send you.",
+    "confirmButton": "Delete my account",
+    "scheduledTitle": "Your account will be deleted on {{date}}",
+    "scheduledText": "You've been signed out. To cancel, use the link in the email we sent you, or sign in with your password before then.",
+    "cancelTitle": "Keep your account",
+    "cancelText": "Press the button to cancel the deletion. Your profile and content become visible again.",
+    "cancelButton": "Cancel deletion",
+    "cancelledTitle": "Your account will not be deleted",
+    "cancelledText": "Your profile and content are visible again. Sign in to continue.",
+    "signIn": "Sign in",
+    "startAgain": "Go to Delete account",
+    "noLink": "This link isn't complete. Open it again from the email."
+  },
+  "deletionScheduled": {
+    "title": "Your account will be deleted on {{date}}",
+    "text": "You asked to delete your account. Until then you can cancel and keep everything."
   }
 }
