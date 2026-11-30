@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { startJobWorkers } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
+import { dataExportService, registerExporter } from '../../src/modules/privacy/index.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
@@ -143,9 +144,10 @@ describe('[PRF-09] data export', () => {
     await ready(first.body.data.id);
     expect((await ask(a.client).expect(409)).body.error.code).toBe('EXPORT_ACTIVE');
 
+    // An expired export (not a failed one, D-542) still counts toward the one-a-day wait.
     await prisma.dataExport.update({
       where: { id: first.body.data.id },
-      data: { status: 'failed' },
+      data: { status: 'expired' },
     });
     const cooldown = await ask(a.client).expect(429);
     expect(cooldown.body.error.code).toBe('EXPORT_COOLDOWN');
@@ -161,5 +163,135 @@ describe('[PRF-09] data export', () => {
     await signedIn.agent.get(`/api/v1/me/data-exports/${first.body.data.id}/download`).expect(404);
     await reauth(signedIn);
     await ask(signedIn).expect(202);
+  });
+});
+
+// PP1.12-S04b (D-542): the person's media in the ZIP, a failure after the last attempt (emailed, and
+// no wait to ask again), and the nightly deletion of expired files.
+describe('[PRF-09] data export media, failures and expiry', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  async function readAll(source: AsyncIterable<Uint8Array> | null) {
+    if (!source) return null;
+    const chunks: Uint8Array[] = [];
+    for await (const chunk of source) chunks.push(chunk);
+    return Buffer.concat(chunks).toString('utf8');
+  }
+
+  it('streams the profile photo and post images into files/', async () => {
+    const a = await member('Abebe');
+    const avatarKey = `avatars/${newId()}.webp`;
+    await container.storage.put({
+      bucket: 'public',
+      key: avatarKey,
+      body: bytes('PHOTO'),
+      contentType: 'image/webp',
+    });
+    await prisma.profile.update({ where: { userId: a.user.id }, data: { avatarKey } });
+    const postId = newId();
+    const imageKey = `posts/${postId}.webp`;
+    await container.storage.put({
+      bucket: 'private',
+      key: imageKey,
+      body: bytes('IMAGE'),
+      contentType: 'image/webp',
+    });
+    await prisma.post.create({
+      data: {
+        id: postId,
+        authorId: a.user.id,
+        body: 'With a picture',
+        category: 'progress',
+        createdAt: clock.now(),
+        media: {
+          create: {
+            id: newId(),
+            uploaderId: a.user.id,
+            storageKey: imageKey,
+            width: 1,
+            height: 1,
+            createdAt: clock.now(),
+          },
+        },
+      },
+    });
+    // One more file that no longer exists in storage is simply left out.
+    await prisma.post.create({
+      data: {
+        id: newId(),
+        authorId: a.user.id,
+        body: 'Lost picture',
+        category: 'progress',
+        createdAt: clock.now(),
+        media: {
+          create: {
+            id: newId(),
+            uploaderId: a.user.id,
+            storageKey: `posts/${newId()}.webp`,
+            width: 1,
+            height: 1,
+            createdAt: clock.now(),
+          },
+        },
+      },
+    });
+    await reauth(a.client);
+    const exportId = (await ask(a.client).expect(202)).body.data.id as string;
+    expect((await ready(exportId)).status).toBe('ready');
+    const link = await a.client.agent
+      .get(`/api/v1/me/data-exports/${exportId}/download`)
+      .expect(302);
+    const zip = unzipSync(
+      new Uint8Array(await (await fetch(link.headers.location!)).arrayBuffer()),
+    );
+    expect(strFromU8(zip['files/profile-photo.webp']!)).toBe('PHOTO');
+    expect(strFromU8(zip[`files/posts/${postId}/1.webp`]!)).toBe('IMAGE');
+    expect(Object.keys(zip).filter((n) => n.startsWith('files/'))).toHaveLength(2);
+    expect(strFromU8(zip['README.txt']!)).toContain(`files/posts/${postId}/1.webp`);
+  });
+
+  it('deletes the files of expired exports at night; the row stays as expired', async () => {
+    const a = await member('Abebe');
+    await reauth(a.client);
+    const exportId = (await ask(a.client).expect(202)).body.data.id as string;
+    await ready(exportId);
+    const key = `exports/${exportId}.zip`;
+    expect(
+      await readAll(await container.storage.getStream({ bucket: 'private', key })),
+    ).not.toBeNull();
+    const exports = dataExportService(container);
+    expect(await exports.expireOld()).toBe(0);
+    clock.advance(7 * DAY + 1);
+    expect(await exports.expireOld()).toBe(1);
+    expect(await container.storage.getStream({ bucket: 'private', key })).toBeNull();
+    expect(await prisma.dataExport.findUniqueOrThrow({ where: { id: exportId } })).toMatchObject({
+      status: 'expired',
+      storageKey: null,
+    });
+  });
+
+  it('fails only after the last attempt, emails the person, and lets them ask again at once', async () => {
+    const a = await member('Abebe');
+    const id = newId();
+    await prisma.dataExport.create({ data: { id, userId: a.user.id, requestedAt: clock.now() } });
+    registerExporter({
+      module: 'test-broken',
+      export: () => Promise.reject(new Error('simulated export failure')),
+    });
+    const exports = dataExportService(container);
+    await expect(exports.build(id, 1)).rejects.toThrow('simulated export failure');
+    expect((await prisma.dataExport.findUniqueOrThrow({ where: { id } })).status).toBe('running');
+    await expect(exports.build(id, 3)).rejects.toThrow('simulated export failure');
+    expect((await prisma.dataExport.findUniqueOrThrow({ where: { id } })).status).toBe('failed');
+    registerExporter({
+      module: 'test-broken',
+      export: async () => ({ json: {}, csv: [], files: [] }),
+    });
+    const start = Date.now();
+    while (!mailer.sent.some((m) => m.subject.startsWith("We couldn't prepare"))) {
+      if (Date.now() - start > 8_000) throw new Error('no failure email');
+      await sleep(25);
+    }
+    await reauth(a.client);
+    await ask(a.client).expect(202); // no 24-hour wait after a failure
   });
 });

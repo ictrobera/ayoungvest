@@ -136,6 +136,12 @@
       "expiry": "Sign in to download it. It is available until {{expiresDate}}; after that you can ask for a new one.",
       "notYou": "If you didn't ask for this, change your password: someone may be signed in to your account.",
       "action": "Go to my data export"
+    },
+    "failed": {
+      "subject": "We couldn't prepare your AyoungVest data export",
+      "intro": "Something went wrong while we were preparing the copy of your data you asked for.",
+      "retry": "You can ask for a new export right away from your export page.",
+      "action": "Go to my data export"
     }
   }
 }

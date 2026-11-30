@@ -10,6 +10,7 @@ export const DELETION_CANCELLED_TEMPLATE = 'privacy.deletionCancelled';
 export const DELETION_REMINDER_TEMPLATE = 'privacy.deletionReminder';
 export const DELETION_FINAL_TEMPLATE = 'privacy.deletionFinal';
 export const EXPORT_READY_TEMPLATE = 'privacy.exportReady';
+export const EXPORT_FAILED_TEMPLATE = 'privacy.exportFailed';
 
 export const deletionConfirmTemplate = defineEmailTemplate({
   id: DELETION_CONFIRM_TEMPLATE,
@@ -74,8 +75,19 @@ export const exportReadyTemplate = defineEmailTemplate({
   allowedAccountStates: ['deleted'],
 });
 
+/** The export failed after its retries (S04b, D-542): they can ask again at once. */
+export const exportFailedTemplate = defineEmailTemplate({
+  id: EXPORT_FAILED_TEMPLATE,
+  subjectKey: 'dataExport.failed.subject',
+  paragraphKeys: ['dataExport.failed.intro', 'dataExport.failed.retry'],
+  action: { labelKey: 'dataExport.failed.action', urlVar: 'exportUrl' },
+  recipient: 'current',
+  allowedAccountStates: ['deleted'],
+});
+
 export const privacyEmailTemplates = [
   exportReadyTemplate,
+  exportFailedTemplate,
   deletionReminderTemplate,
   deletionFinalTemplate,
   deletionConfirmTemplate,

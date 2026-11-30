@@ -1,16 +1,18 @@
 import { once } from 'node:events';
 import { createWriteStream } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { strToU8, Zip, ZipDeflate } from 'fflate';
+import { strToU8, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
 
+import type { Storage } from '../../../shared/application/ports.js';
 import type { ExportArchive } from '../application/data-export.service.js';
 import type { ExportPart } from '../application/ports.js';
 
 // The files of a data export (PP1.12-S04a; PRF-09; D-g, D-540): CSV tables, the README and the ZIP
-// itself, written to a file entry by entry (fflate) so memory stays flat; S04b adds the media.
+// itself, written to a file entry by entry (fflate), the person's media streamed in (S04b): memory
+// stays flat however large the export is.
 
 type Cell = string | number | boolean | null;
 
@@ -49,6 +51,9 @@ export function readme(input: { generatedAt: string; files: string[] }): string 
     'csv/',
     '  The main tables again as spreadsheets (UTF-8), one file per table.',
     '',
+    'files/',
+    '  The photos, images and documents you uploaded, as you uploaded them.',
+    '',
     'Other people appear only by the name you saw on AyoungVest, never with their email or',
     'private details. "null" means someone who has left AyoungVest or a value that is not set.',
     '',
@@ -63,6 +68,7 @@ export class ZipFileWriter {
   private readonly out;
   private readonly zip: Zip;
   private failed: Error | null = null;
+  private full = false;
   readonly names: string[] = [];
 
   constructor(path: string) {
@@ -75,7 +81,7 @@ export class ZipFileWriter {
         this.failed = error;
         return;
       }
-      this.out.write(chunk);
+      if (!this.out.write(chunk)) this.full = true;
       if (final) this.out.end();
     });
   }
@@ -87,6 +93,22 @@ export class ZipFileWriter {
     this.names.push(name);
   }
 
+  /** A file copied as it is (images and documents are compressed already), chunk by chunk. */
+  async addStream(name: string, source: AsyncIterable<Uint8Array>): Promise<void> {
+    const entry = new ZipPassThrough(name);
+    this.zip.add(entry);
+    for await (const chunk of source) {
+      entry.push(chunk);
+      if (this.full) {
+        await once(this.out, 'drain');
+        this.full = false;
+      }
+      if (this.failed) throw this.failed;
+    }
+    entry.push(new Uint8Array(0), true);
+    this.names.push(name);
+  }
+
   async finish(): Promise<void> {
     this.zip.end();
     if (!this.out.writableFinished) await once(this.out, 'finish');
@@ -94,32 +116,53 @@ export class ZipFileWriter {
   }
 }
 
-/** The export ZIP, written through a temporary file that is removed afterwards. */
-export const buildArchive: ExportArchive = async ({ exportId, generatedAt, parts }) => {
-  const path = join(tmpdir(), `ayoungvest-export-${exportId}.zip`);
-  try {
-    const zip = new ZipFileWriter(path);
-    const sections: Record<string, unknown> = {};
-    for (const { module, part } of parts) {
-      sections[module] = part.json;
-      for (const table of part.csv) {
-        if (table.rows.length > 0) zip.addText(`csv/${table.name}.csv`, toCsv(table.rows));
+/** Files named in two sections are added once; unsafe characters become "_" (all systems). */
+const safeName = (path: string) => path.replace(/[^A-Za-z0-9._/-]/g, '_').replace(/\.\.+/g, '.');
+
+/**
+ * The export ZIP in a temporary file (S04a; media S04b): data.json, the CSV tables, the person's
+ * files, then the README. A missing file is left out (and so not listed). The caller uploads the
+ * file and then calls `remove`.
+ */
+export function exportArchive(storage: Pick<Storage, 'getStream'>): ExportArchive {
+  return async ({ exportId, generatedAt, parts }) => {
+    const path = join(tmpdir(), `ayoungvest-export-${exportId}.zip`);
+    const remove = () => rm(path, { force: true });
+    try {
+      const zip = new ZipFileWriter(path);
+      const sections: Record<string, unknown> = {};
+      const seen = new Set<string>();
+      for (const { module, part } of parts) {
+        sections[module] = part.json;
+        for (const table of part.csv) {
+          if (table.rows.length > 0) zip.addText(`csv/${table.name}.csv`, toCsv(table.rows));
+        }
       }
+      zip.addText(
+        'data.json',
+        `${JSON.stringify({ generatedAt: generatedAt.toISOString(), sections }, null, 2)}\n`,
+      );
+      for (const { part } of parts) {
+        for (const file of part.files) {
+          const name = safeName(file.path);
+          if (seen.has(name)) continue;
+          seen.add(name);
+          const source = await storage.getStream({ bucket: file.bucket, key: file.key });
+          if (source) await zip.addStream(name, source);
+        }
+      }
+      zip.addText(
+        'README.txt',
+        readme({
+          generatedAt: generatedAt.toISOString().slice(0, 16).replace('T', ' '),
+          files: [...zip.names, 'README.txt'],
+        }),
+      );
+      await zip.finish();
+      return { path, remove };
+    } catch (error) {
+      await remove();
+      throw error;
     }
-    zip.addText(
-      'data.json',
-      `${JSON.stringify({ generatedAt: generatedAt.toISOString(), sections }, null, 2)}\n`,
-    );
-    zip.addText(
-      'README.txt',
-      readme({
-        generatedAt: generatedAt.toISOString().slice(0, 16).replace('T', ' '),
-        files: [...zip.names, 'README.txt'],
-      }),
-    );
-    await zip.finish();
-    return await readFile(path);
-  } finally {
-    await rm(path, { force: true });
-  }
-};
+  };
+}

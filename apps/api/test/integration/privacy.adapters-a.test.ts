@@ -240,7 +240,7 @@ describe('[PRF-09] S02a exporters', () => {
       headline: 'Engineer',
     });
     expect(parts.profiles?.files).toEqual([
-      { path: 'files/profile-photo', bucket: 'public', key: `avatars/${a.id}.webp` },
+      { path: 'files/profile-photo.webp', bucket: 'public', key: `avatars/${a.id}.webp` },
     ]);
     expect(parts.network?.json).toMatchObject({
       connections: [

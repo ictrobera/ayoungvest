@@ -55,6 +55,22 @@ export class PrismaExportRepository {
     ]);
   }
 
+  async expired(now: Date): Promise<{ id: string; storageKey: string }[]> {
+    const rows = await this.prisma.dataExport.findMany({
+      where: { status: 'ready', expiresAt: { lte: now }, storageKey: { not: null } },
+      select: { id: true, storageKey: true },
+      take: 200,
+    });
+    return rows.map((r) => ({ id: r.id, storageKey: r.storageKey! }));
+  }
+
+  async setExpired(id: string) {
+    await this.prisma.dataExport.update({
+      where: { id },
+      data: { status: 'expired', storageKey: null },
+    });
+  }
+
   async setFailed(id: string) {
     await this.prisma.dataExport.update({ where: { id }, data: { status: 'failed' } });
   }

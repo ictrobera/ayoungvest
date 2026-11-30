@@ -27,7 +27,11 @@ import {
   purgeRevisionsProcessor,
   unattachedMediaProcessor,
 } from './content-cleanup.js';
-import { dataExportProcessor } from './data-export.js';
+import {
+  dataExportProcessor,
+  EXPIRE_EXPORTS_SCHEDULE,
+  expireExportsProcessor,
+} from './data-export.js';
 import { emailSendProcessor } from './email.send.js';
 import {
   NOTIFICATIONS_PURGE_SCHEDULE,
@@ -197,6 +201,15 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     'privacy.export',
     dataExportProcessor({ exports: privacy.dataExportService(container) }),
   );
+  // Nightly: the files of expired data exports are deleted (PP1.12-S04b).
+  registry.process(
+    'privacy.expire-exports',
+    expireExportsProcessor({
+      exports: privacy.dataExportService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('privacy.expire-exports', EXPIRE_EXPORTS_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the

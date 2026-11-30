@@ -24,12 +24,13 @@ import {
   DELETION_REMINDER_TEMPLATE,
   DELETION_CONFIRM_TEMPLATE,
   DELETION_SCHEDULED_TEMPLATE,
+  EXPORT_FAILED_TEMPLATE,
   EXPORT_READY_TEMPLATE,
   privacyEmailTemplates,
 } from './email/templates.js';
 import { deletionRoutes } from './http/deletion.routes.js';
 import { exportRoutes } from './http/exports.routes.js';
-import { buildArchive } from './infrastructure/export-files.js';
+import { exportArchive } from './infrastructure/export-files.js';
 import { PrismaDeletionRepository } from './infrastructure/prisma-deletion.repository.js';
 import { PrismaExportRepository } from './infrastructure/prisma-export.repository.js';
 
@@ -143,10 +144,26 @@ const readyDate = new Intl.DateTimeFormat('en-GB', {
 /** Data exports (S04a): requests, the build job, the list and the download. */
 export function dataExportService(container: Container): DataExportService {
   const audit = auditService(container);
+  const repo = new PrismaExportRepository(container.prisma);
   return new DataExportService({
-    repo: new PrismaExportRepository(container.prisma),
+    repo,
+    expired: (now) => repo.expired(now),
+    setExpired: (id) => repo.setExpired(id),
+    sendFailed: async (userId, idempotencyKey) => {
+      const user = await container.prisma.user.findUnique({
+        where: { id: userId },
+        select: { locale: true },
+      });
+      await enqueueEmail(container.jobQueue, {
+        templateId: EXPORT_FAILED_TEMPLATE,
+        userId,
+        locale: user?.locale ?? 'en',
+        vars: { exportUrl: `${container.config.APP_ORIGIN}/settings/data-export` },
+        idempotencyKey,
+      });
+    },
     storage: container.storage,
-    archive: buildArchive,
+    archive: exportArchive(container.storage),
     queue: container.jobQueue,
     auditSelf: (action, userId, metadata) =>
       container.tx

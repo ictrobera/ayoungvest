@@ -1,3 +1,5 @@
+import { extname } from 'node:path';
+
 import type { Container } from '../../container.js';
 import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
 import { iso, registerEraser, registerExporter } from '../privacy/index.js';
@@ -52,6 +54,7 @@ export function registerProfilePrivacy(container: Container): void {
     async export(userId) {
       const p = await prisma.profile.findUnique({ where: { userId }, include: entries });
       if (!p) return { json: { profile: null }, csv: [], files: [] };
+      const photoPath = p.avatarKey ? `files/profile-photo${extname(p.avatarKey)}` : null;
       const experiences = p.experiences.map((e) => ({
         title: e.title,
         organization: e.organization,
@@ -88,7 +91,7 @@ export function registerProfilePrivacy(container: Container): void {
             countryCode: p.countryCode,
             city: p.city,
             visibility: p.visibility,
-            photo: p.avatarKey ? 'files/profile-photo' : null,
+            photo: photoPath,
             createdAt: iso(p.createdAt),
             updatedAt: iso(p.updatedAt),
           },
@@ -105,9 +108,10 @@ export function registerProfilePrivacy(container: Container): void {
           { name: 'educations', rows: educations },
           { name: 'publications', rows: publications },
         ],
-        files: p.avatarKey
-          ? [{ path: 'files/profile-photo', bucket: 'public', key: p.avatarKey }]
-          : [],
+        files:
+          p.avatarKey && photoPath
+            ? [{ path: photoPath, bucket: 'public' as const, key: p.avatarKey }]
+            : [],
       };
     },
   });
