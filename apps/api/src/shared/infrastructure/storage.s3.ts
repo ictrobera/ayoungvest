@@ -1,3 +1,6 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
+
 import {
   CopyObjectCommand,
   DeleteObjectCommand,
@@ -94,6 +97,44 @@ export class S3Storage implements Storage {
         ContentType: input.contentType,
       }),
     );
+  }
+
+  async putFile(input: {
+    bucket: BucketKind;
+    key: string;
+    path: string;
+    contentType: string;
+  }): Promise<void> {
+    assertValidKey(input.key);
+    this.assertConfigured();
+    const { size } = await stat(input.path);
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket(input.bucket),
+        Key: input.key,
+        Body: createReadStream(input.path),
+        ContentLength: size,
+        ContentType: input.contentType,
+      }),
+    );
+  }
+
+  async getStream(input: {
+    bucket: BucketKind;
+    key: string;
+  }): Promise<AsyncIterable<Uint8Array> | null> {
+    assertValidKey(input.key);
+    this.assertConfigured();
+    try {
+      const res = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket(input.bucket), Key: input.key }),
+      );
+      return (res.Body as AsyncIterable<Uint8Array> | undefined) ?? null;
+    } catch (error) {
+      const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+      if (e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404) return null;
+      throw error;
+    }
   }
 
   async delete(input: { bucket: BucketKind; key: string }): Promise<void> {

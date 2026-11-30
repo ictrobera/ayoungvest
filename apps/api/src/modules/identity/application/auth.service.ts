@@ -37,6 +37,7 @@ import type {
   UserRepository,
 } from './ports.js';
 import type { ClientInfo, SessionService } from './session.service.js';
+import { signInDeletion } from './sign-in-deletion.js';
 import { signInRestriction } from './sign-in-restriction.js';
 
 // Sign-up (PP1.1-S04, ACC-01, TRS-08, LEG-01). Every valid request gets the same answer, "check
@@ -103,8 +104,9 @@ export class AuthService {
   /**
    * Checks the password and starts a session. Locked → 429 SIGN_IN_LOCKED. Wrong password, no such
    * account, or an account being deleted → 401 INVALID_CREDENTIALS, and the failure counts toward
-   * the lockout. Only after the correct password: 403 EMAIL_NOT_VERIFIED, ACCOUNT_SUSPENDED or
-   * ACCOUNT_BANNED (D-235). `currentSessionId` is the browser's old session, ended here (A-6).
+   * the lockout. Only after the correct password: 403 EMAIL_NOT_VERIFIED, ACCOUNT_SUSPENDED,
+   * ACCOUNT_BANNED (D-235) or ACCOUNT_DELETION_SCHEDULED with the purge date and a fresh cancel
+   * token (PP1.12-S03b, D-537). `currentSessionId` is the browser's old session, ended here (A-6).
    */
   async signIn(
     input: SignInRequest,
@@ -128,6 +130,15 @@ export class AuthService {
     if (!account || !passwordHash || !eligibility || eligibility.kind === 'unavailable') {
       await this.recordSignInFailure(key);
       throw new UnauthenticatedError('INVALID_CREDENTIALS');
+    }
+    if (eligibility.kind === 'deletion_scheduled') {
+      const deletion = await signInDeletion(account.id);
+      if (!deletion) {
+        await this.recordSignInFailure(key);
+        throw new UnauthenticatedError('INVALID_CREDENTIALS');
+      }
+      await attempts.clear(key);
+      throw new ForbiddenError('ACCOUNT_DELETION_SCHEDULED', deletion);
     }
     await attempts.clear(key);
     if (eligibility.kind === 'unverified') {

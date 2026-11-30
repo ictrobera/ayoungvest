@@ -136,6 +136,8 @@ describe('routes for an admin', () => {
       'Opportunities',
       'Verifications',
       'Sources',
+      'Data requests',
+      'Retention review',
     ]);
   });
 });

@@ -10,7 +10,9 @@
     "featured": "Featured projects",
     "searchAbuse": "Search abuse",
     "sources": "Sources",
-    "verifications": "Verifications"
+    "verifications": "Verifications",
+    "dataRequests": "Data requests",
+    "retentionReview": "Retention review"
   },
   "home": {
     "emptyTitle": "No admin sections yet",
@@ -361,6 +363,51 @@
       "cases": "Reports about their items",
       "none": "None.",
       "done": "Done."
+    }
+  },
+  "privacy": {
+    "requests": {
+      "title": "Data requests",
+      "intro": "Requests from members about their data. Answer each one by its due date.",
+      "all": "All",
+      "overdueOnly": "Overdue only",
+      "statusLabel": "Status",
+      "from": "From {{name}}",
+      "fromDeleted": "From a deleted account",
+      "due": "Due {{date}}",
+      "overdue": "Overdue",
+      "decide": "Answer",
+      "emptyTitle": "No requests here",
+      "emptyText": "Requests that match these filters appear here.",
+      "dialogTitle": "Answer the request",
+      "statusChoice": "New status",
+      "resolution": "Answer to the member",
+      "resolutionHint": "The member sees this in the email and in their list. Required to finish or refuse.",
+      "save": "Save answer",
+      "saved": "Answer saved"
+    },
+    "retention": {
+      "title": "Retention review",
+      "intro_one": "Each month we count moderation records and audit events older than {{count}} day. Nothing is deleted: they are kept until their retention periods are confirmed.",
+      "intro_other": "Each month we count moderation records and audit events older than {{count}} days. Nothing is deleted: they are kept until their retention periods are confirmed.",
+      "oldestModeration": "Oldest moderation record: {{date}}",
+      "oldestAudit": "Oldest audit event: {{date}}",
+      "none": "None",
+      "runsTitle": "Monthly counts",
+      "runLine": "{{date}}: {{moderation}} moderation records, {{audit}} audit events",
+      "emptyTitle": "No reviews yet",
+      "emptyText": "The first review runs on the 1st of next month."
+    },
+    "restriction": {
+      "title": "Processing restriction",
+      "none": "Processing is not restricted.",
+      "active": "Restricted since {{date}}. Reason: {{reason}}",
+      "apply": "Restrict processing",
+      "lift": "Lift the restriction",
+      "reason": "Reason (the member sees it)",
+      "confirm": "Restrict processing",
+      "confirmLift": "Lift the restriction",
+      "done": "Saved"
     }
   }
 }

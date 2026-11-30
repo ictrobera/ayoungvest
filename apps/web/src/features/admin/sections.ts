@@ -85,6 +85,21 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     roles: ['curator', 'admin'],
     available: true,
   },
+  // Data requests and the retention review (PP1.12-S07b, SRS §5.2–5.3).
+  {
+    id: 'dataRequests',
+    labelKey: 'admin:nav.dataRequests',
+    path: '/admin/data-requests',
+    roles: ['admin'],
+    available: true,
+  },
+  {
+    id: 'retentionReview',
+    labelKey: 'admin:nav.retentionReview',
+    path: '/admin/retention-review',
+    roles: ['admin'],
+    available: true,
+  },
   {
     id: 'metrics',
     labelKey: 'admin:nav.metrics',

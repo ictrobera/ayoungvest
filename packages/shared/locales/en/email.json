@@ -95,5 +95,86 @@
       "intro": "We reviewed your appeal about {{reason}} and reversed the decision.",
       "projects": "Projects that passed to another team admin stay with them; you can ask them to offer ownership back."
     }
+  },
+  "accountDeletion": {
+    "confirm": {
+      "subject": "Confirm deleting your AyoungVest account",
+      "intro": "You asked to delete your AyoungVest account. To go ahead, confirm with the button below.",
+      "expiry": "This link works for 24 hours and can be used once.",
+      "after": "Once you confirm, your profile and content are hidden at once and you are signed out everywhere. Your account is deleted for good {{graceDays}} days later; until then you can still cancel.",
+      "notYou": "If you didn't ask for this, ignore this email: nothing changes. You may want to change your password.",
+      "action": "Confirm deletion"
+    },
+    "scheduled": {
+      "subject": "Your AyoungVest account will be deleted on {{purgeDate}}",
+      "intro": "Your account is now hidden and you have been signed out everywhere. It will be deleted for good on {{purgeDate}}.",
+      "cancel": "Changed your mind? Cancel before then with the button below, or by signing in with your password.",
+      "action": "Cancel deletion"
+    },
+    "cancelled": {
+      "subject": "Your AyoungVest account will not be deleted",
+      "intro": "You cancelled the deletion of your account. Your profile and content are visible again, and you can sign in as usual.",
+      "notYou": "If you didn't cancel this yourself, change your password and contact us."
+    },
+    "reminder": {
+      "subject": "Reminder: your AyoungVest account will be deleted on {{purgeDate}}",
+      "intro": "Your account is scheduled to be deleted for good on {{purgeDate}}. After that, your profile, content and connections can't be recovered.",
+      "cancel": "To keep your account, cancel with the button below or sign in with your password. This link replaces any earlier one.",
+      "action": "Cancel deletion"
+    },
+    "final": {
+      "subject": "Your AyoungVest account has been deleted",
+      "intro": "Your AyoungVest account and its personal data have been deleted, as you asked.",
+      "kept": "Some records are kept without your name or email where the law or the safety of others requires it, as our Privacy Notice explains.",
+      "welcome": "You're welcome to create a new account at any time."
+    }
+  },
+  "dataExport": {
+    "ready": {
+      "subject": "Your AyoungVest data export is ready",
+      "intro": "The copy of your AyoungVest data you asked for is ready to download.",
+      "expiry": "Sign in to download it. It is available until {{expiresDate}}; after that you can ask for a new one.",
+      "notYou": "If you didn't ask for this, change your password: someone may be signed in to your account.",
+      "action": "Go to my data export"
+    },
+    "failed": {
+      "subject": "We couldn't prepare your AyoungVest data export",
+      "intro": "Something went wrong while we were preparing the copy of your data you asked for.",
+      "retry": "You can ask for a new export right away from your export page.",
+      "action": "Go to my data export"
+    }
+  },
+  "dataRequest": {
+    "received": {
+      "subject": "We received your AyoungVest data request",
+      "intro": "We received your request about your data (reference {{reference}}). We will answer by {{dueDate}}.",
+      "follow": "You can follow it in your settings.",
+      "action": "See my requests"
+    },
+    "completed": {
+      "subject": "Your AyoungVest data request is done",
+      "intro": "We have dealt with your data request (reference {{reference}}).",
+      "answer": "Our answer: {{resolution}}",
+      "action": "See my requests"
+    },
+    "rejected": {
+      "subject": "Update on your AyoungVest data request",
+      "intro": "We can't do what you asked in your data request (reference {{reference}}).",
+      "answer": "Why: {{resolution}}",
+      "next": "If you disagree, you can send a new request with more details, or contact your data protection authority.",
+      "action": "See my requests"
+    }
+  },
+  "processingRestriction": {
+    "applied": {
+      "subject": "We have restricted how we use your AyoungVest data",
+      "intro": "An administrator has restricted the processing of your data on AyoungVest. Reason: {{reason}}",
+      "effect": "While this lasts, you don't appear in people search, suggestions or statistics. Your account, profile and content stay as they are.",
+      "question": "If you have questions, send a data request from your settings."
+    },
+    "lifted": {
+      "subject": "The restriction on your AyoungVest data has been lifted",
+      "intro": "An administrator has lifted the restriction on the processing of your data. You can appear in people search and suggestions again, as your privacy settings allow."
+    }
   }
 }

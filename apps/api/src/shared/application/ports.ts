@@ -84,6 +84,15 @@ export interface Storage {
     body: Buffer | Uint8Array;
     contentType: string;
   }): Promise<void>;
+  /** Uploads a local file as a stream, never whole in memory (the data export, PP1.12-S04b). */
+  putFile(input: {
+    bucket: BucketKind;
+    key: string;
+    path: string;
+    contentType: string;
+  }): Promise<void>;
+  /** An object's bytes as a stream; null when it doesn't exist (PP1.12-S04b). */
+  getStream(input: { bucket: BucketKind; key: string }): Promise<AsyncIterable<Uint8Array> | null>;
   /** Deleting a missing key succeeds (S3 semantics). */
   delete(input: { bucket: BucketKind; key: string }): Promise<void>;
   /** Copies an object, e.g. into the moderation evidence folder (PP1.11-S03a, D-458). */

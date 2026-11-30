@@ -11,12 +11,15 @@ import { registerNetworkNotifications } from '../modules/network/notifications.j
 import * as notifications from '../modules/notifications/index.js';
 import * as opportunities from '../modules/opportunities/index.js';
 import { registerOpportunityNotifications } from '../modules/opportunities/notifications.js';
+import * as privacy from '../modules/privacy/index.js';
+import { registerPrivacyHooks } from '../modules/privacy-hooks.js';
 import * as profiles from '../modules/profiles/index.js';
 import * as projects from '../modules/projects/index.js';
 import { registerProjectNotifications } from '../modules/projects/notifications.js';
 import * as search from '../modules/search/index.js';
 import type { OutboxHandlerRegistry } from '../shared/infrastructure/outbox.js';
 
+import { ACCOUNT_DELETIONS_SCHEDULE, accountDeletionsProcessor } from './account-deletions.js';
 import { AUDIT_VERIFY_SCHEDULE, auditVerifyChainProcessor } from './audit-verify-chain.js';
 import {
   PURGE_REVISIONS_SCHEDULE,
@@ -24,6 +27,11 @@ import {
   purgeRevisionsProcessor,
   unattachedMediaProcessor,
 } from './content-cleanup.js';
+import {
+  dataExportProcessor,
+  EXPIRE_EXPORTS_SCHEDULE,
+  expireExportsProcessor,
+} from './data-export.js';
 import { emailSendProcessor } from './email.send.js';
 import {
   NOTIFICATIONS_PURGE_SCHEDULE,
@@ -35,6 +43,12 @@ import {
 } from './opportunities-close.js';
 import { PROJECTS_PURGE_SCHEDULE, projectsPurgeProcessor } from './projects-purge.js';
 import type { JobRegistry } from './registry.js';
+import {
+  RETENTION_REVIEW_SCHEDULE,
+  RETENTION_SCHEDULE,
+  retentionProcessor,
+  retentionReviewProcessor,
+} from './retention.js';
 import {
   PURGE_SEARCH_ABUSE_SCHEDULE,
   purgeEmailInvitesProcessor,
@@ -52,6 +66,7 @@ import {
 export function registerJobs(registry: JobRegistry, container: Container): void {
   identity.registerEmailTemplates(container.emailTemplates);
   moderation.registerEmailTemplates(container.emailTemplates);
+  privacy.registerEmailTemplates(container.emailTemplates); // PP1.12-S03a
   registry.process(
     'email.send',
     emailSendProcessor({
@@ -97,6 +112,7 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
       holds: moderation.moderationHolds(container), // an open case keeps the project (PP1.11-S02a)
       storage: container.storage,
       deleteFollows: (id) => network.deleteFollowsOf(container, 'project', id),
+      removeUpdates: (id) => content.removeProjectUpdates(container, id),
       restoreDays: container.config.PROJECT_RESTORE_DAYS,
       logger: container.logger,
       clock: container.clock,
@@ -177,6 +193,47 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('moderation.end-suspensions', END_SUSPENSIONS_SCHEDULE, {});
+  // Every 15 minutes: deletion reminders and purges (PP1.12-S03c, D-535).
+  registry.process(
+    'privacy.account-deletions',
+    accountDeletionsProcessor({
+      purge: privacy.accountPurgeService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('privacy.account-deletions', ACCOUNT_DELETIONS_SCHEDULE, {});
+  // A data export, when asked for (PP1.12-S04a).
+  registry.process(
+    'privacy.export',
+    dataExportProcessor({ exports: privacy.dataExportService(container) }),
+  );
+  // Nightly: the files of expired data exports are deleted (PP1.12-S04b).
+  registry.process(
+    'privacy.expire-exports',
+    expireExportsProcessor({
+      exports: privacy.dataExportService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('privacy.expire-exports', EXPIRE_EXPORTS_SCHEDULE, {});
+  // Nightly retention for the rules not kept by their own jobs (PP1.12-S05c, SRS §5.2).
+  registry.process(
+    'privacy.retention',
+    retentionProcessor({
+      retention: privacy.retentionService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('privacy.retention', RETENTION_SCHEDULE, {});
+  // Monthly: the 3-year retention review counts (PP1.12-S05d); nothing is deleted.
+  registry.process(
+    'privacy.retention-review',
+    retentionReviewProcessor({
+      review: privacy.retentionReviewService(container),
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('privacy.retention-review', RETENTION_REVIEW_SCHEDULE, {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
@@ -192,6 +249,8 @@ export function registerOutboxHandlers(
   opportunities.registerOutboxHandlers(registry, container); // Hub listings in the index (PP1.10-S04a)
   // The reportable items and account hooks the case follow-ups use (PP1.11-S05a).
   registerModerationHooks(container);
+  // The erasers and exporters the purge and export jobs run (PP1.12-S02; jobs in S03, S04).
+  registerPrivacyHooks(container);
   moderation.registerOutboxHandlers(registry, container); // case follow-ups (PP1.11-S03b)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03

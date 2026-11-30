@@ -85,6 +85,15 @@ export function registerProjectNotifications(container: Container): void {
   registerNotificationHandler('ProjectDeleted', toTeam('project.deleted'));
   registerNotificationHandler('ProjectRestored', toTeam('project.restored'));
   // A banned teammate (PP1.11-S05b, D-487): the owners and admins hear, never the reason or name.
+  // A deleted account's shared project passed to the reader (PP1.12-S03c, D-525): the new owner only.
+  registerNotificationHandler('ProjectOwnerAccountDeleted', ({ payload: p }) => [
+    {
+      kind: 'notify',
+      type: 'project.ownership_inherited',
+      recipientId: p.newOwnerId,
+      target: { type: 'project', id: p.projectId },
+    },
+  ]);
   registerNotificationHandler('ProjectMemberBanned', async ({ payload: p }) => {
     const deciders = await container.prisma.projectMember.findMany({
       where: {

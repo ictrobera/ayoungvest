@@ -1,4 +1,4 @@
-import { formatMention, type PostDto } from '@ayoungvest/shared';
+import { FORMER_MEMBER_TOKEN, formatMention, type PostDto } from '@ayoungvest/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import i18next from 'i18next';
@@ -93,6 +93,19 @@ describe('[NET-05] post card', () => {
     const image = screen.getByRole('img', { name: 'Image 2 of 2' });
     expect(image.getAttribute('loading')).toBe('lazy');
     expect(image.getAttribute('width')).toBe('800');
+  });
+
+  it('shows a deleted author and mention as "Former member" without links (PP1.12-S02c2)', async () => {
+    open({
+      ...POST,
+      author: { id: 'gone-1', displayName: '', avatarUrl: null, former: true },
+      body: `Thanks ${FORMER_MEMBER_TOKEN} and ${formatMention('Liya Tesfaye', LIYA)}`,
+    });
+    expect(await screen.findByText('Former member', {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Former member' })).toBeNull();
+    expect(screen.getByText('@Former member')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: '@Former member' })).toBeNull();
+    expect(screen.getByRole('link', { name: '@Liya Tesfaye' })).toBeTruthy();
   });
 
   it('[NET-14] links name their domain, open safely, and look-alike domains are flagged', async () => {

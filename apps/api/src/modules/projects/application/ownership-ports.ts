@@ -49,4 +49,6 @@ export interface OwnershipRepository {
   transfer(tx: Tx, projectId: string, from: string, to: string): Promise<void>;
   /** The admin who joined first (D-c's account-deletion path). */
   longestServingAdmin(tx: Tx, projectId: string): Promise<string | null>;
+  /** Any teammate but the given owner, earliest first (a deleted owner's draft, D-525). */
+  longestServingMember(tx: Tx, projectId: string, ownerId: string): Promise<string | null>;
 }

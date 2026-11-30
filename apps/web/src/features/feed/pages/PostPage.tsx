@@ -8,6 +8,7 @@ import { usePost } from '../hooks';
 
 import { signInPath } from '@/features/auth/next-path';
 import { useSession } from '@/features/auth/useSession';
+import { personName } from '@/features/profile/components/PersonLink';
 import { isApiError } from '@/shared/api/api-error';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PageMeta } from '@/shared/components/PageMeta';
@@ -64,9 +65,9 @@ export function PostPage() {
       <QueryBoundary query={post} skeleton={DETAIL}>
         {(data) => (
           <>
-            <PageMeta title={t('feed:page.postTitle', { name: data.author.displayName })} />
+            <PageMeta title={t('feed:page.postTitle', { name: personName(data.author, t) })} />
             <h1 className="sr-only">
-              {t('feed:page.postTitle', { name: data.author.displayName })}
+              {t('feed:page.postTitle', { name: personName(data.author, t) })}
             </h1>
             <PostCard post={data} commentsOpen />
           </>

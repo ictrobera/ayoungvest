@@ -15,9 +15,21 @@ export const keys = {
   myProfile: () => ['profile', 'me'] as const,
   /** My reports (PP1.11-S07a). */
   myReports: () => ['reports', 'mine'] as const,
+  /** Account deletion and the other privacy pages (PP1.12-S06). */
+  privacy: {
+    deletionPreview: () => ['privacy', 'deletion-preview'] as const,
+    settings: () => ['privacy', 'settings'] as const,
+    consents: () => ['privacy', 'consents'] as const,
+    exports: () => ['privacy', 'exports'] as const,
+    requests: () => ['privacy', 'requests'] as const,
+  },
   profile: (userId: string) => ['profile', 'id', userId] as const,
   admin: {
     all: () => ['admin'] as const,
+    /** Data requests, the retention review and restrictions (PP1.12-S07b). */
+    dataRequests: (filters: Record<string, string>) => ['admin', 'data-requests', filters] as const,
+    retentionReview: () => ['admin', 'retention-review'] as const,
+    processingRestriction: (userId: string) => ['admin', 'processing-restriction', userId] as const,
     audit: (filters: Record<string, string>) => ['admin', 'audit', filters] as const,
     systemStatus: () => ['admin', 'system-status'] as const,
     users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,

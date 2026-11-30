@@ -117,6 +117,28 @@ export const routes: RouteObject[] = [
                 Component: m.AccountRestrictedPage,
               })),
           },
+          // Account deletion: the two email links and the sign-in prompt (PP1.12-S06b).
+          {
+            path: ROUTES.deleteConfirm,
+            lazy: () =>
+              import('@/features/privacy/pages/DeletionLinkPage').then((m) => ({
+                Component: m.DeleteConfirmPage,
+              })),
+          },
+          {
+            path: ROUTES.deleteCancel,
+            lazy: () =>
+              import('@/features/privacy/pages/DeletionLinkPage').then((m) => ({
+                Component: m.CancelDeletionPage,
+              })),
+          },
+          {
+            path: ROUTES.deletionScheduled,
+            lazy: () =>
+              import('@/features/privacy/pages/DeletionScheduledPage').then((m) => ({
+                Component: m.DeletionScheduledPage,
+              })),
+          },
           {
             path: ROUTES.appealByLink,
             lazy: () =>
@@ -288,6 +310,36 @@ export const routes: RouteObject[] = [
                     lazy: () =>
                       import('@/features/network/pages/BlockedMembersPage').then((m) => ({
                         Component: m.BlockedMembersPage,
+                      })),
+                  },
+                  // Privacy, data export and data requests (PP1.12-S07a).
+                  {
+                    path: ROUTES.privacySettings,
+                    lazy: () =>
+                      import('@/features/privacy/pages/PrivacySettingsPage').then((m) => ({
+                        Component: m.PrivacySettingsPage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.dataExport,
+                    lazy: () =>
+                      import('@/features/privacy/pages/DataExportPage').then((m) => ({
+                        Component: m.DataExportPage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.dataRequests,
+                    lazy: () =>
+                      import('@/features/privacy/pages/DataRequestsPage').then((m) => ({
+                        Component: m.DataRequestsPage,
+                      })),
+                  },
+                  {
+                    // Delete account (PP1.12-S06a).
+                    path: ROUTES.deleteAccount,
+                    lazy: () =>
+                      import('@/features/privacy/pages/DeleteAccountPage').then((m) => ({
+                        Component: m.DeleteAccountPage,
                       })),
                   },
                   {
@@ -495,6 +547,21 @@ export const routes: RouteObject[] = [
                             lazy: () =>
                               import('@/features/admin/curation/pages/VerificationsPage').then(
                                 (m) => ({ Component: m.VerificationsPage }),
+                              ),
+                          },
+                          // Data requests and the retention review (PP1.12-S07b), admins only.
+                          {
+                            path: ROUTES.adminDataRequests,
+                            lazy: () =>
+                              import('@/features/admin/privacy/pages/DataRequestsAdminPage').then(
+                                (m) => ({ Component: m.DataRequestsAdminPage }),
+                              ),
+                          },
+                          {
+                            path: ROUTES.adminRetentionReview,
+                            lazy: () =>
+                              import('@/features/admin/privacy/pages/RetentionReviewPage').then(
+                                (m) => ({ Component: m.RetentionReviewPage }),
                               ),
                           },
                           {

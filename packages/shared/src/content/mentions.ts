@@ -72,3 +72,23 @@ export function downgradeMentions(text: string, keep: ReadonlySet<string>): stri
 export const mentionedIds = (text: string): string[] => [
   ...new Set(parseMentions(text).map((t) => t.id)),
 ];
+
+/**
+ * A deleted person's mention (PP1.12-S02c1, D-529): the purge rewrites their tokens to this one,
+ * so the name leaves the database. The apps show it as "@Former member" in the reader's language
+ * (S02c2); anything older still reads "@Former member", the name stored here.
+ */
+export const FORMER_MEMBER_ID = '00000000-0000-0000-0000-000000000000';
+export const FORMER_MEMBER_TOKEN = formatMention('Former member', FORMER_MEMBER_ID);
+
+/** Replaces every mention of `userId` with the former-member token; other text is unchanged. */
+export function forgetMention(text: string, userId: string): string {
+  let out = '';
+  let at = 0;
+  for (const token of parseMentions(text)) {
+    if (token.id !== userId.toLowerCase()) continue;
+    out += text.slice(at, token.start) + FORMER_MEMBER_TOKEN;
+    at = token.end;
+  }
+  return out + text.slice(at);
+}

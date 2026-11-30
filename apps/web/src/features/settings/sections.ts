@@ -43,4 +43,30 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     descriptionKey: 'moderation:myReports.description',
     path: '/settings/reports',
   },
+  {
+    // The two switches, consents and their dates (PP1.12-S07a).
+    id: 'privacy',
+    labelKey: 'common:settings.privacySection',
+    descriptionKey: 'common:settings.privacyDescription',
+    path: '/settings/privacy',
+  },
+  {
+    id: 'export',
+    labelKey: 'common:settings.exportSection',
+    descriptionKey: 'common:settings.exportDescription',
+    path: '/settings/data-export',
+  },
+  {
+    id: 'requests',
+    labelKey: 'common:settings.requestsSection',
+    descriptionKey: 'common:settings.requestsDescription',
+    path: '/settings/data-requests',
+  },
+  {
+    // Delete the account, with the email confirmation and 7 days to cancel (PP1.12-S06a).
+    id: 'delete',
+    labelKey: 'common:settings.deleteSection',
+    descriptionKey: 'common:settings.deleteDescription',
+    path: '/settings/delete-account',
+  },
 ];

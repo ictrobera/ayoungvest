@@ -238,35 +238,47 @@ export class OwnershipService {
   /**
    * Account deletion (P1.12, D-c): the longest-serving admin becomes the owner (audited as the
    * system); with no admin, a published project is archived and the team told. Open offers end.
-   * Drafts without an admin stay as they are; P1.12 decides what happens to them. A ban uses the
-   * same path (PP1.11-S05b, D-487).
+   * A ban (PP1.11-S05b, D-487) uses the same path and leaves drafts without an admin as they are;
+   * a deleted account's (PP1.12-S02b1, D-525) pass to the longest-serving member instead.
    */
   async systemTransferOnAccountDeletion(
     projectId: string,
     ownerId: string,
     reason: 'account_deletion' | 'account_ban' = 'account_deletion',
   ): Promise<'transferred' | 'archived' | 'unchanged'> {
-    const { offers, projects, tx, events, clock } = this.deps;
-    return tx.run(async (t) => {
-      const project = await projects.lockAndRead(t, projectId);
-      if (!project || project.deletedAt || project.ownerId !== ownerId) return 'unchanged';
-      for (const row of await offers.pendingOffers(t, projectId)) {
-        await offers.setStatus(t, row.id, 'cancelled', clock.now());
-      }
-      const heir = await offers.longestServingAdmin(t, projectId);
-      if (heir) {
-        await offers.transfer(t, projectId, ownerId, heir);
-        await this.record(t, 'system', projectId, ownerId, heir, { reason });
-        return 'transferred';
-      }
-      if (project.status !== 'published') return 'unchanged';
-      await projects.setPublishState(t, projectId, { status: 'archived' }, clock.now());
-      await events.publish(t, {
-        type: 'ProjectArchived',
-        payload: { projectId, actorId: ownerId, teamIds: await projects.teamIds(t, projectId) },
-      });
-      return 'archived';
+    return this.deps.tx.run((t) => this.systemTransferIn(t, projectId, ownerId, reason));
+  }
+
+  /** The same inside the caller's transaction (the account purge runs in its own). */
+  async systemTransferIn(
+    t: Tx,
+    projectId: string,
+    ownerId: string,
+    reason: 'account_deletion' | 'account_ban',
+  ): Promise<'transferred' | 'archived' | 'unchanged'> {
+    const { offers, projects, events, clock } = this.deps;
+    const project = await projects.lockAndRead(t, projectId);
+    if (!project || project.deletedAt || project.ownerId !== ownerId) return 'unchanged';
+    for (const row of await offers.pendingOffers(t, projectId)) {
+      await offers.setStatus(t, row.id, 'cancelled', clock.now());
+    }
+    const heir =
+      (await offers.longestServingAdmin(t, projectId)) ??
+      (reason === 'account_deletion' && project.status !== 'published'
+        ? await offers.longestServingMember(t, projectId, ownerId)
+        : null);
+    if (heir) {
+      await offers.transfer(t, projectId, ownerId, heir);
+      await this.record(t, 'system', projectId, ownerId, heir, { reason });
+      return 'transferred';
+    }
+    if (project.status !== 'published') return 'unchanged';
+    await projects.setPublishState(t, projectId, { status: 'archived' }, clock.now());
+    await events.publish(t, {
+      type: 'ProjectArchived',
+      payload: { projectId, actorId: ownerId, teamIds: await projects.teamIds(t, projectId) },
     });
+    return 'archived';
   }
 
   private async record(

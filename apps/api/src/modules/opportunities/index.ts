@@ -204,3 +204,27 @@ export function register(container: Container, router: Router): void {
   router.use(hubRoutes({ hub: hubService(container), limit: searchLimit(container) }));
   router.use(savedRoutes(savedService(container)));
 }
+
+/**
+ * Closed listings closed before the cutoff go for good (PP1.12-S05c; 3 years): their tags, saved
+ * rows and checks follow (database cascade), and their search documents. A bounded batch.
+ */
+export async function purgeClosedListings(
+  container: Pick<Container, 'prisma'>,
+  cutoff: Date,
+): Promise<number> {
+  const rows = await container.prisma.opportunity.findMany({
+    where: { status: 'closed', closedAt: { lt: cutoff } },
+    select: { id: true },
+    take: 200,
+  });
+  const ids = rows.map((r) => r.id);
+  if (ids.length === 0) return 0;
+  await container.prisma.$transaction([
+    container.prisma.searchDocument.deleteMany({
+      where: { entityType: 'opportunity', entityId: { in: ids } },
+    }),
+    container.prisma.opportunity.deleteMany({ where: { id: { in: ids } } }),
+  ]);
+  return ids.length;
+}

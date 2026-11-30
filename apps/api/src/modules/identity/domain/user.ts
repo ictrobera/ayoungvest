@@ -23,18 +23,20 @@ export type SignInEligibility =
   | { kind: 'unverified' }
   | { kind: 'suspended'; until: Date | null }
   | { kind: 'banned' }
+  | { kind: 'deletion_scheduled' }
   | { kind: 'unavailable' };
 
 /**
  * Whether an account may sign in now (D-c, D-h, A-2, A-3):
- * - pending deletion or deleted → `unavailable` (the caller answers with the generic 401);
+ * - pending deletion → `deletion_scheduled` (the purge date and a cancel link, PP1.12-S03b);
+ * - deleted → `unavailable` (the caller answers with the generic 401);
  * - banned → `banned`;
  * - suspended → `suspended`, unless the suspension has ended (`suspendedUntil <= now`), which is `ok`;
  * - otherwise not yet verified → `unverified`.
  */
 export function signInEligibility(user: AccountState, now: Date): SignInEligibility {
-  if (user.status === 'pending_deletion' || user.status === 'deleted')
-    return { kind: 'unavailable' };
+  if (user.status === 'pending_deletion') return { kind: 'deletion_scheduled' };
+  if (user.status === 'deleted') return { kind: 'unavailable' };
   if (user.status === 'banned') return { kind: 'banned' };
   if (user.status === 'suspended') {
     const ended = user.suspendedUntil !== null && user.suspendedUntil.getTime() <= now.getTime();

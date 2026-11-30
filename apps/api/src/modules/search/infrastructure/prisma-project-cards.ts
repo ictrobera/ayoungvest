@@ -48,7 +48,11 @@ export class PrismaProjectCards implements ProjectCards {
           publishedAt: r.publishedAt?.toISOString() ?? null,
           archived: r.status === 'archived',
         },
-        owner: { id: r.owner.id, displayName: r.owner.profile?.displayName ?? '' },
+        owner: {
+          id: r.owner.id,
+          displayName: r.owner.profile?.displayName ?? '',
+          former: !r.owner.profile,
+        },
         followersCount: r.followersCount,
         hidden: { problem: r.problem, solution: r.solution, targetUsers: r.targetUsers },
       };

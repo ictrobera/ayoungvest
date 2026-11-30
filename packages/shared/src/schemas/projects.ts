@@ -155,7 +155,8 @@ export type ProjectSummaryDto = {
   countryCode: string | null;
   city: string | null;
   supportNeeded: string[];
-  owner: { id: string; displayName: string };
+  /** `former`: the owner's account was deleted (an archived shared project, PP1.12-S02c2). */
+  owner: { id: string; displayName: string; former?: boolean };
   coverUrl: string | null;
   /** Its 10-minute link: `GET /projects/:id/media/:mediaId/url` (PP1.6-S07). */
   coverMediaId: string | null;

@@ -175,6 +175,19 @@ const schema = z.object({
   RATE_LIMIT_PEPPER: text,
   // HMAC salt for session IP hashes (PP1.1-S03, PRIV-01): raw IPs are never stored.
   IP_HASH_SALT: text,
+  // HMAC secret for the stable pseudonymous ID of a deleted person (PP1.12-S01, A-3, D-517).
+  PSEUDONYM_SECRET: text,
+  // Account deletion, export, data-subject requests and retention (PP1.12-S01; D-f, D-g, D-h).
+  DELETION_GRACE_DAYS: bounded(1, 23).default(7),
+  DELETION_REMINDER_HOURS: bounded(1, 552).default(48),
+  EXPORT_COOLDOWN_HOURS: bounded(1, 720).default(24),
+  EXPORT_LINK_TTL_DAYS: bounded(1, 30).default(7),
+  DSR_DUE_DAYS: bounded(1, 90).default(30),
+  RETENTION_AUTH_TOKEN_DAYS: days.default(30),
+  RETENTION_OUTBOX_DAYS: days.default(30),
+  RETENTION_DELETED_CONTENT_DAYS: days.default(30),
+  RETENTION_CLOSED_OPPORTUNITY_DAYS: days.default(1095),
+  RETENTION_REVIEW_DAYS: days.default(1095),
   // Optional JSON overrides of the rate-limit policy table (D-188); checked per policy at startup.
   RATE_LIMIT_OVERRIDES: z
     .string()
@@ -271,6 +284,17 @@ const EXPECTED: Record<Name, string> = {
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   RATE_LIMIT_PEPPER: 'a non-empty secret (at least 32 characters in hosted environments)',
   IP_HASH_SALT: 'a non-empty secret (at least 32 characters in hosted environments)',
+  PSEUDONYM_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
+  DELETION_GRACE_DAYS: 'a whole number of days from 1 to 23 (the purge stays within 30 days)',
+  DELETION_REMINDER_HOURS: 'a whole number of hours from 1 to 552',
+  EXPORT_COOLDOWN_HOURS: 'a whole number of hours from 1 to 720',
+  EXPORT_LINK_TTL_DAYS: 'a whole number of days from 1 to 30',
+  DSR_DUE_DAYS: 'a whole number of days from 1 to 90',
+  RETENTION_AUTH_TOKEN_DAYS: 'a whole number of days from 1 to 3650',
+  RETENTION_OUTBOX_DAYS: 'a whole number of days from 1 to 3650',
+  RETENTION_DELETED_CONTENT_DAYS: 'a whole number of days from 1 to 3650',
+  RETENTION_CLOSED_OPPORTUNITY_DAYS: 'a whole number of days from 1 to 3650',
+  RETENTION_REVIEW_DAYS: 'a whole number of days from 1 to 3650',
   RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
   SENTRY_DSN: 'an https:// DSN, or empty to disable',
   WORKER_MODE: 'separate or in-process',
@@ -346,6 +370,9 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     }
     if (raw.IP_HASH_SALT && raw.IP_HASH_SALT.length < 32) {
       problems.push(`IP_HASH_SALT — invalid (expected at least 32 characters in ${appEnv})`);
+    }
+    if (raw.PSEUDONYM_SECRET && raw.PSEUDONYM_SECRET.length < 32) {
+      problems.push(`PSEUDONYM_SECRET — invalid (expected at least 32 characters in ${appEnv})`);
     }
   }
   if (STRICT.has(appEnv)) {

@@ -2,7 +2,6 @@ import type { CommentDto } from '@ayoungvest/shared';
 import { EllipsisIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
 import type { CommentTarget } from '../api';
 import { useCommentActions, useReplies } from '../hooks';
@@ -12,7 +11,7 @@ import { LikeButton } from './LikeButton';
 import { MentionText } from './MentionText';
 
 import { useSession } from '@/features/auth/useSession';
-import { profilePath } from '@/features/profile/resolve-param';
+import { PersonLink, personName } from '@/features/profile/components/PersonLink';
 import { reportFailed, useAlsoReport } from '@/features/reports/components/AlsoReport';
 import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { useReport } from '@/features/reports/components/ReportDialog';
@@ -133,14 +132,12 @@ export function CommentItem({
           <Avatar className="size-9 shrink-0">
             {comment.author.avatarUrl && <AvatarImage src={comment.author.avatarUrl} alt="" />}
             <AvatarFallback aria-hidden>
-              {comment.author.displayName.charAt(0).toUpperCase()}
+              {personName(comment.author, t).charAt(0).toUpperCase()}
             </AvatarFallback>
           </Avatar>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <div className="flex flex-wrap items-center gap-x-2 text-sm">
-              <Link to={profilePath(comment.author.id)} className="font-medium hover:underline">
-                {comment.author.displayName}
-              </Link>
+              <PersonLink person={comment.author} className="font-medium hover:underline" />
               <time dateTime={comment.createdAt} className="text-muted-foreground">
                 {formatRelative(new Date(comment.createdAt))}
               </time>
@@ -155,7 +152,7 @@ export function CommentItem({
                       variant="ghost"
                       size="icon"
                       className="ml-auto"
-                      aria-label={t('feed:comments.menu', { name: comment.author.displayName })}
+                      aria-label={t('feed:comments.menu', { name: personName(comment.author, t) })}
                     >
                       <EllipsisIcon aria-hidden />
                     </Button>
