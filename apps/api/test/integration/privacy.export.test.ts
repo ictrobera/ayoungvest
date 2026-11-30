@@ -112,6 +112,7 @@ describe('[PRF-09] data export', () => {
     );
     const data = JSON.parse(strFromU8(zip['data.json']!)) as { sections: Record<string, unknown> };
     expect(Object.keys(data.sections).sort()).toEqual([
+      'admin',
       'content',
       'identity',
       'moderation',

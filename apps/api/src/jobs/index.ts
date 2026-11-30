@@ -1,4 +1,5 @@
 import type { Container } from '../container.js';
+import { registerActivationHandlers } from '../modules/admin/activation-handlers.js';
 import * as audit from '../modules/audit/index.js';
 import * as content from '../modules/content/index.js';
 import { registerContentNotifications } from '../modules/content/notifications.js';
@@ -252,6 +253,7 @@ export function registerOutboxHandlers(
   // The erasers and exporters the purge and export jobs run (PP1.12-S02; jobs in S03, S04).
   registerPrivacyHooks(container);
   moderation.registerOutboxHandlers(registry, container); // case follow-ups (PP1.11-S03b)
+  registerActivationHandlers(registry, container); // activation events (PP1.13-S01a)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03
   registerProjectNotifications(container); // PP1.6-S06

@@ -172,5 +172,9 @@ export interface DailyFlags {
 
 /** Days with activity (S09, ADM-02): recording a day twice keeps one row. */
 export interface UserActivityRepository {
-  recordDay(userId: string, day: string): Promise<void>;
+  recordDay(
+    userId: string,
+    day: string,
+    first: { firstSeenAt: Date; reportingTz: string },
+  ): Promise<void>;
 }

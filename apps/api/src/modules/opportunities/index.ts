@@ -98,6 +98,8 @@ export type { ListingLifecycleService } from './application/listing-lifecycle.se
 /** Saved listings, the preference and the empty-feed picks (S04b; picks implement P1.8's port). */
 export function savedService(container: Container): SavedService {
   return new SavedService({
+    tx: container.tx,
+    events: container.events,
     saved: new PrismaSavedRepository(container.prisma),
     listings: new PrismaListingRepository(container.prisma),
     clock: container.clock,

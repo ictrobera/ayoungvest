@@ -31,6 +31,7 @@ const MODULES = [
   'moderation',
   'privacy',
   'identity',
+  'admin', // PP1.13-S01a
 ];
 let a: TestUser; // the person who leaves
 let b: TestUser;
@@ -148,7 +149,7 @@ beforeEach(async () => {
 afterAll(() => container.lifecycle.shutdown());
 
 describe('[PRF-08] the full purge (S02d2)', () => {
-  it('the API registers all ten modules in order: projects first, identity last', () => {
+  it('the API registers every module in order: projects first, identity last', () => {
     expect(
       allExporters()
         .map((e) => e.module)
@@ -156,7 +157,7 @@ describe('[PRF-08] the full purge (S02d2)', () => {
     ).toEqual([...MODULES].sort());
     const order = orderedErasers().map((e) => e.order);
     expect(order).toEqual([...order].sort((x, y) => x - y));
-    expect(orderedErasers()).toHaveLength(10);
+    expect(orderedErasers()).toHaveLength(MODULES.length);
     expect(orderedErasers()[0]!.models).toContain('Project');
     expect(orderedErasers().at(-1)!.models).toContain('User');
   });

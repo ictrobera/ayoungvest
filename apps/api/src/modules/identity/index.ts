@@ -69,6 +69,7 @@ export function register(container: Container, router: Router): void {
     flags: new RedisDailyFlags(container.redis),
     activity: new PrismaUserActivityRepository(prisma),
     clock: container.clock,
+    reportingTz: config.REPORTING_TZ,
   });
   router.use(activityMiddleware(activity, container.logger)); // after the session: needs req.actor
   router.use(csrf({ allowedOrigins: [config.APP_ORIGIN, config.API_ORIGIN] }));

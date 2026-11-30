@@ -183,6 +183,19 @@ const schema = z.object({
   EXPORT_COOLDOWN_HOURS: bounded(1, 720).default(24),
   EXPORT_LINK_TTL_DAYS: bounded(1, 30).default(7),
   DSR_DUE_DAYS: bounded(1, 90).default(30),
+  // Metrics (PP1.13-S01a, D-559): the zone days and weeks are counted in, and the activation window.
+  REPORTING_TZ: z
+    .string()
+    .default('Africa/Addis_Ababa')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }),
+  ACTIVATION_WINDOW_DAYS: bounded(1, 90).default(14),
   RETENTION_AUTH_TOKEN_DAYS: days.default(30),
   RETENTION_OUTBOX_DAYS: days.default(30),
   RETENTION_DELETED_CONTENT_DAYS: days.default(30),
@@ -290,6 +303,8 @@ const EXPECTED: Record<Name, string> = {
   EXPORT_COOLDOWN_HOURS: 'a whole number of hours from 1 to 720',
   EXPORT_LINK_TTL_DAYS: 'a whole number of days from 1 to 30',
   DSR_DUE_DAYS: 'a whole number of days from 1 to 90',
+  REPORTING_TZ: 'an IANA time zone, e.g. Africa/Addis_Ababa',
+  ACTIVATION_WINDOW_DAYS: 'a whole number of days from 1 to 90',
   RETENTION_AUTH_TOKEN_DAYS: 'a whole number of days from 1 to 3650',
   RETENTION_OUTBOX_DAYS: 'a whole number of days from 1 to 3650',
   RETENTION_DELETED_CONTENT_DAYS: 'a whole number of days from 1 to 3650',

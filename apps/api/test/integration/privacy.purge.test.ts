@@ -193,6 +193,7 @@ describe('[PRF-08] the deletion sweep', () => {
       'test-flaky',
       'profiles',
       'opportunities',
+      'admin',
       'moderation',
       'privacy',
       'identity',
