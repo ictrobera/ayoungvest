@@ -18,3 +18,47 @@ export function reportingDay(at: Date, tz: string): string {
   }
   return format.format(at);
 }
+
+// Calendar arithmetic on "YYYY-MM-DD" days (PP1.13-S01b). A reporting day is already a calendar date,
+// so adding days or finding the week needs no time zone: it is done on the date alone, in UTC.
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const toUtc = (day: string) => Date.parse(`${day}T00:00:00Z`);
+const fromUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** `day` moved by `n` calendar days (negative goes back). */
+export function addDays(day: string, n: number): string {
+  return fromUtc(toUtc(day) + n * DAY_MS);
+}
+
+/** Whole days from `from` to `to` (0 when equal, negative when `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
+}
+
+/** The Monday that starts the week of `day` (weeks start on Monday, D-559). */
+export function weekStart(day: string): string {
+  const weekday = new Date(toUtc(day)).getUTCDay(); // 0 = Sunday
+  return addDays(day, -((weekday + 6) % 7));
+}
+
+/** Every day from `from` to `to`, both included. */
+export function dayRange(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+export type Granularity = 'day' | 'week';
+
+/** Day granularity covers ranges up to 120 days; longer ranges switch to weeks (A-8). */
+export const MAX_DAY_RANGE = 120;
+
+export function effectiveGranularity(from: string, to: string, asked: Granularity): Granularity {
+  return asked === 'day' && daysBetween(from, to) + 1 > MAX_DAY_RANGE ? 'week' : asked;
+}
+
+/** The bucket a day falls in: the day itself, or its week's Monday. */
+export function bucketOf(day: string, granularity: Granularity): string {
+  return granularity === 'day' ? day : weekStart(day);
+}
