@@ -47,7 +47,7 @@ function show(answer: (body: Record<string, unknown>) => Response) {
 }
 
 async function fillRequired() {
-  fireEvent.change(await screen.findByLabelText('Title'), {
+  fireEvent.change(await screen.findByLabelText('Title', {}, SLOW), {
     target: { value: 'Green Seed Grant' },
   });
   fireEvent.change(screen.getByLabelText('Organization'), {
@@ -65,11 +65,13 @@ async function fillRequired() {
 
 // The long form fills take several seconds when the whole web suite runs in parallel (D-546).
 vi.setConfig({ testTimeout: 15_000 });
+/** Waits for the form under load: the default 1 second is too short in the full run (D-546). */
+const SLOW = { timeout: 5_000 };
 
 describe('the listing editor', () => {
   it('checks the form first: nothing is sent while required fields are empty', async () => {
     const posts = show(() => json(201, { data: saved }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Save draft' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save draft' }, SLOW));
     expect(await screen.findAllByText('Fill in this field.')).not.toHaveLength(0);
     expect(posts).toEqual([]);
   });
@@ -81,7 +83,7 @@ describe('the listing editor', () => {
     const marks = screen.getAllByRole('checkbox', { name: 'Unconfirmed' });
     fireEvent.click(marks[marks.length - 3]!); // benefits (then requirements, published on)
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('Opened')).toBeTruthy();
+    expect(await screen.findByText('Opened', {}, SLOW)).toBeTruthy();
     expect(posts[0]).toMatchObject({
       fields: {
         title: 'Green Seed Grant',
@@ -138,6 +140,6 @@ describe('the listing editor', () => {
     );
     await fillRequired();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    expect(await screen.findByText('Choose a registered source.')).toBeTruthy();
+    expect(await screen.findByText('Choose a registered source.', {}, SLOW)).toBeTruthy();
   });
 });
