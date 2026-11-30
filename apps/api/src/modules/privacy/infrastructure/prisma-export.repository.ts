@@ -71,6 +71,27 @@ export class PrismaExportRepository {
     });
   }
 
+  /** Expired or failed exports that ended before the cutoff, with their download log (D-549). */
+  async purgeOld(cutoff: Date): Promise<number> {
+    const rows = await this.prisma.dataExport.findMany({
+      where: {
+        OR: [
+          { status: 'expired', expiresAt: { lt: cutoff } },
+          { status: 'failed', requestedAt: { lt: cutoff } },
+        ],
+      },
+      select: { id: true },
+      take: 500,
+    });
+    const ids = rows.map((r) => r.id);
+    if (ids.length === 0) return 0;
+    await this.prisma.$transaction([
+      this.prisma.dataExportDownload.deleteMany({ where: { exportId: { in: ids } } }),
+      this.prisma.dataExport.deleteMany({ where: { id: { in: ids } } }),
+    ]);
+    return ids.length;
+  }
+
   async setFailed(id: string) {
     await this.prisma.dataExport.update({ where: { id }, data: { status: 'failed' } });
   }

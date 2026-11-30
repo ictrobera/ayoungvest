@@ -45,6 +45,7 @@ import { PrismaProjectUpdateRepository } from './infrastructure/prisma-project-u
 
 export * from './domain/content.policy.js';
 export { removeProjectUpdates, removeUpdates } from './infrastructure/update-remover.js';
+export { purgeDeletedContent } from './infrastructure/retention.js';
 
 export function postService(container: Container): PostService {
   const repository = new PrismaContentRepository(container.prisma);

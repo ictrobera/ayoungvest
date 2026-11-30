@@ -169,3 +169,14 @@ export function deletionLinks(container: Pick<Container, 'prisma'>) {
       ),
   };
 }
+
+/** Sign-in links (verify, reset, deletion) older than the retention cutoff go (PP1.12-S05c). */
+export async function purgeAuthTokens(
+  container: Pick<Container, 'prisma'>,
+  cutoff: Date,
+): Promise<number> {
+  const { count } = await container.prisma.authToken.deleteMany({
+    where: { createdAt: { lt: cutoff } },
+  });
+  return count;
+}

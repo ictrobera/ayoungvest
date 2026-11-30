@@ -6,19 +6,23 @@ import { newId } from '../../shared/domain/ids.js';
 import { requireRecentAuth } from '../../shared/http/middleware/require-recent-auth.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
 import { auditService } from '../audit/index.js';
+import { purgeDeletedContent } from '../content/index.js';
 import {
   currentLegalVersion,
   deletionLinks,
   generateToken,
+  purgeAuthTokens,
   setSignInDeletion,
 } from '../identity/index.js';
-import { accountEffects } from '../moderation/index.js';
+import { accountEffects, moderationHolds } from '../moderation/index.js';
+import { purgeClosedListings } from '../opportunities/index.js';
 
 import { AccountDeletionService } from './application/account-deletion.service.js';
 import { AccountPurgeService } from './application/account-purge.service.js';
 import { DataExportService } from './application/data-export.service.js';
 import { DataRequestService } from './application/dsr.service.js';
 import { ProcessingRestrictionService } from './application/restriction.service.js';
+import { RetentionService } from './application/retention.service.js';
 import type { RetentionSettings } from './domain/retention-rules.js';
 import {
   DSR_COMPLETED_TEMPLATE,
@@ -275,6 +279,55 @@ export function processingRestrictionService(container: Container): ProcessingRe
 export function processingRestrictions(container: Pick<Container, 'prisma'>) {
   const repo = new PrismaRestrictionRepository(container.prisma);
   return { restrictedIds: () => repo.restrictedIds() };
+}
+
+/** The nightly retention run (S05c): each rule's batch, audited with the counts. */
+export function retentionService(container: Container): RetentionService {
+  const holds = moderationHolds(container);
+  const exports = new PrismaExportRepository(container.prisma);
+  return new RetentionService({
+    steps: [
+      {
+        rule: 'expiredExports',
+        run: async (cutoff) => ({ exports: await exports.purgeOld(cutoff) }),
+      },
+      {
+        rule: 'usedAuthTokens',
+        run: async (cutoff) => ({ authTokens: await purgeAuthTokens(container, cutoff) }),
+      },
+      {
+        rule: 'dispatchedOutbox',
+        run: async (cutoff) => ({
+          outboxEvents: (
+            await container.prisma.outboxEvent.deleteMany({
+              where: { dispatchedAt: { lt: cutoff } },
+            })
+          ).count,
+        }),
+      },
+      {
+        rule: 'deletedContent',
+        run: (cutoff) =>
+          purgeDeletedContent(
+            {
+              prisma: container.prisma,
+              tx: container.tx,
+              storage: container.storage,
+              holds: { hasOpenCase: (type, id) => holds.hasOpenCase(type, id) },
+            },
+            cutoff,
+          ),
+      },
+      {
+        rule: 'closedOpportunities',
+        run: async (cutoff) => ({ listings: await purgeClosedListings(container, cutoff) }),
+      },
+    ],
+    settings: retentionSettings(container.config),
+    audit: auditService(container),
+    tx: container.tx,
+    clock: container.clock,
+  });
 }
 
 export function register(container: Container, router: Router): void {
