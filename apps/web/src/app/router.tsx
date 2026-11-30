@@ -291,6 +291,14 @@ export const routes: RouteObject[] = [
                       })),
                   },
                   {
+                    // Delete account (PP1.12-S06a).
+                    path: ROUTES.deleteAccount,
+                    lazy: () =>
+                      import('@/features/privacy/pages/DeleteAccountPage').then((m) => ({
+                        Component: m.DeleteAccountPage,
+                      })),
+                  },
+                  {
                     path: ROUTES.myReports,
                     lazy: () =>
                       import('@/features/reports/pages/MyReportsPage').then((m) => ({

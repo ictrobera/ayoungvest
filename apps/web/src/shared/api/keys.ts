@@ -15,6 +15,10 @@ export const keys = {
   myProfile: () => ['profile', 'me'] as const,
   /** My reports (PP1.11-S07a). */
   myReports: () => ['reports', 'mine'] as const,
+  /** Account deletion and the other privacy pages (PP1.12-S06). */
+  privacy: {
+    deletionPreview: () => ['privacy', 'deletion-preview'] as const,
+  },
   profile: (userId: string) => ['profile', 'id', userId] as const,
   admin: {
     all: () => ['admin'] as const,

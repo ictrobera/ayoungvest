@@ -159,7 +159,9 @@
     "preferencesDescription": "Language, calendar and theme",
     "calendar": "Calendar",
     "blockedSection": "Blocked members",
-    "blockedDescription": "People you blocked, and unblocking them"
+    "blockedDescription": "People you blocked, and unblocking them",
+    "deleteSection": "Delete account",
+    "deleteDescription": "Delete your account and your data"
   },
   "verifyToContinue": "Verify your email to continue.",
   "empty": {

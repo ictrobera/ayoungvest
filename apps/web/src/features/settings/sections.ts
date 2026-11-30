@@ -43,4 +43,11 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     descriptionKey: 'moderation:myReports.description',
     path: '/settings/reports',
   },
+  {
+    // Delete the account, with the email confirmation and 7 days to cancel (PP1.12-S06a).
+    id: 'delete',
+    labelKey: 'common:settings.deleteSection',
+    descriptionKey: 'common:settings.deleteDescription',
+    path: '/settings/delete-account',
+  },
 ];

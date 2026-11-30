@@ -24,6 +24,7 @@ export const ROUTES = {
   preferences: '/settings/preferences',
   blockedMembers: '/settings/blocked',
   myReports: '/settings/reports',
+  deleteAccount: '/settings/delete-account',
   signIn: '/sign-in',
   signUp: '/sign-up',
   forgotPassword: '/forgot-password',
