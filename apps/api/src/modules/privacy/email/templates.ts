@@ -11,6 +11,9 @@ export const DELETION_REMINDER_TEMPLATE = 'privacy.deletionReminder';
 export const DELETION_FINAL_TEMPLATE = 'privacy.deletionFinal';
 export const EXPORT_READY_TEMPLATE = 'privacy.exportReady';
 export const EXPORT_FAILED_TEMPLATE = 'privacy.exportFailed';
+export const DSR_RECEIVED_TEMPLATE = 'privacy.dsrReceived';
+export const DSR_COMPLETED_TEMPLATE = 'privacy.dsrCompleted';
+export const DSR_REJECTED_TEMPLATE = 'privacy.dsrRejected';
 
 export const deletionConfirmTemplate = defineEmailTemplate({
   id: DELETION_CONFIRM_TEMPLATE,
@@ -85,7 +88,41 @@ export const exportFailedTemplate = defineEmailTemplate({
   allowedAccountStates: ['deleted'],
 });
 
+// Data-subject requests (S05a, D-545): received, then decided with the admin's resolution.
+const dsrAction = { labelKey: 'dataRequest.received.action', urlVar: 'requestsUrl' } as const;
+export const dsrReceivedTemplate = defineEmailTemplate({
+  id: DSR_RECEIVED_TEMPLATE,
+  subjectKey: 'dataRequest.received.subject',
+  paragraphKeys: ['dataRequest.received.intro', 'dataRequest.received.follow'],
+  action: dsrAction,
+  recipient: 'current',
+  allowedAccountStates: ['suspended', 'deleted'],
+});
+export const dsrCompletedTemplate = defineEmailTemplate({
+  id: DSR_COMPLETED_TEMPLATE,
+  subjectKey: 'dataRequest.completed.subject',
+  paragraphKeys: ['dataRequest.completed.intro', 'dataRequest.completed.answer'],
+  action: { labelKey: 'dataRequest.completed.action', urlVar: 'requestsUrl' },
+  recipient: 'current',
+  allowedAccountStates: ['suspended', 'deleted'],
+});
+export const dsrRejectedTemplate = defineEmailTemplate({
+  id: DSR_REJECTED_TEMPLATE,
+  subjectKey: 'dataRequest.rejected.subject',
+  paragraphKeys: [
+    'dataRequest.rejected.intro',
+    'dataRequest.rejected.answer',
+    'dataRequest.rejected.next',
+  ],
+  action: { labelKey: 'dataRequest.rejected.action', urlVar: 'requestsUrl' },
+  recipient: 'current',
+  allowedAccountStates: ['suspended', 'deleted'],
+});
+
 export const privacyEmailTemplates = [
+  dsrReceivedTemplate,
+  dsrCompletedTemplate,
+  dsrRejectedTemplate,
   exportReadyTemplate,
   exportFailedTemplate,
   deletionReminderTemplate,

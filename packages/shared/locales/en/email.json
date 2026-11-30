@@ -143,5 +143,26 @@
       "retry": "You can ask for a new export right away from your export page.",
       "action": "Go to my data export"
     }
+  },
+  "dataRequest": {
+    "received": {
+      "subject": "We received your AyoungVest data request",
+      "intro": "We received your request about your data (reference {{reference}}). We will answer by {{dueDate}}.",
+      "follow": "You can follow it in your settings.",
+      "action": "See my requests"
+    },
+    "completed": {
+      "subject": "Your AyoungVest data request is done",
+      "intro": "We have dealt with your data request (reference {{reference}}).",
+      "answer": "Our answer: {{resolution}}",
+      "action": "See my requests"
+    },
+    "rejected": {
+      "subject": "Update on your AyoungVest data request",
+      "intro": "We can't do what you asked in your data request (reference {{reference}}).",
+      "answer": "Why: {{resolution}}",
+      "next": "If you disagree, you can send a new request with more details, or contact your data protection authority.",
+      "action": "See my requests"
+    }
   }
 }

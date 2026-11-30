@@ -47,3 +47,52 @@ export type DataExportDto = {
   /** Until when the download works (EXPORT_LINK_TTL_DAYS after it is ready). */
   expiresAt: string | null;
 };
+
+// Data-subject requests (PP1.12-S05a; SRS §5.3; D-545). Access and erasure are logged by the export
+// and the deletion flows; these four are asked for in writing and answered by an admin.
+
+export const DATA_REQUEST_TYPES = ['restrict', 'object', 'correct', 'other'] as const;
+export type DataRequestType = (typeof DATA_REQUEST_TYPES)[number] | 'access' | 'erase';
+export type DataRequestStatus = 'open' | 'in_progress' | 'completed' | 'rejected';
+
+export const dataRequestCreateSchema = z.object({
+  type: z.enum(DATA_REQUEST_TYPES),
+  details: z.string().trim().min(10, 'TOO_SHORT').max(2000, 'TOO_LONG'),
+});
+export type DataRequestCreateInput = z.infer<typeof dataRequestCreateSchema>;
+
+/** One request as the person sees it: the admin's resolution once decided (D-545). */
+export type DataRequestDto = {
+  id: string;
+  type: DataRequestType;
+  details: string;
+  status: DataRequestStatus;
+  resolution: string | null;
+  dueAt: string;
+  createdAt: string;
+  closedAt: string | null;
+};
+
+export const adminDataRequestsQuerySchema = z.object({
+  status: z.enum(['open', 'in_progress', 'completed', 'rejected']).optional(),
+  overdue: z.enum(['true', 'false']).optional(),
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const decideDataRequestSchema = z
+  .object({
+    status: z.enum(['in_progress', 'completed', 'rejected']),
+    resolution: z.string().trim().max(2000, 'TOO_LONG').optional(),
+  })
+  .refine((v) => v.status === 'in_progress' || (v.resolution?.length ?? 0) > 0, {
+    path: ['resolution'],
+    message: 'REQUIRED',
+  });
+export type DecideDataRequestInput = z.infer<typeof decideDataRequestSchema>;
+
+/** One request in the admin queue: who asked, and whether it is past its due date. */
+export type AdminDataRequestDto = DataRequestDto & {
+  user: { id: string; displayName: string | null; email: string | null } | null;
+  overdue: boolean;
+};

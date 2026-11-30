@@ -105,5 +105,7 @@
   "ACCOUNT_DELETION_SCHEDULED": "Your account is scheduled to be deleted. You can still cancel the deletion.",
   "EXPORT_ACTIVE": "Your data export is already being prepared or is ready to download. You can ask for a new one after it expires.",
   "EXPORT_COOLDOWN": "You can ask for one data export a day. Please try again later.",
-  "EXPORT_NOT_FOUND": "This export doesn't exist or has expired. You can ask for a new one."
+  "EXPORT_NOT_FOUND": "This export doesn't exist or has expired. You can ask for a new one.",
+  "DATA_REQUEST_NOT_FOUND": "This request doesn't exist.",
+  "DATA_REQUEST_CLOSED": "This request has already been decided."
 }

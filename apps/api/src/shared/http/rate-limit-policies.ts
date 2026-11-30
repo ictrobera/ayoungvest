@@ -36,6 +36,8 @@ export const defaultRateLimitPolicies = {
     { windowSec: H, max: 5, keyBy: 'token' },
     { windowSec: H, max: 30, keyBy: 'ip' },
   ],
+  // Data-subject requests (PP1.12-S05a, D-545): 5 a day per account.
+  dataRequest: [{ windowSec: 24 * H, max: 5, keyBy: 'user' }],
   appeal: [{ windowSec: H, max: 10, keyBy: 'ip' }], // PP1.11-S06a: also signed out, by token
   report: [
     { windowSec: 60, max: 5, keyBy: 'user' },

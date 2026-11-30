@@ -17,8 +17,12 @@ import { accountEffects } from '../moderation/index.js';
 import { AccountDeletionService } from './application/account-deletion.service.js';
 import { AccountPurgeService } from './application/account-purge.service.js';
 import { DataExportService } from './application/data-export.service.js';
+import { DataRequestService } from './application/dsr.service.js';
 import type { RetentionSettings } from './domain/retention-rules.js';
 import {
+  DSR_COMPLETED_TEMPLATE,
+  DSR_RECEIVED_TEMPLATE,
+  DSR_REJECTED_TEMPLATE,
   DELETION_CANCELLED_TEMPLATE,
   DELETION_FINAL_TEMPLATE,
   DELETION_REMINDER_TEMPLATE,
@@ -29,9 +33,11 @@ import {
   privacyEmailTemplates,
 } from './email/templates.js';
 import { deletionRoutes } from './http/deletion.routes.js';
+import { dsrRoutes } from './http/dsr.routes.js';
 import { exportRoutes } from './http/exports.routes.js';
 import { exportArchive } from './infrastructure/export-files.js';
 import { PrismaDeletionRepository } from './infrastructure/prisma-deletion.repository.js';
+import { PrismaDsrRepository } from './infrastructure/prisma-dsr.repository.js';
 import { PrismaExportRepository } from './infrastructure/prisma-export.repository.js';
 
 // Privacy module (PP1.12): account deletion, data export, data-subject requests and retention.
@@ -202,6 +208,38 @@ export function dataExportService(container: Container): DataExportService {
   });
 }
 
+const DSR_TEMPLATES = {
+  received: DSR_RECEIVED_TEMPLATE,
+  completed: DSR_COMPLETED_TEMPLATE,
+  rejected: DSR_REJECTED_TEMPLATE,
+} as const;
+
+/** Data-subject requests (S05a): members ask, admins decide. */
+export function dataRequestService(container: Container): DataRequestService {
+  const audit = auditService(container);
+  return new DataRequestService({
+    repo: new PrismaDsrRepository(container.prisma),
+    audit: { record: (tx, entry) => audit.record(tx, entry as Parameters<typeof audit.record>[1]) },
+    sendEmail: async (template, userId, vars, idempotencyKey) => {
+      const user = await container.prisma.user.findUnique({
+        where: { id: userId },
+        select: { locale: true },
+      });
+      await enqueueEmail(container.jobQueue, {
+        templateId: DSR_TEMPLATES[template],
+        userId,
+        locale: user?.locale ?? 'en',
+        vars: { ...vars, requestsUrl: `${container.config.APP_ORIGIN}/settings/data-requests` },
+        idempotencyKey,
+      });
+    },
+    tx: container.tx,
+    clock: container.clock,
+    newId,
+    dueDays: container.config.DSR_DUE_DAYS,
+  });
+}
+
 export function register(container: Container, router: Router): void {
   const deletion = accountDeletionService(container);
   // The sign-in answer for an account waiting for its purge (S03b, D-537).
@@ -211,6 +249,12 @@ export function register(container: Container, router: Router): void {
       deletion,
       recentAuth: requireRecentAuth(container.clock),
       linkLimit: container.rateLimit('deletionLink'),
+    }),
+  );
+  router.use(
+    dsrRoutes({
+      requests: dataRequestService(container),
+      limit: container.rateLimit('dataRequest'),
     }),
   );
   router.use(
