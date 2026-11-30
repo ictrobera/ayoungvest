@@ -1,5 +1,6 @@
 import {
   privacySettingsSchema,
+  type ConsentDto,
   processingRestrictionSchema,
   type PrivacySettingsInput,
 } from '@ayoungvest/shared';
@@ -20,11 +21,17 @@ const userParams = z.object({ id: z.string().min(1).max(64) });
 export function restrictionRoutes(deps: {
   restrictions: ProcessingRestrictionService;
   recentAuth: RequestHandler;
+  consents: (userId: string) => Promise<ConsentDto[]>;
 }): Router {
   const router = Router();
   router.get('/me/privacy', requireAuth, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     ok(res, await deps.restrictions.settings(req.actor.userId!));
+  });
+  // The person's consents with their dates (S07a).
+  router.get('/me/consents', requireAuth, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    ok(res, await deps.consents(req.actor.userId!));
   });
   router.patch(
     '/me/privacy',

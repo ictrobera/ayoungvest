@@ -180,3 +180,18 @@ export async function purgeAuthTokens(
   });
   return count;
 }
+
+/** A person's consents, newest first (Settings → Privacy, PP1.12-S07a; LEG-01). */
+export async function consentHistory(container: Pick<Container, 'prisma'>, userId: string) {
+  const rows = await container.prisma.consent.findMany({
+    where: { userId },
+    orderBy: { grantedAt: 'desc' },
+    select: { kind: true, documentVersion: true, grantedAt: true, withdrawnAt: true },
+  });
+  return rows.map((r) => ({
+    kind: r.kind as 'terms' | 'privacy' | 'code_of_conduct' | 'data_hosting',
+    documentVersion: r.documentVersion,
+    grantedAt: r.grantedAt.toISOString(),
+    withdrawnAt: r.withdrawnAt?.toISOString() ?? null,
+  }));
+}

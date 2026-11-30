@@ -8,6 +8,7 @@ import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/te
 import { auditService } from '../audit/index.js';
 import { purgeDeletedContent } from '../content/index.js';
 import {
+  consentHistory,
   currentLegalVersion,
   deletionLinks,
   generateToken,
@@ -366,6 +367,7 @@ export function register(container: Container, router: Router): void {
     restrictionRoutes({
       restrictions: processingRestrictionService(container),
       recentAuth: requireRecentAuth(container.clock),
+      consents: (userId) => consentHistory(container, userId),
     }),
   );
   router.use(reviewRoutes({ review: retentionReviewService(container) }));

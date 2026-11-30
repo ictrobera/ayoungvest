@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { getDeletionPreview } from './api';
+import {
+  getConsents,
+  getDeletionPreview,
+  getPrivacySettings,
+  listDataRequests,
+  listExports,
+} from './api';
 
 import { keys } from '@/shared/api/keys';
 
@@ -13,4 +19,28 @@ export function useDeletionPreview() {
     queryFn: getDeletionPreview,
     staleTime: 0,
   });
+}
+
+export function usePrivacySettings() {
+  return useQuery({ queryKey: keys.privacy.settings(), queryFn: getPrivacySettings });
+}
+
+export function useConsents() {
+  return useQuery({ queryKey: keys.privacy.consents(), queryFn: getConsents });
+}
+
+/** Refreshes every 5 seconds while a copy is being prepared. */
+export function useExports() {
+  return useQuery({
+    queryKey: keys.privacy.exports(),
+    queryFn: listExports,
+    refetchInterval: (query) =>
+      query.state.data?.some((e) => e.status === 'queued' || e.status === 'running')
+        ? 5_000
+        : false,
+  });
+}
+
+export function useDataRequests() {
+  return useQuery({ queryKey: keys.privacy.requests(), queryFn: listDataRequests });
 }

@@ -33,7 +33,10 @@
     "typeWrong": "Type {{word}} exactly to confirm.",
     "submit": "Delete my account",
     "checkEmailTitle": "Check your email",
-    "checkEmail": "We sent you a link to confirm the deletion. It works for 24 hours. Your account stays as it is until you confirm."
+    "checkEmail": "We sent you a link to confirm the deletion. It works for 24 hours. Your account stays as it is until you confirm.",
+    "exportTitle": "Download your data first",
+    "exportText": "You may want a copy of your data before you delete your account.",
+    "exportLink": "Download your data"
   },
   "deletionLink": {
     "confirmTitle": "Delete your account",
@@ -53,5 +56,64 @@
   "deletionScheduled": {
     "title": "Your account will be deleted on {{date}}",
     "text": "You asked to delete your account. Until then you can cancel and keep everything."
+  },
+  "settings": {
+    "title": "Privacy",
+    "intro": "Choose where people can find you, and see what you agreed to.",
+    "searchLabel": "Show me in people search",
+    "searchHint": "When this is off, your profile doesn't appear when people search for members.",
+    "suggestionsLabel": "Show me in suggestions",
+    "suggestionsHint": "When this is off, we don't suggest you to other members.",
+    "saved": "Saved",
+    "restricted": "An administrator has restricted how we use your data, so you appear in neither search nor suggestions while this lasts.",
+    "consentsTitle": "What you agreed to",
+    "consentGranted": "Agreed on {{date}}",
+    "consentWithdrawn": "Withdrawn on {{date}}",
+    "consentVersion": "Version {{version}}",
+    "dataHosting": "Data hosting",
+    "withdrawTitle": "Withdraw your consent to data hosting",
+    "withdrawText": "We can't keep your account without hosting its data, so withdrawing this consent means deleting your account. It's recorded as withdrawn when you confirm the deletion.",
+    "withdrawButton": "Go to Delete account"
+  },
+  "export": {
+    "title": "Download your data",
+    "intro": "Get a copy of the data we hold about you: a ZIP file with your account, profile, projects, posts and other details, your uploaded files, and a README that explains it.",
+    "ask": "Prepare a copy of my data",
+    "preparing": "We're preparing your copy. We'll email you when it's ready; this page also updates.",
+    "ready": "Ready to download until {{date}}.",
+    "download": "Download my data",
+    "failed": "We couldn't prepare this copy. You can ask for a new one.",
+    "expired": "This copy has expired.",
+    "oncePerDay": "You can ask for one copy a day.",
+    "history": "Earlier copies",
+    "requested": "Asked for on {{date}}"
+  },
+  "requests": {
+    "title": "Data requests",
+    "intro": "Ask us to restrict how we use your data, to object to how we use it, to correct it, or anything else about your data. We answer within 30 days.",
+    "typeLabel": "What do you want to ask?",
+    "types": {
+      "restrict": "Restrict how you use my data",
+      "object": "Object to how you use my data",
+      "correct": "Correct my data",
+      "other": "Something else about my data",
+      "access": "A copy of my data",
+      "erase": "Delete my account"
+    },
+    "detailsLabel": "Tell us more",
+    "detailsHint": "Between 10 and 2,000 characters.",
+    "submit": "Send request",
+    "sent": "Request sent. We'll email you when we answer.",
+    "listTitle": "Your requests",
+    "emptyTitle": "No requests yet",
+    "emptyText": "Requests you send appear here with their status.",
+    "due": "Answer due by {{date}}",
+    "answer": "Our answer: {{resolution}}",
+    "status": {
+      "open": "Received",
+      "in_progress": "In progress",
+      "completed": "Done",
+      "rejected": "Refused"
+    }
   }
 }

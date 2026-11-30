@@ -135,3 +135,32 @@ describe('[SRS §5.3] processing restriction', () => {
     expect((await lift(admin, a.id).expect(404)).body.error.code).toBe('RESTRICTION_NOT_FOUND');
   });
 });
+
+describe('[LEG-01] consents with their dates (PP1.12-S07a)', () => {
+  it("lists the member's own consents, newest first", async () => {
+    const granted = new Date(clock.now().getTime() - 86_400_000);
+    await prisma.consent.createMany({
+      data: [
+        { id: randomUUID(), userId: a.id, kind: 'terms', documentVersion: '1', grantedAt: granted },
+        {
+          id: randomUUID(),
+          userId: a.id,
+          kind: 'data_hosting',
+          documentVersion: '2',
+          grantedAt: clock.now(),
+          withdrawnAt: clock.now(),
+        },
+      ],
+    });
+    const res = await member.agent.get('/api/v1/me/consents').expect(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body.data).toEqual([
+      expect.objectContaining({ kind: 'data_hosting', withdrawnAt: clock.now().toISOString() }),
+      expect.objectContaining({
+        kind: 'terms',
+        grantedAt: granted.toISOString(),
+        withdrawnAt: null,
+      }),
+    ]);
+  });
+});

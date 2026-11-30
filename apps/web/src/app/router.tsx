@@ -312,6 +312,28 @@ export const routes: RouteObject[] = [
                         Component: m.BlockedMembersPage,
                       })),
                   },
+                  // Privacy, data export and data requests (PP1.12-S07a).
+                  {
+                    path: ROUTES.privacySettings,
+                    lazy: () =>
+                      import('@/features/privacy/pages/PrivacySettingsPage').then((m) => ({
+                        Component: m.PrivacySettingsPage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.dataExport,
+                    lazy: () =>
+                      import('@/features/privacy/pages/DataExportPage').then((m) => ({
+                        Component: m.DataExportPage,
+                      })),
+                  },
+                  {
+                    path: ROUTES.dataRequests,
+                    lazy: () =>
+                      import('@/features/privacy/pages/DataRequestsPage').then((m) => ({
+                        Component: m.DataRequestsPage,
+                      })),
+                  },
                   {
                     // Delete account (PP1.12-S06a).
                     path: ROUTES.deleteAccount,

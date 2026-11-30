@@ -18,6 +18,10 @@ export const keys = {
   /** Account deletion and the other privacy pages (PP1.12-S06). */
   privacy: {
     deletionPreview: () => ['privacy', 'deletion-preview'] as const,
+    settings: () => ['privacy', 'settings'] as const,
+    consents: () => ['privacy', 'consents'] as const,
+    exports: () => ['privacy', 'exports'] as const,
+    requests: () => ['privacy', 'requests'] as const,
   },
   profile: (userId: string) => ['profile', 'id', userId] as const,
   admin: {

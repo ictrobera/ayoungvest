@@ -161,7 +161,13 @@
     "blockedSection": "Blocked members",
     "blockedDescription": "People you blocked, and unblocking them",
     "deleteSection": "Delete account",
-    "deleteDescription": "Delete your account and your data"
+    "deleteDescription": "Delete your account and your data",
+    "privacySection": "Privacy",
+    "privacyDescription": "Who can find you, and what you agreed to",
+    "exportSection": "Download your data",
+    "exportDescription": "A copy of the data we hold about you",
+    "requestsSection": "Data requests",
+    "requestsDescription": "Ask us to restrict, correct or stop using your data"
   },
   "verifyToContinue": "Verify your email to continue.",
   "empty": {

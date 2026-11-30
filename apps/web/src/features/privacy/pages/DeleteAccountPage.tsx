@@ -20,7 +20,7 @@ import { Label } from '@/shared/ui/label';
 // Settings → Delete account (PP1.12-S06a; PRF-08, LEG-01; D-c, D-d, A-6, D-552): what is deleted,
 // what passes to the team, what stays and why; the updates to delete; the hosting-consent
 // withdrawal; then typing the confirmation word and the password (re-authentication). The email
-// link confirms (S06b). The "download your data first" link arrives with the export page (S07).
+// link confirms (S06b). The "download your data first" link opens the export page (S07a).
 
 const DESTRUCTIVE = 'destructive' as const;
 const OFF = 'off' as const;
@@ -130,6 +130,12 @@ function Preview({ preview }: { preview: DeletionPreviewDto }) {
           <UpdatesPicker updates={preview.updates} chosen={chosen} onChange={setChosen} />
         </Section>
       )}
+      <Section title={t('deleteAccount.exportTitle')}>
+        <p>{t('deleteAccount.exportText')}</p>
+        <Link to={ROUTES.dataExport} className="inline-flex min-h-11 items-center underline">
+          {t('deleteAccount.exportLink')}
+        </Link>
+      </Section>
       <Section title={t('deleteAccount.keptTitle')}>
         <p>{t('deleteAccount.kept')}</p>
         {preview.underReview && <p>{t('deleteAccount.underReview')}</p>}

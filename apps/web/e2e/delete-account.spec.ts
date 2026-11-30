@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 import { openAs } from './support/accounts';
+import { FRESH_PASSWORD, signUpFresh } from './support/fresh-account';
 import { extractLink, latestEmailTo } from './support/mailpit';
 
 // Account deletion in the browser, full stack (PP1.12-S06; PRF-08; D-552, D-554): a fresh account
@@ -10,7 +11,7 @@ import { extractLink, latestEmailTo } from './support/mailpit';
 // with a click, is hidden from another member, sees the date when signing in, cancels and is back.
 // The purge itself is covered by the API tests (S03c). One run (desktop): it signs up an account.
 
-const PASSWORD = 'a long enough passphrase';
+const PASSWORD = FRESH_PASSWORD;
 
 async function axe(page: Page) {
   const { violations } = await new AxeBuilder({ page })
@@ -19,28 +20,6 @@ async function axe(page: Page) {
   expect(
     violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id),
   ).toEqual([]);
-}
-
-async function signUp(page: Page, email: string) {
-  const since = new Date();
-  await page.goto('/sign-up');
-  await page.getByLabel('Name').fill('Deleting Member');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(PASSWORD);
-  for (const name of [/Terms of Service/, /Privacy Notice$/, /Code of Conduct/]) {
-    await page.getByRole('checkbox', { name }).check();
-  }
-  await page.getByRole('checkbox', { name: /stored on servers outside Ethiopia/ }).check();
-  await page.getByRole('button', { name: 'Create account' }).click();
-  await expect(page).toHaveURL(/\/check-email$/);
-  await page.goto(extractLink(await latestEmailTo(email, { since }), '/verify-email'));
-  await expect(page).toHaveURL(/\/onboarding$/);
-  // Skip the profile wizard: every step is optional, and Settings needs it finished.
-  for (let step = 1; step <= 8; step += 1) {
-    await expect(page.getByText(`Step ${step} of 8`)).toBeVisible();
-    await page.getByRole('button', { name: 'Skip for now' }).click();
-  }
-  await expect(page).toHaveURL(/\/u\//);
 }
 
 async function signIn(page: Page, email: string) {
@@ -58,11 +37,7 @@ test.describe('account deletion', () => {
     browser,
   }, testInfo) => {
     const email = `e2e-delete-${Date.now()}-${testInfo.project.name}@example.com`;
-    await signUp(page, email);
-    const session = (await (await page.request.get('/api/v1/auth/session')).json()) as {
-      data: { user: { id: string } };
-    };
-    const userId = session.data.user.id;
+    const userId = await signUpFresh(page, email, 'Deleting Member');
 
     // Settings → Delete account: the explanation, typed DELETE, the password.
     await page.goto('/settings');

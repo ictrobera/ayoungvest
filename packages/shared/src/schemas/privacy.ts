@@ -129,3 +129,11 @@ export type RetentionReviewDto = {
   oldestAuditAt: string | null;
   runs: { id: string; ranAt: string; moderationCount: number; auditCount: number }[];
 };
+
+/** One consent the person gave, as Settings → Privacy lists it (PP1.12-S07a; LEG-01). */
+export type ConsentDto = {
+  kind: 'terms' | 'privacy' | 'code_of_conduct' | 'data_hosting';
+  documentVersion: string | null;
+  grantedAt: string;
+  withdrawnAt: string | null;
+};
