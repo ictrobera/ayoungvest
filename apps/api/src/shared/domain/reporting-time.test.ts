@@ -4,6 +4,7 @@ import {
   addDays,
   bucketOf,
   dayRange,
+  dayStartUtc,
   daysBetween,
   effectiveGranularity,
   reportingDay,
@@ -58,5 +59,28 @@ describe('calendar days', () => {
     expect(effectiveGranularity('2026-01-01', addDays('2026-01-01', 119), 'day')).toBe('day');
     expect(effectiveGranularity('2026-01-01', addDays('2026-01-01', 120), 'day')).toBe('week');
     expect(effectiveGranularity('2026-01-01', '2026-01-02', 'week')).toBe('week');
+  });
+});
+
+describe('dayStartUtc (PP1.13-S02a)', () => {
+  it('is local midnight of the reporting day, in UTC', () => {
+    expect(dayStartUtc('2026-12-02', 'Africa/Addis_Ababa').toISOString()).toBe(
+      '2026-12-01T21:00:00.000Z',
+    );
+    expect(dayStartUtc('2026-12-02', 'UTC').toISOString()).toBe('2026-12-02T00:00:00.000Z');
+    expect(dayStartUtc('2026-07-15', 'Europe/Berlin').toISOString()).toBe(
+      '2026-07-14T22:00:00.000Z',
+    );
+    expect(dayStartUtc('2026-01-15', 'Europe/Berlin').toISOString()).toBe(
+      '2026-01-14T23:00:00.000Z',
+    );
+  });
+
+  it('round-trips with reportingDay', () => {
+    const tz = 'America/New_York';
+    for (const day of ['2026-03-08', '2026-03-09', '2026-11-01', '2026-11-02']) {
+      expect(reportingDay(dayStartUtc(day, tz), tz)).toBe(day);
+      expect(reportingDay(new Date(dayStartUtc(day, tz).getTime() - 1), tz)).toBe(addDays(day, -1));
+    }
   });
 });

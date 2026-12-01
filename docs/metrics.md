@@ -16,6 +16,9 @@ D-559 (A-1 to A-8) and the P1.13 phase decisions of 2026-10-18.
 - **Aggregates only.** No metric links to named members.
 - **Small numbers.** In breakdowns (sector, country, action, type), cells under 5 show as "<5".
   Totals are always true counts (A-4), so a suppressed cell can't be worked out exactly from a total.
+- **Sectors of members.** A member can list several sectors; in the sign-up and activated-user
+  breakdowns they count once under each (D-568), so the sector cells can add up to more than the
+  total. Members without a sector count under "Not set". Projects count under their one main sector.
 - **Late events.** The daily job recomputes the previous 2 reporting days. Today's values are partial
   and marked as such.
 

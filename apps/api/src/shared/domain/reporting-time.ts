@@ -62,3 +62,33 @@ export function effectiveGranularity(from: string, to: string, asked: Granularit
 export function bucketOf(day: string, granularity: Granularity): string {
   return granularity === 'day' ? day : weekStart(day);
 }
+
+const offsetFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** How far `tz`'s wall clock is ahead of UTC at instant `ms`, in milliseconds. */
+function offsetAt(ms: number, tz: string): number {
+  let format = offsetFormats.get(tz);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    offsetFormats.set(tz, format);
+  }
+  const p = Object.fromEntries(format.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const wall = Date.UTC(+p.year!, +p.month! - 1, +p.day!, +p.hour!, +p.minute!, +p.second!);
+  return wall - Math.floor(ms / 1000) * 1000;
+}
+
+/** The UTC instant when reporting day `day` starts in `tz` (PP1.13-S02a: query ranges). */
+export function dayStartUtc(day: string, tz: string): Date {
+  const midnight = toUtc(day);
+  const first = midnight - offsetAt(midnight, tz);
+  return new Date(midnight - offsetAt(first, tz));
+}
