@@ -28,10 +28,15 @@ test.describe('privacy settings', () => {
     // Another member no longer finds this person.
     const other = await browser.newPage();
     await openAs(other, 'member', '/home');
-    const found = (await (
-      await other.request.get(`/api/v1/search/people?q=${encodeURIComponent(name)}`)
-    ).json()) as { data: { data: { displayName: string }[] } };
-    expect(found.data.data.map((p) => p.displayName)).not.toContain(name);
+    // The search index is updated by a background job, so wait for it to catch up.
+    await expect
+      .poll(async () => {
+        const found = (await (
+          await other.request.get(`/api/v1/search/people?q=${encodeURIComponent(name)}`)
+        ).json()) as { data: { data: { displayName: string }[] } };
+        return found.data.data.map((p) => p.displayName);
+      })
+      .not.toContain(name);
     await other.close();
 
     // Data requests: send one, see it listed with its due date.

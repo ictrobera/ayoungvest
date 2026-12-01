@@ -1,5 +1,8 @@
 # CI quality gates (PM0.1-S05, MNT-01). Runs on every pull request and every push to main.
 # Actions are pinned to exact commit SHAs (version rules: stable, older than 7 days).
+# Minutes (D-519): GitHub bills every job by the started minute, so the fast checks share one job;
+# integration and browser tests run only when what they test changed, and a push to main whose
+# files are exactly what the merged pull request passed CI with runs the fast checks only.
 name: CI
 
 on:
@@ -15,124 +18,87 @@ permissions:
   contents: read
 
 jobs:
-  install:
+  # Decides what runs; no npm install, so it stays within its first minute.
+  changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # to find the merged pull request of a push to main
+      actions: read # to read that pull request's CI result
     outputs:
       code: ${{ steps.changes.outputs.code }}
       web: ${{ steps.changes.outputs.web }}
+      integration: ${{ steps.tested.outputs.done != 'true' && steps.changes.outputs.integration || 'false' }}
+      e2e: ${{ steps.tested.outputs.done != 'true' && steps.changes.outputs.e2e || 'false' }}
+      tested: ${{ steps.tested.outputs.done == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # Docs-only changes (docs/** and *.md) skip build, integration and e2e; gitleaks always runs.
-      # Browser tests and the size budget run only when web files change (PM0.3-S02, D-192).
-      - name: Detect code changes
+      # Docs-only changes (docs/** and *.md, except docs/i18n, which a unit test reads) run only
+      # gitleaks, lint and prettier.
+      # Integration tests run when the API or shared code changes; browser tests (full stack since
+      # D-244) when the web, API or shared code changes (D-519). The size budget runs on web changes.
+      - name: Detect changes
         id: changes
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          all() { for k in code web integration e2e; do echo "$k=true" >> "$GITHUB_OUTPUT"; done; }
           if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "code=true" >> "$GITHUB_OUTPUT"; echo "web=true" >> "$GITHUB_OUTPUT"
-            echo "No usable base commit: running all jobs."; exit 0
+            all; echo "No usable base commit: running all jobs."; exit 0
           fi
           files=$(git diff --name-only "$BASE" HEAD)
           echo "Changed files:"; echo "$files"
-          if [ -n "$files" ] && ! echo "$files" | grep -qvE '^docs/|\.md$'; then code=false; else code=true; fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"; echo "Code changed: $code"
-          if echo "$files" | grep -qE '^(apps/web/|packages/shared/|package(-lock)?\.json$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)'; then web=true; else web=false; fi
-          echo "web=$web" >> "$GITHUB_OUTPUT"; echo "Web changed: $web"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
+          has() { echo "$files" | grep -qE "$1"; }
+          common='^(packages/shared/|package(-lock)?\.json$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)'
+          if [ -n "$files" ] && ! echo "$files" | grep -qvE '^docs/|\.md$' && ! has '^docs/i18n/'; then code=false; else code=true; fi
+          web=false; integration=false; e2e=false
+          if [ "$code" = true ] && { has '^apps/web/' || has "$common"; }; then web=true; fi
+          if [ "$code" = true ] && { has '^apps/api/' || has "$common"; }; then integration=true; fi
+          if [ "$web" = true ] || [ "$integration" = true ]; then e2e=true; fi
+          for k in code web integration e2e; do echo "$k=${!k}" >> "$GITHUB_OUTPUT"; echo "$k: ${!k}"; done
+      # A push to main runs the checks again only if main now differs from what the merged pull
+      # request last passed CI with (it wasn't up to date with main); otherwise only this job runs,
+      # and Render sees the skipped jobs as passed. Anything
+      # unclear (no pull request, CI not green, a fetch error) keeps the full run.
+      - name: Already tested in the pull request?
+        id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty' 2>/dev/null) || pr=""
+          case "$pr" in '' | *[!0-9]*) echo "No merged pull request found: full run."; exit 0 ;; esac
+          head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha 2>/dev/null) || head=""
+          green=$(gh api "repos/$REPO/actions/runs?head_sha=$head&event=pull_request" \
+            --jq '[.workflow_runs[] | select(.name == "CI")] | first | .conclusion // empty' 2>/dev/null) || green=""
+          git fetch --quiet origin "refs/pull/$pr/head" || { echo "Couldn't fetch PR #$pr: full run."; exit 0; }
+          if [ "$green" = success ] && [ "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse HEAD^{tree})" ]; then
+            echo "Main is exactly what PR #$pr passed CI with: nothing to run again."
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "PR #$pr: CI result '$green' or different files: full run."
+          fi
 
-  lint:
-    needs: install
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - run: npm run lint
-      - run: npm run format:check
-
-  typecheck:
-    needs: install
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - run: npm run typecheck
-
-  depcruise:
-    needs: install
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - run: npm run depcruise
-
-  unit:
-    needs: install
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - run: npm test
-      - run: npm run test:tools
-
-  build:
-    needs: install
-    if: needs.install.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - run: npm run build
-      # The dev session override and pseudo-locale must never ship (PM0.3-S06, D-199).
-      - run: node tools/ci/check-web-prod-bundle.mjs apps/web/dist
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: build
-          path: |
-            packages/shared/dist
-            apps/api/dist
-            apps/web/dist
-          if-no-files-found: error
-          retention-days: 7
-
-  gitleaks:
+  # The fast checks in one job (D-519): one checkout and one npm install instead of nine. Each step
+  # is named after the check it runs, so a failure says which check failed.
+  checks:
+    needs: changes
+    if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # gitleaks scans the new commits
       - name: Install gitleaks 8.30.1 (checksum-verified CLI)
         run: |
           curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
           echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
           tar -xzf gitleaks.tar.gz gitleaks && sudo mv gitleaks /usr/local/bin/ && rm gitleaks.tar.gz
-      - name: Scan new commits for secrets
+      - name: 'gitleaks: scan new commits for secrets'
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -141,14 +107,14 @@ jobs:
           else
             gitleaks git --redact --no-banner --config .gitleaks.toml
           fi
-      - name: Self-test (planted fake keys must be detected)
+      - name: 'gitleaks: self-test (planted fake keys must be detected)'
         run: |
           if gitleaks dir tools/gitleaks-fixtures --config tools/ci/gitleaks-selftest.toml --redact --no-banner; then
             echo "::error::gitleaks did not detect the planted fake keys in tools/gitleaks-fixtures"
             exit 1
           fi
           echo "Self-test passed: planted fake keys were detected."
-      - name: Self-test (project config still scans .env.example and render.yaml)
+      - name: 'gitleaks: self-test (project config still scans .env.example and render.yaml)'
         run: |
           probe=$(mktemp -d)
           cp tools/gitleaks-fixtures/planted-key.txt "$probe/.env.example"
@@ -163,21 +129,44 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - name: Every inline allow marker has a reason (D-167)
+          cache: npm
+      - name: 'gitleaks: every inline allow marker has a reason (D-167)'
         run: node tools/ci/check-gitleaks-allow.mjs
-
-  vite-env:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-      - run: node tools/ci/check-vite-env.mjs
+      - name: 'vite-env: check'
+        if: needs.changes.outputs.code == 'true'
+        run: node tools/ci/check-vite-env.mjs
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: 'lint: eslint'
+        run: npm run lint
+      - name: 'lint: prettier'
+        run: npm run format:check
+      - name: typecheck
+        if: needs.changes.outputs.code == 'true'
+        run: npm run typecheck
+      - name: depcruise
+        if: needs.changes.outputs.code == 'true'
+        run: npm run depcruise
+      - name: 'unit: tests'
+        if: needs.changes.outputs.code == 'true'
+        run: npm test
+      - name: 'unit: tools tests'
+        if: needs.changes.outputs.code == 'true'
+        run: npm run test:tools
+      - name: build
+        if: needs.changes.outputs.code == 'true'
+        run: npm run build
+      # The dev session override and pseudo-locale must never ship (PM0.3-S06, D-199).
+      - name: 'build: production bundle check'
+        if: needs.changes.outputs.code == 'true'
+        run: node tools/ci/check-web-prod-bundle.mjs apps/web/dist
+      # Initial JavaScript of the production build ≤ 250 KB gzip (PERF-04, .size-limit.js: what index.html loads, D-247).
+      - name: 'size: web budget'
+        if: needs.changes.outputs.code == 'true' && needs.changes.outputs.web == 'true'
+        run: npm run size -w @ayoungvest/web
 
   integration:
-    needs: install
-    if: needs.install.outputs.code == 'true'
+    needs: changes
+    if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
     # Mirrors docker-compose.yml (PM0.1-S03): local-only CI credentials, never real secrets.
     services:
@@ -271,8 +260,8 @@ jobs:
       - run: npm run test:int
 
   e2e:
-    needs: install
-    if: needs.install.outputs.web == 'true'
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     # Playwright's official image with the browsers and their Linux packages preinstalled, so the job
     # no longer spends minutes in apt (the install step took 13–15 min on PRs #44/#45). It must match
@@ -369,20 +358,3 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 7
-
-  size:
-    needs: [install, build]
-    if: needs.install.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: build
-      # Initial JavaScript of the production build ≤ 250 KB gzip (PERF-04, .size-limit.js: what index.html loads, D-247).
-      - run: npm run size -w @ayoungvest/web

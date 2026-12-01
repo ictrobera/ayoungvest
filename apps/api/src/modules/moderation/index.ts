@@ -3,6 +3,7 @@ import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
 import { enqueueEmail } from '../../jobs/email.send.js';
+import { isConnectionError, withRetries } from '../../shared/application/retry.js';
 import { newId } from '../../shared/domain/ids.js';
 import { loadEmailDictionary } from '../../shared/infrastructure/email/render.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
@@ -94,11 +95,22 @@ export function auditedSettings(config: Container['config']): Record<string, num
 
 /** Called once when the API starts (main.ts). */
 export function recordModerationSettings(container: Container): Promise<boolean> {
-  return auditSettingChanges({
-    audit: auditService(container),
-    tx: container.tx,
-    current: auditedSettings(container.config),
-  });
+  // Retried when the database is slow to answer at start-up (D-566): 3 tries, 15 s apart.
+  return withRetries(
+    () =>
+      auditSettingChanges({
+        audit: auditService(container),
+        tx: container.tx,
+        current: auditedSettings(container.config),
+      }),
+    {
+      attempts: 3,
+      delayMs: 15_000,
+      retryable: isConnectionError,
+      onRetry: (error, attempt) =>
+        container.logger.warn({ err: error, attempt }, 'moderation settings check: retrying'),
+    },
+  );
 }
 
 /** Reporting (S03a). */

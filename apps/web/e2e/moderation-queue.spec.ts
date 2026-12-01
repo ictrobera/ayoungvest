@@ -41,7 +41,8 @@ test('a reported post shows up in the queue, opens as a case and is hidden from 
   await expect(row).toBeVisible();
   await expect(row).toContainText('Urgent');
   await expect(row).toContainText('Scam or fraud');
-  await expect(row).toContainText('Review due in');
+  // Due 24 hours after opening: "in 23 hours", or "tomorrow" when the page renders right away.
+  await expect(row).toContainText(/Review due (in \d+ hours?|tomorrow)/);
   await page.screenshot({ path: test.info().outputPath('moderation-queue.png'), fullPage: true });
 
   // The case page (S08b): the reported version, the reason and the owner.
