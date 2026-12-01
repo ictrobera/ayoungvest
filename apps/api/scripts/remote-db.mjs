@@ -24,11 +24,13 @@
 //   node scripts/remote-db.mjs export    an encrypted pg_dump of another database (the Render one),
 //                                         to Documentsayoungvest-backups
 //   node scripts/remote-db.mjs decrypt <file>   opens such an export again
+//   node scripts/remote-db.mjs backup    the daily encrypted Supabase backup while Actions is
+//                                         unavailable (D-519), to Documents/ayoungvest-backups/supabase
 //
 // Nothing here prints, logs or writes a password or connection string.
 import { spawnSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { stdin, stdout } from 'node:process';
@@ -65,6 +67,7 @@ const TASKS = [
   'db-check',
   'account-check',
   'account-password',
+  'backup',
 ];
 if (!TASKS.includes(task)) {
   console.error(`usage: node scripts/remote-db.mjs <${TASKS.join('|')}> [--admin]`);
@@ -140,12 +143,12 @@ async function confirmLogin(login) {
   if (answer !== 'yes') fail('stopped; nothing was sent to Supabase.');
 }
 /** The password for a login, then the finished URL (nothing shown). */
-async function passwordUrl(login, question) {
+async function passwordUrl(login, question, sslmode) {
   await confirmLogin(login);
   console.log('Paste with Ctrl+V or a right-click. Nothing you paste is shown.');
   const password = await secret(question, checkPassword);
   try {
-    return { password, url: poolerUrl(login, password) };
+    return { password, url: poolerUrl(login, password, sslmode) };
   } catch (error) {
     return fail(error.message);
   }
@@ -169,6 +172,14 @@ function run(command, args, env) {
     shell: process.platform === 'win32',
   });
   if (result.status !== 0) fail(`${command} ${args.join(' ')} failed.`);
+}
+/** gpg: on the PATH, or the one that comes with Git for Windows (usr/bin next to git-core). */
+function findGpg() {
+  if (spawnSync('gpg', ['--version']).status === 0) return 'gpg';
+  const exec = spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout?.trim();
+  const gitGpg = exec && join(exec, '..', '..', '..', 'usr', 'bin', 'gpg.exe');
+  if (gitGpg && spawnSync(gitGpg, ['--version']).status === 0) return gitGpg;
+  return fail('gpg was not found (it comes with Git for Windows).');
 }
 /** Like run, but reports success instead of stopping the helper. */
 function tryRun(command, args, env) {
@@ -351,6 +362,87 @@ if (task === 'export') {
   writeFileSync(file, Buffer.concat([MAGIC, salt, iv, cipher.getAuthTag(), data]));
   console.log(`remote-db: encrypted export written: ${file} (${data.length} bytes).`);
   console.log("remote-db: now remove your IP from the Render database's Access control.");
+  process.exit(0);
+}
+
+if (task === 'backup') {
+  // The daily backup from this PC while GitHub Actions is unavailable (D-519): the same dump and
+  // encryption as the nightly workflow (pg_dump 17.11 custom format, public schema, no owners or
+  // grants; gpg AES-256 with the BACKUP_PASSPHRASE), so the restore runbook applies unchanged.
+  // Everything goes through pipes: no unencrypted copy is written to disk. Checked afterwards by
+  // decrypting it again and listing its tables with pg_restore. Backups older than 30 days in the
+  // folder are deleted.
+  const gpg = findGpg();
+  const { url } = await passwordUrl(OWNER_LOGIN, 'Owner (postgres) password: ', SSL.libpq);
+  const passphrase = await secret(
+    'Backup passphrase (the BACKUP_PASSPHRASE from your password manager): ',
+    checkPassphrase,
+  );
+  const again = await secret('The same passphrase again: ');
+  if (again !== passphrase) fail("the two passphrases don't match; nothing was made.");
+  closeReader();
+  console.log('remote-db: dumping the database (this takes a minute)...');
+  const dump = spawnSync(
+    'docker',
+    [
+      'run',
+      '--rm',
+      '-e',
+      'PGURL',
+      'postgres:17.11',
+      'sh',
+      '-c',
+      'pg_dump --dbname="$PGURL" --format=custom --compress=9 --no-owner --no-privileges --schema=public',
+    ],
+    { env: { ...process.env, PGURL: url }, maxBuffer: 1024 * 1024 * 1024 },
+  );
+  if (dump.status !== 0) fail(`pg_dump failed: ${String(dump.stderr).split('\n')[0]}`);
+  if (dump.stdout.length < 1024)
+    fail(`the dump is suspiciously small (${dump.stdout.length} bytes).`);
+  const gpgRun = (args, input) =>
+    spawnSync(
+      gpg,
+      ['--batch', '--yes', '--pinentry-mode', 'loopback', '--passphrase-fd', '0', ...args],
+      {
+        input: Buffer.concat([Buffer.from(`${passphrase}\n`), input]),
+        maxBuffer: 1024 * 1024 * 1024,
+      },
+    );
+  const enc = gpgRun(['--symmetric', '--cipher-algo', 'AES256'], dump.stdout);
+  if (enc.status !== 0 || !enc.stdout.length) fail('gpg could not encrypt the dump.');
+  // The check: decrypt what was made and list it.
+  const dec = gpgRun(['--decrypt', '--quiet'], enc.stdout);
+  if (dec.status !== 0 || !dec.stdout.subarray(0, 5).equals(Buffer.from('PGDMP'))) {
+    fail('the encrypted backup did not decrypt again; nothing was saved.');
+  }
+  const list = spawnSync(
+    'docker',
+    ['run', '--rm', '-i', 'postgres:17.11', 'pg_restore', '--list'],
+    {
+      input: dec.stdout,
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
+  const tables = String(list.stdout)
+    .split('\n')
+    .filter((l) => / TABLE DATA public /.test(l)).length;
+  if (list.status !== 0 || tables === 0)
+    fail('pg_restore could not read the backup; nothing was saved.');
+  const dir = join(homedir(), 'Documents', 'ayoungvest-backups', 'supabase');
+  mkdirSync(dir, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 16).replace(':', '');
+  const file = join(dir, `ayoungvest-${stamp}Z.dump.gpg`);
+  writeFileSync(file, enc.stdout);
+  const cutoff = Date.now() - 30 * 86_400_000;
+  const removed = readdirSync(dir).filter(
+    (name) => /^ayoungvest-.*\.dump\.gpg$/.test(name) && statSync(join(dir, name)).mtimeMs < cutoff,
+  );
+  for (const name of removed) unlinkSync(join(dir, name));
+  console.log(`remote-db: backup written: ${file}`);
+  console.log(
+    `remote-db: ${enc.stdout.length} bytes encrypted; decrypted again and read by pg_restore ` +
+      `(${tables} tables with data).${removed.length ? ` Removed ${removed.length} older than 30 days.` : ''}`,
+  );
   process.exit(0);
 }
 
