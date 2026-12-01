@@ -24,8 +24,11 @@ export type Tx = { readonly [txBrand]: true };
  * and the error propagates unchanged. Calls don't nest (Prisma interactive transactions can't):
  * pass `tx` down instead. Prisma's default interactive-transaction timeout (5 s) applies.
  */
+/** How long a transaction may wait for a connection and run (defaults: Prisma's 2 s and 5 s). */
+export type TransactionOptions = { maxWaitMs?: number; timeoutMs?: number };
+
 export interface TransactionRunner {
-  run<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
+  run<T>(fn: (tx: Tx) => Promise<T>, options?: TransactionOptions): Promise<T>;
 }
 
 /**
