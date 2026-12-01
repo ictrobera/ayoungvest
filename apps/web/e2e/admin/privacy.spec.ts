@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures';
 import { E2E_PASSWORD, openAs } from '../support/accounts';
 
@@ -5,6 +7,25 @@ import { E2E_PASSWORD, openAs } from '../support/accounts';
 // data request; an admin answers it from the queue; restricts and lifts the member's processing
 // (password again) on the user page; and opens the retention review. One run (desktop): it changes
 // the shared member account and puts it back.
+
+/**
+ * Runs `act`, then confirms the password in "Confirm it's you" only if the server asked (403). The
+ * tests share one admin session, so after any of them re-authenticates the others aren't asked for
+ * 10 minutes (the same pattern as roles.spec.ts).
+ */
+async function withPassword(page: Page, act: () => Promise<void>) {
+  const answered = page.waitForResponse(
+    (r) =>
+      r.request().method() !== 'GET' &&
+      /\/admin\/users\/[^/]+\/processing-restriction$/.test(r.url()),
+  );
+  await act();
+  if ((await answered).status() !== 403) return;
+  const dialog = page.getByRole('dialog', { name: "Confirm it's you" });
+  await dialog.getByLabel('Current password').fill(E2E_PASSWORD);
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(dialog).toBeHidden();
+}
 
 test.describe('admin privacy', () => {
   test.skip(({ isMobile }) => isMobile, 'one run is enough: shared accounts');
@@ -41,17 +62,21 @@ test.describe('admin privacy', () => {
 
     // Restrict, then lift, the member's processing (the password once).
     await page.goto(`/admin/users/${session.data.user.id}`);
-    await expect(page.getByText('Processing is not restricted.')).toBeVisible();
+    const notRestricted = page.getByText('Processing is not restricted.');
+    const lift = page.getByRole('button', { name: 'Lift the restriction' });
+    await expect(notRestricted.or(lift)).toBeVisible();
+    // A failed earlier attempt (a retry) may have left the shared member restricted.
+    if (await lift.isVisible()) await withPassword(page, () => lift.click());
+    await expect(notRestricted).toBeVisible();
     await page.getByLabel('Reason (the member sees it)').fill('Objection received by email');
-    await page.getByRole('button', { name: 'Restrict processing' }).click();
-    const reauth = page.getByRole('dialog', { name: "Confirm it's you" });
-    await reauth.getByLabel('Current password').fill(E2E_PASSWORD);
-    await reauth.getByRole('button', { name: 'Continue' }).click();
+    await withPassword(page, () =>
+      page.getByRole('button', { name: 'Restrict processing' }).click(),
+    );
     await expect(
       page.getByText(/^Restricted since .*Reason: Objection received by email$/),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Lift the restriction' }).click();
-    await expect(page.getByText('Processing is not restricted.')).toBeVisible();
+    await withPassword(page, () => lift.click());
+    await expect(notRestricted).toBeVisible();
 
     // The retention review.
     await page.goto('/admin/retention-review');
