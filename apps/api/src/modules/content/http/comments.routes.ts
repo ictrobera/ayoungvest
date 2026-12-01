@@ -69,6 +69,7 @@ export function toCommentDto(
       id: c.authorId,
       displayName: author?.displayName ?? '',
       avatarUrl: author?.avatarKey ? extras.publicUrl(author.avatarKey) : null,
+      former: !author, // the profile is gone with a deleted account (PP1.12-S02c2)
     },
     body: state === 'visible' && c.moderationStatus !== 'removed' ? c.body : '',
     parentId: c.parentId,

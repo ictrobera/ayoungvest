@@ -1,6 +1,11 @@
 import type { Container } from '../../container.js';
 import { asPrismaTx } from '../../shared/infrastructure/prisma.js';
-import { canOpen, registerAccountContent, registerModerationTarget } from '../moderation/index.js';
+import {
+  canOpen,
+  hiddenReason,
+  registerAccountContent,
+  registerModerationTarget,
+} from '../moderation/index.js';
 
 import { profileGuard } from './index.js';
 
@@ -45,16 +50,16 @@ export function registerProfileModerationTargets(container: Container): void {
 
   // A suspension or ban hides the profile from others (S05a, D-485); search and previews follow.
   registerAccountContent('profile', {
-    async hide(tx, userId) {
+    async hide(tx, userId, kind) {
       const { count } = await asPrismaTx(tx).profile.updateMany({
         where: { userId, moderationStatus: 'visible' },
-        data: { moderationStatus: 'hidden' as const, hiddenBy: 'account_restriction' as const },
+        data: { moderationStatus: 'hidden' as const, hiddenBy: hiddenReason(kind) },
       });
       if (count) await events.publish(tx, { type: 'ProfileUpdated', payload: { userId } });
     },
-    async restore(tx, userId) {
+    async restore(tx, userId, reason) {
       const { count } = await asPrismaTx(tx).profile.updateMany({
-        where: { userId, hiddenBy: 'account_restriction' },
+        where: { userId, hiddenBy: reason },
         data: { moderationStatus: 'visible' as const, hiddenBy: null },
       });
       if (count) await events.publish(tx, { type: 'ProfileUpdated', payload: { userId } });

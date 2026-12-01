@@ -38,6 +38,7 @@ const baseEnv = {
   SESSION_COOKIE_NAME: 'av_sid',
   RATE_LIMIT_PEPPER: 'change-me-rate-limit-pepper',
   IP_HASH_SALT: 'change-me-ip-hash-salt',
+  PSEUDONYM_SECRET: 'change-me-pseudonym-secret',
 };
 
 function start(env: Record<string, string>, entry = mainTs) {

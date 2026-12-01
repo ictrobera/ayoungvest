@@ -7,6 +7,7 @@ import type { JobHandler } from '../shared/infrastructure/queue.js';
 // Nightly project purge (PP1.6-S06, D-i): projects deleted more than 30 days ago (a setting) go
 // for good, with their files, follows and everything attached, in batches. A project under an
 // open report or moderation case waits until the case is closed (P1.11). A missing file is fine.
+// The project's updates go first with their comments, likes, history and images (D-525).
 
 declare module '../shared/application/ports.js' {
   interface JobPayloads {
@@ -23,6 +24,7 @@ export function projectsPurgeProcessor(deps: {
   holds: ModerationHoldQuery;
   storage: Storage;
   deleteFollows: (projectId: string) => Promise<void>;
+  removeUpdates: (projectId: string) => Promise<void>;
   restoreDays: number;
   logger: Logger;
   clock: Clock;
@@ -39,6 +41,7 @@ export function projectsPurgeProcessor(deps: {
       for (const key of project.mediaKeys) {
         await deps.storage.delete({ bucket: 'private', key }); // missing keys succeed
       }
+      await deps.removeUpdates(project.id);
       await deps.deleteFollows(project.id);
       await deps.projects.purge(project.id);
       purged += 1;

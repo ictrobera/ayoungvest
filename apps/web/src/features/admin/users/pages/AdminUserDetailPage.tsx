@@ -10,6 +10,7 @@ import { RoleEditor } from '../components/RoleEditor';
 import { UserSummary } from './AdminUsersPage';
 
 import { UserModerationPanel } from '@/features/admin/moderation/components/UserModerationPanel';
+import { ProcessingRestrictionPanel } from '@/features/admin/privacy/components/ProcessingRestrictionPanel';
 import { useSession } from '@/features/auth/useSession';
 import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
@@ -69,6 +70,7 @@ function UserDetail({ user }: { user: AdminUserDetail }) {
       {isAdmin && <AuditLink to={auditLink} />}
       {isAdmin && <RoleEditor user={user} isSelf={viewer?.id === user.id} />}
       <UserModerationPanel user={user} />
+      {isAdmin && <ProcessingRestrictionPanel userId={user.id} />}
     </>
   );
 }

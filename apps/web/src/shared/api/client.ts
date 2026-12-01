@@ -8,6 +8,9 @@ import { queryClient } from './query-client';
 // (Vite proxy locally, the Cloudflare Pages Function when deployed, D-416), so session cookies stay first-party.
 
 const BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+
+/** The full address of an API path, for links the browser follows itself (a download). */
+export const apiUrl = (path: string): string => `${BASE_URL}${path}`;
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export type ApiFetchOptions<T> = {

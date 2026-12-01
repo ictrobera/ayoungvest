@@ -26,3 +26,7 @@ e3b67a2271623aa696fe6dab2127f139d0d9d4c8:apps/api/src/config/preview.test.ts:gen
 890a05b59461fbf27643ba7371ba341a7ef67f44:docs/product/srs-change-proposals.md:generic-api-key:209
 890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3946
 890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983
+
+# P1.12 PR #95 (D-563): invented PSEUDONYM_SECRET in the fake "live env" of preview.test.ts, used only
+# to prove preview mode drops it; not a real credential. The line now carries gitleaks:allow.
+f2a7a8fb928cfc3bece3ae725f84a36d2297e632:apps/api/src/config/preview.test.ts:generic-api-key:38

@@ -13,7 +13,7 @@ import { MentionText } from './MentionText';
 
 import { postPath } from '@/app/routes';
 import { useSession } from '@/features/auth/useSession';
-import { profilePath } from '@/features/profile/resolve-param';
+import { PersonLink, personName } from '@/features/profile/components/PersonLink';
 import { ModerationNotice } from '@/features/reports/components/ModerationNotice';
 import { useReport } from '@/features/reports/components/ReportDialog';
 import { useFormat } from '@/shared/lib/useFormat';
@@ -62,16 +62,16 @@ export function PostCard({
       <header className="flex items-start gap-3">
         <Avatar className="size-11 shrink-0">
           {author.avatarUrl && <AvatarImage src={author.avatarUrl} alt="" />}
-          <AvatarFallback aria-hidden>{author.displayName.charAt(0).toUpperCase()}</AvatarFallback>
+          <AvatarFallback aria-hidden>
+            {personName(author, t).charAt(0).toUpperCase()}
+          </AvatarFallback>
         </Avatar>
         <div className="flex min-w-0 flex-1 flex-col">
-          <Link
+          <PersonLink
             id={`post-${post.id}`}
-            to={profilePath(author.id)}
+            person={author}
             className="font-medium break-words hover:underline"
-          >
-            {author.displayName}
-          </Link>
+          />
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             <Link
               to={postPath(post.id)}

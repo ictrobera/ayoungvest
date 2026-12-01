@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { registerOutboxHandlers } from '../../src/jobs/index.js';
 import { projectsPurgeProcessor } from '../../src/jobs/projects-purge.js';
+import { removeProjectUpdates } from '../../src/modules/content/index.js';
 import { deleteFollowsOf } from '../../src/modules/network/index.js';
 import {
   noModerationHolds,
@@ -60,6 +61,7 @@ const purge = (holds: ModerationHoldQuery = noModerationHolds) =>
     holds,
     storage: container.storage,
     deleteFollows: (projectId) => deleteFollowsOf(container, 'project', projectId),
+    removeUpdates: (projectId) => removeProjectUpdates(container, projectId),
     restoreDays: 30,
     logger: quiet,
     clock,

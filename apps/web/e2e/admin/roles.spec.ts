@@ -44,7 +44,7 @@ test.describe('role editor', () => {
     await page.getByLabel('Search').fill('e2e-roles@');
     await page.getByRole('link', { name: /E2E roles/ }).click();
     await page.getByRole('checkbox', { name: 'Curator' }).click();
-    await page.getByLabel('Reason').fill('runs the opportunity desk');
+    await page.getByLabel('Reason', { exact: true }).fill('runs the opportunity desk');
     await saveWithPassword(page);
     await expect(page.getByRole('status').filter({ hasText: 'Roles saved.' })).toBeVisible();
     await expect(page.getByText('Curator', { exact: true }).first()).toBeVisible();
@@ -74,7 +74,7 @@ test.describe('role editor', () => {
     await page.getByRole('link', { name: /E2E admin/ }).click();
     await page.getByRole('checkbox', { name: 'Admin' }).click();
     await expect(page.getByText(/lose access to the admin console/)).toBeVisible();
-    await page.getByLabel('Reason').fill('stepping down');
+    await page.getByLabel('Reason', { exact: true }).fill('stepping down');
     await saveWithPassword(page);
     await expect(
       page.getByText('There must always be at least one admin. Make someone else an admin first.'),

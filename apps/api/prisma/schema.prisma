@@ -580,6 +580,8 @@ enum ModerationStatus {
 enum ModerationHiddenBy {
   moderation
   account_restriction
+  /// PP1.12-S03a (D-535): hidden while the account waits for its purge; cancelling restores it.
+  account_deletion
 }
 
 enum ProjectTagKind {
@@ -1489,4 +1491,131 @@ model IpBlock {
   @@id([ipHash, scope])
   @@index([until])
   @@map("ip_blocks")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Privacy (PP1.12-S01; PRF-08, PRF-09, SRS §5.2–5.3; D-a–D-j, D-516). Plain account IDs, like
+// moderation (no database links to users), so a deleted account never blocks these records; after
+// a purge the ID is replaced by the person's pseudonymous ID where a record is kept.
+
+enum DataExportStatus {
+  queued
+  running
+  ready
+  failed
+  expired
+}
+
+enum DataSubjectRequestType {
+  restrict
+  object
+  correct
+  access
+  erase
+  other
+}
+
+enum DataSubjectRequestStatus {
+  open
+  in_progress
+  completed
+  rejected
+}
+
+enum AccountDeletionStatus {
+  requested
+  scheduled
+  cancelled
+  purged
+}
+
+/// A personal-data export (D-g): one active at a time, a new one at most every EXPORT_COOLDOWN_HOURS.
+model DataExport {
+  id          String           @id
+  userId      String           @map("user_id")
+  status      DataExportStatus @default(queued)
+  /// The ZIP in the private bucket while ready.
+  storageKey  String?          @map("storage_key")
+  requestedAt DateTime         @map("requested_at")
+  readyAt     DateTime?        @map("ready_at")
+  expiresAt   DateTime?        @map("expires_at")
+
+  @@index([userId, requestedAt])
+  @@index([status, expiresAt])
+  @@map("data_exports")
+}
+
+/// Each download of an export, for the person's own export page (A-1; also audited).
+model DataExportDownload {
+  id        String   @id
+  exportId  String   @map("export_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @map("created_at")
+
+  @@index([exportId])
+  @@map("data_export_downloads")
+}
+
+/// A data-subject request (D-h), due DSR_DUE_DAYS after it is made.
+model DataSubjectRequest {
+  id         String                   @id
+  /// The person's pseudonymous ID once their account is purged.
+  userId     String?                  @map("user_id")
+  type       DataSubjectRequestType
+  details    String
+  status     DataSubjectRequestStatus @default(open)
+  dueAt      DateTime                 @map("due_at")
+  handledBy  String?                  @map("handled_by")
+  resolution String?
+  createdAt  DateTime                 @map("created_at")
+  closedAt   DateTime?                @map("closed_at")
+
+  @@index([status, dueAt])
+  @@index([userId])
+  @@map("data_subject_requests")
+}
+
+/// One account deletion (D-b–D-f): requested, confirmed by email (scheduled, hidden at once),
+/// cancelled during the grace period, or purged after it.
+model AccountDeletion {
+  id              String                @id
+  userId          String                @map("user_id")
+  status          AccountDeletionStatus @default(requested)
+  requestedAt     DateTime              @map("requested_at")
+  confirmedAt     DateTime?             @map("confirmed_at")
+  purgeAfter      DateTime?             @map("purge_after")
+  /// The single-use "Cancel deletion" link (hash only).
+  cancelTokenHash String?               @unique @map("cancel_token_hash")
+  cancelledAt     DateTime?             @map("cancelled_at")
+  reminderSentAt  DateTime?             @map("reminder_sent_at")
+  purgedAt        DateTime?             @map("purged_at")
+  /// The modules the purge has finished, so a failed purge resumes where it stopped (S03c).
+  purgedModules   String[]              @default([]) @map("purged_modules")
+  /// The shared-project updates the person chose to delete (D-d).
+  selection       Json                  @default("[]")
+
+  @@index([userId])
+  @@index([status, purgeAfter])
+  @@map("account_deletions")
+}
+
+/// Processing restricted by an admin after a request (D-h): out of search, picks and metrics.
+model UserProcessingRestriction {
+  userId    String   @id @map("user_id")
+  reason    String
+  appliedBy String   @map("applied_by")
+  appliedAt DateTime @map("applied_at")
+
+  @@map("user_processing_restrictions")
+}
+
+/// One monthly retention review (D-i): how many records passed the review age; nothing deleted.
+model RetentionReviewRun {
+  id              String   @id
+  ranAt           DateTime @map("ran_at")
+  moderationCount Int      @map("moderation_count")
+  auditCount      Int      @map("audit_count")
+
+  @@index([ranAt])
+  @@map("retention_review_runs")
 }

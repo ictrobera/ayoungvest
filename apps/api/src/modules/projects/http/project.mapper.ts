@@ -31,7 +31,8 @@ export function toSummaryDto(p: ProjectRecord): ProjectSummaryDto {
     countryCode: p.countryCode,
     city: p.city,
     supportNeeded: p.supportNeeded,
-    owner: { id: p.ownerId, displayName: p.ownerName },
+    // No name only when the owner's profile is gone with a deleted account (names are required).
+    owner: { id: p.ownerId, displayName: p.ownerName, former: p.ownerName === '' },
     coverUrl: null,
     coverMediaId: p.coverMediaId,
     status: p.status,

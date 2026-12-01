@@ -42,7 +42,7 @@ describe('signInEligibility (PP1.1-S02; D-c, D-h, A-2, A-3)', () => {
   it('banned → banned; pending deletion and deleted → unavailable (generic 401, A-3)', () => {
     expect(signInEligibility({ ...verified, status: 'banned' }, now)).toEqual({ kind: 'banned' });
     expect(signInEligibility({ ...verified, status: 'pending_deletion' }, now)).toEqual({
-      kind: 'unavailable',
+      kind: 'deletion_scheduled',
     });
     expect(signInEligibility({ ...verified, status: 'deleted' }, now)).toEqual({
       kind: 'unavailable',

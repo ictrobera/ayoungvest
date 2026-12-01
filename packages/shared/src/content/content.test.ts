@@ -10,6 +10,9 @@ import {
 import { checkLink, displayTextDiffers } from './links.js';
 import {
   downgradeMentions,
+  FORMER_MEMBER_ID,
+  FORMER_MEMBER_TOKEN,
+  forgetMention,
   formatMention,
   mentionedIds,
   parseMentions,
@@ -23,6 +26,18 @@ const LIYA = '0190a000-0000-7000-8000-00000000000a';
 const ABEL = '0190a000-0000-7000-8000-00000000000b';
 
 describe('mentions', () => {
+  it('forgets a deleted person: their tokens become the former-member token (D-529)', () => {
+    const text = `Thanks ${formatMention('Abel', ABEL)} and ${formatMention('ሊያ', LIYA)}, ${formatMention('Abel', ABEL.toUpperCase())}!`;
+    const out = forgetMention(text, ABEL);
+    expect(out).toBe(
+      `Thanks ${FORMER_MEMBER_TOKEN} and ${formatMention('ሊያ', LIYA)}, ${FORMER_MEMBER_TOKEN}!`,
+    );
+    expect(out).not.toContain('Abel');
+    expect(parseMentions(FORMER_MEMBER_TOKEN)).toEqual([
+      expect.objectContaining({ name: 'Former member', id: FORMER_MEMBER_ID }),
+    ]);
+    expect(forgetMention('no mentions', ABEL)).toBe('no mentions');
+  });
   it('formats and parses names with Ethiopic letters and spaces', () => {
     const text = `ሰላም ${formatMention('ሊያ ተስፋዬ', LIYA)}, and ${formatMention('Abel', ABEL)}!`;
     expect(parseMentions(text).map(({ name, id }) => ({ name, id }))).toEqual([

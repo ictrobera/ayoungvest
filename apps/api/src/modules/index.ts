@@ -16,6 +16,8 @@ import { registerNetworkNotifications } from './network/notifications.js';
 import * as notifications from './notifications/index.js';
 import * as opportunities from './opportunities/index.js';
 import { registerOpportunityNotifications } from './opportunities/notifications.js';
+import * as privacy from './privacy/index.js';
+import { registerPrivacyHooks } from './privacy-hooks.js';
 import * as profiles from './profiles/index.js';
 import * as projects from './projects/index.js';
 import { registerProjectNotifications } from './projects/notifications.js';
@@ -57,5 +59,9 @@ export const modules: readonly Module[] = [
   },
   // Links in the reporters' notices (PP1.11-S03b); outside the moderation index.
   { register: (container) => registerModerationNotifications(container) },
+  // Account deletion and export (PP1.12): the routes (S03), and each module's eraser and exporter
+  // (S02).
+  privacy,
+  { register: (container) => registerPrivacyHooks(container) },
   health,
 ];

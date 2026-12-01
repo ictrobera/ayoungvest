@@ -2,7 +2,8 @@ import { normalizeSearchText } from '@ayoungvest/shared';
 
 // Search documents per audience (PP1.9-S01, NET-09, PRJ-09; D-f, A-1). One rule set decides who
 // may find what, so search never shows text a reader can't see:
-// - A profile is searchable only while its account is active and verified and it isn't deleted.
+// - A profile is searchable only while its account is active and verified and it isn't deleted,
+//   nor processing restricted or kept out by its "Show me in people search" switch (PP1.12-S05b).
 //   Visitors may find public profiles; members find members-only ones too. Text: name, headline,
 //   city, country, skills and tag labels; never the bio (A-1).
 // - A project is searchable only when published or archived, not deleted, visible to moderation,
@@ -34,6 +35,8 @@ export type ProfileFacts = {
   deleted: boolean;
   /** Hidden or removed by moderators: out of search (PP1.11-S02c, D-459). */
   moderationVisible: boolean;
+  /** Processing restricted, or "Show me in people search" off (PP1.12-S05b). */
+  hiddenFromSearch: boolean;
   visibility: 'public' | 'members';
   displayName: string;
   headline: string | null;
@@ -79,6 +82,7 @@ const join = (parts: readonly (string | null | undefined)[]) =>
 
 export function profileDocument(p: ProfileFacts, labels: Labels): SearchDocument | null {
   if (!p.accountActive || !p.emailVerified || p.deleted || !p.moderationVisible) return null;
+  if (p.hiddenFromSearch) return null;
   const text = join([
     p.displayName,
     p.headline,

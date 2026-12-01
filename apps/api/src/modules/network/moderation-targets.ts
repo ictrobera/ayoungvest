@@ -45,7 +45,7 @@ export function registerNetworkModerationTargets(container: Container): void {
   // (S05b, D-487); a suspension keeps them.
   registerAccountContent('network', {
     async hide(tx, userId, kind) {
-      if (kind !== 'ban') return;
+      if (kind === 'suspend') return; // a ban or a deletion (PP1.12-S03a)
       await asPrismaTx(tx).connection.updateMany({
         where: { status: 'pending', OR: [{ requesterId: userId }, { addresseeId: userId }] },
         data: { status: 'withdrawn', respondedAt: clock.now() },

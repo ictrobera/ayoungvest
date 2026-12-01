@@ -35,6 +35,7 @@ const live = {
   SESSION_COOKIE_NAME: 'av_sid',
   RATE_LIMIT_PEPPER: LIVE_PEPPER,
   IP_HASH_SALT: 'live-ip-hash-salt-0123456789abcdef0123',
+  PSEUDONYM_SECRET: 'live-pseudonym-secret-0123456789abcdef', // gitleaks:allow fake, proves previews drop it
   WORKER_MODE: 'in-process',
 };
 

@@ -130,6 +130,15 @@ export class PrismaOwnershipRepository implements OwnershipRepository {
     });
   }
 
+  async longestServingMember(tx: Tx, projectId: string, ownerId: string) {
+    const row = await this.db(tx).projectMember.findFirst({
+      where: { projectId, userId: { not: ownerId } },
+      orderBy: [{ joinedAt: 'asc' }, { userId: 'asc' }],
+      select: { userId: true },
+    });
+    return row?.userId ?? null;
+  }
+
   async longestServingAdmin(tx: Tx, projectId: string) {
     const row = await this.db(tx).projectMember.findFirst({
       where: { projectId, permission: 'admin' },
