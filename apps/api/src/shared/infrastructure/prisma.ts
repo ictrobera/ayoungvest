@@ -3,7 +3,7 @@ import pg from 'pg';
 import type { Logger } from 'pino';
 
 import type { Config } from '../../config/env.js';
-import type { TransactionRunner, Tx } from '../application/ports.js';
+import type { TransactionOptions, TransactionRunner, Tx } from '../application/ports.js';
 
 import { connectionLog } from './connection-log.js';
 
@@ -58,8 +58,11 @@ export function createPrismaClient(
 export class PrismaTransactionRunner implements TransactionRunner {
   constructor(private readonly prisma: PrismaClient) {}
 
-  run<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction((tx) => fn(tx as unknown as Tx));
+  run<T>(fn: (tx: Tx) => Promise<T>, options?: TransactionOptions): Promise<T> {
+    return this.prisma.$transaction((tx) => fn(tx as unknown as Tx), {
+      ...(options?.maxWaitMs !== undefined && { maxWait: options.maxWaitMs }),
+      ...(options?.timeoutMs !== undefined && { timeout: options.timeoutMs }),
+    });
   }
 }
 

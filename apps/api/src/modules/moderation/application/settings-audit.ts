@@ -28,19 +28,23 @@ export async function auditSettingChanges(deps: {
   tx: TransactionRunner;
   current: AuditedSettings;
 }): Promise<boolean> {
-  return deps.tx.run(async (tx) => {
-    // The chain lock first, so two instances starting together write at most one entry.
-    await deps.audit.lockForWrite(tx);
-    const { items } = await deps.audit.list({ action: SETTINGS_AUDIT_ACTION }, undefined, 1);
-    const previous = lastRecorded(items[0]?.metadata);
-    if (previous && sameValues(previous, deps.current)) return false;
-    await deps.audit.record(tx, {
-      actor: 'system',
-      action: SETTINGS_AUDIT_ACTION,
-      ...TARGET,
-      reason: previous ? 'settings changed since the last start' : 'first recorded values',
-      metadata: { old: previous, new: { ...deps.current } },
-    });
-    return true;
-  });
+  return deps.tx.run(
+    async (tx) => {
+      // The chain lock first, so two instances starting together write at most one entry.
+      await deps.audit.lockForWrite(tx);
+      const { items } = await deps.audit.list({ action: SETTINGS_AUDIT_ACTION }, undefined, 1);
+      const previous = lastRecorded(items[0]?.metadata);
+      if (previous && sameValues(previous, deps.current)) return false;
+      await deps.audit.record(tx, {
+        actor: 'system',
+        action: SETTINGS_AUDIT_ACTION,
+        ...TARGET,
+        reason: previous ? 'settings changed since the last start' : 'first recorded values',
+        metadata: { old: previous, new: { ...deps.current } },
+      });
+      return true;
+      // At start-up the pool is empty and the first connection can be slow (D-566).
+    },
+    { maxWaitMs: 10_000 },
+  );
 }
