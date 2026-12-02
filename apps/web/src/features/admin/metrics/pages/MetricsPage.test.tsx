@@ -64,7 +64,7 @@ describe('Metrics page', () => {
     expect(screen.getByText('All dates are in East Africa Time (UTC+3).')).toBeTruthy();
     const csv = screen.getByRole('link', { name: 'Download CSV' });
     expect(csv.getAttribute('href')).toMatch(
-      /\/admin\/metrics\/export\.csv\?from=.+&granularity=day$/,
+      /\/admin\/metrics\/export\.csv\?from=.+&granularity=day&breakdown=none$/,
     );
     expect(screen.getByRole('img', { name: /^Sign-ups from/ })).toBeTruthy();
 
@@ -107,6 +107,33 @@ describe('Metrics page', () => {
     expect(screen.getByLabelText('From').getAttribute('aria-invalid')).toBe('true');
     expect(asked.filter((p) => p.get('from') === '2024-01-01')).toEqual([]);
     expect(asked.length).toBeGreaterThanOrEqual(count);
+  });
+
+  it('a sector breakdown is asked for and shown as a table; a metric without one shows no choice', async () => {
+    const asked = show('/admin/metrics', () =>
+      json({
+        data: response({
+          metrics: [
+            {
+              ...metric('signups', 1_204),
+              breakdown: [
+                { value: 'agritech', total: 40, series: [] },
+                { value: 'fintech', total: '<5', series: [] },
+              ],
+            },
+            metric('wau', 310),
+          ],
+        }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Sector' }));
+    await waitFor(() => expect(asked.at(-1)!.get('breakdown')).toBe('sector'));
+    expect(await screen.findByRole('cell', { name: '40' })).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Agriculture and food' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: '<5' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Weekly active members/ }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sector' })).toBeNull());
+    expect(asked.at(-1)!.get('breakdown')).toBe('none');
   });
 
   it('an error offers to try again', async () => {

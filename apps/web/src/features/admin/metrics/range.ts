@@ -15,7 +15,29 @@ export type MetricsView = {
   to: string;
   granularity: Granularity;
   metric: string;
+  /** The breakdown asked for; shown only when the selected metric allows it (S04b). */
+  breakdown: Breakdown;
 };
+
+export type Breakdown = 'none' | 'sector' | 'country' | 'action' | 'type';
+const BREAKDOWNS: readonly Breakdown[] = ['none', 'sector', 'country', 'action', 'type'];
+
+/** The breakdowns each metric allows, as in the API's metric definitions (S01b). */
+export const METRIC_BREAKDOWNS: Readonly<Record<string, readonly Exclude<Breakdown, 'none'>[]>> = {
+  signups: ['sector', 'country'],
+  activated_users: ['sector', 'country', 'action'],
+  projects_published: ['sector', 'country'],
+  moderation_actions: ['type'],
+  account_deletions: ['type'],
+  data_requests_created: ['type'],
+  data_requests_closed: ['type'],
+};
+
+/** The view's breakdown when its metric allows it, otherwise none. */
+export const breakdownOf = (view: Pick<MetricsView, 'metric' | 'breakdown'>): Breakdown =>
+  view.breakdown !== 'none' && METRIC_BREAKDOWNS[view.metric]?.includes(view.breakdown)
+    ? view.breakdown
+    : 'none';
 
 const DAY_MS = 86_400_000;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -46,14 +68,16 @@ export const validCustom = (from: string, to: string) =>
 export function readView(params: URLSearchParams, today: Date): MetricsView {
   const granularity: Granularity = params.get('by') === 'week' ? 'week' : 'day';
   const metric = params.get('metric') ?? DEFAULT_METRIC;
+  const asked = params.get('breakdown') as Breakdown | null;
+  const breakdown: Breakdown = asked && BREAKDOWNS.includes(asked) ? asked : 'none';
   const range = params.get('range');
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
   if (range === 'custom' && validCustom(from, to)) {
-    return { range, from, to, granularity, metric };
+    return { range, from, to, granularity, metric, breakdown };
   }
   const preset: Preset = range && range in PRESETS ? (range as Preset) : '30d';
-  return { range: preset, ...presetRange(preset, today), granularity, metric };
+  return { range: preset, ...presetRange(preset, today), granularity, metric, breakdown };
 }
 
 /** The URL parameters for a view (custom dates only when the range is custom). */
@@ -64,5 +88,6 @@ export function writeView(view: MetricsView): URLSearchParams {
     params.set('to', view.to);
   }
   if (view.metric !== DEFAULT_METRIC) params.set('metric', view.metric);
+  if (view.breakdown !== 'none') params.set('breakdown', view.breakdown);
   return params;
 }

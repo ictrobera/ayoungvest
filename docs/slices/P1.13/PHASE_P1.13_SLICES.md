@@ -749,3 +749,66 @@ test.
 Looked at later in a real browser (with S04b): the tooltip's date wrapped near the right edge, so
 its text is kept on one line (in this commit).
 
+### PP1.13-S04b — Breakdowns, moderators' metrics and the overdue notice
+
+**Branch:** `slice/pp1.13-s04b`, from `slice/pp1.13-s04a`. Built by Sabona with Claude. Choices: D-578
+answers 4 to 6; no new questions.
+
+**Claude's choices, for review:** one shared `MetricsBoard` (zone line, tiles, chart, breakdown)
+for Admin → Metrics and the moderators' tab; the breakdowns each metric allows are mirrored in the
+web app (`METRIC_BREAKDOWNS`, as the API's metric definitions); the breakdown is kept in the URL and
+in the CSV link, so the file holds what is shown; existing labels reused (`moderation:actions.*`,
+`privacy:requests.types.*`, `vocab:sectors.*`, country names from `useDisplayNames`); the notice
+uses `role="status"` and the warning color, and the system status is fetched only for admins
+(moderators would get 403); Data requests reads `?overdue=1`; the median shows "—" when nothing was
+resolved.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `features/admin/metrics/components/BreakdownTable.tsx` | range totals per value: order, "<5", "Not set", names, notes |
+| `features/admin/metrics/components/MetricsBoard.tsx` | the shared board, with the breakdown choice for the selected metric |
+| `features/admin/metrics/{pages/MetricsPage.tsx, range.ts, api.ts, components/StatTile.tsx}` | the page on the board; breakdown in the URL and requests; `useModerationMetrics`; a static tile |
+| `features/admin/moderation/pages/ModerationMetricsPage.tsx`, `components/ModerationTabs.tsx` | Moderation → Metrics and its tab |
+| `features/admin/layout/OverdueRequestsNotice.tsx`, `app/layouts/AdminLayout.tsx`, `features/admin/hooks.ts` | the notice on every admin page; `useSystemStatus({ enabled })` |
+| `features/admin/privacy/pages/DataRequestsAdminPage.tsx` | "Overdue only" on from `?overdue=1` |
+| `shared/api/keys.ts`, `app/routes.ts`, `app/router.tsx` | `/admin/moderation/metrics` (moderators and admins) |
+| `packages/shared/locales/en/admin.json` | `metrics.breakdown.*`, `metrics.values.*`, `metrics.moderation.*`, `metrics.overdueRequests*`, `moderation.tabs.metrics` |
+
+**Texts (approved with the aac):** "Break down by", "No breakdown", "Sector", "Country", "Action",
+"Type", the table caption "{{metric}} by {{breakdown}}", "Numbers under 5 show as “<5” to protect
+privacy.", "Members can list several sectors, so the rows can add up to more than the total.",
+"Nothing to break down for these dates.", "Not set", "Published a project", "Had a connection
+accepted", "Posted", "Joined a project team", "Saved an opportunity", "Deletion confirmed",
+"Account removed", "Moderation metrics", "These count the cases in the moderation queue.", "These
+count every queue.", "Median time to resolution", "{{hours}} hours", "{{count}} cases resolved",
+"Overdue urgent cases", "Right now", "{{count}} data requests are past their due date.", "Review
+data requests", the tab "Metrics".
+
+**Tests:** `range.test.ts` (breakdown read and applied only when the metric allows it);
+`BreakdownTable.test.tsx` (order; sectors with both notes; countries; types per metric; actions);
+`MetricsPage.test.tsx` (a sector breakdown asked for and shown; no choice for WAU);
+`moderation-metrics.test.tsx` (a moderator's queue line, median and overdue tiles, the tab current;
+actions by type; an admin's every queue and no median; the notice for admins with its link, none at
+0, never asked for moderators). Browser test `e2e/admin/metrics.spec.ts`: admin (zone line, the 14
+metrics, chart, weeks, sector breakdown, table "Week of", CSV download on desktop), moderator
+(Moderation → Metrics; Admin → Metrics not found), member (not found), the overdue notice (count
+stubbed: a request is overdue only 30 days after it arrives; the count is tested in
+`admin.system.test.ts`) and its link. `shell.spec.ts` with Metrics in the nav.
+
+**Looked at in a real browser** (desktop, 360 px phone, dark mode; the dataviz guidance's last
+step): clean ticks and layout; the tooltip's date wrapped at the right edge, fixed in S04a's commit.
+Playwright's Chromium was installed on this machine for the browser tests.
+
+**Size:** about 500 lines added and 90 removed (new files 337 raw; modified files +164 / −90, of
+which about 70 moved from `MetricsPage.tsx` into the shared board), plus the browser test. Estimate
+~220; over it mainly because of the shared board and the moderators' page.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise, format:check, unit tests (shared 121, api 565, web 521), API integration tests (104
+files, 724 tests), browser tests `admin/metrics.spec.ts` and `admin/shell.spec.ts` (19 passed, 2
+skipped by design; mobile and desktop; axe clean).
+
+**Approved (aac, D-581),** with the texts and Claude's choices; committed on `slice/pp1.13-s04b`.
+

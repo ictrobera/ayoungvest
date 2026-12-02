@@ -294,7 +294,8 @@
       "label": "Moderation",
       "cases": "Cases",
       "appeals": "Appeals",
-      "selfReviews": "Self-reviews"
+      "selfReviews": "Self-reviews",
+      "metrics": "Metrics"
     },
     "appeals": {
       "title": "Appeals",
@@ -461,6 +462,47 @@
       "weekOfDate": "Week of {{date}}",
       "count": "Count"
     },
-    "download": "Download CSV"
+    "download": "Download CSV",
+    "breakdown": {
+      "label": "Break down by",
+      "none": "No breakdown",
+      "sector": "Sector",
+      "country": "Country",
+      "action": "Action",
+      "type": "Type",
+      "caption": "{{metric}} by {{breakdown}}",
+      "small": "Numbers under 5 show as “<5” to protect privacy.",
+      "sectors": "Members can list several sectors, so the rows can add up to more than the total.",
+      "empty": "Nothing to break down for these dates."
+    },
+    "values": {
+      "notSet": "Not set",
+      "actions": {
+        "project_published": "Published a project",
+        "connection_accepted": "Had a connection accepted",
+        "post_created": "Posted",
+        "team_joined": "Joined a project team",
+        "opportunity_saved": "Saved an opportunity"
+      },
+      "deletions": {
+        "confirmed": "Deletion confirmed",
+        "purged": "Account removed"
+      }
+    },
+    "moderation": {
+      "title": "Moderation metrics",
+      "ownQueue": "These count the cases in the moderation queue.",
+      "allQueues": "These count every queue.",
+      "median": "Median time to resolution",
+      "hours_one": "{{hours}} hour",
+      "hours_other": "{{hours}} hours",
+      "cases_one": "{{count}} case resolved",
+      "cases_other": "{{count}} cases resolved",
+      "overdue": "Overdue urgent cases",
+      "now": "Right now"
+    },
+    "overdueRequests_one": "{{count}} data request is past its due date.",
+    "overdueRequests_other": "{{count}} data requests are past their due date.",
+    "overdueRequestsLink": "Review data requests"
   }
 }

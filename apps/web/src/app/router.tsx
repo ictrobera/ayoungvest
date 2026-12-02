@@ -459,6 +459,14 @@ export const routes: RouteObject[] = [
                               ),
                           },
                           {
+                            // The queue's metrics (PP1.13-S04b): moderators and admins.
+                            path: ROUTES.adminModerationMetrics,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/ModerationMetricsPage').then(
+                                (m) => ({ Component: m.ModerationMetricsPage }),
+                              ),
+                          },
+                          {
                             // Appeals (PP1.11-S09a).
                             path: ROUTES.adminAppeals,
                             lazy: () =>

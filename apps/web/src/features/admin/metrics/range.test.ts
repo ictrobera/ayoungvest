@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { daysIn, presetRange, readView, validCustom, writeView } from './range';
+import { breakdownOf, daysIn, presetRange, readView, validCustom, writeView } from './range';
 
 // PP1.13-S04a (D-577): the Metrics page's view in the URL.
 const today = new Date(2026, 11, 2, 15, 0); // 2 Dec 2026, local time
@@ -13,6 +13,7 @@ describe('readView', () => {
       to: '2026-12-02',
       granularity: 'day',
       metric: 'signups',
+      breakdown: 'none',
     });
   });
 
@@ -61,6 +62,7 @@ describe('helpers', () => {
         to: 'y',
         granularity: 'day',
         metric: 'signups',
+        breakdown: 'none',
       }).toString(),
     ).toBe('range=7d&by=day');
     expect(
@@ -69,8 +71,26 @@ describe('helpers', () => {
         from: '2026-01-01',
         to: '2026-01-31',
         granularity: 'week',
-        metric: 'mau',
+        metric: 'activated_users',
+        breakdown: 'action',
       }).toString(),
-    ).toBe('range=custom&by=week&from=2026-01-01&to=2026-01-31&metric=mau');
+    ).toBe(
+      'range=custom&by=week&from=2026-01-01&to=2026-01-31&metric=activated_users&breakdown=action',
+    );
+  });
+});
+
+describe('breakdowns (S04b)', () => {
+  it('reads a known breakdown; an unknown one is none', () => {
+    expect(readView(new URLSearchParams('breakdown=sector'), today).breakdown).toBe('sector');
+    expect(readView(new URLSearchParams('breakdown=city'), today).breakdown).toBe('none');
+  });
+
+  it('applies only when the metric allows it', () => {
+    expect(breakdownOf({ metric: 'signups', breakdown: 'country' })).toBe('country');
+    expect(breakdownOf({ metric: 'activated_users', breakdown: 'action' })).toBe('action');
+    expect(breakdownOf({ metric: 'signups', breakdown: 'action' })).toBe('none');
+    expect(breakdownOf({ metric: 'wau', breakdown: 'sector' })).toBe('none');
+    expect(breakdownOf({ metric: 'moderation_actions', breakdown: 'type' })).toBe('type');
   });
 });
