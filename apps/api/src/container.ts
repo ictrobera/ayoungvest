@@ -18,7 +18,11 @@ import type {
 } from './shared/application/ports.js';
 import { systemClock, type Clock } from './shared/domain/clock.js';
 import { createRateLimit } from './shared/http/middleware/rate-limit.js';
-import { resolveRateLimitPolicies, type PolicyName } from './shared/http/rate-limit-policies.js';
+import {
+  resolveRateLimitPolicies,
+  type PolicyName,
+  type RateLimitPolicies,
+} from './shared/http/rate-limit-policies.js';
 import { RedisCache } from './shared/infrastructure/cache.redis.js';
 import { EmailTemplateRegistry } from './shared/infrastructure/email/templates.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
@@ -64,6 +68,8 @@ export type Container = {
   readonly emailTemplates: EmailTemplateRegistry;
   /** Route middleware for a rate-limit policy (PM0.2-S11): `router.post(..., ...rateLimit('signUp'), ...)`. */
   readonly rateLimit: (policy: PolicyName) => RequestHandler[];
+  /** The rate-limit rules as running, after RATE_LIMIT_OVERRIDES (shown to admins, PP1.13-S03b). */
+  readonly rateLimitPolicies: RateLimitPolicies;
   /** Domain-level counters (ACC-04, NET-03, …). */
   readonly rateLimiter: RateLimiter;
   /** Current address of an account at send time, from the users table (PP1.1-S01, D-184). */
@@ -131,6 +137,7 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
       logger,
       errorReporter,
     }),
+    rateLimitPolicies: limits.policies,
     rateLimiter: new RedisRateLimiter({ redis, logger, errorReporter }),
     emailRecipients: overrides.emailRecipients ?? new PrismaEmailRecipients(prisma),
     displayNames: new PrismaDisplayNames(prisma),

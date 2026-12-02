@@ -591,3 +591,87 @@ web 487, including the every-error-code-has-a-message test) and API integration 
 
 **Approved (aac, D-575),** with the `SETTING_READ_ONLY` text; committed, pushed to
 `origin/slice/pp1.13-s03a` and opened as a PR against `slice/pp1.13-s02c`.
+
+### PP1.13-S03b — Announcement banner and runtime limits
+
+**Branch:** `slice/pp1.13-s03b`, from `slice/pp1.13-s03a`. Built by Sabona with Claude.
+
+**Answers (D-576, the recommended options):**
+
+1. **Language.** `GET /banner?lang=en|am|om` (default `en`; other values → 422). A missing
+   translation falls back to English, and the response says which language the text is in.
+2. **Banner ID.** The server assigns it: a new ID when the text, level or link changes; the same ID
+   when only the start, end or audience changes, so moving the end time doesn't bring back a banner
+   members dismissed. An `id` sent by the admin is ignored.
+3. **Dismissing.** Only the banner currently shown to that member can be dismissed (otherwise 404
+   `BANNER_NOT_FOUND`); a warning banner → 409 `BANNER_NOT_DISMISSIBLE`; dismissing again → 204. The
+   member's rows for earlier banners are deleted at the same time, so each member has at most one row
+   and no cleanup job is needed.
+4. **Data export.** A member's dismissals (banner ID and time) are in their data export.
+5. **Runtime limits.** The config values changed by deploy (retention, expiries, caps, grace
+   periods, windows, switches, auto-hide thresholds per type) and the rate-limit rules as running
+   (after `RATE_LIMIT_OVERRIDES`). Codes are the env names and `rateLimit.<policy>`, with a `group`
+   code for the S05 table. Constants written in the code (signed-link lifetimes, the 10-minute
+   re-authentication, the settings cache) are not listed.
+6. **End time already passed** when saving → 422 `ENDS_IN_PAST`.
+
+**Claude's choices, for review:** banner texts on one line without control characters (HTML is
+kept as plain text and shown as text, as posts); no rate limit on `GET /banner`, as other public
+reads; `Cache-Control: private, no-store` on it, since the answer depends on who is signed in.
+
+**Node.** Node 24 is not installed on this machine; the checks run on Node 26.12.0 (CI uses 24).
+
+**Baseline (fresh branch, before any change, Node 26.12.0):** lint, typecheck, depcruise,
+format:check, unit tests (shared 109, api 553, web 487) and API integration tests (102 files, 697
+tests) all green.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-settings.ts` | `site.announcementBanner` (texts per language, English required, trimmed, 1–300 characters on one line; level; https link or none; start and end with a zone, stored in UTC, end after start; audience) or null; `bannerQuerySchema`, `bannerIdParamsSchema`, `ActiveBanner`, `RuntimeLimit` |
+| `packages/shared/src/errors/codes.ts`, `locales/en/errors.json` | `BANNER_NOT_FOUND`, `BANNER_NOT_DISMISSIBLE` and their English messages (need approval) |
+| `admin/domain/banner.ts` | `bannerFor` (window, audience, language with English fallback, dismissible) and `prepareBanner` (end already passed, ID kept or new) |
+| `admin/domain/settings.ts`, `application/settings.service.ts` | the banner's default (none) and a prepare step run in the change's transaction with the stored value, the clock and a new ID |
+| `admin/domain/runtime-limits.ts` | the curated list: 51 config values and the per-type auto-hide thresholds by env name, every rate-limit rule as running, each with group, unit and source phase |
+| `admin/application/banner.service.ts`, `infrastructure/prisma-banner-dismissals.ts` | the shown banner without the member's dismissed info banner; dismissing (404, 409, at most one row per member) |
+| `admin/http/banner.routes.ts`, `admin/index.ts` | `GET /banner`, `POST /me/banner-dismissals/:bannerId`, `GET /admin/runtime-limits` |
+| `container.ts` | `rateLimitPolicies`: the rules as running, after `RATE_LIMIT_OVERRIDES` |
+| `admin/privacy-adapter.ts` | dismissals in the member's data export, read through `PrismaBannerDismissals` |
+
+The runtime limits route sits in `banner.routes.ts` with the banner routes (one small file instead of
+two). The 422 detail codes (`ENDS_BEFORE_START`, `ENDS_IN_PAST`, `HTTPS_REQUIRED`, `TOO_LONG`,
+`REQUIRED`, `PLAIN_TEXT_ONLY`) get their text in S05 with the editor, as S03a's did.
+
+**Text for approval:**
+
+- `BANNER_NOT_FOUND` (404): "This announcement has ended or been replaced. Refresh the page to see
+  the latest."
+- `BANNER_NOT_DISMISSIBLE` (409): "This announcement can’t be dismissed. It stays up until it ends."
+
+**Tests:** unit: the banner schema (`packages/shared/src/schemas/admin-settings.test.ts`: UTC times,
+no link as null, a sent ID kept for the server to replace, end before or at the start, http link, no
+or blank English, 301 characters, line break, control character, no zone; 300 allowed);
+`admin/domain/banner.test.ts` (window edges, audience, fallback, dismissible, ID kept or new, end
+passed; runtime limits: one entry per rule with source, env names, auto-hide per type, unique codes).
+Integration `admin.banner.test.ts`: set and audited, the server's ID, `Cache-Control`; ID kept for a
+time-only edit and new for new text; 422 for each invalid value and `ENDS_IN_PAST` by name; shown
+from the start up to the end; signed-in audience; language and fallback, `lang=fr` → 422; cleared
+with null; a member's dismissal hides it for them only, again → 204; a time-only edit keeps it
+dismissed, new text shows it again and replaces the row; warning → 409; other ID, not started,
+invalid ID → 404/422; no CSRF → 403; the export. `[SEC-01]`: `GET /banner` 200 for visitors,
+members, curators, moderators and admins; dismissing 401 for visitors and 204 for every role.
+`admin.runtime-limits.test.ts`: running values, units, groups and phases; rate-limit rules as
+running; no secrets or addresses; `[SEC-01]` visitor 401, member, curator and moderator 403 (admin
+200 above). `admin.settings.test.ts`: the new key's default.
+
+**Size:** production code about 445 lines added and 15 removed (new files 294 raw, 241 code lines
+by cloc; modified files +151 / −15). Estimate ~360–400; over it mainly because of the runtime limits
+list (`runtime-limits.ts`, 125 raw lines) and the shared contracts (+72).
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise (557 modules, no violations; raw SQL ok), format:check, unit tests (shared 121, api 565,
+web 487) and API integration tests (104 files, 724 tests) all green.
+
+**Approved (aac, D-577),** with the two texts and Claude's choices; committed on
+`slice/pp1.13-s03b`.

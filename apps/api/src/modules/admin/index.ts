@@ -7,16 +7,20 @@ import { auditService } from '../audit/index.js';
 import { currentLegalVersions } from '../identity/index.js';
 
 import { AdminUsersService } from './application/admin-users.service.js';
+import { BannerService } from './application/banner.service.js';
 import { metricSources, type MetricSource } from './application/metric-sources.js';
 import { MetricsMaterializer } from './application/metrics-materializer.js';
 import { MetricsQueryService } from './application/metrics.query.js';
 import { SettingsService } from './application/settings.service.js';
 import { METRICS } from './domain/metric-definitions.js';
+import { runtimeLimits } from './domain/runtime-limits.js';
 import { adminSystemRoutes } from './http/admin-system.routes.js';
 import { adminUsersRoutes } from './http/admin-users.routes.js';
+import { bannerRoutes } from './http/banner.routes.js';
 import { adminMetricsRoutes } from './http/metrics.routes.js';
 import { settingsRoutes } from './http/settings.routes.js';
 import { PrismaAdminUserQuery } from './infrastructure/prisma-admin-user.query.js';
+import { PrismaBannerDismissals } from './infrastructure/prisma-banner-dismissals.js';
 import { PrismaMetricsRepository } from './infrastructure/prisma-metrics.repository.js';
 import { PrismaSettingsRepository } from './infrastructure/prisma-settings.repository.js';
 import { PrismaUserRoleRepository } from './infrastructure/prisma-user-role.repository.js';
@@ -37,6 +41,7 @@ export function settingsService(
     cache: container.cache,
     audit: auditService(container),
     tx: container.tx,
+    clock: container.clock,
     legalVersions: () => currentLegalVersions(container),
   });
 }
@@ -114,7 +119,19 @@ async function overdueRequests(now: Date): Promise<number> {
 export function register(container: Container, router: Router): void {
   router.use(adminUsersRoutes({ users: adminUsersService(container), clock: container.clock }));
   // Platform settings (PP1.13-S03a): admin + re-authentication, audited.
-  router.use(settingsRoutes({ settings: settingsService(container), clock: container.clock }));
+  const settings = settingsService(container);
+  router.use(settingsRoutes({ settings, clock: container.clock }));
+  // The announcement banner and the read-only runtime limits (PP1.13-S03b).
+  router.use(
+    bannerRoutes({
+      banner: new BannerService({
+        settings,
+        dismissals: new PrismaBannerDismissals(container.prisma),
+        clock: container.clock,
+      }),
+      runtimeLimits: () => runtimeLimits(container.config, container.rateLimitPolicies),
+    }),
+  );
   // ADM-02 metrics (PP1.13-S02b); the CSV download is audit-logged.
   const audit = auditService(container);
   router.use(

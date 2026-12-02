@@ -4,11 +4,14 @@ import { SETTING_KEYS } from '@ayoungvest/shared';
 import type { Actor } from '../../../shared/application/actor.js';
 import { ConflictError, ValidationError } from '../../../shared/application/errors.js';
 import type { Cache, TransactionRunner, Tx } from '../../../shared/application/ports.js';
+import type { Clock } from '../../../shared/domain/clock.js';
+import { newId } from '../../../shared/domain/ids.js';
 import type { AuditService } from '../../audit/index.js';
 import {
   SETTING_DEFAULTS,
   isEditable,
   parseSetting,
+  prepareSetting,
   type EditableSettingKey,
 } from '../domain/settings.js';
 
@@ -33,6 +36,7 @@ export class SettingsService {
       cache: Cache;
       audit: Pick<AuditService, 'record' | 'lockForWrite'>;
       tx: TransactionRunner;
+      clock: Clock;
       /** The current version of each legal document (the read-only key). */
       legalVersions: () => Promise<Record<string, string>>;
     },
@@ -71,28 +75,32 @@ export class SettingsService {
     if (!isEditable(key)) throw new ConflictError('SETTING_READ_ONLY');
     const parsed = parseSetting(key, raw);
     if (!parsed.ok) throw new ValidationError({ value: parsed.problems });
-    const updatedAt = await this.deps.tx.run(async (tx) => {
+    const { value, updatedAt } = await this.deps.tx.run(async (tx) => {
       await this.deps.audit.lockForWrite(tx);
       const row = await this.deps.repo.find(key, tx);
-      const before = this.valueOf(key, row?.value);
-      if (JSON.stringify(before) === JSON.stringify(parsed.value)) return row?.updatedAt ?? null;
-      const at = await this.deps.repo.save(tx, key, parsed.value, actor.userId);
+      const before = this.valueOf(key, row?.value) as SettingValues[typeof key];
+      // Rules needing the time or the earlier value (the banner's ID and end time, S03b).
+      const ready = prepareSetting(key, before, parsed.value, {
+        now: this.deps.clock.now(),
+        newId,
+      });
+      if (!ready.ok) throw new ValidationError({ value: ready.problems });
+      const after = ready.value;
+      if (JSON.stringify(before) === JSON.stringify(after)) {
+        return { value: after, updatedAt: row?.updatedAt ?? null };
+      }
+      const at = await this.deps.repo.save(tx, key, after, actor.userId);
       await this.deps.audit.record(tx, {
         actor,
         action: 'settings.value.updated',
         targetType: 'setting',
         targetId: key,
-        metadata: { before, after: parsed.value },
+        metadata: { before, after },
       });
-      return at;
+      return { value: after, updatedAt: at };
     });
     await this.deps.cache.del(cacheKey(key));
-    return {
-      key,
-      value: parsed.value,
-      readOnly: false,
-      updatedAt: updatedAt?.toISOString() ?? null,
-    };
+    return { key, value, readOnly: false, updatedAt: updatedAt?.toISOString() ?? null };
   }
 
   private valueOf(key: EditableSettingKey, stored: unknown): unknown {

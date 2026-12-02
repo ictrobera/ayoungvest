@@ -66,6 +66,7 @@ describe('[ADM-01] platform settings', () => {
     });
     expect(byKey['moderation.urgentReasons']!.value).toEqual(['scam_fraud']);
     expect(byKey['support.scamGuidanceUrl']!.value).toBeNull();
+    expect(byKey['site.announcementBanner']!.value).toBeNull(); // PP1.13-S03b
   });
 
   it('an admin changes a setting after re-authenticating; audited with old and new values', async () => {
