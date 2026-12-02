@@ -1,11 +1,16 @@
 import type { Container } from '../../container.js';
 import { registerMetricSource } from '../admin/index.js';
 
+import { PrismaDsrRepository } from './infrastructure/prisma-dsr.repository.js';
+
 // This module's rows for the ADM-02 metrics (PP1.13-S02a): deletions (confirmed, purged), data-subject requests, restricted members.
-// Only this module's tables; registered by modules/metrics-hooks.ts.
+// Only this module's tables; registered by modules/metrics-hooks.ts. S02c: overdue requests for the
+// admin home.
 
 export function registerPrivacyMetrics({ prisma }: Pick<Container, 'prisma'>): void {
+  const requests = new PrismaDsrRepository(prisma);
   registerMetricSource('privacy', {
+    overdueRequests: (now) => requests.countOverdue(now),
     async events(from, to) {
       const range = { gte: from, lt: to };
       const [confirmed, purged, created, closed] = await Promise.all([

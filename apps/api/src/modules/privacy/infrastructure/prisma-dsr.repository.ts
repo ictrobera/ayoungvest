@@ -5,6 +5,12 @@ import type { DsrRow } from '../application/dsr.service.js';
 // Data-subject requests in Prisma (PP1.12-S05a). The queue reads the requester's display name and
 // email for the admin; a purged requester's request has a pseudonymous ID and no account.
 
+/** Still open (or in progress) after the due date. */
+const overdueAt = (now: Date) => ({
+  status: { in: ['open' as const, 'in_progress' as const] },
+  dueAt: { lt: now },
+});
+
 export class PrismaDsrRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -24,6 +30,11 @@ export class PrismaDsrRepository {
     return this.prisma.dataSubjectRequest.findUnique({ where: { id } });
   }
 
+  /** How many requests are overdue at `now` (the admin home warning, PP1.13-S02c). */
+  countOverdue(now: Date): Promise<number> {
+    return this.prisma.dataSubjectRequest.count({ where: overdueAt(now) });
+  }
+
   async queue(input: {
     status?: DsrRow['status'];
     overdueAt?: Date;
@@ -33,9 +44,7 @@ export class PrismaDsrRepository {
     const rows = await this.prisma.dataSubjectRequest.findMany({
       where: {
         ...(input.status ? { status: input.status } : {}),
-        ...(input.overdueAt
-          ? { status: { in: ['open', 'in_progress'] }, dueAt: { lt: input.overdueAt } }
-          : {}),
+        ...(input.overdueAt ? overdueAt(input.overdueAt) : {}),
         ...(input.after
           ? {
               OR: [

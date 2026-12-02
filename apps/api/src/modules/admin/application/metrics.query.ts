@@ -48,6 +48,8 @@ export class MetricsQueryService {
       clock: Clock;
       reportingTz: string;
       activationWindowDays: number;
+      /** The metrics to return; all of them unless given (moderators get theirs, S02c). */
+      metrics?: readonly MetricDefinition[];
     },
   ) {}
 
@@ -63,7 +65,7 @@ export class MetricsQueryService {
     const rows = await this.rows(q.from, to, today);
     const days = q.from <= to ? dayRange(q.from, to) : [];
 
-    const metrics: MetricSeries[] = METRICS.map((def) => {
+    const metrics: MetricSeries[] = (this.deps.metrics ?? METRICS).map((def) => {
       const own = rows.filter((r) => r.metric === def.key);
       const value = (dim: string, val: string, day: string) =>
         own.find((r) => r.day === day && r.dimension === dim && r.dimensionValue === val)?.value ??

@@ -8,6 +8,7 @@ import { newId } from '../../shared/domain/ids.js';
 import { loadEmailDictionary } from '../../shared/infrastructure/email/render.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
+import { moderatorMetricsSeries } from '../admin/index.js';
 import { auditService } from '../audit/index.js';
 
 import './application/events.js';
@@ -15,6 +16,7 @@ import { AccountEffects } from './application/accounts.js';
 import { AppealReviewService } from './application/appeal-review.service.js';
 import { AppealService } from './application/appeal.service.js';
 import { CaseQueryService } from './application/case-query.service.js';
+import { ModerationMetricsService } from './application/moderation-metrics.service.js';
 import { ModerationService } from './application/moderation.service.js';
 import type { ModerationHoldQuery, ModerationNotices, RolesQuery } from './application/ports.js';
 import { moderationTarget } from './application/registry.js';
@@ -24,6 +26,7 @@ import { auditSettingChanges } from './application/settings-audit.js';
 import { MODERATION_EMAILS, moderationEmailTemplates } from './email/templates.js';
 import { appealReviewRoutes } from './http/appeal-review.routes.js';
 import { appealRoutes } from './http/appeals.routes.js';
+import { moderationMetricsRoutes } from './http/metrics.routes.js';
 import { moderationRoutes } from './http/moderation.routes.js';
 import { reportRoutes } from './http/reports.routes.js';
 import { searchBlockRoutes } from './http/search-blocks.routes.js';
@@ -31,6 +34,7 @@ import { hashAppealToken, PrismaAppealLinks } from './infrastructure/prisma-appe
 import { PrismaAppealReviews } from './infrastructure/prisma-appeal-review.repository.js';
 import { PrismaAppealRepository } from './infrastructure/prisma-appeal.repository.js';
 import { PrismaAccounts, PrismaCaseRepository } from './infrastructure/prisma-case.repository.js';
+import { PrismaModerationStats } from './infrastructure/prisma-moderation-stats.js';
 import {
   PrismaModerationHolds,
   PrismaModerationNotices,
@@ -269,6 +273,17 @@ export function register(container: Container, router: Router): void {
     appealRoutes({ appeals: appealService(container), limit: container.rateLimit('appeal') }),
   );
   router.use(appealReviewRoutes(appealReviewService(container)));
+  // Moderation metrics for the viewer's queues (PP1.13-S02c).
+  router.use(
+    moderationMetricsRoutes(
+      new ModerationMetricsService({
+        stats: new PrismaModerationStats(container.prisma),
+        series: moderatorMetricsSeries(container),
+        clock: container.clock,
+        reportingTz: container.config.REPORTING_TZ,
+      }),
+    ),
+  );
 }
 
 /** The owner's essential emails (S04c); registered where the email.send job runs. */

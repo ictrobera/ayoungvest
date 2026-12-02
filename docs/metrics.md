@@ -44,6 +44,26 @@ D-559 (A-1 to A-8) and the P1.13 phase decisions of 2026-10-18.
 
 Moderators see only the moderation metrics, in their queue view.
 
+## Moderation metrics (`GET /moderation/metrics`, S02c)
+
+Moderators and admins (curators and members get 403). The same rules as above (Monday weeks, today
+partial, "<5" in the by-type cells, up to 400 days), with these differences (D-572):
+
+- **Only the viewer's queues.** Moderators count the cases of the moderation queue and the actions
+  taken on them; admins count every queue, plus actions taken without a case, so their totals match
+  the admin metrics. These series are computed live from the moderation tables, not read from
+  `metrics_daily`, whose rows count every queue.
+- **Median time to resolution:** the cases resolved in the range (by `resolved_at`), the median hours
+  from `opened_at` to `resolved_at` (one decimal), with the number of cases. No median when none
+  were resolved. Not suppressed below 5: moderators can open those cases anyway.
+- **Overdue urgent cases:** open urgent cases in the viewer's queues whose review target
+  (`review_due_at`) has passed, counted at the time of the request (not per day).
+
+## Admin home warning (S02c)
+
+`GET /admin/system/status` (admins) returns `overdueDataRequests`: data-subject requests still open or
+in progress after their due date, counted at the time of the request (D-572).
+
 ## Activation
 
 A member is **activated** when all of these hold:

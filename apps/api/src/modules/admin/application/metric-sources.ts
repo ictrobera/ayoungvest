@@ -29,6 +29,8 @@ export type MetricSource = {
   activityDays?(fromDay: string, toDay: string): Promise<{ userId: string; day: string }[]>;
   /** Members whose processing is restricted (P1.12): left out of member metrics. */
   restrictedIds?(): Promise<string[]>;
+  /** Data-subject requests open past their due date at `now` (P1.12; the admin home, S02c). */
+  overdueRequests?(now: Date): Promise<number>;
 };
 
 const sources = new Map<string, MetricSource>();

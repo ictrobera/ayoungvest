@@ -477,3 +477,71 @@ No cycles. **Parallel:** S01 ‖ S03; then S02 ‖ S05; S04 after S02. **Critica
 | No reliance on unimplemented functionality | Yes |
 | Observable acceptance criteria | Yes |
 | No scope leakage | Yes; feature flags, analytics and editable limits excluded |
+
+---
+
+## 12. Slice notes
+
+Earlier P1.13 slices are recorded in the decision log (§13.4 of the plan: D-559 to D-571). From S02c
+on, each slice also gets a note here.
+
+### PP1.13-S02c — Moderator metrics and the overdue-request signal
+
+**Branch:** `slice/pp1.13-s02c`, from `slice/pp1.13-s02b` (D-562 split). Built by Sabona with Claude;
+the founder confirmed the slice owner.
+
+**Answers (D-572, the recommended options):**
+
+1. **Queues.** `GET /moderation/metrics` counts only the viewer's queues: moderators the moderation
+   queue, admins every queue. `metrics_daily` mixes the three queues and P1.11 hides admin-queue cases
+   from moderators (D-480), so the series are computed live from the moderation tables, reusing the
+   S02a materializer and the S02b query service (Monday weeks, today partial, "<5", 400-day limit).
+2. **Admin home signal.** `overdueDataRequests` added to `GET /admin/system/status` (already
+   admin-only and already fetched by the console), not a new `/admin/home-signals`.
+3. **Median time to resolution** shown with its case count, not suppressed below 5.
+4. **Curators** get 403 on `/moderation/metrics`.
+5. **Notes** kept here and in the decision log.
+6. **Node.** Node 24 is not installed on this machine; the checks ran on Node 26.12.0 (CI uses 24).
+
+**Claude's choices, for review:** actions taken without a case belong to no queue, so they count only
+for admins (whose totals then match `/admin/metrics`); S02a's module-root moderation source
+(`modules/moderation/metric-source.ts`) now reads through `PrismaModerationStats` instead of Prisma
+directly, so the new and the old reads are the same code.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-metrics.ts` | `moderationMetricsQuerySchema` (breakdown `none`/`type`), `ModerationMetricsResponse` |
+| `packages/shared/src/schemas/admin.ts` | `SystemStatus.overdueDataRequests` |
+| `admin/application/metrics.query.ts`, `metric-sources.ts`, `admin/index.ts` | optional metric subset; `overdueRequests` on a source; `moderatorMetricsSeries` (live, never stored); the status sums the sources' overdue counts |
+| `moderation/domain/roles.ts`, `stats.ts` | queues per role (moved from `case-query.service.ts`); `median` |
+| `moderation/application/ports.ts`, `moderation-metrics.service.ts` | `ModerationStatsQuery` port; the service (role → queues, series, median, overdue urgent) |
+| `moderation/infrastructure/prisma-moderation-stats.ts` | the reads, by queue |
+| `moderation/http/metrics.routes.ts`, `moderation/index.ts` | route and wiring |
+| `moderation/metric-source.ts` | uses `PrismaModerationStats` with every queue |
+| `privacy/infrastructure/prisma-dsr.repository.ts`, `privacy/metric-source.ts` | `countOverdue(now)` (shares the queue's overdue filter); registered as the source's `overdueRequests` |
+| `docs/metrics.md` | moderation metrics and the admin-home warning |
+
+The overdue count reaches the admin module through the privacy metric source (S02a's registration),
+not an import of the privacy index, which would close a cycle (admin → privacy → moderation → admin).
+
+**Tests:** unit `moderation/domain/stats.test.ts` (median; queues per role). Integration
+`moderation.metrics.test.ts`: a moderator's series, median and overdue count cover only the
+moderation queue; an admin's cover every queue and case-less actions; Monday weeks; "<5" by type; no
+median without resolved cases; 422 for a reversed range, over 400 days and other breakdowns;
+`[SEC-01]` visitor 401, member 403, curator 403, moderator 200, admin 200. `admin.system.test.ts`:
+overdue requests (open and in progress past due count; not yet due, completed and rejected don't);
+its existing `[SEC-01]` block covers visitors, members, curators and moderators.
+
+**Size:** production code about 290 lines added and 41 removed (new files 153 raw, 123 code lines by
+cloc; modified files +137 / −41). Estimate ~210; D-562 had ~150 before the queue scoping.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; 10 existing web warnings), typecheck,
+depcruise (546 modules, no violations; raw SQL ok), format:check, unit tests (shared 109, api 552, web
+487) and API integration tests (101 files, 682 tests) all green. One web unit test
+(`opportunities.test.tsx`, a card heading) failed once in the full run and passed on 3 re-runs alone
+and on a full re-run; it is outside this slice (timing under load).
+
+**Approved (aac, D-573):** committed and pushed to `origin/slice/pp1.13-s02c` as a backup; no PR
+until P1.13 is complete.
