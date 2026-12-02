@@ -5,6 +5,7 @@ export * from './schemas/common.js';
 export * from './schemas/legal.js';
 export * from './schemas/auth.js';
 export * from './schemas/admin.js';
+export * from './schemas/admin-metrics.js';
 export * from './schemas/profiles.js';
 export * from './vocab/index.js';
 export * from './notifications/types.js';

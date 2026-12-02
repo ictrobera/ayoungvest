@@ -7,8 +7,10 @@ import { auditService } from '../audit/index.js';
 import { AdminUsersService } from './application/admin-users.service.js';
 import { metricSources } from './application/metric-sources.js';
 import { MetricsMaterializer } from './application/metrics-materializer.js';
+import { MetricsQueryService } from './application/metrics.query.js';
 import { adminSystemRoutes } from './http/admin-system.routes.js';
 import { adminUsersRoutes } from './http/admin-users.routes.js';
+import { adminMetricsRoutes } from './http/metrics.routes.js';
 import { PrismaAdminUserQuery } from './infrastructure/prisma-admin-user.query.js';
 import { PrismaMetricsRepository } from './infrastructure/prisma-metrics.repository.js';
 import { PrismaUserRoleRepository } from './infrastructure/prisma-user-role.repository.js';
@@ -18,6 +20,17 @@ import { PrismaUserRoleRepository } from './infrastructure/prisma-user-role.repo
 export { AdminUsersService } from './application/admin-users.service.js';
 export { registerMetricSource } from './application/metric-sources.js';
 export type { MetricSource } from './application/metric-sources.js';
+
+/** The metrics page's query (PP1.13-S02b): stored days, today live. */
+export function metricsQueryService(container: Pick<Container, 'prisma' | 'config' | 'clock'>) {
+  return new MetricsQueryService({
+    reader: new PrismaMetricsRepository(container.prisma),
+    materializer: metricsMaterializer(container),
+    clock: container.clock,
+    reportingTz: container.config.REPORTING_TZ,
+    activationWindowDays: container.config.ACTIVATION_WINDOW_DAYS,
+  });
+}
 
 /** The daily ADM-02 numbers (PP1.13-S02a), from the registered module sources. */
 export function metricsMaterializer(container: {
@@ -48,6 +61,24 @@ export function adminUsersService(
 
 export function register(container: Container, router: Router): void {
   router.use(adminUsersRoutes({ users: adminUsersService(container), clock: container.clock }));
+  // ADM-02 metrics (PP1.13-S02b); the CSV download is audit-logged.
+  const audit = auditService(container);
+  router.use(
+    adminMetricsRoutes({
+      metrics: metricsQueryService(container),
+      recordExport: async (actor, query) => {
+        await container.tx.run((tx) =>
+          audit.record(tx, {
+            actor,
+            action: 'metrics.csv.exported',
+            targetType: 'metrics',
+            targetId: 'admin',
+            metadata: { ...query },
+          }),
+        );
+      },
+    }),
+  );
   router.use(
     adminSystemRoutes(async () => ({
       deadLetteredEvents: (await outboxCounts(container.prisma)).dead,

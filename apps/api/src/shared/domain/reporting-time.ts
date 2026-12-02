@@ -92,3 +92,13 @@ export function dayStartUtc(day: string, tz: string): Date {
   const first = midnight - offsetAt(midnight, tz);
   return new Date(midnight - offsetAt(first, tz));
 }
+
+/** "UTC+3", "UTC-4", "UTC+5:30" or "UTC": the zone's offset at `at` (PP1.13-S02b). */
+export function utcOffsetLabel(at: Date, tz: string): string {
+  const minutes = Math.round(offsetAt(at.getTime(), tz) / 60_000);
+  if (minutes === 0) return 'UTC';
+  const sign = minutes > 0 ? '+' : '-';
+  const h = Math.floor(Math.abs(minutes) / 60);
+  const m = Math.abs(minutes) % 60;
+  return `UTC${sign}${h}${m ? `:${String(m).padStart(2, '0')}` : ''}`;
+}

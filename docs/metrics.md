@@ -19,6 +19,8 @@ D-559 (A-1 to A-8) and the P1.13 phase decisions of 2026-10-18.
 - **Sectors of members.** A member can list several sectors; in the sign-up and activated-user
   breakdowns they count once under each (D-568), so the sector cells can add up to more than the
   total. Members without a sector count under "Not set". Projects count under their one main sector.
+- **Weeks.** Most metrics add up over the week. WAU and MAU show the value on the week's last day
+  (Sunday, or today for the current week), since they already count distinct members (D-570).
 - **Late events.** The daily job recomputes the previous 2 reporting days. Today's values are partial
   and marked as such.
 
