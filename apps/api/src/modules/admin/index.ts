@@ -4,17 +4,21 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { outboxCounts } from '../../shared/infrastructure/outbox.js';
 import { auditService } from '../audit/index.js';
+import { currentLegalVersions } from '../identity/index.js';
 
 import { AdminUsersService } from './application/admin-users.service.js';
 import { metricSources, type MetricSource } from './application/metric-sources.js';
 import { MetricsMaterializer } from './application/metrics-materializer.js';
 import { MetricsQueryService } from './application/metrics.query.js';
+import { SettingsService } from './application/settings.service.js';
 import { METRICS } from './domain/metric-definitions.js';
 import { adminSystemRoutes } from './http/admin-system.routes.js';
 import { adminUsersRoutes } from './http/admin-users.routes.js';
 import { adminMetricsRoutes } from './http/metrics.routes.js';
+import { settingsRoutes } from './http/settings.routes.js';
 import { PrismaAdminUserQuery } from './infrastructure/prisma-admin-user.query.js';
 import { PrismaMetricsRepository } from './infrastructure/prisma-metrics.repository.js';
+import { PrismaSettingsRepository } from './infrastructure/prisma-settings.repository.js';
 import { PrismaUserRoleRepository } from './infrastructure/prisma-user-role.repository.js';
 
 // Admin module (PP1.2-S02): user search and role management. Later phases add their admin
@@ -22,6 +26,20 @@ import { PrismaUserRoleRepository } from './infrastructure/prisma-user-role.repo
 export { AdminUsersService } from './application/admin-users.service.js';
 export { registerMetricSource } from './application/metric-sources.js';
 export type { MetricEvent, MetricSource } from './application/metric-sources.js';
+export type { SettingsService } from './application/settings.service.js';
+
+/** Platform settings (PP1.13-S03a): typed, cached 30 s, changes audited. */
+export function settingsService(
+  container: Pick<Container, 'prisma' | 'cache' | 'tx' | 'displayNames' | 'clock'>,
+): SettingsService {
+  return new SettingsService({
+    repo: new PrismaSettingsRepository(container.prisma),
+    cache: container.cache,
+    audit: auditService(container),
+    tx: container.tx,
+    legalVersions: () => currentLegalVersions(container),
+  });
+}
 
 /** The metrics page's query (PP1.13-S02b): stored days, today live. */
 export function metricsQueryService(container: Pick<Container, 'prisma' | 'config' | 'clock'>) {
@@ -95,6 +113,8 @@ async function overdueRequests(now: Date): Promise<number> {
 
 export function register(container: Container, router: Router): void {
   router.use(adminUsersRoutes({ users: adminUsersService(container), clock: container.clock }));
+  // Platform settings (PP1.13-S03a): admin + re-authentication, audited.
+  router.use(settingsRoutes({ settings: settingsService(container), clock: container.clock }));
   // ADM-02 metrics (PP1.13-S02b); the CSV download is audit-logged.
   const audit = auditService(container);
   router.use(

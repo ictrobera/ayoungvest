@@ -545,3 +545,49 @@ and on a full re-run; it is outside this slice (timing under load).
 
 **Approved (aac, D-573):** committed and pushed to `origin/slice/pp1.13-s02c` as a backup; no PR
 until P1.13 is complete.
+
+### PP1.13-S03a — Typed platform settings
+
+**Branch:** `slice/pp1.13-s03a`, from `slice/pp1.13-s02c`. Built by Sabona with Claude.
+
+**Answers (D-574, the recommended options):** S03 split into S03a (settings) and S03b (banner,
+runtime limits); a change to the urgent reasons applies to new reports only; changes need the
+10-minute password re-entry; the recheck days and the scam guidance link are built now as planned;
+runtime limits return codes only, with descriptions written in S05; new error messages come with
+each slice for approval.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-settings.ts` | the four keys, value schemas (recheck days 7–180; urgent reasons must include `scam_fraud`, kept in list order without repeats; https link or none), request and `AdminSetting` contracts |
+| `packages/shared/src/errors/codes.ts`, `locales/en/errors.json` | `SETTING_READ_ONLY` and its English message (needs approval) |
+| `admin/domain/settings.ts` | defaults (30, `['scam_fraud']`, none), editable keys, parsing |
+| `admin/application/settings.service.ts` | `get` (30 s Redis cache; a stored value that no longer fits reads as the default), `list`, `set` (read-only → 409; schema → 422; audit lock, `settings.value.updated` with before and after; same value → no change; cache entry dropped) |
+| `admin/infrastructure/prisma-settings.repository.ts` | `platform_settings` reads and upsert (null stored as JSON null) |
+| `admin/http/settings.routes.ts`, `admin/index.ts` | `GET /admin/settings`, `PUT /admin/settings/:key` (admin, re-authentication, CSRF); `settingsService` for other modules |
+| `identity/index.ts` | `currentLegalVersions` for the read-only key |
+| `moderation/domain/urgency.ts`, `application/report.service.ts`, `index.ts` | a report is urgent when its reason is in the setting, read once per report |
+
+**Text for approval:** `SETTING_READ_ONLY`: "This setting can’t be changed here. It’s shown for
+reference only." (only `legal.currentVersions` is read-only; the web app shows it with links in S05).
+
+**Tests:** unit: urgency with the setting's list (a reason added there makes a case urgent).
+Integration `admin.settings.test.ts`: defaults and the read-only legal key; a change with
+re-authentication, audited with before and after, the same value not audited again; the link set and
+cleared; 422 for each invalid value, a missing value and an unknown key; 409 for the legal key; 403
+without re-authentication and without CSRF; a harassment report is not urgent by default and is
+after the reason is added (also shows the cache is dropped on change); `[SEC-01]` visitor 401,
+member, curator and moderator 403 on both routes. The test file clears the settings cache entries
+before and after each test (Redis is shared and the keys are fixed).
+
+**Size:** production code about 316 lines added and 6 removed (new files 265 raw, 209 code lines by
+cloc; modified files +51 / −6). Estimate ~300.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise (552 modules, no violations; raw SQL ok), format:check, unit tests (shared 109, api 553,
+web 487, including the every-error-code-has-a-message test) and API integration tests (102 files,
+697 tests) all green.
+
+**Approved (aac, D-575),** with the `SETTING_READ_ONLY` text; committed, pushed to
+`origin/slice/pp1.13-s03a` and opened as a PR against `slice/pp1.13-s02c`.

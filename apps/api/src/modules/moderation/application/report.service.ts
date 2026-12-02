@@ -151,6 +151,8 @@ export class ReportService {
         autoHideThresholds: Readonly<Partial<Record<ReportTargetType, number>>>;
       };
       reporterFacts: ReporterFacts;
+      /** The setting `moderation.urgentReasons` (PP1.13-S03a), read once per report. */
+      urgentReasons: () => Promise<readonly ReportReason[]>;
       audit: Pick<AuditService, 'record'>;
       onCopyError: (error: unknown, key: string) => void;
     },
@@ -206,6 +208,7 @@ export class ReportService {
           )
         : false;
     const ownerRoles = facts.ownerId ? await this.deps.roles.rolesOf(facts.ownerId) : null;
+    const urgentReasons = await this.deps.urgentReasons();
     const reportId = newId();
     const copies: { from: TargetSnapshot['images'][number]; to: string }[] = [];
 
@@ -219,7 +222,13 @@ export class ReportService {
         queue: routeCase(targetType, ownerRoles), // kept even if roles change later (A-2)
         at: now,
       });
-      const urgency = urgencyAfterReport(found, input.reason, now, limits.urgentReviewTargetHours);
+      const urgency = urgencyAfterReport(
+        found,
+        input.reason,
+        now,
+        limits.urgentReviewTargetHours,
+        urgentReasons,
+      );
       const distinctReporters = await reports.countReport(tx, found.id, urgency);
       await reports.insertReport(tx, {
         id: reportId,

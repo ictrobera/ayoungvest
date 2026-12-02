@@ -122,6 +122,14 @@ export async function currentLegalVersion(
   return docs.find((doc) => doc.type === type)?.version ?? null;
 }
 
+/** The current version of each legal document, by type (the read-only setting, PP1.13-S03a). */
+export async function currentLegalVersions(
+  container: Pick<Container, 'prisma'>,
+): Promise<Record<string, string>> {
+  const docs = await new PrismaLegalDocumentRepository(container.prisma).current('en');
+  return Object.fromEntries(docs.map((doc) => [doc.type, doc.version]));
+}
+
 /**
  * What account deletion needs from identity (PP1.12-S03a): the 24-hour confirmation link (same rules
  * as the other email links: hash stored, single use, a new one replaces the old), a random token for

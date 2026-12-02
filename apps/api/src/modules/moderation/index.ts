@@ -8,7 +8,7 @@ import { newId } from '../../shared/domain/ids.js';
 import { loadEmailDictionary } from '../../shared/infrastructure/email/render.js';
 import type { EmailTemplateRegistry } from '../../shared/infrastructure/email/templates.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
-import { moderatorMetricsSeries } from '../admin/index.js';
+import { moderatorMetricsSeries, settingsService } from '../admin/index.js';
 import { auditService } from '../audit/index.js';
 
 import './application/events.js';
@@ -135,6 +135,7 @@ export function reportService(container: Container): ReportService {
       myReportsDays: container.config.MY_REPORTS_RETENTION_DAYS,
     },
     reporterFacts: new PrismaReporterFacts(container.prisma),
+    urgentReasons: () => settingsService(container).get('moderation.urgentReasons'),
     audit: auditService(container),
     onCopyError: (error, key) =>
       container.logger.error(
