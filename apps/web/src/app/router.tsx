@@ -564,6 +564,14 @@ export const routes: RouteObject[] = [
                                 (m) => ({ Component: m.RetentionReviewPage }),
                               ),
                           },
+                          // ADM-02 metrics (PP1.13-S04a), admins only.
+                          {
+                            path: ROUTES.adminMetrics,
+                            lazy: () =>
+                              import('@/features/admin/metrics/pages/MetricsPage').then((m) => ({
+                                Component: m.MetricsPage,
+                              })),
+                          },
                           {
                             path: ROUTES.adminSearchAbuse,
                             lazy: () =>

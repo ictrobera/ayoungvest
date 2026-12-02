@@ -5,7 +5,7 @@ import { openAs } from '../support/accounts';
 // D-254). The seed promotes the e2e admin through the audited admin:create path, so the log has an
 // entry.
 
-test('admin: /admin opens Users; the nav has Users, Audit log, Featured projects, Search abuse, Moderation, Opportunities, Verifications, Sources, Data requests and Retention review', async ({
+test('admin: /admin opens Users; the nav has Users, Audit log, Featured projects, Search abuse, Moderation, Opportunities, Verifications, Sources, Data requests, Retention review and Metrics', async ({
   page,
 }) => {
   await openAs(page, 'admin', '/admin');
@@ -13,7 +13,7 @@ test('admin: /admin opens Users; the nav has Users, Audit log, Featured projects
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Users');
   const nav = page.getByRole('navigation', { name: 'Admin sections' });
   // Featured projects joined the console in PP1.8-S18, Search abuse in PP1.9-S11, Opportunities
-  // in PP1.10-S08, Moderation in PP1.11-S08a, Data requests and Retention review in PP1.12-S07b.
+  // in PP1.10-S08, Moderation in PP1.11-S08a, Data requests and Retention review in PP1.12-S07b, Metrics in PP1.13-S04a.
   await expect(nav.getByRole('link')).toHaveText([
     'Users',
     'Audit log',
@@ -25,6 +25,7 @@ test('admin: /admin opens Users; the nav has Users, Audit log, Featured projects
     'Sources',
     'Data requests',
     'Retention review',
+    'Metrics',
   ]);
 });
 

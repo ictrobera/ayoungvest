@@ -54,6 +54,7 @@ export const ROUTES = {
   adminSearchAbuse: '/admin/search-abuse',
   adminDataRequests: '/admin/data-requests',
   adminRetentionReview: '/admin/retention-review',
+  adminMetrics: '/admin/metrics',
   adminOpportunities: '/admin/opportunities',
   adminCurationReports: '/admin/opportunities/reports',
   adminModeration: '/admin/moderation',

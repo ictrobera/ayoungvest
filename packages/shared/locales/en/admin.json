@@ -409,5 +409,58 @@
       "confirmLift": "Lift the restriction",
       "done": "Saved"
     }
+  },
+  "metrics": {
+    "title": "Metrics",
+    "intro": "Totals across AyoungVest for the dates you choose. Metrics never show who did what.",
+    "zone": "All dates are in {{zone}} ({{offset}}).",
+    "names": {
+      "signups": "Sign-ups",
+      "signups_verified": "Verified sign-ups",
+      "activated_users": "Activated members",
+      "wau": "Weekly active members",
+      "mau": "Monthly active members",
+      "projects_published": "Projects published",
+      "connections": "Connections made",
+      "opportunities_saved": "Opportunities saved",
+      "reports_opened": "Reports opened",
+      "reports_closed": "Reports closed",
+      "moderation_actions": "Moderation actions",
+      "account_deletions": "Account deletions",
+      "data_requests_created": "Data requests received",
+      "data_requests_closed": "Data requests closed"
+    },
+    "range": {
+      "label": "Dates",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "12m": "Last 12 months",
+      "custom": "Custom dates",
+      "from": "From",
+      "to": "To",
+      "tooLong": "Choose an end date after the start, up to 400 days later."
+    },
+    "granularity": {
+      "label": "Group by",
+      "day": "By day",
+      "week": "By week",
+      "weeksOnly": "Ranges over 120 days are shown by week."
+    },
+    "lastDay": "On the last day of the range",
+    "partial": "Today so far",
+    "provisional": "Provisional: members who signed up in the last 14 days can still become activated.",
+    "provisionalShort": "Provisional",
+    "stillChanging": "The dashed part of the line can still change.",
+    "chart": {
+      "summary": "{{metric}} from {{from}} to {{to}}. Highest: {{max}}.",
+      "showTable": "Show as table",
+      "showChart": "Show as chart",
+      "date": "Date",
+      "weekOf": "Week of",
+      "weekOfDate": "Week of {{date}}",
+      "count": "Count"
+    },
+    "download": "Download CSV"
   }
 }

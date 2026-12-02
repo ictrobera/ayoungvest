@@ -675,3 +675,77 @@ web 487) and API integration tests (104 files, 724 tests) all green.
 
 **Approved (aac, D-577),** with the two texts and Claude's choices; committed on
 `slice/pp1.13-s03b`.
+
+### PP1.13-S04a — Admin metrics page
+
+**Branch:** `slice/pp1.13-s04a`, from `slice/pp1.13-s03b`. Built by Sabona with Claude.
+
+**Answers (D-578, the recommended options):**
+
+1. **Split.** S04a: the admin Metrics page. S04b: breakdown tables, the moderators' metrics, the
+   overdue data-requests warning and the browser test `admin/metrics.spec.ts`.
+2. **Layout.** A tile per metric with its range total, and one chart for the selected tile (kept in
+   the URL), not 14 charts.
+3. **Range.** The last 30 days by day by default; presets 7, 30 and 90 days and 12 months; custom
+   dates up to 400 days (the API's limit).
+4. **Overdue warning (S04b).** On every admin page for admins while data requests are overdue, with
+   a link to Data requests: `/admin` redirects to the first section, so there is no home page to
+   put it on.
+5. **Moderators' metrics (S04b).** A Metrics tab in Moderation (`/admin/moderation/metrics`).
+6. **Breakdowns (S04b).** A table per metric of range totals per value, largest first, with "<5"
+   and "Not set"; per-day values stay in the CSV.
+
+**Claude's choices, for review:** presets use the browser's date (the API counts in the reporting
+zone and stops at its today); weekly and monthly active members say "On the last day of the
+range"; the zone is named by the browser in the page's language ("East Africa Time"); tooltips and
+the table say "Provisional", with the full sentence once under the chart; the query hook sits in
+`api.ts`, as the privacy pages keep their calls; the line uses the primary color, whose contrast
+on the card is at least 3:1 in light (`#17643f`) and dark (`#4cc48a`) mode (the palette
+validator's categorical checks don't apply to a single series).
+
+**Chart (dataviz guidance):** one series on one axis, no legend (the title names it); a 2px line
+and a 1px recessive grid with clean ticks (1, 2 or 5 × 10ⁿ); the part that can still change
+dashed, with a note; a crosshair that snaps to the nearest period on hover and with the arrow keys
+(Home, End), read out to screen readers; "Show as table" for every value; a new range keeps the
+old numbers faded until it arrives.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `features/admin/metrics/range.ts` | presets, custom dates (400 days), the view in the URL |
+| `features/admin/metrics/api.ts` | `getMetrics`, `metricsCsvUrl`, `useMetrics` (previous data kept) |
+| `features/admin/metrics/components/{RangeControls, StatTile, LineChart}.tsx` | filters, tiles, the chart |
+| `features/admin/metrics/pages/MetricsPage.tsx` | the page: zone line, Download CSV, tiles, chart |
+| `shared/api/keys.ts`, `app/routes.ts`, `app/router.tsx`, `features/admin/sections.ts` | the admin-only route; Metrics shown in the nav |
+| `packages/shared/locales/en/admin.json` | `metrics.*` |
+| `sections.test.ts`, `router.test.tsx`, `e2e/admin/shell.spec.ts` | Metrics in the nav lists |
+
+**Texts for approval (English):** the planned drafts (intro, the 14 metric names, presets, "By day",
+"By week", the 120-day note, the zone line, "On the last day of the range", "Today so far", the
+provisional sentence, "Show as table", "Show as chart", "Date", "Week of", "Count", "Download CSV"),
+plus: "Choose an end date after the start, up to 400 days later.", "The dashed part of the line can
+still change.", "Provisional", "Week of {{date}}", the group labels "Dates" and "Group by", and the
+chart's screen-reader summary "{{metric}} from {{from}} to {{to}}. Highest: {{max}}."
+
+**Tests:** `range.test.ts` (default, presets, weeks, metric, custom dates and the 400-day limit,
+the URL); `LineChart.test.tsx` (the summary, the dashed part and its notes, the keyboard readout
+with "Today so far" and "Provisional", the table with "Week of", no dashed part when final, clean
+steps); `MetricsPage.test.tsx` (tiles with totals and the last-day note, the zone line, the CSV
+link, choosing a metric, 12 months → weeks note and "By day" disabled, custom dates over 400 days
+not asked for, error with Try again).
+
+**Size:** production code about 675 lines added and 1 removed (new files 609 raw, 536 code lines
+by cloc; modified files +66 / −1). Estimate ~420; over it mainly because of the chart
+(`LineChart.tsx`, 269 raw lines: hover, keyboard, table view) and JSX written one attribute per
+line.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise, format:check, unit tests (shared 121, api 565, web 507) and API integration tests (104
+files, 724 tests) all green. Not yet looked at in a real browser: that comes with S04b's browser
+test.
+
+**Approved (aac, D-580),** with the texts and Claude's choices; committed on `slice/pp1.13-s04a`.
+Looked at later in a real browser (with S04b): the tooltip's date wrapped near the right edge, so
+its text is kept on one line (in this commit).
+
