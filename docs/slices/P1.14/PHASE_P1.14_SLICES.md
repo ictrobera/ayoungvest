@@ -1545,6 +1545,6 @@ JavaScript chunks; Lighthouse's simulation models the connections it sees.
 
 **Checks:** lint 0 errors (the 10 existing warnings), typecheck, depcruise, format, unit (shared 121,
 API 586, web 593), tools 117, integration 108 files and 748 tests (+1, the cache header), on Node
-26.12.0. No browser test changed. **Actual lines:** production 13 (the cache header), the
-Lighthouse config 23 and workflow 145 (YAML); tests 11; the lockfile grows by about 2,500 lines
+26.12.0. No browser test changed. **Actual lines:** production 11 (the cache header), the
+Lighthouse config 26 and workflow 145 (YAML); tests 10; the lockfile grows by about 2,500 lines
 (the dev dependency's tree).
