@@ -1542,3 +1542,9 @@ keep failing, and the issue will stay open, until S05b's fixes reach 3 s.
 **Note for the measurements:** `vite preview` serves HTTP/1.1 (6 connections per host), while
 Cloudflare Pages serves HTTP/2 and HTTP/3. So the local runs overstate the cost of the about 90
 JavaScript chunks; Lighthouse's simulation models the connections it sees.
+
+**Checks:** lint 0 errors (the 10 existing warnings), typecheck, depcruise, format, unit (shared 121,
+API 586, web 593), tools 117, integration 108 files and 748 tests (+1, the cache header), on Node
+26.12.0. No browser test changed. **Actual lines:** production 13 (the cache header), the
+Lighthouse config 23 and workflow 145 (YAML); tests 11; the lockfile grows by about 2,500 lines
+(the dev dependency's tree).
