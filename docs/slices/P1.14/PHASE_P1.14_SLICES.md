@@ -1489,7 +1489,7 @@ Status: **answers recorded 2026-12-03 (D-598: all the recommended options); buil
 Performance thresholds, fixes and prerendered landing"). S05b (fixes, prerender) follows on its
 own branch.
 
-**Baseline (measured 2026-12-03, before asking).** Lighthouse 13.6.0, Chromium 148, the production
+**Baseline (measured 2026-12-03, before asking).** Lighthouse 13.6.0, Chrome 156 (headless), the production
 web build on `vite preview` with the local API and the e2e seed, median of 3 runs:
 
 | Page | Lighthouse default mobile (150 ms, 1.6 Mbps, 4× CPU) | DevTools "Slow 3G" (400 ms, 400 kbps, 4× CPU) |
