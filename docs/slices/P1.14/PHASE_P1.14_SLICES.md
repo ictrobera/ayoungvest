@@ -1108,7 +1108,7 @@ difference.
 ### PP1.14-S02 — Web security headers and CSP
 
 **Branch:** `slice/pp1.14-s02`, from `slice/pp1.14-s01` (#118). Built by Sabona with Claude.
-Status: **answers recorded 2026-12-03 (D-595: all the recommended options); building.** Baseline: §0.3's S02 row
+Status: **built 2026-12-03 (D-595); checks below.** Baseline: §0.3's S02 row
 (SEC-04, A-12; the build-secret canary for SEC-02), D-590 Q-1 (HSTS 1 year with
 `includeSubDomains`) and Q-2 (report-only for one week in production, then enforced once the last 3
 days have no unexplained violations).
@@ -1210,3 +1210,57 @@ The options as asked:
   browser tests under the enforced policy catch the same thing later; (b) compute the hash at build
   time and drop the check. The Functions are bundled from source, not from `dist`, so they couldn't
   read it. *Recommended: (a).*
+
+**Text approved (Sabona, 2026-12-03):** the `cspReport` row on Admin → Runtime limits: "Reports
+browsers send when the site’s security policy blocks something."
+
+**Built (2026-12-03):**
+
+- `apps/web/edge/security-headers.ts` (`CSP_MODE = 'report-only'`, `INLINE_SCRIPT_HASHES`,
+  `STORAGE_IMG_SOURCES`, `securityHeaders()`, `headersFile()`, `withSecurityHeaders()`). The Vite
+  plugin `av-security-headers` writes `dist/_headers`. `functions/_middleware.ts` adds the headers to
+  every Function response but `/api/*`. `vite preview` sends them enforced, with
+  `http://localhost:9000` for local images. The shared browser fixture records
+  `securitypolicyviolation` events and fails a test that has any.
+- The API module `csp-reports`: `POST /csp-reports` (public, CSRF-exempt, `cspReport` 30 a minute
+  per IP, 16 KB, 204). `domain/violation.ts` keeps only the directive, blocked origin, page path and
+  script position from either report format, at most 10 per request. One warn line per violation
+  (`csp violation`). The route has its matrix line and rate-limit table line (S01's tests require
+  both). The runtime-limits row has the approved text.
+- CI: `AV_BUILD_CANARY` on the build step, then `check-build-secrets.mjs` and `check-csp-hash.mjs`
+  (both with tests). No new workflow.
+- `tools/ops/smoke-production.mjs` now also checks the headers on `/` and on `/robots.txt` (a
+  Function), and that the files domain is in `img-src`. `production-services.md` §6.2 and §8: the
+  files-domain line before enforcing, and how the founder reads the report-only week's logs.
+- Evidence: `docs/launch/security-automation.md`.
+
+**Found while building:**
+
+- **Chrome ignores `report-uri` when `report-to` is present, and in the browser tests Chromium
+  never delivered `report-to` reports.** Its Reporting API queued each report and tried to send it,
+  then queued it again. Nothing arrived, with a relative or an absolute endpoint, and not even at a
+  local server that accepted every request. `report-uri` reports arrived at once. The policy now
+  uses **`report-uri` only** (no `report-to`, no `Reporting-Endpoints`). This changes a detail of
+  the policy proposed in these notes, not an answer; the endpoint still accepts both formats.
+- **Zod 4's `new Function` probe:** the first enforced browser run failed on `/opportunities` with
+  `script-src blocked eval`. Zod 4 checks once whether `new Function` works, to speed up object
+  parsing. The check is caught, but under the policy every page that parses data would report it.
+  The web now sets `config({ jitless: true })` before anything parses
+  (`src/app/zod-config.ts`, imported first in `main.tsx`). There's one Zod copy, so the setting
+  reaches the shared schemas too. The API, which has no CSP, keeps the fast path.
+- The policy has no `upgrade-insecure-requests`: it's ignored while report-only, every allowed
+  source is https, and in the browser tests it would upgrade the local `http://localhost:9000`
+  images.
+
+**Negative checks (planted, run, reverted; not committed):** a production build with
+`envPrefix: ['VITE_', 'AV_']` and `import.meta.env.AV_BUILD_CANARY` read in `main.tsx` failed
+`check-build-secrets` (`assets/index-….js  AV_BUILD_CANARY`; the value isn't printed). A theme
+script changed by one character fails `check-csp-hash` (unit test). An injected inline script is
+blocked, and its report reaches the API (`security-headers.spec.ts`).
+
+**Actual lines:** production about 500: web 147 (headers module 112, Vite 16, middleware 12, Zod 7),
+API 197 (violation parsing 140, route and module 49, wiring 8), CI tools 126 and two CI steps (12),
+smoke check 30. Tests about 590. The estimate was about 230: the violation parser keeps only safe
+fields from two report formats (140 instead of about 30), and the smoke check and the browser
+fixture were added. Not split: D-562 splits at about 750–850 lines, and the parts depend on each
+other (the endpoint needs the policy that reports to it).

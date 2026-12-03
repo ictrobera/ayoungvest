@@ -46,6 +46,36 @@ export async function runChecks(opts, fetchImpl = fetch) {
   };
   await add('API health (db, redis, version)', health(opts.api));
   if (opts.web) await add('Web relay to the API', health(opts.web));
+  // The web's security headers (PP1.14-S02, D-595): on a static page (`_headers`) and on a
+  // Function response (the middleware); and the public files domain in the policy's img-src.
+  const policyOf = (res) =>
+    res.headers.get('content-security-policy') ??
+    res.headers.get('content-security-policy-report-only') ??
+    '';
+  if (opts.web) {
+    for (const [label, path] of [
+      ['Web security headers (static page)', '/'],
+      ['Web security headers (Function)', '/robots.txt'],
+    ]) {
+      await add(label, async () => {
+        const res = await fetchImpl(`${opts.web}${path}`);
+        const csp = policyOf(res);
+        const ok =
+          csp.includes("frame-ancestors 'none'") &&
+          res.headers.get('x-content-type-options') === 'nosniff';
+        const mode = res.headers.has('content-security-policy') ? 'enforced' : 'report-only';
+        return [ok, ok ? `CSP ${mode}` : 'CSP or nosniff missing'];
+      });
+    }
+    if (opts.files) {
+      await add('Files domain allowed in the web CSP', async () => {
+        const origin = new URL(opts.files).origin;
+        const csp = policyOf(await fetchImpl(`${opts.web}/`));
+        const imgSrc = csp.split(';').find((d) => d.trim().startsWith('img-src')) ?? '';
+        return [imgSrc.split(' ').includes(origin), imgSrc.trim() || 'no img-src'];
+      });
+    }
+  }
   if (opts.files) {
     await add('Public files domain over HTTPS', async () => {
       const url = new URL(opts.files);

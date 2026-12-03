@@ -7,6 +7,8 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+import { headersFile, securityHeaders } from './edge/security-headers';
+
 // The approved default description (D-199) doubles as the install description, so it can't drift.
 const common = JSON.parse(
   readFileSync(new URL('../../packages/shared/locales/en/common.json', import.meta.url), 'utf8'),
@@ -16,6 +18,14 @@ export default defineConfig(({ command }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    // The security headers for Cloudflare Pages' static files (PP1.14-S02, D-595 Q-1).
+    {
+      name: 'av-security-headers',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
+      },
+    },
     // Installable PWA (PM0.3-S09, D-205). The service worker caches only the static app shell:
     // never `/api/*` and no runtime caching, so no user data is ever cached. It registers only in
     // production builds (and in test builds when a test asks, `src/app/pwa/sw-policy.ts`); dev
@@ -72,7 +82,12 @@ export default defineConfig(({ command }) => ({
   },
   // Same-origin `/api/*` (PM0.3-S07): the dev and preview servers forward it to the local API.
   server: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:3000' } },
-  preview: { proxy: { '/api': 'http://localhost:3000' } },
+  // The preview (and so every browser test) runs under the enforced policy (D-595 Q-1), with the
+  // local storage (RustFS) as an image host.
+  preview: {
+    proxy: { '/api': 'http://localhost:3000' },
+    headers: securityHeaders({ mode: 'enforce', extraImgSources: ['http://localhost:9000'] }),
+  },
   build: {
     rollupOptions: {
       output: {

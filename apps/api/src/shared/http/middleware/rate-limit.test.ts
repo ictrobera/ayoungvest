@@ -267,6 +267,7 @@ describe('rate-limit policies (D-187, D-188)', () => {
       upload: [{ windowSec: 3600, max: 60, keyBy: 'user' }],
       health: [{ windowSec: 60, max: 60, keyBy: 'ip' }],
       errorTest: [{ windowSec: 60, max: 1, keyBy: 'user' }], // PP1.14-S00b (D-592)
+      cspReport: [{ windowSec: 60, max: 30, keyBy: 'ip' }], // PP1.14-S02 (D-595)
     });
   });
 

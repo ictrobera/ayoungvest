@@ -1,11 +1,13 @@
 # Evidence: security automation (P1.14)
 
-Decisions: D-594 (PP1.14-S01). Requirements: SEC-01 (authorization on every route), SEC-05 (rate
-limits). Later parts (web headers and CSP, ZAP, the build secret canary) are added by S02 and S03.
+Decisions: D-594 (PP1.14-S01), D-595 (PP1.14-S02). Requirements: SEC-01 (authorization on every
+route), SEC-02 (no secrets in the web build), SEC-04 (web headers and CSP), SEC-05 (rate limits).
+ZAP and the upload guard are added by S03.
 
 ## Authorization inventory (SEC-01)
 
-`apps/api/test/authz/matrix.ts` has one line for every `/api/v1` route (214 on 2026-12-03) saying
+`apps/api/test/authz/matrix.ts` has one line for every `/api/v1` route (214 on 2026-12-03; 215
+with S02's `POST /csp-reports`) saying
 who may call it:
 
 | Access | Routes | Who passes the gate |
@@ -84,3 +86,76 @@ The negative checks were run on 2026-12-03 with planted changes and not committe
 `GET /authz-planted` failed the first inventory test. `GET /admin/settings` with its admin guard
 removed failed the second (200 for visitor, unverified, member, curator and moderator). Removing
 `connectionsList` from the network routes failed all three attachment tests.
+
+## Web security headers and CSP (SEC-04)
+
+One module, `apps/web/edge/security-headers.ts`, defines the headers (D-595 Q-1). They go out in
+three ways:
+
+- **Static files:** the Vite build writes them to `dist/_headers`, which Cloudflare Pages applies.
+- **Function responses:** `functions/_middleware.ts` adds them, because Pages doesn't apply
+  `_headers` to Functions. That covers the link-preview pages, `robots.txt` and the sitemaps. The
+  `/api/*` relay keeps the API's own, stricter headers.
+- **Browser tests:** `vite preview` sends them with the policy **enforced**, and the shared fixture
+  fails any test that causes a CSP violation. The whole suite (200 tests on 2026-12-03) runs under
+  the policy.
+
+The policy:
+
+```
+default-src 'self'; script-src 'self' '<theme script hash>'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob: https://*.eu.r2.cloudflarestorage.com; font-src 'self';
+connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self';
+form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-reports
+```
+
+- `style-src 'unsafe-inline'`: toasts and the dialog scroll lock add `<style>` elements at run time.
+  A static site can't use nonces, and styles can't run script.
+- `img-src`: R2's signed links (private media). The public files domain is added with the domain
+  (`production-services.md` §6.2); the smoke check fails until it is.
+- No `upgrade-insecure-requests`: it's ignored while report-only, and every allowed source is https
+  anyway.
+- **`report-uri` only, no `report-to`.** Chrome ignores `report-uri` when `report-to` is set. In
+  the browser tests, Chromium queued `report-to` reports but never delivered them, not even to a
+  local server that accepted everything, while `report-uri` reports arrived at once. The endpoint
+  still accepts both formats.
+
+Other headers (D-595 Q-5): `X-Content-Type-Options: nosniff`, `Referrer-Policy:
+strict-origin-when-cross-origin`, `Permissions-Policy` (camera, microphone, geolocation, payment,
+usb, browsing-topics off), `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`,
+`Strict-Transport-Security: max-age=31536000; includeSubDomains`.
+
+**Report-only first (D-590 Q-2, D-595 Q-2).** `CSP_MODE` starts at `report-only`. After a week in
+production, the founder sends the `csp violation` log lines from the last 3 days
+(`production-services.md` §8). When none is unexplained, a one-line PR sets `CSP_MODE = 'enforce'`,
+recorded as a D-number.
+
+**Reports (D-595 Q-4).** `POST /api/v1/csp-reports` takes `application/csp-report` and
+`application/reports+json` (16 KB at most, 30 a minute per IP, policy `cspReport`) and answers
+204. It logs one warn line per violation, message `csp violation`, with only the directive, the
+blocked origin (or `inline`, `eval`, `data`, `blob`), the page path without query, and the script
+file and position. It's CSRF-exempt, because it changes nothing, and it isn't sent to Sentry.
+
+**Found while building:** Zod 4 probes once for `new Function` to speed up parsing. Under the
+policy the probe is blocked (and caught), but it reported a violation on every page that parsed
+data (`/opportunities` first). The web now runs Zod in `jitless` mode
+(`apps/web/src/app/zod-config.ts`); the API keeps the fast path.
+
+## CI checks on the web build
+
+Both run in the existing CI build job, after `npm run build` (no new workflow, D-519):
+
+- **CSP hashes (D-595 Q-7):** `tools/ci/check-csp-hash.mjs` hashes every inline script in the
+  built `index.html` and fails unless they're exactly `INLINE_SCRIPT_HASHES`. A changed theme script
+  fails it with the hash to use.
+- **Build secrets (SEC-02, D-595 Q-6):** the build step gets a canary in `AV_BUILD_CANARY`, not a
+  `VITE_` variable. `tools/ci/check-build-secrets.mjs` fails if the canary, or the value of any
+  variable named like a secret (`KEY`, `SECRET`, `TOKEN`, `PASSWORD`, `DSN`; not `VITE_`), appears
+  in `apps/web/dist`. It names the file and the variable, never the value, and fails if the canary
+  is missing, so it can't pass by accident.
+
+Checked on 2026-12-03 with planted changes, not committed. A production build with
+`envPrefix: ['VITE_', 'AV_']` and `import.meta.env.AV_BUILD_CANARY` in `main.tsx` failed the
+secrets check (`assets/index-….js  AV_BUILD_CANARY`). A changed theme script fails the hash check
+(its unit test). An inline script injected in the browser was blocked, and its report reached the
+API in under a second (`security-headers.spec.ts`).

@@ -644,7 +644,8 @@
         "ai": "AI Mentor requests. Not in use until the AI Mentor is available.",
         "upload": "File uploads.",
         "health": "Health check requests.",
-        "errorTest": "Test errors an admin sends to error tracking."
+        "errorTest": "Test errors an admin sends to error tracking.",
+        "cspReport": "Reports browsers send when the site’s security policy blocks something."
       },
       "NOTIFICATIONS_UNDO_SECONDS": "How long “Mark all as read” can be undone.",
       "NOTIFICATIONS_RETENTION_DAYS": "How long notifications are kept.",

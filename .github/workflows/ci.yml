@@ -152,9 +152,21 @@ jobs:
       - name: 'unit: tools tests'
         if: needs.changes.outputs.code == 'true'
         run: npm run test:tools
+      # A canary in a non-VITE_ variable: no server value may reach the web build (SEC-02, D-595).
       - name: build
         if: needs.changes.outputs.code == 'true'
         run: npm run build
+        env:
+          AV_BUILD_CANARY: av-build-canary-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 'build: no server values in the web build'
+        if: needs.changes.outputs.code == 'true'
+        run: node tools/ci/check-build-secrets.mjs apps/web/dist
+        env:
+          AV_BUILD_CANARY: av-build-canary-${{ github.run_id }}-${{ github.run_attempt }}
+      # The web CSP's inline-script hashes match the built index.html (SEC-04, D-595).
+      - name: 'build: CSP hashes'
+        if: needs.changes.outputs.code == 'true'
+        run: node tools/ci/check-csp-hash.mjs apps/web/dist
       # The dev session override and pseudo-locale must never ship (PM0.3-S06, D-199).
       - name: 'build: production bundle check'
         if: needs.changes.outputs.code == 'true'

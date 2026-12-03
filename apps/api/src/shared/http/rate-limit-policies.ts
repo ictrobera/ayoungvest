@@ -72,6 +72,8 @@ export const defaultRateLimitPolicies = {
   health: [{ windowSec: 60, max: 60, keyBy: 'ip' }], // D-187; /health/live is never limited
   // The admins' test error for error tracking (PP1.14-S00b, D-592): one a minute.
   errorTest: [{ windowSec: 60, max: 1, keyBy: 'user' }],
+  // The web's CSP violation reports (PP1.14-S02, D-595 Q-4): a page with a broken policy sends many.
+  cspReport: [{ windowSec: 60, max: 30, keyBy: 'ip' }],
 } as const satisfies Record<string, readonly RateRule[]>;
 
 export type PolicyName = keyof typeof defaultRateLimitPolicies;

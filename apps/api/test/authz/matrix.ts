@@ -265,6 +265,9 @@ export const authzMatrix: Readonly<Record<string, Entry>> = {
   'POST /me/data-exports': member('recentAuth'),
   'GET /me/data-exports/:id/download': member('selfOnly'),
 
+  // csp-reports
+  'POST /csp-reports': pub(),
+
   // health
   'GET /health': pub(),
   'GET /health/live': pub(),
