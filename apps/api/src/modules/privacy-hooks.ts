@@ -1,5 +1,6 @@
 import type { Container } from '../container.js';
 
+import { registerAdminPrivacy } from './admin/privacy-adapter.js';
 import { registerContentPrivacy } from './content/privacy-adapter.js';
 import { registerIdentityPrivacy } from './identity/privacy-adapter.js';
 import { registerModerationPrivacy } from './moderation/privacy-adapter.js';
@@ -21,6 +22,7 @@ export function registerPrivacyHooks(container: Container): void {
   registerOpportunityPrivacy(container);
   registerModerationPrivacy(container);
   registerPrivacyTables(container);
+  registerAdminPrivacy(container); // PP1.13-S01a
   registerIdentityPrivacy(container);
   registerProfilePrivacy(container);
   registerNetworkPrivacy(container);

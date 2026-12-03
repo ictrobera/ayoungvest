@@ -8,6 +8,7 @@ import { ROUTES } from '../routes';
 import { SkipLink } from './SkipLink';
 
 import { AdminNav } from '@/features/admin/layout/AdminNav';
+import { OverdueRequestsNotice } from '@/features/admin/layout/OverdueRequestsNotice';
 
 // Admin frame (PM0.3-S05) with a link back to the app and the role-aware section nav (PP1.2-S03).
 // `/admin/*` is for staff only (router guards, D-c).
@@ -34,6 +35,7 @@ export function AdminLayout() {
         </div>
       </header>
       <AdminNav />
+      <OverdueRequestsNotice />
       <OfflineNotice />
       <main id="main" tabIndex={-1} className="px-4 py-6 focus:outline-none">
         <Outlet />

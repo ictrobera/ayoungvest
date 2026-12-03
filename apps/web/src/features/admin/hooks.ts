@@ -35,8 +35,9 @@ export function useVerifyAuditChain() {
   return useMutation({ mutationFn: verifyAuditChain });
 }
 
-export function useSystemStatus() {
-  return useQuery({ queryKey: keys.admin.systemStatus(), queryFn: getSystemStatus });
+/** Admins only; `enabled: false` for other staff (the overdue notice, PP1.13-S04b). */
+export function useSystemStatus({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: keys.admin.systemStatus(), queryFn: getSystemStatus, enabled });
 }
 
 export function useAdminUsers(filters: UserFilters) {

@@ -1,8 +1,11 @@
 import type { Container } from '../container.js';
+import { registerActivationHandlers } from '../modules/admin/activation-handlers.js';
+import * as admin from '../modules/admin/index.js';
 import * as audit from '../modules/audit/index.js';
 import * as content from '../modules/content/index.js';
 import { registerContentNotifications } from '../modules/content/notifications.js';
 import * as identity from '../modules/identity/index.js';
+import { registerMetricsHooks } from '../modules/metrics-hooks.js';
 import * as moderation from '../modules/moderation/index.js';
 import { registerModerationNotifications } from '../modules/moderation/notifications.js';
 import { registerModerationHooks } from '../modules/moderation-hooks.js';
@@ -33,6 +36,7 @@ import {
   expireExportsProcessor,
 } from './data-export.js';
 import { emailSendProcessor } from './email.send.js';
+import { metricsDailyProcessor, metricsDailySchedule } from './metrics-daily.js';
 import {
   NOTIFICATIONS_PURGE_SCHEDULE,
   notificationsPurgeProcessor,
@@ -234,6 +238,18 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('privacy.retention-review', RETENTION_REVIEW_SCHEDULE, {});
+  // Nightly ADM-02 numbers in the reporting time zone (PP1.13-S02a).
+  registerMetricsHooks(container);
+  registry.process(
+    'metrics.daily',
+    metricsDailyProcessor({
+      materializer: admin.metricsMaterializer(container),
+      clock: container.clock,
+      reportingTz: container.config.REPORTING_TZ,
+      logger: container.logger,
+    }),
+  );
+  registry.schedule('metrics.daily', metricsDailySchedule(container.config.REPORTING_TZ), {});
 }
 
 // The single list of outbox event handlers (PM0.2-S08): the sign-up emails from PP1.1-S04 and the
@@ -252,6 +268,7 @@ export function registerOutboxHandlers(
   // The erasers and exporters the purge and export jobs run (PP1.12-S02; jobs in S03, S04).
   registerPrivacyHooks(container);
   moderation.registerOutboxHandlers(registry, container); // case follow-ups (PP1.11-S03b)
+  registerActivationHandlers(registry, container); // activation events (PP1.13-S01a)
   // Last: feature modules register their notification mappers before this wires them (PP1.4).
   registerNetworkNotifications(container); // PP1.5-S03
   registerProjectNotifications(container); // PP1.6-S06

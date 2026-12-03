@@ -1,11 +1,19 @@
 import type { OpportunityPickDto, SavedOpportunityDto } from '@ayoungvest/shared';
 
 import { NotFoundError } from '../../../shared/application/errors.js';
+import type { EventPublisher, TransactionRunner } from '../../../shared/application/ports.js';
 import type { Clock } from '../../../shared/domain/clock.js';
 import { isOpen } from '../domain/deadline.js';
 
 import { toSummary, viewerZone } from './hub.service.js';
 import type { ListingRecord, ListingRepository } from './ports.js';
+
+declare module '../../../shared/application/events.js' {
+  interface DomainEventMap {
+    /** A member saved a listing (PP1.13-S01a: the activation metric). */
+    OpportunitySaved: { userId: string; opportunityId: string };
+  }
+}
 
 // Saved listings, the "Include unverified" preference and the empty-feed picks (PP1.10-S04b;
 // OPP-06; D-422 A-5, A-8; the P1.8 commitment). Saving is a private bookmark: it needs sign-in only
@@ -42,6 +50,8 @@ const isPublic = (listing: ListingRecord) =>
 export class SavedService {
   constructor(
     private readonly deps: {
+      tx: TransactionRunner;
+      events: EventPublisher;
       saved: SavedRepository;
       listings: ListingRepository;
       clock: Clock;
@@ -53,6 +63,10 @@ export class SavedService {
     const listing = await this.deps.listings.find(null, opportunityId);
     if (!listing || !isPublic(listing)) throw new NotFoundError('OPPORTUNITY_NOT_FOUND');
     await this.deps.saved.save(userId, opportunityId, this.deps.clock.now());
+    // For the activation metric (PP1.13-S01a); a repeated save is harmless there.
+    await this.deps.tx.run((t) =>
+      this.deps.events.publish(t, { type: 'OpportunitySaved', payload: { userId, opportunityId } }),
+    );
   }
 
   remove(userId: string, opportunityId: string): Promise<void> {

@@ -459,6 +459,14 @@ export const routes: RouteObject[] = [
                               ),
                           },
                           {
+                            // The queue's metrics (PP1.13-S04b): moderators and admins.
+                            path: ROUTES.adminModerationMetrics,
+                            lazy: () =>
+                              import('@/features/admin/moderation/pages/ModerationMetricsPage').then(
+                                (m) => ({ Component: m.ModerationMetricsPage }),
+                              ),
+                          },
+                          {
                             // Appeals (PP1.11-S09a).
                             path: ROUTES.adminAppeals,
                             lazy: () =>
@@ -563,6 +571,37 @@ export const routes: RouteObject[] = [
                               import('@/features/admin/privacy/pages/RetentionReviewPage').then(
                                 (m) => ({ Component: m.RetentionReviewPage }),
                               ),
+                          },
+                          // Platform settings (PP1.13-S05a), admins only.
+                          {
+                            path: ROUTES.adminSettings,
+                            lazy: () =>
+                              import('@/features/admin/settings/pages/SettingsPage').then((m) => ({
+                                Component: m.SettingsPage,
+                              })),
+                          },
+                          // Runtime limits and team caps (PP1.13-S05b), admins only.
+                          {
+                            path: ROUTES.adminRuntimeLimits,
+                            lazy: () =>
+                              import('@/features/admin/settings/pages/RuntimeLimitsPage').then(
+                                (m) => ({ Component: m.RuntimeLimitsPage }),
+                              ),
+                          },
+                          {
+                            path: ROUTES.adminTeamCaps,
+                            lazy: () =>
+                              import('@/features/admin/settings/pages/TeamCapsPage').then((m) => ({
+                                Component: m.TeamCapsPage,
+                              })),
+                          },
+                          // ADM-02 metrics (PP1.13-S04a), admins only.
+                          {
+                            path: ROUTES.adminMetrics,
+                            lazy: () =>
+                              import('@/features/admin/metrics/pages/MetricsPage').then((m) => ({
+                                Component: m.MetricsPage,
+                              })),
                           },
                           {
                             path: ROUTES.adminSearchAbuse,

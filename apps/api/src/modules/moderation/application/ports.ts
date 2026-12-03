@@ -1,7 +1,8 @@
-import type { ReportReason, ReportTargetType } from '@ayoungvest/shared';
+import type { ModerationQueue, ReportReason, ReportTargetType } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
 import type { Actor } from '../../../shared/domain/actor.js';
+import type { MetricEvent } from '../../admin/index.js';
 
 // Ports of the moderation module (PP1.11-S02a; TRS-01, TRS-04; D-455 to D-458). Each module that
 // owns a reportable item implements a `ModerationTarget` and registers it (registry.ts), so
@@ -88,4 +89,17 @@ export type NoticeFacts = { reasonCode: ReportReason | null; actionId: string };
 
 export interface ModerationNotices {
   latest(targetType: ReportTargetType, ids: readonly string[]): Promise<Map<string, NoticeFacts>>;
+}
+
+/**
+ * The moderation metrics of some queues (PP1.13-S02c, D-572). With every queue, actions taken
+ * without a case count too.
+ */
+export interface ModerationStatsQuery {
+  /** Cases opened and resolved, and actions taken, with the time in [from, to). */
+  events(queues: readonly ModerationQueue[], from: Date, to: Date): Promise<MetricEvent[]>;
+  /** Hours from opening to resolution of the cases resolved in [from, to). */
+  resolutionHours(queues: readonly ModerationQueue[], from: Date, to: Date): Promise<number[]>;
+  /** Open urgent cases whose review target is before `now`. */
+  overdueUrgent(queues: readonly ModerationQueue[], now: Date): Promise<number>;
 }

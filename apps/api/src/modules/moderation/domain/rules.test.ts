@@ -48,19 +48,32 @@ describe('routing', () => {
   });
 });
 
-describe('urgency (D-449 answer 1)', () => {
+describe('urgency (D-449 answer 1; PP1.13-S03a, D-574)', () => {
+  const SCAM = ['scam_fraud'] as const;
+
   it('a scam report makes the case urgent, with the target from that report', () => {
     const later = at('2026-11-27T10:00:00Z');
-    expect(urgencyAfterReport(NOT_URGENT, 'scam_fraud', later, 24)).toEqual({
+    expect(urgencyAfterReport(NOT_URGENT, 'scam_fraud', later, 24, SCAM)).toEqual({
       urgent: true,
       reviewDueAt: at('2026-11-28T10:00:00Z'),
     });
   });
 
   it('other reasons leave it as it is; a second scam report keeps the first target', () => {
-    expect(urgencyAfterReport(NOT_URGENT, 'spam', at('2026-11-27T10:00:00Z'), 24)).toBe(NOT_URGENT);
+    expect(urgencyAfterReport(NOT_URGENT, 'spam', at('2026-11-27T10:00:00Z'), 24, SCAM)).toBe(
+      NOT_URGENT,
+    );
     const urgent = { urgent: true, reviewDueAt: at('2026-11-28T10:00:00Z') };
-    expect(urgencyAfterReport(urgent, 'scam_fraud', at('2026-11-27T20:00:00Z'), 24)).toBe(urgent);
+    expect(urgencyAfterReport(urgent, 'scam_fraud', at('2026-11-27T20:00:00Z'), 24, SCAM)).toBe(
+      urgent,
+    );
+  });
+
+  it('a reason added to the urgent reasons setting makes the case urgent too', () => {
+    const reasons = ['scam_fraud', 'harassment'] as const;
+    expect(
+      urgencyAfterReport(NOT_URGENT, 'harassment', at('2026-11-27T10:00:00Z'), 24, reasons),
+    ).toEqual({ urgent: true, reviewDueAt: at('2026-11-28T10:00:00Z') });
   });
 });
 

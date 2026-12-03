@@ -8,6 +8,7 @@ import * as content from './content/index.js';
 import { registerContentNotifications } from './content/notifications.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
+import { registerMetricsHooks } from './metrics-hooks.js';
 import * as moderation from './moderation/index.js';
 import { registerModerationNotifications } from './moderation/notifications.js';
 import { registerModerationHooks } from './moderation-hooks.js';
@@ -63,5 +64,7 @@ export const modules: readonly Module[] = [
   // (S02).
   privacy,
   { register: (container) => registerPrivacyHooks(container) },
+  // Each module's rows for the admin metrics (PP1.13-S02b: today is computed live).
+  { register: (container) => registerMetricsHooks(container) },
   health,
 ];

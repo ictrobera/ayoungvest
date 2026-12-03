@@ -17,7 +17,7 @@ import type {
 import type { Clock } from '../../../shared/domain/clock.js';
 import { ForbiddenError, NotFoundError } from '../../../shared/domain/errors.js';
 import type { AuditService } from '../../audit/index.js';
-import { highestRole } from '../domain/roles.js';
+import { highestRole, queuesOf } from '../domain/roles.js';
 import { historyByGroup, windowStart, type PastAction } from '../domain/warnings.js';
 
 import type { ModerationService } from './moderation.service.js';
@@ -82,11 +82,6 @@ export interface CaseReads {
   owners(ids: readonly string[]): Promise<Map<string, string>>;
 }
 
-const QUEUES_OF: Readonly<Record<string, readonly ModerationQueue[]>> = {
-  admin: ['moderation', 'curation', 'admin'],
-  moderator: ['moderation'],
-  curator: ['curation'],
-};
 /** Items with P1.8 versions (the audited revisions API). */
 const REVISIONED: readonly string[] = ['post', 'comment', 'project_update'];
 const EVIDENCE_LINK_SECONDS = 300;
@@ -120,7 +115,7 @@ export class CaseQueryService {
 
   /** The queues the viewer may open; a queue they may not see → 403. */
   private queuesFor(viewer: SignedIn, queue?: ModerationQueue): ModerationQueue[] {
-    const mine = QUEUES_OF[highestRole(viewer.roles)] ?? [];
+    const mine = queuesOf(highestRole(viewer.roles));
     if (mine.length === 0 || (queue && !mine.includes(queue))) throw new ForbiddenError();
     return queue ? [queue] : [...mine];
   }
