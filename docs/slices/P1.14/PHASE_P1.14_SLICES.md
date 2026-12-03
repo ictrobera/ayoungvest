@@ -1605,3 +1605,30 @@ wasn't rerun.
 **Actual lines:** production 244 (prefetches 56, `main.tsx` +34, router +11, the landing render 43
 and build step 53, edge and Function 45, routes and build script 2), tests 146 (edge 66, render 42,
 take-over 36, layouts 2).
+
+### PP1.14-S07 — Analytics (built, switched off)
+
+**Branch:** `slice/pp1.14-s07`, from `slice/pp1.14-s05b` (#123). Built by Sabona with Claude.
+Status: **answers recorded 2026-12-03 (D-600: the recommended options); building.** Baseline: §0.3's
+S07 row and the original analytics scope (§4, PP1.14-S04's "Plausible" bullet). The domain and the
+Plausible account don't exist yet (D-590 Q-4), so Sabona chose to build it now, **off until a build
+variable names the domain**.
+
+**What exists (read 2026-12-03):** no analytics code. `GET /me/privacy` already tells a member
+whether their processing is restricted (`processingRestricted`, PP1.12-S05b), so no API change is
+needed. The session has no such flag, and adding one would make the identity module read from
+privacy. The legal documents are still version 0 (R6), so the Privacy Notice's analytics wording
+waits for v1. The data-hosting brief already lists Plausible (`docs/legal/s03-data-hosting-brief.md`).
+
+**Answers (Sabona, 2026-12-03; D-600: the recommended option for each):**
+
+- **Q-1 Tracker:** `@plausible-analytics/tracker` 0.4.7 from npm (2026-10-28, no dependencies),
+  bundled in a lazy chunk; no third-party script, so `script-src` stays `'self'`.
+- **Q-2 What's counted:** pageviews on public pages (`/`, the Marketplace, opportunities,
+  `/u/:id`, `/projects/:id`) with IDs replaced by `:id` and no query strings, for visitors and
+  members; the events `signup_completed` (after the email is verified), `onboarding_completed` and
+  `project_published`, with no IDs; never admin or settings pages; **nothing at all for a
+  processing-restricted member** (checked once through `GET /me/privacy`).
+- **Q-3 Switch:** `VITE_PLAUSIBLE_DOMAIN` (and `VITE_PLAUSIBLE_ENDPOINT`, default
+  `https://plausible.io/api/event`) at build time; empty means off and nothing loads. The endpoint
+  joins the CSP's `connect-src` in the same PR that sets the variable for production.
