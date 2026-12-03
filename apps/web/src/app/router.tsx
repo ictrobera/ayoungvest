@@ -18,6 +18,8 @@ import {
   USERS_ROLES,
 } from '@/features/admin/sections';
 import { signInPath } from '@/features/auth/next-path';
+import { prefetchHomeFeed } from '@/features/feed/prefetch';
+import { prefetchHub } from '@/features/opportunities/prefetch';
 import { setUnauthorizedHandler } from '@/shared/api/client';
 import { ComingSoonPage } from '@/shared/components/ComingSoonPage';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
@@ -167,8 +169,13 @@ export const routes: RouteObject[] = [
               })),
           },
           {
-            // The Opportunity Hub (PP1.10-S06a), open to visitors.
+            // The Opportunity Hub (PP1.10-S06a), open to visitors. Its requests start during
+            // navigation (PP1.14-S05b).
             path: ROUTES.opportunities,
+            loader: ({ request }) => {
+              prefetchHub(new URL(request.url));
+              return null;
+            },
             lazy: () =>
               import('@/features/opportunities/pages/OpportunitiesPage').then((m) => ({
                 Component: m.OpportunitiesPage,
@@ -244,9 +251,13 @@ export const routes: RouteObject[] = [
                         Component: m.SavedOpportunitiesPage,
                       })),
                   },
-                  // The home feed (PP1.8-S17).
+                  // The home feed (PP1.8-S17). Its requests start during navigation (PP1.14-S05b).
                   {
                     path: ROUTES.home,
+                    loader: () => {
+                      prefetchHomeFeed();
+                      return null;
+                    },
                     lazy: () =>
                       import('@/features/feed/pages/HomeFeedPage').then((m) => ({
                         Component: m.HomeFeedPage,
