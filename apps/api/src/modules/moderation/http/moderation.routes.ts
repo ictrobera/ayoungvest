@@ -92,10 +92,13 @@ export function moderationRoutes(deps: {
     },
   );
 
-  // An account action without a case (S05a): warn, suspend, ban or unsuspend.
+  // An account action without a case (S05a): warn, suspend, ban or unsuspend. Moderators and
+  // admins only: curators never act on accounts (canAct), and the gate now says so before the body
+  // check and the account lookup (PP1.14-S01, D-594 Q-5).
   router.post(
     '/moderation/users/:id/actions',
-    ...staff,
+    requireAuth,
+    requireRole('moderator', 'admin'),
     validate({ body: caseActionSchema }),
     async (req, res) => {
       const input = req.valid.body as CaseActionInput;

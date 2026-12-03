@@ -20,6 +20,8 @@ import {
   type RateRule,
 } from '../rate-limit-policies.js';
 
+import { markRateLimit } from './rate-limit-mark.js';
+
 // `rateLimit(policyName)` (PM0.2-S11, plan M0.2 T10, D-169, D-187, D-188). Counters live in Redis
 // so limits hold across instances. Keys never contain a raw IP, email or token: they are
 // HMAC-SHA256 with RATE_LIMIT_PEPPER. When Redis is unreachable, the sensitive auth policies use a
@@ -168,7 +170,7 @@ export function createRateLimit(deps: RateLimitDeps): (policy: PolicyName) => Re
       // PP1.9-S03) keep separate counters.
       const prefix = `rl:${policy}:${rule.keyBy}:${rule.windowSec}:`;
       const windowMs = rule.windowSec * 1_000;
-      return expressRateLimit({
+      const handler = expressRateLimit({
         windowMs,
         limit: rule.max,
         standardHeaders: 'draft-8',
@@ -203,6 +205,7 @@ export function createRateLimit(deps: RateLimitDeps): (policy: PolicyName) => Re
           );
         },
       });
+      return markRateLimit(handler, [policy]);
     });
     cache.set(policy, handlers);
     return handlers;

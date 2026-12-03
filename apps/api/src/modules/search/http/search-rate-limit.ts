@@ -1,6 +1,7 @@
 import type { Request, RequestHandler } from 'express';
 
 import { ForbiddenError, RateLimitedError } from '../../../shared/application/errors.js';
+import { markRateLimit } from '../../../shared/http/middleware/rate-limit-mark.js';
 import type { PolicyName } from '../../../shared/http/rate-limit-policies.js';
 import type { AbuseSubject } from '../application/search-abuse.js';
 
@@ -32,7 +33,7 @@ export function searchRateLimit(deps: {
     return created && created.getTime() > young ? 'searchNewAccount' : 'searchMember';
   };
 
-  return (req, res, next) => {
+  const handler: RequestHandler = (req, res, next) => {
     const userId = req.actor?.userId ?? null;
     void deps.isBlocked(userId, deps.hashIp(req.ip ?? '')).then(async (blocked) => {
       if (blocked) return next(new ForbiddenError('SEARCH_RESTRICTED'));
@@ -55,4 +56,6 @@ export function searchRateLimit(deps: {
       step();
     }, next);
   };
+  // One handler that picks a tier: marked with all three (PP1.14-S01, D-594).
+  return markRateLimit(handler, ['searchVisitor', 'searchNewAccount', 'searchMember']);
 }
