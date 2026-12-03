@@ -1,4 +1,10 @@
-import type { AdminSetting, AdminSettingsResponse, SettingKey } from '@ayoungvest/shared';
+import type {
+  AdminSetting,
+  AdminSettingsResponse,
+  RuntimeLimit,
+  SettingKey,
+  TeamCapStatus,
+} from '@ayoungvest/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +17,8 @@ import { keys } from '@/shared/api/keys';
 import { showToast } from '@/shared/ui/toast';
 
 // Platform settings calls (PP1.13-S05a; ADM-01; D-574, D-582): read every key, change one after
-// the password check (`withReauth`), "Setting saved." on success. Type-only imports from shared.
+// the password check (`withReauth`), "Setting saved." on success. The runtime limits and a
+// project's team cap (S05b). Type-only imports from shared.
 
 export const getSettings = () => apiFetch<AdminSettingsResponse>('/admin/settings');
 
@@ -65,4 +72,30 @@ export function useSaveSetting(key: SettingKey) {
   };
 
   return { save, busy, problems, setProblems, failure, dialog };
+}
+
+export const getRuntimeLimits = () => apiFetch<RuntimeLimit[]>('/admin/runtime-limits');
+
+export function useRuntimeLimits() {
+  return useQuery({ queryKey: keys.admin.runtimeLimits(), queryFn: getRuntimeLimits });
+}
+
+export const getTeamCap = (projectId: string) =>
+  apiFetch<TeamCapStatus>(`/admin/projects/${encodeURIComponent(projectId)}/team-cap`);
+
+/** P1.7's audited change (reason required); null goes back to the default (D-584 answer 5). */
+export const putTeamCap = (projectId: string, cap: number | null, reason: string) =>
+  apiFetch<{ cap: number | null }>(`/admin/projects/${encodeURIComponent(projectId)}/team-cap`, {
+    method: 'PUT',
+    body: { cap, reason },
+  });
+
+export function useTeamCap(projectId: string | null) {
+  return useQuery({
+    queryKey: keys.admin.teamCap(projectId ?? ''),
+    queryFn: () => getTeamCap(projectId!),
+    enabled: projectId !== null,
+    // A project that isn't there won't appear on a second try.
+    retry: false,
+  });
 }

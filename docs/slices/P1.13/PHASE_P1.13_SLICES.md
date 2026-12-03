@@ -336,7 +336,7 @@
 
 **9. Dependencies and integration:** prerequisites S03, P1.7-S04 (cap API), P1.2-S03; provides settings UI and banner display. Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 1,650 production lines (S05a ~810, S05b ~840; see the slice notes).
 
 ---
 
@@ -893,4 +893,119 @@ files, 724 tests), browser test `admin/shell.spec.ts` (passed, mobile and deskto
 
 **Approved (D-583),** with the texts and Claude's choices: Sabona asked to commit, push and open
 the PR, taken as the aac. Committed on `slice/pp1.13-s05a`, pushed, PR against `slice/pp1.13-s04b`.
+
+### PP1.13-S05b — Banner in the layouts, runtime limits and team caps
+
+**Branch:** `slice/pp1.13-s05b`, from `slice/pp1.13-s05a` (upstream unset, so a push can't land on
+S05a). Built by Sabona with Claude. The last P1.13 slice.
+
+**Answers (D-584, the recommended options):**
+
+1. **One slice**, re-estimated at ~850–950 production lines (~150 of them strings in `admin.json`).
+2. **Where the banner shows:** the public and app layouts (pages on `AdaptiveLayout` included),
+   under the header, scrolling with the page. Not in the admin console, where the editor's preview
+   shows it.
+3. **Dismissals across sign-in:** every dismissal is also kept in the browser, so it stays hidden
+   after signing out. Signed in, a banner already dismissed in this browser is sent to the server
+   quietly instead of shown.
+4. **A failed dismissal:** the banner hides at once; if the call fails it comes back with the error
+   as a toast; 404 (replaced meanwhile) loads the new banner.
+5. **Team caps** use P1.7's `PUT` as it is: reason required and audited, no password check.
+6. **A cap below the team's current size** is allowed, with a note: nobody is removed, nobody new
+   joins until there's room.
+7. **Browser test:** `admin/settings.spec.ts` changes platform-wide state, so it runs in its own
+   Playwright project after the phone and desktop projects (desktop width, one phone-width banner
+   check) and restores what it changes.
+8. **Runtime limits layout:** two columns, Limit (description, code, "Added in …") and Value; one
+   row per rate-limit policy with a line per rule; the API's order within each group.
+9. **Team caps page:** the project kept in the URL (`?project=`); any `…/projects/<id>` link or a
+   bare ID; the existing project-status labels.
+10. **`message` and `ai` rate limits** (listed, not used yet) say "Not in use until …".
+
+**Node.** Node 24 is not installed on this machine; the checks run on Node 26.12.0 (CI uses 24).
+
+**Baseline (fresh branch, before any change, Node 26.12.0, 2026-12-03):** lint (0 errors; the 10
+existing web warnings), typecheck, depcruise (558 modules), format:check, unit tests (shared 121,
+api 565, web 540), API integration tests (104 files, 724 tests), browser tests
+`admin/shell.spec.ts` and `layouts.spec.ts` (33 passed, 8 skipped by design) all green.
+
+**Claude's choices, for review:** the banner lives in `features/banner/` (it needs the session and a
+query; the layouts already import features), not `shared/components/`; the browser keeps one
+dismissed banner ID (`av:banner-dismissed`), replaced by the next; the banner is cached for 5
+minutes and asked for again on focus, on a language change and on sign-in or sign-out; a member's
+dismissal that fails stays remembered in the browser, so on the next visit it is hidden and sent
+again (D-584 answer 3); the team-cap read is `TeamSettingsService.teamCapOf` on the existing
+`ProjectRepository.find` and `TeamRepository.usage` (no new Prisma reads), so a project removed by
+moderation or deleted is "not found", as for the `PUT`; its tests sit in
+`projects.team-extras.test.ts`, next to the `PUT`'s, to reuse its project setup; the Team caps page
+checks the cap (1–1000) and the reason (at least 5 characters) before sending, and a problem clears
+as soon as the field changes; the Settings tabs scroll sideways at 360 px, as the admin nav does;
+the e2e file explains how to run it alone (`--project=platform-wide --no-deps`), because Playwright
+runs a project's dependencies in full.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/teams.ts` | `TeamCapStatus` |
+| `projects/application/team-settings.service.ts`, `http/team-settings.routes.ts`, `index.ts` | `GET /admin/projects/:id/team-cap` (admins): title, status, override, default, cap in force, members, open invitations |
+| `features/banner/{api.ts, dismissed.ts, SiteBanner.tsx}` | the banner in the page's language (en-XA asks for English), dismissals in the browser (try/catch) and on the server, the quiet send, a failed dismissal back with its error, a replaced banner reloaded |
+| `app/layouts/{PublicLayout, AppLayout}.tsx` | `SiteBanner` under the header |
+| `features/admin/settings/components/SettingsTabs.tsx`, `pages/SettingsPage.tsx` | Platform settings, Runtime limits, Team caps |
+| `features/admin/settings/pages/RuntimeLimitsPage.tsx` | grouped tables (shared group order, empty groups left out), description or code, code, "Added in", values in words, a line per rule |
+| `features/admin/settings/{project-ref.ts, pages/TeamCapsPage.tsx}` | link or ID, project in the URL, status, default or own cap with a reason, below-size note, field problems, not found |
+| `features/admin/settings/api.ts`, `shared/api/keys.ts`, `app/{routes.ts, router.tsx}` | hooks; `/admin/settings/runtime-limits` and `/admin/settings/team-caps` (admins) |
+| `packages/shared/locales/en/admin.json` | `settings.tabs.*`, `limits.*` (82 descriptions), `teamCaps.*` |
+| `apps/web/playwright.config.ts` | the `platform-wide` project after the phone and desktop projects; they skip its file |
+
+**Texts for approval (English):** as drafted in the plan, unchanged: the tabs ("Settings sections",
+"Platform settings", "Runtime limits", "Team caps"); Runtime limits (intro, the seven group names,
+"Limit", "Value", "Added in {{phase}}", "On", "Off", the unit forms, the four rule forms "{{max}} in
+{{window}}, per IP address / member / email address / link", and the 82 descriptions: 23 rate-limit
+policies, 51 config values, 8 auto-hide types); Team caps (intro, "Project link or ID", "Find
+project", "Paste a project link or ID.", "Open project", "Status", "Current cap", "Default", "Set
+for this project", "Members", "Pending invitations", "New cap", "Use the default ({{cap}})", "Set a
+cap for this project", "Cap", "Between 1 and 1000.", "Reason", "Recorded in the audit log. At least
+5 characters.", "Save cap", "Team cap saved.", the below-size note, "Enter a whole number from 1 to
+1000.", "Write at least 5 characters."). No new error codes; the banner uses `common:banner.*` and
+the existing error messages.
+
+**Tests:** integration (`projects.team-extras.test.ts`): the default with members and open
+invitations (an expired invitation not counted), the override, back to the default; missing,
+malformed and deleted projects → 404 with nothing leaked; `[SEC-01]`: visitor 401; member, the
+project's owner, curator and moderator 403 with no data; admin 200 above. Unit: `SiteBanner.test.tsx`
+(10: language and `lang`, visitor in the browser only, remembered, blocked storage, member on the
+server and in the browser, the quiet send, warning without a close button, a failed dismissal, a
+replaced banner, none); `RuntimeLimitsPage.test.tsx` (groups and order, a policy's rules in words,
+units, switches, auto-hide, unknown code, error with Try again); `TeamCapsPage.test.tsx` (link,
+URL, own cap, back to default, below-size note, problems with nothing sent, no project / not
+found); `project-ref.test.ts`. Browser `e2e/admin/settings.spec.ts` (5, `platform-wide`): recheck
+days with the password check and its audit entry; an info banner for visitors and members, a
+member's dismissal holding on a second device, a visitor's after a reload at 360 px with no
+sideways scroll; a warning without a close button; the runtime limits; a team-cap override and its
+audit row. It removes the banner and puts recheck days back.
+
+**Looked at in a browser** (desktop and 360 px, light and dark): the banner in both layouts (info
+and warning), Runtime limits, Team caps with problems and the below-size note. Two fixes from it:
+a policy's rules wrapped into each other at 360 px (now spaced), and a field's problem stayed after
+it was corrected (now cleared on change).
+
+**Found while testing (not changed, for a decision):** integration tests leave their last file's
+rows in the shared test database, and the e2e seed replaces only the `e2e-*` accounts. After an
+integration run, a leftover admin (`member2@example.com`) let `roles.spec`'s "can't remove your own
+admin role" step succeed, and the e2e admin stepped down, so 14 admin specs failed. Deleting the two
+leftover rows fixed it; the full run then passed. `layouts.spec`'s "bottom-tab labels fit at 360 px
+(/projects)" failed once and passed three times in a row (flaky). When any phone or desktop test
+fails, the `platform-wide` project doesn't run (CI's retry lets a flaky test pass first).
+
+**Size:** production code about 840 lines added and 7 removed (new files 544 raw, 466 code lines by
+cloc; modified files +295 / −7, of which `admin.json` +164). Estimate ~850–950 (D-584).
+
+**Checks (Node 26.12.0, 2026-12-03):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise (558 modules, no violations; raw SQL ok), format:check, unit tests (shared 121, api 565,
+web 573), API integration tests (104 files, 728 tests), full browser suite (195 passed, 41 skipped
+by design; mobile, desktop and `platform-wide`; axe clean).
+
+**Approved (aac, D-585),** with the texts and Claude's choices; committed on `slice/pp1.13-s05b`.
+P1.13 is complete in code; the next step is the phase PR to `main` (to be asked first).
 

@@ -4,6 +4,12 @@ import { defineConfig, devices } from '@playwright/test';
 // test-mode production build served by `vite preview`. Full stack since PP1.1-S10 (D-244): the
 // preview proxies /api to the real API and worker on the test database; a setup project seeds it
 // and saves signed-in sessions first. Emails go to Mailpit.
+
+// Specs that change platform-wide state (the announcement banner shows on every page): they run
+// alone, after the phone and desktop projects, so no other spec sees what they set (PP1.13-S05b,
+// D-584 answer 7).
+const PLATFORM_WIDE = /admin\/settings\.spec\.ts$/;
+
 export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
@@ -23,6 +29,7 @@ export default defineConfig({
     {
       name: 'mobile-chromium',
       dependencies: ['setup'],
+      testIgnore: PLATFORM_WIDE,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 360, height: 740 },
@@ -33,6 +40,13 @@ export default defineConfig({
     {
       name: 'desktop-chromium',
       dependencies: ['setup'],
+      testIgnore: PLATFORM_WIDE,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: 'platform-wide',
+      dependencies: ['mobile-chromium', 'desktop-chromium'],
+      testMatch: PLATFORM_WIDE,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
   ],

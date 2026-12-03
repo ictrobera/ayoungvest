@@ -580,6 +580,21 @@ export const routes: RouteObject[] = [
                                 Component: m.SettingsPage,
                               })),
                           },
+                          // Runtime limits and team caps (PP1.13-S05b), admins only.
+                          {
+                            path: ROUTES.adminRuntimeLimits,
+                            lazy: () =>
+                              import('@/features/admin/settings/pages/RuntimeLimitsPage').then(
+                                (m) => ({ Component: m.RuntimeLimitsPage }),
+                              ),
+                          },
+                          {
+                            path: ROUTES.adminTeamCaps,
+                            lazy: () =>
+                              import('@/features/admin/settings/pages/TeamCapsPage').then((m) => ({
+                                Component: m.TeamCapsPage,
+                              })),
+                          },
                           // ADM-02 metrics (PP1.13-S04a), admins only.
                           {
                             path: ROUTES.adminMetrics,

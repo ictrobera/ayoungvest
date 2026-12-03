@@ -9,6 +9,7 @@ import {
   ScamLinkCard,
   UrgentReasonsCard,
 } from '../components/SettingForms';
+import { SettingsTabs } from '../components/SettingsTabs';
 
 import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
@@ -32,6 +33,7 @@ export function SettingsPage() {
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <PageMeta title={t('settings.title')} />
+      <SettingsTabs />
       <h1 className="text-2xl font-semibold tracking-tight">{t('settings.title')}</h1>
       <p className="text-muted-foreground">{t('settings.intro')}</p>
       <QueryBoundary query={query} skeleton={SKELETON}>

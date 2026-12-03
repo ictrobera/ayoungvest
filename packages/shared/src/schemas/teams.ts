@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 import { limits } from '../constants/limits.js';
 
+import type { ProjectStatus } from './projects.js';
+
 // Project team contracts (PP1.7-S01, PRJ-10–12, PRF-03, your P1.7 decisions D-b–D-i, D-321).
 // Join requests, invitations and ownership offers; who is on the team and with which permission.
 
@@ -90,6 +92,20 @@ export const teamCapSchema = z.object({
   cap: z.number().int().min(1).max(1000).nullable(),
   reason: z.string().trim().min(5).max(500),
 });
+/** A project's team cap as admins see it (PP1.13-S05b, D-582 answer 4). */
+export type TeamCapStatus = {
+  projectId: string;
+  title: string;
+  status: ProjectStatus;
+  /** The project's own cap, or null for the default. */
+  override: number | null;
+  defaultCap: number;
+  /** The cap in force: the override, else the default. */
+  cap: number;
+  /** D-h: members (owner included) and pending invitations count towards the cap. */
+  members: number;
+  pendingInvitations: number;
+};
 
 export const projectMemberParamsSchema = z.object({ id, userId: id });
 export const teamItemParamsSchema = z.object({ id, itemId: id });
