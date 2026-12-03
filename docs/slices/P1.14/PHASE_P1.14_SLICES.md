@@ -1268,7 +1268,7 @@ other (the endpoint needs the policy that reports to it).
 ### PP1.14-S03 — Uploads, transport and ZAP
 
 **Branch:** `slice/pp1.14-s03`, from `slice/pp1.14-s02` (#119). Built by Sabona with Claude.
-Status: **notes written 2026-12-03; waiting for answers before building.** Baseline: §0.3's S03
+Status: **answers recorded 2026-12-03 (D-596: all the recommended options); building.** Baseline: §0.3's S03
 row: the OOXML guard, a verified TLS database connection required in production, `TRUST_PROXY`
 re-verified, and a weekly ZAP baseline against the local stack (D-590 Q-3: weekly and by hand).
 
@@ -1319,7 +1319,11 @@ text (Q-2), `config/env.ts` (+ test), the ZAP workflow, `.zap/rules.tsv`, `tools
 (+ test), docs. **Estimated lines:** ~200 production (guard ~60, config ~20, gate ~70, workflow ~50),
 ~200 tests. No CI minutes on PRs: ZAP runs weekly, about 10 minutes.
 
-**Open questions (recommended option first):**
+**Answers (Sabona, 2026-12-03; D-596: the recommended option for each):** Q-1 (a) unpack as a
+stream; Q-2 (a) 50 MB and 1,000 entries, with the new code and its text (approved with the option);
+Q-3 (a) `verify-full` required in preview and production; Q-4 (a) checked with the founder after
+the next deploy; Q-5 (a) the web with the AJAX spider; Q-6 (a) medium/high fail and open a
+`security` issue. The options as asked:
 
 - **Q-1 How the document guard measures.** (a) **Unpack every entry as a stream, discarding the
   output, and stop as soon as the total passes the limit.** The sizes the file declares can be
