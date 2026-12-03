@@ -50,6 +50,15 @@ export function assertValidTtl(ttlSeconds: number): void {
 const encodeKey = (key: string) => key.split('/').map(encodeURIComponent).join('/');
 
 /** Storage still has placeholder settings (no R2 account yet, or a preview): fail loudly (D-189). */
+/**
+ * Public objects are cached for a year and never revalidated (PP1.14-S05a, PERF-04, D-598): every
+ * upload gets a new key, so nothing is ever replaced under the same name. Private objects are read
+ * only through short signed links and get no shared caching.
+ */
+export function cacheControlFor(bucket: BucketKind): string | undefined {
+  return bucket === 'public' ? 'public, max-age=31536000, immutable' : undefined;
+}
+
 export class StorageNotConfiguredError extends Error {
   override readonly name = 'StorageNotConfiguredError';
   constructor() {
@@ -100,6 +109,7 @@ export class S3Storage implements Storage {
         Key: input.key,
         Body: input.body,
         ContentType: input.contentType,
+        CacheControl: cacheControlFor(input.bucket),
       }),
     );
   }
@@ -120,6 +130,7 @@ export class S3Storage implements Storage {
         Body: createReadStream(input.path),
         ContentLength: size,
         ContentType: input.contentType,
+        CacheControl: cacheControlFor(input.bucket),
       }),
     );
   }

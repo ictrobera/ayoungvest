@@ -37,6 +37,16 @@ describe('S3Storage (real RustFS)', () => {
     expect(await res.text()).toBe('hello public');
   });
 
+  it('[PERF-04] public objects are cached for a year, immutable; private ones are not (PP1.14-S05a)', async () => {
+    const pub = await put('public', 'avatar.webp', 'a', 'image/webp');
+    const res = await fetch(storage.publicUrl(pub));
+    expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+
+    const priv = await put('private', 'doc.pdf', 'b', 'application/pdf');
+    const signed = await fetch(await storage.getSignedUrl(priv, 60));
+    expect(signed.headers.get('cache-control') ?? '').not.toContain('immutable');
+  });
+
   it('denies anonymous access to a private object and serves it through a signed URL', async () => {
     const k = await put('private', 'secret.json', '{"a":1}', 'application/json');
     const plain = `${config.S3_ENDPOINT}/${config.S3_BUCKET_PRIVATE}/${k}`;
