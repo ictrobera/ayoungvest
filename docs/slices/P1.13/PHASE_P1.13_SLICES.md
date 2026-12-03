@@ -1010,3 +1010,11 @@ by design; mobile, desktop and `platform-wide`; axe clean).
 pushed, PR #109 against `slice/pp1.13-s05a`. P1.13 is complete in code; the next step is the
 phase PR to `main`.
 
+**Follow-up (D-586): the browser-test seed empties the test database first.** Sabona asked for the
+fix of the leftover-rows problem above. `apps/api/test/e2e-seed.ts` now runs `truncateAll` (the
+integration tests' helper, as the database owner) before it seeds, and clears the cached settings
+(`cache:settings:v1:*`) with the sign-in counters and rate limits. Checked by planting a leftover
+admin after an integration file: full browser suite 195 passed, 41 skipped; afterwards only the
+`e2e-*` accounts were left. Lint, format and depcruise pass. Committed and pushed on
+`slice/pp1.13-s05b` (PR #109).
+

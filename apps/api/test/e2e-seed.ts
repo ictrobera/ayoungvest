@@ -15,10 +15,14 @@ import {
 } from '../src/shared/infrastructure/prisma.js';
 import { closeRedis, createRedis } from '../src/shared/infrastructure/redis.js';
 
+import { closeOwnerDb, truncateAll } from './helpers/db.js';
+
 // Full-stack browser-test data (PP1.1-S10, D-244). Test code: run only through
 // `scripts/with-test-db.mjs`, so it writes to the test database, never the development one.
-// It replaces the e2e accounts, publishes the legal documents and clears sign-in counters and
-// rate limits, so every browser-test run starts from the same state.
+// It empties the test database first (integration tests share it and leave their last file's rows,
+// such as an extra admin, which let the role spec remove the e2e admin's role; PP1.13-S05b,
+// D-586), then creates the e2e accounts, publishes the legal documents and clears sign-in counters,
+// rate limits and the cached settings, so every browser-test run starts from the same state.
 // Usage: E2E_PASSWORD=... node scripts/with-test-db.mjs tsx --env-file-if-exists=.env test/e2e-seed.ts
 
 export const E2E_ACCOUNTS = {
@@ -73,6 +77,7 @@ const prisma = createPrismaClient(config, logger);
 const redis = createRedis(config, logger, { forWorker: false });
 const newId = createIdGenerator();
 try {
+  await truncateAll(prisma);
   await seedLegalDocuments(prisma, newId);
   const passwordHash = await new Argon2PasswordHasher().hash(password);
   const emails = Object.values(E2E_ACCOUNTS).map((a) => a.email);
@@ -268,12 +273,14 @@ try {
     }
   }
   await redis.connect();
-  for (const pattern of ['login_fail:*', 'login_lock:*', 'rl:*', 'rlc:*']) {
+  // `cache:settings:v1:*`: settings cached from before the database was emptied (30 s).
+  for (const pattern of ['login_fail:*', 'login_lock:*', 'rl:*', 'rlc:*', 'cache:settings:v1:*']) {
     const keys = await redis.keys(pattern);
     if (keys.length > 0) await redis.del(...keys);
   }
   console.log(`e2e-seed: ${emails.length} accounts ready`);
 } finally {
   await prisma.$disconnect();
+  await closeOwnerDb();
   await closeRedis(redis);
 }
