@@ -190,6 +190,10 @@ stays within the free tier: approve that first.
   lines from the last 3 days. They hold the directive, the blocked origin and the page path (which
   may include a profile or project ID), no IP or cookie. When none is unexplained, Claude opens the
   one-line PR that enforces the policy.
+- **Analytics (S07, D-600):** built and switched off. After the domain: create the Plausible Cloud
+  site (EU; price approved first), Claude's one-line PR adds its endpoint to the CSP, then set
+  `VITE_PLAUSIBLE_DOMAIN` in Cloudflare Pages (Production) and redeploy
+  (`docs/launch/analytics.md`).
 - **Web error reporting:** the web app has no Sentry yet. It gets its own slice after S02 (CSP)
   (D-592).
 - **Uptime monitor and Sentry alert rules:** R3.

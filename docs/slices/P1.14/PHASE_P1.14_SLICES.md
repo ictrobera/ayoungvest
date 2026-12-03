@@ -1632,3 +1632,37 @@ waits for v1. The data-hosting brief already lists Plausible (`docs/legal/s03-da
 - **Q-3 Switch:** `VITE_PLAUSIBLE_DOMAIN` (and `VITE_PLAUSIBLE_ENDPOINT`, default
   `https://plausible.io/api/event`) at build time; empty means off and nothing loads. The endpoint
   joins the CSP's `connect-src` in the same PR that sets the variable for production.
+
+**Built (2026-12-03):**
+
+- `@plausible-analytics/tracker` 0.4.7, an exact dependency of the web workspace (1 package, no
+  dependencies of its own). It's loaded only through a dynamic import, so it's its own lazy chunk
+  (`lazy/plausible-….js`, 2.6 kB gzip), never requested while off.
+- `src/features/analytics/paths.ts` (the public pages; `:id` for UUIDs and for whatever follows
+  `/u/`; no query or fragment; only another site's origin as referrer), `analytics.ts` (the
+  switch, `createAnalytics` with the lazy tracker initialised once with
+  `autoCapturePageviews: false` and `bindToWindow: false`, a `transformRequest` that cleans every
+  request and drops custom properties, `analyticsAllowed`) and `AnalyticsPageviews.tsx` on the
+  router's new root element.
+- Events: `signup_completed` in `useVerifyEmail`'s success, `onboarding_completed` in
+  `useCompleteOnboarding`'s success (the wizard's last step, also reached by skipping), and
+  `project_published` in the publish dialog's success when publishing (not a visibility change).
+- Docs: `docs/launch/analytics.md` (what's counted, how to switch on); `production-services.md` §8.
+- No new user-visible text. The Privacy Notice's analytics wording waits for legal v1 (R6).
+
+**Checks:** the first load is 204.7 kB of 250 (+1.1 kB: the analytics module and the root route);
+only the variable's name is in it, inside the build-time environment object, and no endpoint.
+`check-vite-env`: no secret-looking names. Tests: 12 new (paths, the switch, the cleaning, the
+restriction check).
+
+**The phone tab-bar test, again:** S05b's wait (for the "Opportunities" link) wasn't enough. It
+failed once more under full-suite load, though 66 runs of its own spec passed. The link's
+accessible name comes from its `title` too, so the link can be found before its label's text has
+rendered. The test now polls the measured labels until "Opportunities" is among them.
+
+**Checks:** lint 0 errors (the 10 existing warnings), typecheck, depcruise, format, unit (shared
+121, API 586, web 610: +12), tools 117, **the full Playwright suite: 205 passed, 49 skipped by
+design, 0 failed**, on Node 26.12.0. No API code changed.
+
+**Actual lines:** production 189 (analytics module 168, router 12, the three events 8, the
+dependency 1); tests 210.

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { completeOnboarding, getMyProfile, getProfile, updateMyProfile } from './api';
 
+import { analytics } from '@/features/analytics/analytics';
 import { keys } from '@/shared/api/keys';
 
 // Own-profile queries (PP1.3-S09 onwards).
@@ -37,7 +38,10 @@ export function useCompleteOnboarding() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: completeOnboarding,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.session() }),
+    onSuccess: () => {
+      void analytics.event('onboarding_completed'); // PP1.14-S07
+      return queryClient.invalidateQueries({ queryKey: keys.session() });
+    },
   });
 }
 
