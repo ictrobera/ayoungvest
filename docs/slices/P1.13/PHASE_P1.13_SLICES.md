@@ -1018,3 +1018,8 @@ admin after an integration file: full browser suite 195 passed, 41 skipped; afte
 `e2e-*` accounts were left. Lint, format and depcruise pass. Committed and pushed on
 `slice/pp1.13-s05b` (PR #109).
 
+**Phase PR (D-587).** `slice/pp1.13-pr`: one combined commit on `main` with the same tree as this
+branch, as for P1.12; the PR to `main` carries the description and deploy notes. Writing them showed
+that `docs/metrics.md` called pre-P1.13 activity rows dev-only; corrected (production has them, by
+UTC day) and the missing activation history before the deploy stated.
+

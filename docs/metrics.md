@@ -84,7 +84,10 @@ passed (A-3).
 
 - `user_activity_days`: one row per member per reporting day with activity, written on the first
   signed-in request of that day, with `first_seen_at` (UTC) and `reporting_tz`. Rows written before
-  P1.13 used UTC days and have no `first_seen_at`; such rows exist only in dev and test databases.
-- `user_activation_events`: the first time of each activating action, per member.
+  P1.13 used UTC days and have no `first_seen_at`. They exist in production too (live since P1.11
+  and P1.12), so active-member counts for days before the P1.13 deploy are by UTC day (D-587).
+- `user_activation_events`: the first time of each activating action, per member. Recorded from the
+  P1.13 deploy on; nothing is backfilled, so actions before it don't count towards activation and
+  "Activated members" is low for sign-ups in the 14 days before the deploy (D-587).
 - `metrics_daily`: the materialized values, one row per day, metric, breakdown and breakdown value,
   with the zone they were computed in.
