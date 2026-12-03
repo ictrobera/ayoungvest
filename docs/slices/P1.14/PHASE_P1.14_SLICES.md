@@ -997,7 +997,7 @@ passed, 6 skipped. All green.
 ### PP1.14-S01 — Authorization inventory and rate-limit attachment
 
 **Branch:** `slice/pp1.14-s01`, from `slice/pp1.14-s04` (#117). Built by Sabona with Claude.
-Status: **notes written 2026-12-03; waiting for answers before building.** Baseline: the 2026-10-18
+Status: **answers recorded 2026-12-03 (D-594); building.** Baseline: the 2026-10-18
 S03's first two bullets (SEC-01 inventory, SEC-05 attachment test); the rest of that S03 is now
 S02/S03 (D-589).
 
@@ -1044,24 +1044,14 @@ production part is tiny (D-562 splits by production lines).
 is weaker than its entry fails it (both shown in the notes, not committed); a policy taken off a
 route fails the attachment test.
 
-**Open questions (recommended option first):**
+**Answers (Sabona, 2026-12-03; D-594):**
 
-- **Q-1 How access is checked.** (a) **By behaviour:** a real request per route and actor, as above.
-  It also catches checks done in services, and it costs about 1,300 local requests (seconds); (b)
-  by marking every guard and reading the marks without requests. This is faster, but it misses
-  checks inside services, and it needs every guard changed. *Recommended: (a).*
-- **Q-2 "Another member's" resources (IDOR).** (a) **Not in the inventory:** random IDs answer 404,
-  so the inventory checks the gate (role, sign-in, verification). Ownership stays in the feature
-  tests (the 36 `[SEC-01]` blocks), and the matrix's `selfOnly`/`ownerOnly` flags give R1 (the
-  security review) its list of routes to check by hand; (b) owned fixtures for every route (a much
-  larger slice). *Recommended: (a).*
-- **Q-3 Rate-limit attachment.** (a) **Mark each handler with its policy name** (about 10 production
-  lines), check a route-to-policy table without requests, and get one 429 per policy with its limit
-  set to 1; (b) a 429 per route by behaviour only. That's slow for the large limits (300 an hour),
-  and some routes share a policy. *Recommended: (a).*
-- **Q-4 Where it runs.** (a) **In the integration suite, on every PR** (it adds seconds, not
-  minutes; D-519 is about new workflows, and this isn't one); (b) a weekly workflow. *Recommended:
-  (a).*
-- **Q-5 When a route turns out weaker than expected.** (a) **I report each one to you with a proposed
-  fix before changing it**; small fixes go in S01, larger ones in their own slice; (b) fix them as
-  found. *Recommended: (a).*
+- **Q-1 How access is checked:** (a) by behaviour, a real request per route and actor.
+- **Q-2 Another member's resources (IDOR):** (a) not in the inventory; it checks the gate only.
+  Ownership stays in the feature tests, and the `selfOnly`/`ownerOnly` flags list routes for R1.
+- **Q-3 Rate-limit attachment:** (a) each handler is marked with its policy name; a route-to-policy
+  table is checked without requests; one 429 per policy with its limit set to 1.
+- **Q-4 Where it runs:** (a) in the integration suite, on every PR.
+- **Q-5 A route weaker than expected:** **(b) fixed as found, inside S01** (not the recommended
+  option). Each fix is listed under "Fixes found" below and in the PR body; a fix that needs new
+  user-visible text waits for that text's approval.
