@@ -1268,7 +1268,7 @@ other (the endpoint needs the policy that reports to it).
 ### PP1.14-S03 — Uploads, transport and ZAP
 
 **Branch:** `slice/pp1.14-s03`, from `slice/pp1.14-s02` (#119). Built by Sabona with Claude.
-Status: **answers recorded 2026-12-03 (D-596: all the recommended options); building.** Baseline: §0.3's S03
+Status: **built 2026-12-03 (D-596); the ZAP scan runs first after the merge (below).** Baseline: §0.3's S03
 row: the OOXML guard, a verified TLS database connection required in production, `TRUST_PROXY`
 re-verified, and a weekly ZAP baseline against the local stack (D-590 Q-3: weekly and by hand).
 
@@ -1359,3 +1359,42 @@ the next deploy; Q-5 (a) the web with the AJAX spider; Q-6 (a) medium/high fail 
   `.zap/rules.tsv` fails the run, and the workflow opens or comments on one `security` issue, as the
   weekly audit does.** Low and informational alerts go only in the uploaded report (kept 90 days);
   (b) ZAP's own issue writer (one issue rewritten each run, including low alerts). *Recommended: (a).*
+
+**Built (2026-12-03):**
+
+- **Document guard:** `documentInspector.unpackedCheck` walks the central directory (more than
+  1,000 entries, Zip64 markers, encrypted entries or other compression methods → 415
+  `UNSUPPORTED_TYPE`), then inflates each entry with zlib's async stream, counting bytes and
+  stopping past 50 MB (413 `DOCUMENT_TOO_LARGE_UNPACKED`). `ProjectMediaService.prepare` calls it
+  for Office files. The code is in the shared `ErrorCode` list with both approved texts: the
+  editor's, with the file name, and the general one, "This file is over 50 MB once opened. Save a
+  smaller copy and try again." (approved separately, because every shared code needs one).
+- **Config:** `DATABASE_URL` must have `sslmode=verify-full` in every hosted environment (preview,
+  staging, production; there is no staging yet). The problem names the variable, never its value.
+  The PR-preview placeholder URL carries it too. Comments in `render.yaml`.
+- **`TRUST_PROXY`:** `deploy.md` §6 now has the two-request check with request IDs. It passes when
+  both log lines show the same `clientIp` and neither shows `203.0.113.0`. **Waiting on the founder
+  after the S03 deploy.**
+- **ZAP:** `.github/workflows/zap-baseline.yml` (Mondays 07:00 UTC and by hand), the browser tests'
+  stack on the runner, the production web build on `vite preview --host 0.0.0.0` (Java's ZAP
+  connects over IPv4), the e2e seed, ZAP 2.17.0 pinned by digest (2.17.1 is from 2026-11-29,
+  usable from 2026-12-06). `tools/ci/zap-gate.mjs` (+ tests): medium and high alerts fail unless
+  IGNOREd with a 3+ word reason; a summary goes to the job page and the `security` issue.
+  `.zap/rules.tsv` starts empty.
+- Evidence: `security-automation.md` (uploads, transport, ZAP).
+
+**Not run here: the ZAP scan itself.** Pulling the ZAP image from `ghcr.io` timed out four times
+from this machine (`connection timed out` to GitHub's download servers), so no local report exists
+yet. A by-hand run needs the workflow on `main`, so the **first scan runs after the merge**. Its
+medium alerts are then either fixed or accepted in `.zap/rules.tsv` in a small follow-up PR, each
+with a reason. Expected among them: CSP `style-src 'unsafe-inline'` (accepted in D-595).
+
+**Negative checks:** a zip bomb (a 50 MB + 1 entry, under 200 KB on disk) is refused, also with
+every declared size forged to 1 byte. Five 11 MB entries add up past the limit. A real upload of a
+bomb `.xlsx` gets 413 and isn't stored (`projects.media.test.ts`). The ZAP gate fails on an
+unaccepted medium alert and on an IGNORE without a reason (its tests).
+
+**Checks:** lint 0 errors (the 10 existing warnings), typecheck, depcruise, format, unit (shared 121,
+API 586, web 593), tools 108, integration 108 files and 747 tests (+1 zip bomb upload), on Node
+26.12.0. No browser test changed. **Actual lines:** production about 205 (document guard 96, config
+17, editor and texts 8, ZAP gate 84) plus the workflow (146 lines of YAML); tests about 190.

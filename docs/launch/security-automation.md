@@ -195,3 +195,23 @@ spreadsheet of data can be refused.
   (S02). Render and Cloudflare Pages serve only HTTPS.
 - **`TRUST_PROXY=1`:** rechecked after the S03 deploy with two requests, one with a made-up
   `X-Forwarded-For` (`deploy.md` §6). The result is recorded as a D-number.
+
+## ZAP baseline (SEC-04, D-596 Q-5, Q-6)
+
+`.github/workflows/zap-baseline.yml` runs on Mondays at 07:00 UTC and by hand, never on pull
+requests (D-519). It starts the browser tests' stack on the runner (Postgres, Redis, Mailpit,
+RustFS, the seeded test database, the API and worker), builds the web for production and serves it
+with `vite preview`, which sends the enforced S02 headers and relays `/api`. ZAP 2.17.0 (pinned by
+digest) then runs `zap-baseline.py` against `http://localhost:4173`, not signed in, with the AJAX
+spider for 3 minutes, so it finds the app's routes. The signed-in full scan is Gate B.
+
+`tools/ci/zap-gate.mjs` reads the JSON report. A medium or high alert fails the run unless
+`.zap/rules.tsv` accepts it (`<plugin id>\tIGNORE\t(reason)`, the reason at least 3 words). The
+summary goes to the job page, and on failure to one open `security` issue (a comment if it exists).
+Low and informational alerts are only in the report, kept 90 days.
+
+**Status (2026-12-03):** no scan has run yet. Pulling the image from `ghcr.io` timed out from the
+development machine, and a by-hand run needs the workflow on `main`, so the first scan runs after
+the merge. `.zap/rules.tsv` starts empty. Each medium alert it reports is either fixed or accepted
+there, with a reason, in a follow-up PR; CSP `style-src 'unsafe-inline'` (accepted in D-595) is
+expected among them.
