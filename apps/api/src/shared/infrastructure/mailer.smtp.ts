@@ -9,10 +9,10 @@ import { MailDeliveryError } from './email/errors.js';
 // SMTP mailer (PM0.2-S10): Mailpit locally. Errors are reduced to the SMTP code, so the
 // recipient (which servers often echo in their reply) never reaches logs or Sentry.
 
-type SmtpConfig = Pick<
-  Config,
-  'MAIL_SMTP_HOST' | 'MAIL_SMTP_PORT' | 'MAIL_SMTP_USER' | 'MAIL_SMTP_PASS' | 'MAIL_FROM'
->;
+type SmtpConfig = Pick<Config, 'MAIL_SMTP_USER' | 'MAIL_SMTP_PASS' | 'MAIL_FROM'> & {
+  MAIL_SMTP_HOST: string;
+  MAIL_SMTP_PORT: number;
+};
 
 export function classifySmtpError(error: unknown): MailDeliveryError {
   const { code, responseCode } = (error ?? {}) as { code?: string; responseCode?: number };

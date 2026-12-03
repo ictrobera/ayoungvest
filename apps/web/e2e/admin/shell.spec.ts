@@ -77,3 +77,20 @@ test.describe('account menu', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
   });
 });
+
+// PP1.14-S00b (D-172, D-592): the error-tracking check. The test stack has no SENTRY_DSN, so the
+// page says nothing was sent; the API still audits it.
+test.describe('error tracking', () => {
+  test.skip(({ isMobile }) => isMobile, 'one run: one test error a minute per admin');
+
+  test('admin: Send a test error reports that error tracking is off and is audited', async ({
+    page,
+  }) => {
+    await openAs(page, 'admin', '/admin/audit');
+    await page.getByRole('button', { name: 'Send a test error' }).click();
+    await expect(page.getByText('Error tracking is off here, so nothing was sent.')).toBeVisible();
+    await page.goto('/admin/audit?action=system.test_error.sent');
+    const row = page.getByRole('row').filter({ hasText: 'system.test_error.sent' }).first();
+    await expect(row).toContainText('E2E admin');
+  });
+});

@@ -157,10 +157,31 @@ export function register(container: Container, router: Router): void {
     }),
   );
   router.use(
-    adminSystemRoutes(async () => ({
-      deadLetteredEvents: (await outboxCounts(container.prisma)).dead,
-      // From the privacy module's registered source (S02c), as the metrics sources are.
-      overdueDataRequests: await overdueRequests(container.clock.now()),
-    })),
+    adminSystemRoutes({
+      status: async () => ({
+        deadLetteredEvents: (await outboxCounts(container.prisma)).dead,
+        // From the privacy module's registered source (S02c), as the metrics sources are.
+        overdueDataRequests: await overdueRequests(container.clock.now()),
+      }),
+      // Audited first; the error carries the admin's ID only (D-172).
+      sendTestError: async (actor, requestId) => {
+        const reported = Boolean(container.config.SENTRY_DSN) && !container.config.PREVIEW_MODE;
+        await container.tx.run((tx) =>
+          audit.record(tx, {
+            actor,
+            action: 'system.test_error.sent',
+            targetType: 'system',
+            targetId: 'error-tracking',
+            metadata: { reported },
+          }),
+        );
+        container.errorReporter.captureException(
+          new Error('Test error sent by an admin (D-172 check)'),
+          { requestId, ...(actor.userId ? { userId: actor.userId } : {}) },
+        );
+        return { reported };
+      },
+      limit: container.rateLimit('errorTest'),
+    }),
   );
 }

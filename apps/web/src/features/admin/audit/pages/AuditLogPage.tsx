@@ -1,11 +1,16 @@
 import type { AuditEvent } from '@ayoungvest/shared';
-import { AlertTriangleIcon, ScrollTextIcon, ShieldCheckIcon } from 'lucide-react';
+import { AlertTriangleIcon, BugIcon, ScrollTextIcon, ShieldCheckIcon } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { AuditFilters } from '../../api';
-import { useAuditEvents, useSystemStatus, useVerifyAuditChain } from '../../hooks';
+import {
+  useAuditEvents,
+  useSendTestError,
+  useSystemStatus,
+  useVerifyAuditChain,
+} from '../../hooks';
 
 import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
@@ -17,7 +22,7 @@ import { Label } from '@/shared/ui/label';
 // /admin/audit (PP1.2-S03, TRS-06): admins browse, filter and (PP1.2-S04, D-254) verify the audit
 // log. Filters live in the URL, so a filtered view can be shared. Names are current; erased
 // accounts show "Deleted user" (D-251 A-4). A dead-letter warning appears only when there is one
-// (D-253).
+// (D-253). "Send a test error" (PP1.14-S00b, D-592) is the D-172 check of error tracking.
 
 const FILTERS = ['actorId', 'targetType', 'targetId', 'action'] as const;
 
@@ -37,7 +42,10 @@ export function AuditLogPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('admin:audit.title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('admin:audit.intro')}</p>
         </div>
-        <VerifyChain />
+        <div className="flex flex-wrap items-start gap-4">
+          <VerifyChain />
+          <TestError />
+        </div>
       </div>
       <DeadLetterNotice />
       <FilterForm
@@ -229,6 +237,25 @@ function VerifyChain() {
             {t('admin:audit.verify.broken', { seq: result.firstBrokenSeq })}
           </span>
         )}
+      </p>
+    </div>
+  );
+}
+
+function TestError() {
+  const { t } = useTranslation(['admin']);
+  const send = useSendTestError();
+  const result = send.data;
+  return (
+    <div className="flex flex-col items-start gap-2 sm:items-end">
+      <Button variant="outline" disabled={send.isPending} onClick={() => send.mutate()}>
+        <BugIcon aria-hidden />
+        {send.isPending ? t('admin:audit.testError.sending') : t('admin:audit.testError.button')}
+      </Button>
+      <p role="status" className="max-w-sm text-sm sm:text-right">
+        {send.isError && t('admin:audit.testError.failed')}
+        {result?.reported === true && t('admin:audit.testError.sent')}
+        {result?.reported === false && t('admin:audit.testError.off')}
       </p>
     </div>
   );

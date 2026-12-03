@@ -46,6 +46,12 @@ describe('S3Storage validation (no network)', () => {
     expect(url.pathname).toBe('/av-private/docs/a.pdf');
     expect(url.searchParams.get('X-Amz-Expires')).toBe('3600');
   });
+
+  it('asks for no checksums R2 may not support (D-239 review, D-592)', async () => {
+    const url = new URL(await storage.getSignedUrl('docs/a.pdf', 60));
+    const names = [...url.searchParams.keys()].map((k) => k.toLowerCase());
+    expect(names.filter((k) => k.includes('checksum'))).toEqual([]);
+  });
 });
 
 describe('S3Storage with placeholder settings (D-189)', () => {

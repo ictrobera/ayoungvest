@@ -74,6 +74,11 @@ export class S3Storage implements Storage {
       endpoint: config.S3_ENDPOINT,
       region: config.S3_REGION,
       forcePathStyle: config.S3_FORCE_PATH_STYLE,
+      // The SDK's newer default (since 3.729) adds CRC32 checksums to every request; R2 supports
+      // them only in part and Cloudflare's SDK guidance turns them off. Checksums only where an
+      // operation requires one (D-239 review, PP1.14-S00b, D-592).
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
       credentials: {
         accessKeyId: config.S3_ACCESS_KEY_ID,
         secretAccessKey: config.S3_SECRET_ACCESS_KEY,

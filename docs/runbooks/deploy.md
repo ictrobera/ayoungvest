@@ -47,14 +47,18 @@ If previews ever need real checks, present a shared preview database (about $6/m
 
 | Variable | Source on Render | Notes |
 |---|---|---|
-| `DATABASE_URL` | `fromDatabase: ayoungvest-db` (internal connection string) | |
+| `DATABASE_URL`, `MIGRATION_DATABASE_URL` | `sync: false`, set by the founder (Supabase, D-386) | The app's pooler URL and the owner's session URL |
 | `REDIS_URL` | `fromService: ayoungvest-redis` | |
-| `SESSION_SECRET`, `RATE_LIMIT_PEPPER` | `generateValue: true` (Render generates and hides them) | Secrets in prep PRs always use `generateValue` (D-182) |
-| `APP_ENV` | `preview` | Allows placeholders. Switch to `production` once R2, Resend and Sentry are set up (before P1.1 goes live). |
-| `NODE_ENV`, `LOG_LEVEL`, `WORKER_MODE`, `TRUST_PROXY` | values in `render.yaml` | `TRUST_PROXY=1` (Render's load balancer), see §6 |
-| `S3_*` | placeholders until the R2 account exists | Uploads fail with "storage not configured" |
-| `MAIL_*`, `RESEND_API_KEY` | placeholders until the Resend account exists | Sending fails with "email not configured" |
-| `SENTRY_DSN` | not set until the Sentry project exists | Error reporting off until then |
+| `SESSION_SECRET`, `RATE_LIMIT_PEPPER`, `IP_HASH_SALT` | `generateValue: true` (Render generates and hides them) | Secrets in prep PRs always use `generateValue` (D-182) |
+| `PSEUDONYM_SECRET`, `WEB_PROXY_SECRETS` | `sync: false`, set by the founder | D-517, D-416 |
+| `APP_ENV` | `preview` | Allows placeholders. Becomes `production` in its own PR after `production-services.md` §1–§6 (D-592); production requires Resend and `SENTRY_DSN` and refuses placeholders. |
+| `NODE_ENV`, `LOG_LEVEL`, `WORKER_MODE`, `TRUST_PROXY`, `S3_FORCE_PATH_STYLE` | values in `render.yaml` | `TRUST_PROXY=1` (Render's load balancer), see §6 |
+| `S3_*` (the rest) | `sync: false`, set by the founder (`production-services.md` §4) | Placeholders until then: uploads fail with "storage not configured" |
+| `MAIL_PROVIDER`, `RESEND_API_KEY`, `MAIL_FROM` | `sync: false`, set by the founder (`production-services.md` §2) | Placeholders until then: sending fails with "email not configured". `MAIL_SMTP_HOST`/`MAIL_SMTP_PORT` are deleted by hand when switching to Resend |
+| `SENTRY_DSN` | `sync: false`, set by the founder (`production-services.md` §5) | Error reporting off until then; required in production |
+
+`sync: false` values are never overwritten by a Blueprint sync, and variables `render.yaml` no
+longer lists stay in the dashboard until deleted by hand.
 | `RATE_LIMIT_OVERRIDES` | optional, set in the dashboard if needed | JSON, validated at boot; overridden policies are logged (D-188) |
 
 A missing or invalid required variable stops the API at boot with a readable message naming it (visible in the Render logs).

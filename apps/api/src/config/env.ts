@@ -76,8 +76,9 @@ const schema = z.object({
   // Base URL of the public bucket (PM0.2-S09): R2's public domain differs from its API endpoint.
   S3_PUBLIC_BASE_URL: urlWith('http:', 'https:').transform((url) => url.replace(/\/+$/, '')),
   MAIL_PROVIDER: z.enum(['smtp', 'resend']),
-  MAIL_SMTP_HOST: text,
-  MAIL_SMTP_PORT: port,
+  // Required only for MAIL_PROVIDER=smtp (PP1.14-S00b, D-592): Resend doesn't use them.
+  MAIL_SMTP_HOST: text.optional(),
+  MAIL_SMTP_PORT: port.optional(),
   MAIL_FROM: text,
   MAIL_SMTP_USER: text.optional(),
   MAIL_SMTP_PASS: text.optional(),
@@ -240,8 +241,8 @@ const EXPECTED: Record<Name, string> = {
   S3_FORCE_PATH_STYLE: 'true, false, 1 or 0',
   S3_PUBLIC_BASE_URL: 'an http(s):// URL of the public bucket (https:// in hosted environments)',
   MAIL_PROVIDER: 'smtp or resend',
-  MAIL_SMTP_HOST: 'a non-empty host name',
-  MAIL_SMTP_PORT: 'an integer port 1-65535',
+  MAIL_SMTP_HOST: 'a non-empty host name (required when MAIL_PROVIDER=smtp)',
+  MAIL_SMTP_PORT: 'an integer port 1-65535 (required when MAIL_PROVIDER=smtp)',
   MAIL_FROM: 'a non-empty sender, e.g. "Name <address>"',
   MAIL_SMTP_USER: 'a non-empty SMTP user name, or empty for no authentication',
   MAIL_SMTP_PASS: 'a non-empty SMTP password, or empty',
@@ -311,7 +312,7 @@ const EXPECTED: Record<Name, string> = {
   RETENTION_CLOSED_OPPORTUNITY_DAYS: 'a whole number of days from 1 to 3650',
   RETENTION_REVIEW_DAYS: 'a whole number of days from 1 to 3650',
   RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
-  SENTRY_DSN: 'an https:// DSN, or empty to disable',
+  SENTRY_DSN: 'an https:// DSN, or empty to disable (required in production)',
   WORKER_MODE: 'separate or in-process',
 };
 
@@ -366,6 +367,22 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
   }
   if (raw.MAIL_PROVIDER === 'resend' && !raw.RESEND_API_KEY) {
     problems.push(`RESEND_API_KEY — missing (expected ${EXPECTED.RESEND_API_KEY})`);
+  }
+  if (raw.MAIL_PROVIDER === 'smtp') {
+    for (const name of ['MAIL_SMTP_HOST', 'MAIL_SMTP_PORT'] as const) {
+      if (!raw[name] && !problems.some((p) => p.startsWith(name))) {
+        problems.push(`${name} — missing (expected ${EXPECTED[name]})`);
+      }
+    }
+  }
+  // Production can't run without error tracking or with a mail server nobody set up (D-592).
+  if (appEnv === 'production') {
+    if (!raw.SENTRY_DSN) {
+      problems.push(`SENTRY_DSN — missing (expected an https:// DSN in production)`);
+    }
+    if (raw.MAIL_PROVIDER === 'smtp') {
+      problems.push(`MAIL_PROVIDER — invalid (expected resend in production)`);
+    }
   }
   if (HOSTED.has(appEnv)) {
     for (const name of ['APP_ORIGIN', 'API_ORIGIN'] as const) {
