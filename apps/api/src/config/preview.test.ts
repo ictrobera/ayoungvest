@@ -10,7 +10,7 @@ const live = {
   APP_ENV: 'preview',
   NODE_ENV: 'production',
   DATABASE_URL:
-    'postgresql://av_live:LiveDbPassw0rd@dpg-live.frankfurt-postgres.render.com/ayoungvest',
+    'postgresql://av_live:LiveDbPassw0rd@dpg-live.frankfurt-postgres.render.com/ayoungvest?sslmode=verify-full',
   REDIS_URL: 'rediss://red-live:LiveRedisPass@frankfurt-keyvalue.render.com:6379',
   S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com',
   S3_REGION: 'auto',

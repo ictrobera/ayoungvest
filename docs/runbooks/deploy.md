@@ -77,13 +77,19 @@ The free database expires **30 days after creation**, and Render deletes it 14 d
   4. Seed synthetic data. There is no seed script yet; P1.1 adds one (`npm run db:seed`).
   5. Check `GET /api/v1/health` → `db: ok`, then record the new expiry date in the S12 notes and the reminder.
 
-## 6. TRUST_PROXY verification (D-190)
+## 6. TRUST_PROXY verification (D-190, D-596)
 
-`TRUST_PROXY=1` assumes exactly one proxy (Render's load balancer) between the client and the API. Verify it after each topology change (S12, the M0.3 Vercel rewrite, and P1.14):
+`TRUST_PROXY=1` assumes exactly one proxy (Render's load balancer) between the client and the API. It matters for direct calls to the API; the web relay sends the visitor's IP in its own header with a shared secret (D-416). Verify it after each topology change (S12, the M0.3 Vercel rewrite, and P1.14-S03):
 
-1. The founder sends one request to the live API, for example `curl https://ayoungvest-api.onrender.com/api/v1/health/live`, from a known network.
-2. In the Render logs, find that request's `request completed` line. It shows `xffCount` (number of `X-Forwarded-For` entries) and `clientIp` (the shortened IP the API derives). Raw IP headers are never logged.
-3. Expected: `xffCount: 1`, and `clientIp` matches the founder's network (last octet zeroed). If not, **stop and ask** before changing `TRUST_PROXY`.
+1. Claude sends two requests to the live API from one network and gives the founder their request IDs (each answer's `X-Request-Id`):
+
+   ```sh
+   curl -sI https://ayoungvest-api.onrender.com/api/v1/health/live | grep -i x-request-id
+   curl -sI -H 'X-Forwarded-For: 203.0.113.99' https://ayoungvest-api.onrender.com/api/v1/health/live | grep -i x-request-id
+   ```
+
+2. The founder finds the two `request completed` lines in **Render → `ayoungvest-api` → Logs** (search for each request ID) and sends back `clientIp` and `xffCount` from each. Raw IP headers are never logged; `clientIp` has its last part zeroed.
+3. Expected: the plain request shows `xffCount: 1`; the second shows `xffCount: 2` (or `1`, if Render drops a caller's own header). What decides it: **both show the same `clientIp`, and neither shows `203.0.113.0`** (a made-up address a caller can't make the API believe). If not, **stop and ask** before changing `TRUST_PROXY`. Record the result as a D-number.
 
 ## 7. External accounts (set up before P1.1)
 

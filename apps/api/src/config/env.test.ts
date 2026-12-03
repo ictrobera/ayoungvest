@@ -39,7 +39,7 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   ...valid(),
   APP_ENV: appEnv,
   NODE_ENV: 'production',
-  DATABASE_URL: 'postgresql://app:Str0ngDbPassw0rd@db.internal:5432/ayoungvest',
+  DATABASE_URL: 'postgresql://app:Str0ngDbPassw0rd@db.internal:5432/ayoungvest?sslmode=verify-full',
   DATABASE_URL_TEST: undefined,
   REDIS_URL: 'rediss://redis.internal:6379',
   S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
@@ -133,6 +133,32 @@ describe('loadConfig', () => {
     expect(() =>
       loadConfig({ ...hosted('preview'), S3_PUBLIC_BASE_URL: 'http://media.example.com' }),
     ).toThrow('S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in preview)');
+  });
+
+  it('[SEC-06] requires a database URL with sslmode=verify-full when hosted, without echoing it (D-596)', () => {
+    const url = 'postgresql://app:Str0ngDbPassw0rd@db.internal:5432/ayoungvest';
+    for (const env of ['preview', 'production'] as const) {
+      for (const weak of [url, `${url}?sslmode=require`, `${url}?sslmode=disable`]) {
+        let message = '';
+        try {
+          loadConfig({ ...hosted(env), DATABASE_URL: weak });
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toContain(
+          `DATABASE_URL — invalid (expected sslmode=verify-full in ${env})`,
+        );
+        expect(message).not.toContain('Str0ngDbPassw0rd');
+      }
+    }
+    expect(() =>
+      loadConfig({
+        ...hosted('production'),
+        DATABASE_URL: `${url}?pgbouncer=true&sslmode=verify-full`,
+      }),
+    ).not.toThrow();
+    // Local and test runs keep plain local URLs.
+    expect(() => loadConfig({ ...hosted('development'), DATABASE_URL: url })).not.toThrow();
   });
 
   it('requires RESEND_API_KEY only when MAIL_PROVIDER=resend, without echoing values', () => {
@@ -290,7 +316,7 @@ describe('loadConfig', () => {
       const config = loadConfig({
         ...hosted('preview'),
         DATABASE_URL:
-          'postgresql://preview-placeholder:preview-placeholder@preview-placeholder.invalid:5432/preview-placeholder',
+          'postgresql://preview-placeholder:preview-placeholder@preview-placeholder.invalid:5432/preview-placeholder?sslmode=verify-full',
         S3_ACCESS_KEY_ID: 'preview-placeholder',
         S3_SECRET_ACCESS_KEY: 'preview-placeholder',
       });

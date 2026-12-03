@@ -52,11 +52,12 @@ services:
         value: info
       - key: WORKER_MODE # job workers and the outbox dispatcher run in the API (D-178)
         value: in-process
-      - key: TRUST_PROXY # Render's load balancer: one hop; verified after deploy (D-190)
+      - key: TRUST_PROXY # Render's load balancer: one hop (D-190); rechecked after the S03 deploy (D-596)
         value: '1'
       # Supabase (D-386), set by the founder in the dashboard, never in Git: the app as app_user
       # through the transaction pooler (6543, pgbouncer=true), and the owner through the session
-      # pooler (5432) for migrations at start. A sync keeps the values already set.
+      # pooler (5432) for migrations at start. A sync keeps the values already set. DATABASE_URL must
+      # say sslmode=verify-full, or the API refuses to start (D-400, D-596).
       - key: DATABASE_URL
         sync: false
       - key: MIGRATION_DATABASE_URL

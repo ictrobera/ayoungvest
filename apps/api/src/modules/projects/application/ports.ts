@@ -209,6 +209,11 @@ export interface ProjectImageProcessor {
 /** The MIME type of an allowed document, judged by its bytes; null when refused (A-8). */
 export interface DocumentInspector {
   documentType(bytes: Buffer, kind: 'pdf' | 'zip'): string | null;
+  /**
+   * An Office file's real unpacked size (PP1.14-S03, D-596): `too_large` past the limit,
+   * `refused` for too many entries or entries that can't be measured (encrypted, Zip64, broken).
+   */
+  unpackedCheck(zip: Buffer): Promise<'ok' | 'too_large' | 'refused'>;
 }
 
 /** A project under an open report or moderation case is never purged (P1.11 fills it in). */

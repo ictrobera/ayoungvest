@@ -1,0 +1,146 @@
+# Weekly ZAP baseline scan (PP1.14-S03, SEC-04, D-596 Q-5, Q-6): the web app as built for production,
+# served by `vite preview` with the enforced security headers and the /api relay, against the API
+# and worker on a seeded local database. Not signed in; the signed-in full scan is Gate B. Passive
+# rules only, with ZAP's AJAX spider (3 minutes) so it finds the app's routes. A medium or high alert
+# not accepted in .zap/rules.tsv fails the run and opens or updates a "security" issue. Weekly and
+# by hand only, never on pull requests (D-519, D-590 Q-3). Local-only CI credentials, as in ci.yml.
+name: ZAP baseline
+
+on:
+  schedule:
+    - cron: '0 7 * * 1' # Mondays 07:00 UTC, after the weekly audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: ayoungvest
+          POSTGRES_PASSWORD: ayoungvest
+          POSTGRES_DB: ayoungvest_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4.11
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.31.5
+        ports: ['1025:1025', '8025:8025']
+      rustfs:
+        image: rustfs/rustfs:1.0.1
+        env:
+          RUSTFS_ACCESS_KEY: ayoungvest-local
+          RUSTFS_SECRET_KEY: ayoungvest-local-secret
+          RUSTFS_ADDRESS: ':9000'
+        ports: ['9000:9000']
+    env:
+      NODE_ENV: test
+      APP_ENV: test
+      DATABASE_URL: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      REDIS_URL: redis://localhost:6379
+      MAIL_PROVIDER: smtp
+      MAIL_SMTP_HOST: localhost
+      MAIL_SMTP_PORT: '1025'
+      MAIL_FROM: AyoungVest <no-reply@localhost>
+      APP_ORIGIN: http://localhost:4173
+      API_ORIGIN: http://localhost:3000
+      PORT: '3000'
+      SESSION_SECRET: change-me
+      SESSION_COOKIE_NAME: av_sid
+      RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
+      IP_HASH_SALT: change-me-ip-hash-salt
+      PSEUDONYM_SECRET: change-me-pseudonym-secret
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ayoungvest-local
+      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
+      S3_BUCKET_PUBLIC: av-public
+      S3_BUCKET_PRIVATE: av-private
+      S3_PUBLIC_BASE_URL: http://localhost:9000/av-public
+      S3_FORCE_PATH_STYLE: 'true'
+      E2E_SKIP_BUILD: '1'
+      # The browser tests' seeded accounts (apps/web/e2e/support/accounts.ts); local data only.
+      E2E_PASSWORD: e2e correct horse battery
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npm run build -w @ayoungvest/shared
+      - name: Create buckets
+        run: node tools/ci/ensure-buckets.mjs
+      - run: npm run db:roles -w @ayoungvest/api
+      - run: npm run db:deploy -w @ayoungvest/api
+      - run: npm run build -w @ayoungvest/api
+      - name: Seed the database (the browser tests' data)
+        working-directory: apps/api
+        run: node scripts/with-test-db.mjs npx tsx --conditions=development test/e2e-seed.ts
+      - name: Start the API and worker, and the web app as built for production
+        run: |
+          (node apps/web/e2e/support/start-api.mjs > api.log 2>&1 &)
+          npm run build -w @ayoungvest/web
+          (cd apps/web && npx vite preview --host 0.0.0.0 --port 4173 --strictPort > ../../preview.log 2>&1 &)
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:4173/api/v1/health/live > /dev/null && echo "ready" && exit 0
+            sleep 2
+          done
+          cat api.log preview.log; exit 1
+      # ZAP 2.17.0 (2025-12-15; 2.17.1 is from 2026-11-29, usable under the 7-day rule from
+      # 2026-12-06). Pinned by digest; Dependabot doesn't update container images.
+      - name: ZAP baseline (AJAX spider, 3 minutes)
+        run: |
+          mkdir -p zap && cp .zap/rules.tsv zap/ && chmod -R 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk/:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af \
+            zap-baseline.py -t http://localhost:4173 -j -m 3 -c rules.tsv \
+            -J zap-report.json -r zap-report.html -I
+      - name: Gate (medium or high alerts not accepted in .zap/rules.tsv)
+        id: gate
+        run: node tools/ci/zap-gate.mjs zap/zap-report.json .zap/rules.tsv zap/summary.md
+      - name: Job summary
+        if: always()
+        run: cat zap/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-report
+          path: |
+            zap/zap-report.json
+            zap/zap-report.html
+            zap/summary.md
+          retention-days: 90
+      - name: Open or update the security issue
+        if: failure() && steps.gate.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create security --color B60205 --description "Security findings" 2>/dev/null || true
+          title="Weekly ZAP baseline found alerts"
+          printf '%s\n\nRun: %s\n' "$(cat zap/summary.md)" "$RUN_URL" > issue-body.md
+          num=$(gh issue list --label security --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body-file issue-body.md
+          else
+            gh issue create --title "$title" --label security --body-file issue-body.md
+          fi
