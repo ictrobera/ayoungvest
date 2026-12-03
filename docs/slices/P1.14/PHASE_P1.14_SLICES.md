@@ -1480,3 +1480,40 @@ workflow after the merge.
 **Actual lines:** no app code. Tools about 260 (MySQL check 122, inventory 138), the browser
 workflow 135 lines of YAML, Playwright config 24, CI steps 8, allow-list and note 53; tests about
 310 (l10n spec 148, tool tests 158, seed and accounts 4). Estimate ~300.
+
+### PP1.14-S05a — Performance: Lighthouse, baseline and cache headers
+
+**Branch:** `slice/pp1.14-s05a`, from `slice/pp1.14-s06` (#121). Built by Sabona with Claude.
+Status: **answers recorded 2026-12-03 (D-598: all the recommended options); building.** Baseline:
+§0.3's S05 row (split S05a/S05b) and the original performance slice (§4, "PP1.14-S01 —
+Performance thresholds, fixes and prerendered landing"). S05b (fixes, prerender) follows on its
+own branch.
+
+**Baseline (measured 2026-12-03, before asking).** Lighthouse 13.6.0, Chromium 148, the production
+web build on `vite preview` with the local API and the e2e seed, median of 3 runs:
+
+| Page | Lighthouse default mobile (150 ms, 1.6 Mbps, 4× CPU) | DevTools "Slow 3G" (400 ms, 400 kbps, 4× CPU) |
+|---|---|---|
+| `/` (visitor) | LCP 0.75 s, CLS 0 | LCP 2.0 s, CLS 0 |
+| `/home` (member) | **LCP 5.1 s**, CLS 0–0.378 | **LCP 16.3 s**, CLS 0–0.323 |
+| `/opportunities` | member: **LCP 4.6 s**, CLS 0.052 | visitor: LCP 2.0 s, CLS 0.069 |
+
+`/home` waits on a waterfall: the page, about 90 JS chunks, then `GET /auth/session`, then the feed
+and picks. Its largest paint is a small paragraph far down the feed. It loads 455 KB, which alone
+takes about 9 s at 400 kbps. The layout shifts when the banner and picks arrive.
+
+**Answers (Sabona, 2026-12-03; D-598: the recommended option for each):**
+
+- **Q-1 Profile:** PERF-01's "slow 3G" is Lighthouse's default mobile profile (150 ms RTT, 1.6 Mbps,
+  4× CPU), which Lighthouse itself called "slow 3G" before renaming it "slow 4G". Targets: LCP ≤ 3 s
+  and CLS ≤ 0.1, median of 3.
+- **Q-2 Where and how:** a weekly, by-hand workflow on the local stack (like ZAP), with
+  `@lhci/cli` 0.16.1 (2026-11-11; Lighthouse 13.6.0) as a new dev dependency: `/` as a visitor,
+  `/home` and `/opportunities` as a member. A failure opens or updates one issue.
+- **Q-3 Fixes (S05b):** one at a time, measured: start the session and feed requests together,
+  reserve space for the banner and picks, group vendor code into fewer chunks, recording each step's
+  effect; if 3 s still isn't reached, report back before bigger changes.
+- **Q-4 Cache and prerender:** public uploads get `Cache-Control: public, max-age=31536000,
+  immutable` (S05a; a new key per upload, so nothing is ever replaced under the same name); private
+  files keep their 10-minute signed links. `/` is prerendered at build time in English and hydrated
+  (S05b).
