@@ -123,7 +123,7 @@
 
 **9. Dependencies and integration:** prerequisites P1.1 (activity), P1.5 (connections), P1.6 (publish), P1.7 (team join), P1.8 (posts), P1.10 (saves); provides data and definitions; downstream S02. Unresolved: A-1, A-2.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 440 production lines added and 7 removed (S01a +251 / −7, S01b +187; new files 270 raw; modified files +168 / −7). Estimate ~380.
 
 ---
 
@@ -180,7 +180,7 @@
 
 **9. Dependencies and integration:** prerequisites S01, P1.11 (cases/actions), P1.12 (restrictions, deletions, DSRs); provides metrics API; downstream S04, P1.14 (load tests). Unresolved: A-3, A-4, A-5.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 1,230 production lines added and 43 removed (S02a +609 / −1 without the merge of `main` in `f2b04f0`, S02b +328 / −1, S02c +290 / −41; new files 968 raw; modified files +259 / −43). Estimate ~460; split in three (D-562).
 
 ---
 
@@ -236,7 +236,7 @@
 
 **9. Dependencies and integration:** prerequisites P1.2 (admin, audit), P1.1 (reauth), P1.11 (urgency rule); provides settings API, banner API; downstream S05, P2.1, P2.7. Unresolved: A-6, A-7.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 760 production lines added and 21 removed (S03a +316 / −6, S03b +445 / −15; new files 559 raw; modified files +202 / −21). Estimate ~420; split in two (D-574).
 
 ---
 
@@ -287,7 +287,7 @@
 
 **9. Dependencies and integration:** prerequisites S02, P1.2-S03, P1.11-S08; provides metrics UI. Unresolved: A-8.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 1,180 production lines added and 93 removed (S04a +675 / −1, S04b +506 / −92; new files 946 raw; modified files +235 / −93). Estimate ~450; split in two (D-578).
 
 ---
 
