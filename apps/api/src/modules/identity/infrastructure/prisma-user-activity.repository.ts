@@ -7,9 +7,13 @@ import type { UserActivityRepository } from '../application/ports.js';
 export class PrismaUserActivityRepository implements UserActivityRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async recordDay(userId: string, day: string): Promise<void> {
+  async recordDay(
+    userId: string,
+    day: string,
+    first: { firstSeenAt: Date; reportingTz: string },
+  ): Promise<void> {
     try {
-      await this.prisma.userActivityDay.create({ data: { userId, day } });
+      await this.prisma.userActivityDay.create({ data: { userId, day, ...first } });
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
       if (code !== 'P2002' && code !== 'P2003') throw error;

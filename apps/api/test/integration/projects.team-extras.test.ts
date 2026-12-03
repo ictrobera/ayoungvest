@@ -164,6 +164,82 @@ describe('[D-h, A-8] the platform admin team cap', () => {
   });
 });
 
+describe('[ADM-01, D-582] the current team cap for admins (PP1.13-S05b)', () => {
+  const DAY = 86_400_000;
+  const admin = () =>
+    createVerifiedUser(container, { roles: ['member', 'admin'] }).then((u) =>
+      signInAs(app, container, u),
+    );
+  const read = (client: Client, projectId = id) =>
+    client.agent.get(`/api/v1/admin/projects/${projectId}/team-cap`);
+  const invite = (invitee: Client, daysAgo: number) =>
+    prisma.projectInvitation.create({
+      data: {
+        id: randomUUID(),
+        projectId: id,
+        inviteeId: invitee.user.id,
+        invitedBy: owner.user.id,
+        permission: 'member',
+        createdAt: new Date(clock.now().getTime() - daysAgo * DAY),
+      },
+    });
+
+  it('shows the default, then the override, with members and open invitations', async () => {
+    const staff = await admin();
+    await join(id, mate);
+    await invite(other, 1);
+    // An invitation older than INVITATION_EXPIRY_DAYS has expired and doesn't count (D-h).
+    const stale = await signInAs(app, container, await createVerifiedUser(container));
+    await invite(stale, container.config.INVITATION_EXPIRY_DAYS + 1);
+    const defaultCap = container.config.TEAM_CAP;
+
+    expect((await read(staff).expect(200)).body.data).toEqual({
+      projectId: id,
+      title: 'Soil sensors',
+      status: 'published',
+      override: null,
+      defaultCap,
+      cap: defaultCap,
+      members: 2,
+      pendingInvitations: 1,
+    });
+    const path = `/admin/projects/${id}/team-cap`;
+    await send(staff, 'put', path, { cap: 80, reason: 'Large cohort' }).expect(200);
+    expect((await read(staff).expect(200)).body.data).toMatchObject({ override: 80, cap: 80 });
+    await send(staff, 'put', path, { cap: null, reason: 'Back to default' }).expect(200);
+    expect((await read(staff).expect(200)).body.data).toMatchObject({
+      override: null,
+      cap: defaultCap,
+    });
+  });
+
+  it('a missing, deleted or malformed project is not found', async () => {
+    const staff = await admin();
+    await read(staff, randomUUID()).expect(404);
+    await read(staff, 'not-an-id').expect(404);
+    await prisma.project.update({ where: { id }, data: { deletedAt: clock.now() } });
+    const body = (await read(staff).expect(404)).body;
+    expect(body.error.code).toBe('PROJECT_NOT_FOUND');
+    expect(JSON.stringify(body)).not.toContain('Soil sensors');
+  });
+
+  describe('[SEC-01] authorization', () => {
+    it('visitors get 401', async () => {
+      await asVisitor(app).get(`/api/v1/admin/projects/${id}/team-cap`).expect(401);
+    });
+
+    it("members, the project's owner, curators and moderators get 403 with no data", async () => {
+      const staff = async (role: string) =>
+        signInAs(app, container, await createVerifiedUser(container, { roles: ['member', role] }));
+      for (const client of [other, owner, await staff('curator'), await staff('moderator')]) {
+        const body = (await read(client).expect(403)).body;
+        expect(body.data).toBeUndefined();
+        expect(JSON.stringify(body)).not.toContain('Soil sensors');
+      }
+    });
+  });
+});
+
 describe('[PRF-03, PRJ-11, D-i] profile projects', () => {
   const list = (viewer: Client | null, of = mate) =>
     (viewer ? viewer.agent : asVisitor(app)).get(`/api/v1/profiles/${of.user.id}/projects`);

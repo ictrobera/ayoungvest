@@ -24,6 +24,11 @@ export const keys = {
     requests: () => ['privacy', 'requests'] as const,
   },
   profile: (userId: string) => ['profile', 'id', userId] as const,
+  /** The announcement banner for this viewer (PP1.13-S05b). */
+  banner: {
+    all: () => ['banner'] as const,
+    current: (lang: string, viewer: string) => ['banner', lang, viewer] as const,
+  },
   admin: {
     all: () => ['admin'] as const,
     /** Data requests, the retention review and restrictions (PP1.12-S07b). */
@@ -32,6 +37,17 @@ export const keys = {
     processingRestriction: (userId: string) => ['admin', 'processing-restriction', userId] as const,
     audit: (filters: Record<string, string>) => ['admin', 'audit', filters] as const,
     systemStatus: () => ['admin', 'system-status'] as const,
+    settings: () => ['admin', 'settings'] as const,
+    runtimeLimits: () => ['admin', 'runtime-limits'] as const,
+    teamCap: (projectId: string) => ['admin', 'team-cap', projectId] as const,
+    metrics: (range: { from: string; to: string; granularity: string; breakdown: string }) =>
+      ['admin', 'metrics', range] as const,
+    moderationMetrics: (range: {
+      from: string;
+      to: string;
+      granularity: string;
+      breakdown: string;
+    }) => ['admin', 'moderation-metrics', range] as const,
     users: (filters: Record<string, string>) => ['admin', 'users', filters] as const,
     user: (id: string) => ['admin', 'user', id] as const,
     featured: () => ['admin', 'featured'] as const,

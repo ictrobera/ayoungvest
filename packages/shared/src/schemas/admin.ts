@@ -108,5 +108,7 @@ export type SetRolesResponse = z.infer<typeof setRolesResponseSchema>;
 export const systemStatusSchema = z.object({
   /** Outbox events that failed 10 times and are no longer retried (D-180). */
   deadLetteredEvents: z.number().int().nonnegative(),
+  /** Data-subject requests still open past their due date (PP1.13-S02c): the admin home warning. */
+  overdueDataRequests: z.number().int().nonnegative(),
 });
 export type SystemStatus = z.infer<typeof systemStatusSchema>;

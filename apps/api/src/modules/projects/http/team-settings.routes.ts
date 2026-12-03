@@ -10,7 +10,8 @@ import { validate } from '../../../shared/http/middleware/validate.js';
 import { noContent, ok } from '../../../shared/http/respond.js';
 import type { TeamSettingsService } from '../application/team-settings.service.js';
 
-// Profile projects, the hide switch and the admin team cap (PP1.7-S07, PRF-03, D-h, D-i, A-8).
+// Profile projects, the hide switch and the admin team cap (PP1.7-S07, PRF-03, D-h, D-i, A-8; the
+// read since PP1.13-S05b).
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuid = (raw: unknown, code: string) => {
@@ -40,6 +41,15 @@ export function teamSettingsRoutes(deps: { settings: TeamSettingsService }): Rou
         hiddenOnProfile,
       );
       noContent(res);
+    },
+  );
+  // The current cap for Admin → Settings → Team caps (PP1.13-S05b, D-582 answer 4).
+  router.get(
+    '/admin/projects/:id/team-cap',
+    requireAuth,
+    requireRole('admin'),
+    async (req, res) => {
+      ok(res, await settings.teamCapOf(uuid(req.params.id, 'PROJECT_NOT_FOUND')));
     },
   );
   router.put(

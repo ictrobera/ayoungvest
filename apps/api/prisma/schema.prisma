@@ -374,7 +374,11 @@ model Publication {
 /// instead of a native date type (plan §2.2, A-7).
 model UserActivityDay {
   userId String @map("user_id")
+  /// The day in REPORTING_TZ since PP1.13-S01a (UTC before; dev/test rows only).
   day    String
+  /// The first request of that day (UTC) and the zone the day was taken in (PP1.13-S01a).
+  firstSeenAt DateTime? @map("first_seen_at")
+  reportingTz String?   @map("reporting_tz")
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, day])
@@ -1618,4 +1622,60 @@ model RetentionReviewRun {
 
   @@index([ranAt])
   @@map("retention_review_runs")
+}
+
+// ---------------------------------------------------------------------------------------------
+// P1.13: admin metrics and platform settings (PP1.13-S01a, D-559)
+// ---------------------------------------------------------------------------------------------
+
+/// A typed platform setting (S03): the key's schema lives in code; updatedBy is the admin.
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedBy String   @map("updated_by")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("platform_settings")
+}
+
+/// One materialized metric value per reporting day (S02).
+model MetricDaily {
+  day            String
+  metric         String
+  dimension      String
+  dimensionValue String @map("dimension_value")
+  value          Int
+  reportingTz    String @map("reporting_tz")
+
+  @@id([day, metric, dimension, dimensionValue])
+  @@map("metrics_daily")
+}
+
+enum ActivationAction {
+  project_published
+  connection_accepted
+  post_created
+  team_joined
+  opportunity_saved
+}
+
+/// The first time a member did each activating action (ADM-02 activated users, D-559).
+model UserActivationEvent {
+  userId     String           @map("user_id")
+  action     ActivationAction
+  occurredAt DateTime         @map("occurred_at")
+
+  @@id([userId, action])
+  @@index([occurredAt])
+  @@map("user_activation_events")
+}
+
+/// A signed-in member dismissed an info banner (S03; A-1).
+model BannerDismissal {
+  userId      String   @map("user_id")
+  bannerId    String   @map("banner_id")
+  dismissedAt DateTime @map("dismissed_at")
+
+  @@id([userId, bannerId])
+  @@map("banner_dismissals")
 }

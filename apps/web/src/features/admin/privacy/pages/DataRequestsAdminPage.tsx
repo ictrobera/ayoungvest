@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { InboxIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router';
 
 import { listDataRequests } from '../api';
 import { DecideRequestDialog } from '../components/DecideRequestDialog';
@@ -26,7 +27,9 @@ export function DataRequestsAdminPage() {
   const { t } = useTranslation(['admin', 'privacy']);
   const { formatDate } = useFormat();
   const [status, setStatus] = useState<Status | null>(OPEN);
-  const [overdue, setOverdue] = useState(false);
+  // `?overdue=1` from the overdue notice (PP1.13-S04b) opens the overdue ones.
+  const [params] = useSearchParams();
+  const [overdue, setOverdue] = useState(() => params.get('overdue') === '1');
   const [deciding, setDeciding] = useState<AdminDataRequestDto | null>(null);
   const filters = { ...(status ? { status } : {}), overdue };
   const query = useQuery({

@@ -368,6 +368,10 @@ export function register(container: Container, router: Router): void {
         profileGuard: profileGuard(container),
         audit: auditService(container),
         tx: container.tx,
+        requests: new PrismaTeamRepository(container.prisma),
+        clock: container.clock,
+        defaultCap: container.config.TEAM_CAP,
+        invitationExpiryDays: container.config.INVITATION_EXPIRY_DAYS,
       }),
     }),
   );

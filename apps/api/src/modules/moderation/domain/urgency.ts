@@ -1,7 +1,9 @@
 import type { ReportReason } from '@ayoungvest/shared';
 
-// Urgent cases (PP1.11-S01b; TRS-03, D-b, D-449 answer 1): a case is urgent once any report is
-// "scam or fraud", and its review target counts from that first scam report.
+// Urgent cases (PP1.11-S01b; TRS-03, D-b, D-449 answer 1): a case is urgent once any report has an
+// urgent reason, and its review target counts from that first urgent report. The urgent reasons are
+// the setting `moderation.urgentReasons` (PP1.13-S03a, D-574), which always holds "scam or fraud";
+// a change applies to new reports only.
 
 export type CaseUrgency = { urgent: boolean; reviewDueAt: Date | null };
 
@@ -15,7 +17,8 @@ export function urgencyAfterReport(
   reason: ReportReason,
   at: Date,
   reviewTargetHours: number,
+  urgentReasons: readonly ReportReason[],
 ): CaseUrgency {
-  if (current.urgent || reason !== 'scam_fraud') return current;
+  if (current.urgent || !urgentReasons.includes(reason)) return current;
   return { urgent: true, reviewDueAt: new Date(at.getTime() + reviewTargetHours * HOUR_MS) };
 }

@@ -122,6 +122,11 @@ export const ErrorCode = {
   NOT_APPEALABLE: 'NOT_APPEALABLE',
   ALREADY_APPEALED: 'ALREADY_APPEALED',
   APPEAL_WINDOW_CLOSED: 'APPEAL_WINDOW_CLOSED',
+  // Platform settings (PP1.13-S03a, D-574): a read-only setting (legal versions).
+  SETTING_READ_ONLY: 'SETTING_READ_ONLY',
+  // The announcement banner (PP1.13-S03b, D-576): not the one shown, or a warning banner.
+  BANNER_NOT_FOUND: 'BANNER_NOT_FOUND',
+  BANNER_NOT_DISMISSIBLE: 'BANNER_NOT_DISMISSIBLE',
   // The web app's /api relay, when the API's host answers instead of the API (D-421).
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   INTERNAL_ERROR: 'INTERNAL_ERROR',

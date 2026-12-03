@@ -105,14 +105,16 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     labelKey: 'admin:nav.metrics',
     path: '/admin/metrics',
     roles: ['admin'],
-    available: false,
+    // The metrics page (PP1.13-S04a).
+    available: true,
   },
   {
     id: 'settings',
     labelKey: 'admin:nav.settings',
     path: '/admin/settings',
     roles: ['admin'],
-    available: false,
+    // Platform settings (PP1.13-S05a).
+    available: true,
   },
 ];
 

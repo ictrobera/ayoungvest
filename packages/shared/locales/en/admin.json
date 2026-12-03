@@ -294,7 +294,8 @@
       "label": "Moderation",
       "cases": "Cases",
       "appeals": "Appeals",
-      "selfReviews": "Self-reviews"
+      "selfReviews": "Self-reviews",
+      "metrics": "Metrics"
     },
     "appeals": {
       "title": "Appeals",
@@ -408,6 +409,328 @@
       "confirm": "Restrict processing",
       "confirmLift": "Lift the restriction",
       "done": "Saved"
+    }
+  },
+  "metrics": {
+    "title": "Metrics",
+    "intro": "Totals across AyoungVest for the dates you choose. Metrics never show who did what.",
+    "zone": "All dates are in {{zone}} ({{offset}}).",
+    "names": {
+      "signups": "Sign-ups",
+      "signups_verified": "Verified sign-ups",
+      "activated_users": "Activated members",
+      "wau": "Weekly active members",
+      "mau": "Monthly active members",
+      "projects_published": "Projects published",
+      "connections": "Connections made",
+      "opportunities_saved": "Opportunities saved",
+      "reports_opened": "Reports opened",
+      "reports_closed": "Reports closed",
+      "moderation_actions": "Moderation actions",
+      "account_deletions": "Account deletions",
+      "data_requests_created": "Data requests received",
+      "data_requests_closed": "Data requests closed"
+    },
+    "range": {
+      "label": "Dates",
+      "7d": "Last 7 days",
+      "30d": "Last 30 days",
+      "90d": "Last 90 days",
+      "12m": "Last 12 months",
+      "custom": "Custom dates",
+      "from": "From",
+      "to": "To",
+      "tooLong": "Choose an end date after the start, up to 400 days later."
+    },
+    "granularity": {
+      "label": "Group by",
+      "day": "By day",
+      "week": "By week",
+      "weeksOnly": "Ranges over 120 days are shown by week."
+    },
+    "lastDay": "On the last day of the range",
+    "partial": "Today so far",
+    "provisional": "Provisional: members who signed up in the last 14 days can still become activated.",
+    "provisionalShort": "Provisional",
+    "stillChanging": "The dashed part of the line can still change.",
+    "chart": {
+      "summary": "{{metric}} from {{from}} to {{to}}. Highest: {{max}}.",
+      "showTable": "Show as table",
+      "showChart": "Show as chart",
+      "date": "Date",
+      "weekOf": "Week of",
+      "weekOfDate": "Week of {{date}}",
+      "count": "Count"
+    },
+    "download": "Download CSV",
+    "breakdown": {
+      "label": "Break down by",
+      "none": "No breakdown",
+      "sector": "Sector",
+      "country": "Country",
+      "action": "Action",
+      "type": "Type",
+      "caption": "{{metric}} by {{breakdown}}",
+      "small": "Numbers under 5 show as “<5” to protect privacy.",
+      "sectors": "Members can list several sectors, so the rows can add up to more than the total.",
+      "empty": "Nothing to break down for these dates."
+    },
+    "values": {
+      "notSet": "Not set",
+      "actions": {
+        "project_published": "Published a project",
+        "connection_accepted": "Had a connection accepted",
+        "post_created": "Posted",
+        "team_joined": "Joined a project team",
+        "opportunity_saved": "Saved an opportunity"
+      },
+      "deletions": {
+        "confirmed": "Deletion confirmed",
+        "purged": "Account removed"
+      }
+    },
+    "moderation": {
+      "title": "Moderation metrics",
+      "ownQueue": "These count the cases in the moderation queue.",
+      "allQueues": "These count every queue.",
+      "median": "Median time to resolution",
+      "hours_one": "{{hours}} hour",
+      "hours_other": "{{hours}} hours",
+      "cases_one": "{{count}} case resolved",
+      "cases_other": "{{count}} cases resolved",
+      "overdue": "Overdue urgent cases",
+      "now": "Right now"
+    },
+    "overdueRequests_one": "{{count}} data request is past its due date.",
+    "overdueRequests_other": "{{count}} data requests are past their due date.",
+    "overdueRequestsLink": "Review data requests"
+  },
+  "settings": {
+    "title": "Platform settings",
+    "intro": "Changes apply to everyone. Each change asks for your password and is recorded in the audit log.",
+    "save": "Save",
+    "saved": "Setting saved.",
+    "legal": {
+      "title": "Current legal versions",
+      "hint": "These follow the published legal documents and can’t be changed here.",
+      "version": "Version {{version}}"
+    },
+    "recheck": {
+      "title": "Opportunity rechecks",
+      "label": "Days before a listing is rechecked",
+      "hint": "Between 7 and 180 days."
+    },
+    "urgent": {
+      "title": "Report reasons treated as urgent",
+      "hint": "Urgent reports are reviewed first. Scam or fraud is always urgent. Changes apply to new reports."
+    },
+    "scam": {
+      "title": "Scam guidance link",
+      "label": "Link",
+      "hint": "Where members can read about scams. Leave it empty for none."
+    },
+    "banner": {
+      "title": "Announcement banner",
+      "none": "No banner is set.",
+      "text": {
+        "en": "Text in English",
+        "am": "Text in Amharic (optional)",
+        "om": "Text in Afaan Oromoo (optional)"
+      },
+      "count": "{{count}} of {{max}} characters",
+      "level": "Level",
+      "levels": {
+        "info": "Information (can be dismissed)",
+        "warning": "Warning (stays until it ends)"
+      },
+      "link": "Link (optional, https)",
+      "zone": "Times are in {{zone}}.",
+      "startsAt": "Starts",
+      "endsAt": "Ends",
+      "utc": "{{time}} UTC",
+      "audience": "Who sees it",
+      "audiences": {
+        "everyone": "Everyone",
+        "signed_in": "Signed-in members only"
+      },
+      "preview": "Preview",
+      "save": "Save banner",
+      "remove": "Remove banner"
+    },
+    "errors": {
+      "ENDS_BEFORE_START": "The end must be after the start.",
+      "ENDS_IN_PAST": "The end time has already passed.",
+      "HTTPS_REQUIRED": "Use a link that starts with https://.",
+      "INVALID_URL": "Enter a full link, starting with https://.",
+      "TOO_LONG": "Keep it to 300 characters.",
+      "REQUIRED": "This is needed.",
+      "PLAIN_TEXT_ONLY": "Write it on one line, without special characters.",
+      "SCAM_FRAUD_REQUIRED": "Scam or fraud must stay urgent.",
+      "other": "Check this value and try again."
+    },
+    "tabs": {
+      "label": "Settings sections",
+      "platform": "Platform settings",
+      "limits": "Runtime limits",
+      "teamCaps": "Team caps"
+    }
+  },
+  "limits": {
+    "title": "Runtime limits",
+    "intro": "These values are set when the platform is deployed and can’t be changed here.",
+    "groups": {
+      "rateLimits": "Rate limits",
+      "caps": "Caps",
+      "windows": "Time windows",
+      "expiries": "Expiry times",
+      "retention": "Data retention",
+      "gracePeriods": "Grace periods",
+      "switches": "Switches"
+    },
+    "columns": {
+      "limit": "Limit",
+      "value": "Value"
+    },
+    "since": "Added in {{phase}}",
+    "on": "On",
+    "off": "Off",
+    "units": {
+      "seconds_one": "{{count}} second",
+      "seconds_other": "{{count}} seconds",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "months_one": "{{count}} month",
+      "months_other": "{{count}} months"
+    },
+    "rate": {
+      "ip": "{{max}} in {{window}}, per IP address",
+      "user": "{{max}} in {{window}}, per member",
+      "email": "{{max}} in {{window}}, per email address",
+      "token": "{{max}} in {{window}}, per link"
+    },
+    "descriptions": {
+      "rateLimit": {
+        "signUp": "Sign-up attempts.",
+        "signIn": "Sign-in attempts.",
+        "passwordForgot": "Requests for a password reset email.",
+        "passwordReset": "Attempts to set a new password from a reset link.",
+        "resendVerification": "Requests to resend the verification email.",
+        "post": "Posts and project updates published.",
+        "comment": "Comments written.",
+        "connectionRequest": "Connection requests sent.",
+        "deletionLink": "Uses of the account deletion link in an email.",
+        "dataRequest": "Data requests a member sends.",
+        "appeal": "Appeals against moderation decisions.",
+        "report": "Reports sent.",
+        "connectionsList": "Views of connection, follower and mutual connection lists.",
+        "likersList": "Views of who liked a post, update or comment.",
+        "mentionSearch": "Name suggestions while typing a mention.",
+        "searchMember": "Searches by members.",
+        "searchNewAccount": "Searches by accounts in their first days.",
+        "searchVisitor": "Searches by visitors who aren’t signed in.",
+        "emailInvite": "Project invitations sent to an email address.",
+        "message": "Direct messages. Not in use until messaging is available.",
+        "ai": "AI Mentor requests. Not in use until the AI Mentor is available.",
+        "upload": "File uploads.",
+        "health": "Health check requests."
+      },
+      "NOTIFICATIONS_UNDO_SECONDS": "How long “Mark all as read” can be undone.",
+      "NOTIFICATIONS_RETENTION_DAYS": "How long notifications are kept.",
+      "MODERATION_NOTICE_RETENTION_DAYS": "How long moderation notices to members are kept.",
+      "CONNECTION_PENDING_LIMIT": "Connection requests a member can have waiting at once.",
+      "CONNECTION_DAILY_LIMIT": "Connection requests a member can send within the rolling window.",
+      "CONNECTION_DAILY_WINDOW_HOURS": "The rolling window for the connection request limit.",
+      "CONNECTION_REQUEST_EXPIRY_DAYS": "How long a connection request stays open.",
+      "CONNECTION_DECLINE_COOLDOWN_DAYS": "How long a member waits to ask again after a declined connection request.",
+      "PROJECT_RESTORE_DAYS": "How long a deleted project can be restored.",
+      "TEAM_CAP": "The default team size, counting members and pending invitations. Team caps can change it per project.",
+      "JOIN_REQUEST_EXPIRY_DAYS": "How long a request to join a team stays open.",
+      "INVITATION_EXPIRY_DAYS": "How long a team invitation stays open.",
+      "JOIN_DECLINE_COOLDOWN_DAYS": "How long a member waits to ask again after a declined join request.",
+      "JOIN_EXPIRY_REMINDER_DAYS": "How early the owner is reminded before a join request expires.",
+      "OWNERSHIP_OFFER_EXPIRY_DAYS": "How long an offer of project ownership stays open.",
+      "TEAM_HISTORY_RETENTION_DAYS": "How long answered and expired join requests and invitations stay listed.",
+      "MENTIONS_PER_ITEM": "The most mentions in one post, update or comment.",
+      "MENTIONS_PER_DAY": "The most mentions a member can make in a day.",
+      "CONTENT_REVISION_RETENTION_DAYS": "How long earlier versions of edited posts, updates and comments are kept for moderation.",
+      "REMOVED_CONTENT_HOLD_DAYS": "How long content removed by moderators is held before it’s deleted.",
+      "SEARCH_NEW_ACCOUNT_DAYS": "Accounts younger than this use the stricter search limits.",
+      "SEARCH_ABUSE_RETENTION_DAYS": "How long records of search abuse are kept.",
+      "EMAIL_INVITE_LOG_RETENTION_DAYS": "How long attempts to invite by email are kept, with addresses hashed.",
+      "REQUIRE_SECOND_CURATOR": "When on, a curator can’t verify an opportunity they created or last edited.",
+      "OPP_UNDER_REVIEW_REPORTERS": "Different reporters needed to put an opportunity under review.",
+      "OPP_REPORTER_MIN_ACCOUNT_AGE_DAYS": "How old a reporter’s account must be for a scam report to hide an opportunity at once.",
+      "REPORTS_PER_USER_PER_DAY": "The most reports a member can send in a day.",
+      "URGENT_REVIEW_TARGET_HOURS": "The target time to review an urgent report.",
+      "APPEAL_WINDOW_DAYS": "How long a member has to appeal a moderation decision.",
+      "APPEAL_REVIEW_TARGET_DAYS": "The target time to review an appeal.",
+      "APPEAL_TOKEN_TTL_DAYS": "How long the appeal link in an email works.",
+      "WARNING_WINDOW_MONTHS": "How far back warnings are counted.",
+      "WARNING_SUGGEST_THRESHOLD": "Warnings in that time after which a suspension is suggested.",
+      "MY_REPORTS_RETENTION_DAYS": "How long a member’s reports stay in “My reports”.",
+      "IP_BLOCK_DEFAULT_HOURS": "The usual length of a search block on an IP address.",
+      "IP_BLOCK_MAX_HOURS": "The longest search block on an IP address.",
+      "SEARCH_RESTRICTION_MAX_DAYS": "The longest search restriction on an account.",
+      "REPORT_ABUSE_THRESHOLD": "Reports rejected as abusive that put a reporter on the abuse list.",
+      "REPORT_ABUSE_WINDOW_DAYS": "The period in which abusive reports are counted.",
+      "SUSPENSION_MAX_DAYS": "The longest suspension. Anything longer is a ban.",
+      "DELETION_GRACE_DAYS": "How long a member can cancel their account deletion.",
+      "DELETION_REMINDER_HOURS": "How early a member is reminded before their account is deleted.",
+      "EXPORT_COOLDOWN_HOURS": "How long a member waits between data exports.",
+      "EXPORT_LINK_TTL_DAYS": "How long a data export download link works.",
+      "DSR_DUE_DAYS": "How soon a data request is due after it arrives.",
+      "RETENTION_AUTH_TOKEN_DAYS": "How long used and expired account links (verification, password reset) are kept.",
+      "RETENTION_OUTBOX_DAYS": "How long delivered background events are kept.",
+      "RETENTION_DELETED_CONTENT_DAYS": "How long deleted content is kept before it’s purged.",
+      "RETENTION_CLOSED_OPPORTUNITY_DAYS": "How long closed opportunities are kept.",
+      "RETENTION_REVIEW_DAYS": "Data older than this is listed in the monthly retention review.",
+      "ACTIVATION_WINDOW_DAYS": "Days after sign-up in which an action makes a member activated.",
+      "AUTO_HIDE_THRESHOLDS": {
+        "profile": "Reports that hide a profile until a moderator reviews it.",
+        "post": "Reports that hide a post until a moderator reviews it.",
+        "comment": "Reports that hide a comment until a moderator reviews it.",
+        "project": "Reports that hide a project until a moderator reviews it.",
+        "project_update": "Reports that hide a project update until a moderator reviews it.",
+        "join_request_decline_note": "Reports that hide a join request decline note until a moderator reviews it.",
+        "connection_request_note": "Reports that hide a connection request note until a moderator reviews it.",
+        "join_request_message": "Reports that hide a join request message until a moderator reviews it."
+      }
+    }
+  },
+  "teamCaps": {
+    "title": "Team caps",
+    "intro": "A team’s size counts its members, the owner included, and pending invitations. Projects use the default cap unless you set one for them.",
+    "find": {
+      "label": "Project link or ID",
+      "button": "Find project",
+      "invalid": "Paste a project link or ID."
+    },
+    "open": "Open project",
+    "status": "Status",
+    "current": "Current cap",
+    "default": "Default",
+    "own": "Set for this project",
+    "members": "Members",
+    "invitations": "Pending invitations",
+    "form": {
+      "legend": "New cap",
+      "default": "Use the default ({{cap}})",
+      "custom": "Set a cap for this project",
+      "cap": "Cap",
+      "capHint": "Between 1 and 1000.",
+      "reason": "Reason",
+      "reasonHint": "Recorded in the audit log. At least 5 characters.",
+      "save": "Save cap"
+    },
+    "saved": "Team cap saved.",
+    "belowSize": "This is below the team’s current size. No one is removed, but no one new can join until there’s room.",
+    "errors": {
+      "cap": "Enter a whole number from 1 to 1000.",
+      "reason": "Write at least 5 characters."
     }
   }
 }

@@ -4,7 +4,8 @@ import { NavLink } from 'react-router';
 import { useSession } from '@/features/auth/useSession';
 import { cn } from '@/shared/lib/cn';
 
-// Cases, Appeals and (admins) Self-reviews in the Moderation section (PP1.11-S09a, D-505).
+// Cases, Appeals, (admins) Self-reviews and Metrics in the Moderation section (PP1.11-S09a, D-505;
+// PP1.13-S04b).
 
 const TABS = [
   { to: '/admin/moderation', key: 'admin:moderation.tabs.cases', end: true, admin: false },
@@ -19,6 +20,13 @@ const TABS = [
     key: 'admin:moderation.tabs.selfReviews',
     end: false,
     admin: true,
+  },
+  // The queue's metrics (PP1.13-S04b, D-578 answer 5).
+  {
+    to: '/admin/moderation/metrics',
+    key: 'admin:moderation.tabs.metrics',
+    end: false,
+    admin: false,
   },
 ] as const;
 const ADMIN = 'admin';

@@ -336,7 +336,7 @@
 
 **9. Dependencies and integration:** prerequisites S03, P1.7-S04 (cap API), P1.2-S03; provides settings UI and banner display. Unresolved: none.
 
-**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: _to record_.
+**10. Definition of done:** global DoD plus the acceptance criteria. Actual LOC: about 1,650 production lines (S05a ~810, S05b ~840; see the slice notes).
 
 ---
 
@@ -477,3 +477,549 @@ No cycles. **Parallel:** S01 ‖ S03; then S02 ‖ S05; S04 after S02. **Critica
 | No reliance on unimplemented functionality | Yes |
 | Observable acceptance criteria | Yes |
 | No scope leakage | Yes; feature flags, analytics and editable limits excluded |
+
+---
+
+## 12. Slice notes
+
+Earlier P1.13 slices are recorded in the decision log (§13.4 of the plan: D-559 to D-571). From S02c
+on, each slice also gets a note here.
+
+### PP1.13-S02c — Moderator metrics and the overdue-request signal
+
+**Branch:** `slice/pp1.13-s02c`, from `slice/pp1.13-s02b` (D-562 split). Built by Sabona with Claude;
+the founder confirmed the slice owner.
+
+**Answers (D-572, the recommended options):**
+
+1. **Queues.** `GET /moderation/metrics` counts only the viewer's queues: moderators the moderation
+   queue, admins every queue. `metrics_daily` mixes the three queues and P1.11 hides admin-queue cases
+   from moderators (D-480), so the series are computed live from the moderation tables, reusing the
+   S02a materializer and the S02b query service (Monday weeks, today partial, "<5", 400-day limit).
+2. **Admin home signal.** `overdueDataRequests` added to `GET /admin/system/status` (already
+   admin-only and already fetched by the console), not a new `/admin/home-signals`.
+3. **Median time to resolution** shown with its case count, not suppressed below 5.
+4. **Curators** get 403 on `/moderation/metrics`.
+5. **Notes** kept here and in the decision log.
+6. **Node.** Node 24 is not installed on this machine; the checks ran on Node 26.12.0 (CI uses 24).
+
+**Claude's choices, for review:** actions taken without a case belong to no queue, so they count only
+for admins (whose totals then match `/admin/metrics`); S02a's module-root moderation source
+(`modules/moderation/metric-source.ts`) now reads through `PrismaModerationStats` instead of Prisma
+directly, so the new and the old reads are the same code.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-metrics.ts` | `moderationMetricsQuerySchema` (breakdown `none`/`type`), `ModerationMetricsResponse` |
+| `packages/shared/src/schemas/admin.ts` | `SystemStatus.overdueDataRequests` |
+| `admin/application/metrics.query.ts`, `metric-sources.ts`, `admin/index.ts` | optional metric subset; `overdueRequests` on a source; `moderatorMetricsSeries` (live, never stored); the status sums the sources' overdue counts |
+| `moderation/domain/roles.ts`, `stats.ts` | queues per role (moved from `case-query.service.ts`); `median` |
+| `moderation/application/ports.ts`, `moderation-metrics.service.ts` | `ModerationStatsQuery` port; the service (role → queues, series, median, overdue urgent) |
+| `moderation/infrastructure/prisma-moderation-stats.ts` | the reads, by queue |
+| `moderation/http/metrics.routes.ts`, `moderation/index.ts` | route and wiring |
+| `moderation/metric-source.ts` | uses `PrismaModerationStats` with every queue |
+| `privacy/infrastructure/prisma-dsr.repository.ts`, `privacy/metric-source.ts` | `countOverdue(now)` (shares the queue's overdue filter); registered as the source's `overdueRequests` |
+| `docs/metrics.md` | moderation metrics and the admin-home warning |
+
+The overdue count reaches the admin module through the privacy metric source (S02a's registration),
+not an import of the privacy index, which would close a cycle (admin → privacy → moderation → admin).
+
+**Tests:** unit `moderation/domain/stats.test.ts` (median; queues per role). Integration
+`moderation.metrics.test.ts`: a moderator's series, median and overdue count cover only the
+moderation queue; an admin's cover every queue and case-less actions; Monday weeks; "<5" by type; no
+median without resolved cases; 422 for a reversed range, over 400 days and other breakdowns;
+`[SEC-01]` visitor 401, member 403, curator 403, moderator 200, admin 200. `admin.system.test.ts`:
+overdue requests (open and in progress past due count; not yet due, completed and rejected don't);
+its existing `[SEC-01]` block covers visitors, members, curators and moderators.
+
+**Size:** production code about 290 lines added and 41 removed (new files 153 raw, 123 code lines by
+cloc; modified files +137 / −41). Estimate ~210; D-562 had ~150 before the queue scoping.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; 10 existing web warnings), typecheck,
+depcruise (546 modules, no violations; raw SQL ok), format:check, unit tests (shared 109, api 552, web
+487) and API integration tests (101 files, 682 tests) all green. One web unit test
+(`opportunities.test.tsx`, a card heading) failed once in the full run and passed on 3 re-runs alone
+and on a full re-run; it is outside this slice (timing under load).
+
+**Approved (aac, D-573):** committed and pushed to `origin/slice/pp1.13-s02c` as a backup; no PR
+until P1.13 is complete.
+
+### PP1.13-S03a — Typed platform settings
+
+**Branch:** `slice/pp1.13-s03a`, from `slice/pp1.13-s02c`. Built by Sabona with Claude.
+
+**Answers (D-574, the recommended options):** S03 split into S03a (settings) and S03b (banner,
+runtime limits); a change to the urgent reasons applies to new reports only; changes need the
+10-minute password re-entry; the recheck days and the scam guidance link are built now as planned;
+runtime limits return codes only, with descriptions written in S05; new error messages come with
+each slice for approval.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-settings.ts` | the four keys, value schemas (recheck days 7–180; urgent reasons must include `scam_fraud`, kept in list order without repeats; https link or none), request and `AdminSetting` contracts |
+| `packages/shared/src/errors/codes.ts`, `locales/en/errors.json` | `SETTING_READ_ONLY` and its English message (needs approval) |
+| `admin/domain/settings.ts` | defaults (30, `['scam_fraud']`, none), editable keys, parsing |
+| `admin/application/settings.service.ts` | `get` (30 s Redis cache; a stored value that no longer fits reads as the default), `list`, `set` (read-only → 409; schema → 422; audit lock, `settings.value.updated` with before and after; same value → no change; cache entry dropped) |
+| `admin/infrastructure/prisma-settings.repository.ts` | `platform_settings` reads and upsert (null stored as JSON null) |
+| `admin/http/settings.routes.ts`, `admin/index.ts` | `GET /admin/settings`, `PUT /admin/settings/:key` (admin, re-authentication, CSRF); `settingsService` for other modules |
+| `identity/index.ts` | `currentLegalVersions` for the read-only key |
+| `moderation/domain/urgency.ts`, `application/report.service.ts`, `index.ts` | a report is urgent when its reason is in the setting, read once per report |
+
+**Text for approval:** `SETTING_READ_ONLY`: "This setting can’t be changed here. It’s shown for
+reference only." (only `legal.currentVersions` is read-only; the web app shows it with links in S05).
+
+**Tests:** unit: urgency with the setting's list (a reason added there makes a case urgent).
+Integration `admin.settings.test.ts`: defaults and the read-only legal key; a change with
+re-authentication, audited with before and after, the same value not audited again; the link set and
+cleared; 422 for each invalid value, a missing value and an unknown key; 409 for the legal key; 403
+without re-authentication and without CSRF; a harassment report is not urgent by default and is
+after the reason is added (also shows the cache is dropped on change); `[SEC-01]` visitor 401,
+member, curator and moderator 403 on both routes. The test file clears the settings cache entries
+before and after each test (Redis is shared and the keys are fixed).
+
+**Size:** production code about 316 lines added and 6 removed (new files 265 raw, 209 code lines by
+cloc; modified files +51 / −6). Estimate ~300.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise (552 modules, no violations; raw SQL ok), format:check, unit tests (shared 109, api 553,
+web 487, including the every-error-code-has-a-message test) and API integration tests (102 files,
+697 tests) all green.
+
+**Approved (aac, D-575),** with the `SETTING_READ_ONLY` text; committed, pushed to
+`origin/slice/pp1.13-s03a` and opened as a PR against `slice/pp1.13-s02c`.
+
+### PP1.13-S03b — Announcement banner and runtime limits
+
+**Branch:** `slice/pp1.13-s03b`, from `slice/pp1.13-s03a`. Built by Sabona with Claude.
+
+**Answers (D-576, the recommended options):**
+
+1. **Language.** `GET /banner?lang=en|am|om` (default `en`; other values → 422). A missing
+   translation falls back to English, and the response says which language the text is in.
+2. **Banner ID.** The server assigns it: a new ID when the text, level or link changes; the same ID
+   when only the start, end or audience changes, so moving the end time doesn't bring back a banner
+   members dismissed. An `id` sent by the admin is ignored.
+3. **Dismissing.** Only the banner currently shown to that member can be dismissed (otherwise 404
+   `BANNER_NOT_FOUND`); a warning banner → 409 `BANNER_NOT_DISMISSIBLE`; dismissing again → 204. The
+   member's rows for earlier banners are deleted at the same time, so each member has at most one row
+   and no cleanup job is needed.
+4. **Data export.** A member's dismissals (banner ID and time) are in their data export.
+5. **Runtime limits.** The config values changed by deploy (retention, expiries, caps, grace
+   periods, windows, switches, auto-hide thresholds per type) and the rate-limit rules as running
+   (after `RATE_LIMIT_OVERRIDES`). Codes are the env names and `rateLimit.<policy>`, with a `group`
+   code for the S05 table. Constants written in the code (signed-link lifetimes, the 10-minute
+   re-authentication, the settings cache) are not listed.
+6. **End time already passed** when saving → 422 `ENDS_IN_PAST`.
+
+**Claude's choices, for review:** banner texts on one line without control characters (HTML is
+kept as plain text and shown as text, as posts); no rate limit on `GET /banner`, as other public
+reads; `Cache-Control: private, no-store` on it, since the answer depends on who is signed in.
+
+**Node.** Node 24 is not installed on this machine; the checks run on Node 26.12.0 (CI uses 24).
+
+**Baseline (fresh branch, before any change, Node 26.12.0):** lint, typecheck, depcruise,
+format:check, unit tests (shared 109, api 553, web 487) and API integration tests (102 files, 697
+tests) all green.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-settings.ts` | `site.announcementBanner` (texts per language, English required, trimmed, 1–300 characters on one line; level; https link or none; start and end with a zone, stored in UTC, end after start; audience) or null; `bannerQuerySchema`, `bannerIdParamsSchema`, `ActiveBanner`, `RuntimeLimit` |
+| `packages/shared/src/errors/codes.ts`, `locales/en/errors.json` | `BANNER_NOT_FOUND`, `BANNER_NOT_DISMISSIBLE` and their English messages (need approval) |
+| `admin/domain/banner.ts` | `bannerFor` (window, audience, language with English fallback, dismissible) and `prepareBanner` (end already passed, ID kept or new) |
+| `admin/domain/settings.ts`, `application/settings.service.ts` | the banner's default (none) and a prepare step run in the change's transaction with the stored value, the clock and a new ID |
+| `admin/domain/runtime-limits.ts` | the curated list: 51 config values and the per-type auto-hide thresholds by env name, every rate-limit rule as running, each with group, unit and source phase |
+| `admin/application/banner.service.ts`, `infrastructure/prisma-banner-dismissals.ts` | the shown banner without the member's dismissed info banner; dismissing (404, 409, at most one row per member) |
+| `admin/http/banner.routes.ts`, `admin/index.ts` | `GET /banner`, `POST /me/banner-dismissals/:bannerId`, `GET /admin/runtime-limits` |
+| `container.ts` | `rateLimitPolicies`: the rules as running, after `RATE_LIMIT_OVERRIDES` |
+| `admin/privacy-adapter.ts` | dismissals in the member's data export, read through `PrismaBannerDismissals` |
+
+The runtime limits route sits in `banner.routes.ts` with the banner routes (one small file instead of
+two). The 422 detail codes (`ENDS_BEFORE_START`, `ENDS_IN_PAST`, `HTTPS_REQUIRED`, `TOO_LONG`,
+`REQUIRED`, `PLAIN_TEXT_ONLY`) get their text in S05 with the editor, as S03a's did.
+
+**Text for approval:**
+
+- `BANNER_NOT_FOUND` (404): "This announcement has ended or been replaced. Refresh the page to see
+  the latest."
+- `BANNER_NOT_DISMISSIBLE` (409): "This announcement can’t be dismissed. It stays up until it ends."
+
+**Tests:** unit: the banner schema (`packages/shared/src/schemas/admin-settings.test.ts`: UTC times,
+no link as null, a sent ID kept for the server to replace, end before or at the start, http link, no
+or blank English, 301 characters, line break, control character, no zone; 300 allowed);
+`admin/domain/banner.test.ts` (window edges, audience, fallback, dismissible, ID kept or new, end
+passed; runtime limits: one entry per rule with source, env names, auto-hide per type, unique codes).
+Integration `admin.banner.test.ts`: set and audited, the server's ID, `Cache-Control`; ID kept for a
+time-only edit and new for new text; 422 for each invalid value and `ENDS_IN_PAST` by name; shown
+from the start up to the end; signed-in audience; language and fallback, `lang=fr` → 422; cleared
+with null; a member's dismissal hides it for them only, again → 204; a time-only edit keeps it
+dismissed, new text shows it again and replaces the row; warning → 409; other ID, not started,
+invalid ID → 404/422; no CSRF → 403; the export. `[SEC-01]`: `GET /banner` 200 for visitors,
+members, curators, moderators and admins; dismissing 401 for visitors and 204 for every role.
+`admin.runtime-limits.test.ts`: running values, units, groups and phases; rate-limit rules as
+running; no secrets or addresses; `[SEC-01]` visitor 401, member, curator and moderator 403 (admin
+200 above). `admin.settings.test.ts`: the new key's default.
+
+**Size:** production code about 445 lines added and 15 removed (new files 294 raw, 241 code lines
+by cloc; modified files +151 / −15). Estimate ~360–400; over it mainly because of the runtime limits
+list (`runtime-limits.ts`, 125 raw lines) and the shared contracts (+72).
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise (557 modules, no violations; raw SQL ok), format:check, unit tests (shared 121, api 565,
+web 487) and API integration tests (104 files, 724 tests) all green.
+
+**Approved (aac, D-577),** with the two texts and Claude's choices; committed on
+`slice/pp1.13-s03b`.
+
+### PP1.13-S04a — Admin metrics page
+
+**Branch:** `slice/pp1.13-s04a`, from `slice/pp1.13-s03b`. Built by Sabona with Claude.
+
+**Answers (D-578, the recommended options):**
+
+1. **Split.** S04a: the admin Metrics page. S04b: breakdown tables, the moderators' metrics, the
+   overdue data-requests warning and the browser test `admin/metrics.spec.ts`.
+2. **Layout.** A tile per metric with its range total, and one chart for the selected tile (kept in
+   the URL), not 14 charts.
+3. **Range.** The last 30 days by day by default; presets 7, 30 and 90 days and 12 months; custom
+   dates up to 400 days (the API's limit).
+4. **Overdue warning (S04b).** On every admin page for admins while data requests are overdue, with
+   a link to Data requests: `/admin` redirects to the first section, so there is no home page to
+   put it on.
+5. **Moderators' metrics (S04b).** A Metrics tab in Moderation (`/admin/moderation/metrics`).
+6. **Breakdowns (S04b).** A table per metric of range totals per value, largest first, with "<5"
+   and "Not set"; per-day values stay in the CSV.
+
+**Claude's choices, for review:** presets use the browser's date (the API counts in the reporting
+zone and stops at its today); weekly and monthly active members say "On the last day of the
+range"; the zone is named by the browser in the page's language ("East Africa Time"); tooltips and
+the table say "Provisional", with the full sentence once under the chart; the query hook sits in
+`api.ts`, as the privacy pages keep their calls; the line uses the primary color, whose contrast
+on the card is at least 3:1 in light (`#17643f`) and dark (`#4cc48a`) mode (the palette
+validator's categorical checks don't apply to a single series).
+
+**Chart (dataviz guidance):** one series on one axis, no legend (the title names it); a 2px line
+and a 1px recessive grid with clean ticks (1, 2 or 5 × 10ⁿ); the part that can still change
+dashed, with a note; a crosshair that snaps to the nearest period on hover and with the arrow keys
+(Home, End), read out to screen readers; "Show as table" for every value; a new range keeps the
+old numbers faded until it arrives.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `features/admin/metrics/range.ts` | presets, custom dates (400 days), the view in the URL |
+| `features/admin/metrics/api.ts` | `getMetrics`, `metricsCsvUrl`, `useMetrics` (previous data kept) |
+| `features/admin/metrics/components/{RangeControls, StatTile, LineChart}.tsx` | filters, tiles, the chart |
+| `features/admin/metrics/pages/MetricsPage.tsx` | the page: zone line, Download CSV, tiles, chart |
+| `shared/api/keys.ts`, `app/routes.ts`, `app/router.tsx`, `features/admin/sections.ts` | the admin-only route; Metrics shown in the nav |
+| `packages/shared/locales/en/admin.json` | `metrics.*` |
+| `sections.test.ts`, `router.test.tsx`, `e2e/admin/shell.spec.ts` | Metrics in the nav lists |
+
+**Texts for approval (English):** the planned drafts (intro, the 14 metric names, presets, "By day",
+"By week", the 120-day note, the zone line, "On the last day of the range", "Today so far", the
+provisional sentence, "Show as table", "Show as chart", "Date", "Week of", "Count", "Download CSV"),
+plus: "Choose an end date after the start, up to 400 days later.", "The dashed part of the line can
+still change.", "Provisional", "Week of {{date}}", the group labels "Dates" and "Group by", and the
+chart's screen-reader summary "{{metric}} from {{from}} to {{to}}. Highest: {{max}}."
+
+**Tests:** `range.test.ts` (default, presets, weeks, metric, custom dates and the 400-day limit,
+the URL); `LineChart.test.tsx` (the summary, the dashed part and its notes, the keyboard readout
+with "Today so far" and "Provisional", the table with "Week of", no dashed part when final, clean
+steps); `MetricsPage.test.tsx` (tiles with totals and the last-day note, the zone line, the CSV
+link, choosing a metric, 12 months → weeks note and "By day" disabled, custom dates over 400 days
+not asked for, error with Try again).
+
+**Size:** production code about 675 lines added and 1 removed (new files 609 raw, 536 code lines
+by cloc; modified files +66 / −1). Estimate ~420; over it mainly because of the chart
+(`LineChart.tsx`, 269 raw lines: hover, keyboard, table view) and JSX written one attribute per
+line.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise, format:check, unit tests (shared 121, api 565, web 507) and API integration tests (104
+files, 724 tests) all green. Not yet looked at in a real browser: that comes with S04b's browser
+test.
+
+**Approved (aac, D-580),** with the texts and Claude's choices; committed on `slice/pp1.13-s04a`.
+Looked at later in a real browser (with S04b): the tooltip's date wrapped near the right edge, so
+its text is kept on one line (in this commit).
+
+### PP1.13-S04b — Breakdowns, moderators' metrics and the overdue notice
+
+**Branch:** `slice/pp1.13-s04b`, from `slice/pp1.13-s04a`. Built by Sabona with Claude. Choices: D-578
+answers 4 to 6; no new questions.
+
+**Claude's choices, for review:** one shared `MetricsBoard` (zone line, tiles, chart, breakdown)
+for Admin → Metrics and the moderators' tab; the breakdowns each metric allows are mirrored in the
+web app (`METRIC_BREAKDOWNS`, as the API's metric definitions); the breakdown is kept in the URL and
+in the CSV link, so the file holds what is shown; existing labels reused (`moderation:actions.*`,
+`privacy:requests.types.*`, `vocab:sectors.*`, country names from `useDisplayNames`); the notice
+uses `role="status"` and the warning color, and the system status is fetched only for admins
+(moderators would get 403); Data requests reads `?overdue=1`; the median shows "—" when nothing was
+resolved.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `features/admin/metrics/components/BreakdownTable.tsx` | range totals per value: order, "<5", "Not set", names, notes |
+| `features/admin/metrics/components/MetricsBoard.tsx` | the shared board, with the breakdown choice for the selected metric |
+| `features/admin/metrics/{pages/MetricsPage.tsx, range.ts, api.ts, components/StatTile.tsx}` | the page on the board; breakdown in the URL and requests; `useModerationMetrics`; a static tile |
+| `features/admin/moderation/pages/ModerationMetricsPage.tsx`, `components/ModerationTabs.tsx` | Moderation → Metrics and its tab |
+| `features/admin/layout/OverdueRequestsNotice.tsx`, `app/layouts/AdminLayout.tsx`, `features/admin/hooks.ts` | the notice on every admin page; `useSystemStatus({ enabled })` |
+| `features/admin/privacy/pages/DataRequestsAdminPage.tsx` | "Overdue only" on from `?overdue=1` |
+| `shared/api/keys.ts`, `app/routes.ts`, `app/router.tsx` | `/admin/moderation/metrics` (moderators and admins) |
+| `packages/shared/locales/en/admin.json` | `metrics.breakdown.*`, `metrics.values.*`, `metrics.moderation.*`, `metrics.overdueRequests*`, `moderation.tabs.metrics` |
+
+**Texts (approved with the aac):** "Break down by", "No breakdown", "Sector", "Country", "Action",
+"Type", the table caption "{{metric}} by {{breakdown}}", "Numbers under 5 show as “<5” to protect
+privacy.", "Members can list several sectors, so the rows can add up to more than the total.",
+"Nothing to break down for these dates.", "Not set", "Published a project", "Had a connection
+accepted", "Posted", "Joined a project team", "Saved an opportunity", "Deletion confirmed",
+"Account removed", "Moderation metrics", "These count the cases in the moderation queue.", "These
+count every queue.", "Median time to resolution", "{{hours}} hours", "{{count}} cases resolved",
+"Overdue urgent cases", "Right now", "{{count}} data requests are past their due date.", "Review
+data requests", the tab "Metrics".
+
+**Tests:** `range.test.ts` (breakdown read and applied only when the metric allows it);
+`BreakdownTable.test.tsx` (order; sectors with both notes; countries; types per metric; actions);
+`MetricsPage.test.tsx` (a sector breakdown asked for and shown; no choice for WAU);
+`moderation-metrics.test.tsx` (a moderator's queue line, median and overdue tiles, the tab current;
+actions by type; an admin's every queue and no median; the notice for admins with its link, none at
+0, never asked for moderators). Browser test `e2e/admin/metrics.spec.ts`: admin (zone line, the 14
+metrics, chart, weeks, sector breakdown, table "Week of", CSV download on desktop), moderator
+(Moderation → Metrics; Admin → Metrics not found), member (not found), the overdue notice (count
+stubbed: a request is overdue only 30 days after it arrives; the count is tested in
+`admin.system.test.ts`) and its link. `shell.spec.ts` with Metrics in the nav.
+
+**Looked at in a real browser** (desktop, 360 px phone, dark mode; the dataviz guidance's last
+step): clean ticks and layout; the tooltip's date wrapped at the right edge, fixed in S04a's commit.
+Playwright's Chromium was installed on this machine for the browser tests.
+
+**Size:** about 500 lines added and 90 removed (new files 337 raw; modified files +164 / −90, of
+which about 70 moved from `MetricsPage.tsx` into the shared board), plus the browser test. Estimate
+~220; over it mainly because of the shared board and the moderators' page.
+
+**Checks (Node 26.12.0, 2026-12-02):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise, format:check, unit tests (shared 121, api 565, web 521), API integration tests (104
+files, 724 tests), browser tests `admin/metrics.spec.ts` and `admin/shell.spec.ts` (19 passed, 2
+skipped by design; mobile and desktop; axe clean).
+
+**Approved (aac, D-581),** with the texts and Claude's choices; committed on `slice/pp1.13-s04b`.
+
+### PP1.13-S05a — Admin settings page and banner editor
+
+**Branch:** `slice/pp1.13-s05a`, from `slice/pp1.13-s04b`. Built by Sabona with Claude.
+
+**Answers (D-582, the recommended options):**
+
+1. **Split.** S05a: the admin Settings page (one form per key, the banner editor with a live preview,
+   the password check on save, the field-error texts). S05b: the banner in the public and app
+   layouts with dismissals, the Runtime limits page, the team-cap override and the browser test
+   `admin/settings.spec.ts`.
+2. **Banner times** are entered in the reporting time zone, with UTC shown under each. `GET
+   /admin/settings` now returns `{ settings, reportingTz }`; nothing read it before this slice.
+3. **One Settings nav entry** with three tabs: Platform settings, Runtime limits, Team caps (S05b
+   adds the last two).
+4. **Current team cap (S05b):** a small admin-only `GET /admin/projects/:id/team-cap` (project
+   title, override or default, team size); the project is found by its URL or ID.
+5. **Runtime limit descriptions (S05b):** one short sentence per code (~75) in `admin.json`, listed
+   for approval with S05b; a code the web app doesn't know shows as the code.
+6. **Saving** shows "Setting saved." and the new value on the page; before and after stay in the
+   audit log.
+
+**Baseline:** the branch starts at S04b's commit, whose state passed every check (D-581: lint,
+typecheck, depcruise, format, unit, integration and browser tests, Node 26.12.0).
+
+**Claude's choices, for review:** the forms use plain state with `withReauth`, as the other admin
+panels (not React Hook Form); the banner is checked with the shared schema before it is sent and
+the problems are shown next to their fields; the server's 422 codes are shown under the card;
+banner times are converted with `Intl` only (`zoned-time.ts`, twice around clock changes); the
+preview and S05b's banner share `shared/components/BannerView.tsx` (texts in `common:banner.*`, as
+the banner shows in every layout); the zone name moved to `shared/lib/zone-name.ts` (used by the
+metrics pages too); each card restarts from the saved value (keyed by `updatedAt`); legal versions
+link to `/legal/<slug>/<version>` through the shared document list (stored types such as
+`code_of_conduct` differ from the slugs; found when the page was looked at in a browser).
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-settings.ts`, `admin/http/settings.routes.ts`, `admin/index.ts` | `GET /admin/settings` returns `{ settings, reportingTz }` |
+| `features/admin/settings/api.ts` | `getSettings`, `putSetting`, `useSettings`, `useSaveSetting` (password check, toast, 422 codes) |
+| `features/admin/settings/zoned-time.ts` | reporting-zone wall clock ↔ UTC |
+| `features/admin/settings/components/SettingForms.tsx` | the card, problem texts, legal versions, recheck days, urgent reasons (scam or fraud locked), scam link |
+| `features/admin/settings/components/BannerEditor.tsx` | texts per language with counts, level, link, start and end with UTC, audience, preview, save, remove |
+| `features/admin/settings/pages/SettingsPage.tsx` | the page |
+| `shared/components/BannerView.tsx`, `shared/lib/zone-name.ts` | the banner as shown; the zone name |
+| `features/admin/sections.ts`, `app/{routes.ts, router.tsx}`, `shared/api/keys.ts` | Settings shown in the nav; admin-only route |
+| `packages/shared/locales/en/{admin.json, common.json}` | `admin:settings.*`, `common:banner.*` |
+
+**Texts for approval (English):** the planned drafts (page title and intro, "Setting saved.", the
+setting titles and hints, the banner editor's labels, "{{count}} of {{max}} characters", "{{time}}
+UTC", "Preview", "Save banner", "Remove banner", "No banner is set.", the field errors), plus:
+"Save", "Opportunity rechecks" (card title), "Between 7 and 180 days.", "Urgent reports are
+reviewed first. Scam or fraud is always urgent. Changes apply to new reports.", "Where members can
+read about scams. Leave it empty for none.", "Link", "These follow the published legal documents
+and can’t be changed here.", "Version {{version}}", "Times are in {{zone}}.", "Level", "Who sees
+it", "Enter a full link, starting with https://.", "This is needed.", "Scam or fraud must stay
+urgent.", "Check this value and try again.", and for the banner itself (`common`): "Announcement"
+(its region name), "See details" (its link), "Dismiss announcement" (its close button, S05b).
+
+**Tests:** `settings-rules.test.ts` (EAT ↔ UTC, a zone with summer time, unfinished fields; the
+banner value and each problem by field); `SettingsPage.test.tsx` (every card; legal links by slug;
+recheck days saved with "Setting saved."; scam or fraud locked and a reason added in list order;
+the server's problem in words; the banner sent with EAT times as UTC and a preview; problems next
+to fields with nothing sent; an existing banner shown in EAT and removed); `BannerView.test.tsx`
+(region, language, safe link, close button only when dismissible); `admin.settings.test.ts` now
+reads `{ settings, reportingTz }`; Settings added to the nav lists (`sections.test.ts`,
+`router.test.tsx`, `shell.spec.ts`).
+
+**Looked at in a browser** (desktop and 360 px phone): clean; the legal names were raw keys for two
+documents, fixed above.
+
+**Size:** production code about 810 lines added and 13 removed (new files 708 raw, 623 code lines
+by cloc; modified files +100 / −13). Estimate ~450; over it mainly because of the banner editor
+(validation by field, times with UTC, preview) and the four separate forms.
+
+**Checks (Node 26.12.0, 2026-12-03):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise, format:check, unit tests (shared 121, api 565, web 540), API integration tests (104
+files, 724 tests), browser test `admin/shell.spec.ts` (passed, mobile and desktop, axe clean).
+
+**Approved (D-583),** with the texts and Claude's choices: Sabona asked to commit, push and open
+the PR, taken as the aac. Committed on `slice/pp1.13-s05a`, pushed, PR against `slice/pp1.13-s04b`.
+
+### PP1.13-S05b — Banner in the layouts, runtime limits and team caps
+
+**Branch:** `slice/pp1.13-s05b`, from `slice/pp1.13-s05a` (upstream unset, so a push can't land on
+S05a). Built by Sabona with Claude. The last P1.13 slice.
+
+**Answers (D-584, the recommended options):**
+
+1. **One slice**, re-estimated at ~850–950 production lines (~150 of them strings in `admin.json`).
+2. **Where the banner shows:** the public and app layouts (pages on `AdaptiveLayout` included),
+   under the header, scrolling with the page. Not in the admin console, where the editor's preview
+   shows it.
+3. **Dismissals across sign-in:** every dismissal is also kept in the browser, so it stays hidden
+   after signing out. Signed in, a banner already dismissed in this browser is sent to the server
+   quietly instead of shown.
+4. **A failed dismissal:** the banner hides at once; if the call fails it comes back with the error
+   as a toast; 404 (replaced meanwhile) loads the new banner.
+5. **Team caps** use P1.7's `PUT` as it is: reason required and audited, no password check.
+6. **A cap below the team's current size** is allowed, with a note: nobody is removed, nobody new
+   joins until there's room.
+7. **Browser test:** `admin/settings.spec.ts` changes platform-wide state, so it runs in its own
+   Playwright project after the phone and desktop projects (desktop width, one phone-width banner
+   check) and restores what it changes.
+8. **Runtime limits layout:** two columns, Limit (description, code, "Added in …") and Value; one
+   row per rate-limit policy with a line per rule; the API's order within each group.
+9. **Team caps page:** the project kept in the URL (`?project=`); any `…/projects/<id>` link or a
+   bare ID; the existing project-status labels.
+10. **`message` and `ai` rate limits** (listed, not used yet) say "Not in use until …".
+
+**Node.** Node 24 is not installed on this machine; the checks run on Node 26.12.0 (CI uses 24).
+
+**Baseline (fresh branch, before any change, Node 26.12.0, 2026-12-03):** lint (0 errors; the 10
+existing web warnings), typecheck, depcruise (558 modules), format:check, unit tests (shared 121,
+api 565, web 540), API integration tests (104 files, 724 tests), browser tests
+`admin/shell.spec.ts` and `layouts.spec.ts` (33 passed, 8 skipped by design) all green.
+
+**Claude's choices, for review:** the banner lives in `features/banner/` (it needs the session and a
+query; the layouts already import features), not `shared/components/`; the browser keeps one
+dismissed banner ID (`av:banner-dismissed`), replaced by the next; the banner is cached for 5
+minutes and asked for again on focus, on a language change and on sign-in or sign-out; a member's
+dismissal that fails stays remembered in the browser, so on the next visit it is hidden and sent
+again (D-584 answer 3); the team-cap read is `TeamSettingsService.teamCapOf` on the existing
+`ProjectRepository.find` and `TeamRepository.usage` (no new Prisma reads), so a project removed by
+moderation or deleted is "not found", as for the `PUT`; its tests sit in
+`projects.team-extras.test.ts`, next to the `PUT`'s, to reuse its project setup; the Team caps page
+checks the cap (1–1000) and the reason (at least 5 characters) before sending, and a problem clears
+as soon as the field changes; the Settings tabs scroll sideways at 360 px, as the admin nav does;
+the e2e file explains how to run it alone (`--project=platform-wide --no-deps`), because Playwright
+runs a project's dependencies in full.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/teams.ts` | `TeamCapStatus` |
+| `projects/application/team-settings.service.ts`, `http/team-settings.routes.ts`, `index.ts` | `GET /admin/projects/:id/team-cap` (admins): title, status, override, default, cap in force, members, open invitations |
+| `features/banner/{api.ts, dismissed.ts, SiteBanner.tsx}` | the banner in the page's language (en-XA asks for English), dismissals in the browser (try/catch) and on the server, the quiet send, a failed dismissal back with its error, a replaced banner reloaded |
+| `app/layouts/{PublicLayout, AppLayout}.tsx` | `SiteBanner` under the header |
+| `features/admin/settings/components/SettingsTabs.tsx`, `pages/SettingsPage.tsx` | Platform settings, Runtime limits, Team caps |
+| `features/admin/settings/pages/RuntimeLimitsPage.tsx` | grouped tables (shared group order, empty groups left out), description or code, code, "Added in", values in words, a line per rule |
+| `features/admin/settings/{project-ref.ts, pages/TeamCapsPage.tsx}` | link or ID, project in the URL, status, default or own cap with a reason, below-size note, field problems, not found |
+| `features/admin/settings/api.ts`, `shared/api/keys.ts`, `app/{routes.ts, router.tsx}` | hooks; `/admin/settings/runtime-limits` and `/admin/settings/team-caps` (admins) |
+| `packages/shared/locales/en/admin.json` | `settings.tabs.*`, `limits.*` (82 descriptions), `teamCaps.*` |
+| `apps/web/playwright.config.ts` | the `platform-wide` project after the phone and desktop projects; they skip its file |
+
+**Texts for approval (English):** as drafted in the plan, unchanged: the tabs ("Settings sections",
+"Platform settings", "Runtime limits", "Team caps"); Runtime limits (intro, the seven group names,
+"Limit", "Value", "Added in {{phase}}", "On", "Off", the unit forms, the four rule forms "{{max}} in
+{{window}}, per IP address / member / email address / link", and the 82 descriptions: 23 rate-limit
+policies, 51 config values, 8 auto-hide types); Team caps (intro, "Project link or ID", "Find
+project", "Paste a project link or ID.", "Open project", "Status", "Current cap", "Default", "Set
+for this project", "Members", "Pending invitations", "New cap", "Use the default ({{cap}})", "Set a
+cap for this project", "Cap", "Between 1 and 1000.", "Reason", "Recorded in the audit log. At least
+5 characters.", "Save cap", "Team cap saved.", the below-size note, "Enter a whole number from 1 to
+1000.", "Write at least 5 characters."). No new error codes; the banner uses `common:banner.*` and
+the existing error messages.
+
+**Tests:** integration (`projects.team-extras.test.ts`): the default with members and open
+invitations (an expired invitation not counted), the override, back to the default; missing,
+malformed and deleted projects → 404 with nothing leaked; `[SEC-01]`: visitor 401; member, the
+project's owner, curator and moderator 403 with no data; admin 200 above. Unit: `SiteBanner.test.tsx`
+(10: language and `lang`, visitor in the browser only, remembered, blocked storage, member on the
+server and in the browser, the quiet send, warning without a close button, a failed dismissal, a
+replaced banner, none); `RuntimeLimitsPage.test.tsx` (groups and order, a policy's rules in words,
+units, switches, auto-hide, unknown code, error with Try again); `TeamCapsPage.test.tsx` (link,
+URL, own cap, back to default, below-size note, problems with nothing sent, no project / not
+found); `project-ref.test.ts`. Browser `e2e/admin/settings.spec.ts` (5, `platform-wide`): recheck
+days with the password check and its audit entry; an info banner for visitors and members, a
+member's dismissal holding on a second device, a visitor's after a reload at 360 px with no
+sideways scroll; a warning without a close button; the runtime limits; a team-cap override and its
+audit row. It removes the banner and puts recheck days back.
+
+**Looked at in a browser** (desktop and 360 px, light and dark): the banner in both layouts (info
+and warning), Runtime limits, Team caps with problems and the below-size note. Two fixes from it:
+a policy's rules wrapped into each other at 360 px (now spaced), and a field's problem stayed after
+it was corrected (now cleared on change).
+
+**Found while testing (not changed, for a decision):** integration tests leave their last file's
+rows in the shared test database, and the e2e seed replaces only the `e2e-*` accounts. After an
+integration run, a leftover admin (`member2@example.com`) let `roles.spec`'s "can't remove your own
+admin role" step succeed, and the e2e admin stepped down, so 14 admin specs failed. Deleting the two
+leftover rows fixed it; the full run then passed. `layouts.spec`'s "bottom-tab labels fit at 360 px
+(/projects)" failed once and passed three times in a row (flaky). When any phone or desktop test
+fails, the `platform-wide` project doesn't run (CI's retry lets a flaky test pass first).
+
+**Size:** production code about 840 lines added and 7 removed (new files 544 raw, 466 code lines by
+cloc; modified files +295 / −7, of which `admin.json` +164). Estimate ~850–950 (D-584).
+
+**Checks (Node 26.12.0, 2026-12-03):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise (558 modules, no violations; raw SQL ok), format:check, unit tests (shared 121, api 565,
+web 573), API integration tests (104 files, 728 tests), full browser suite (195 passed, 41 skipped
+by design; mobile, desktop and `platform-wide`; axe clean).
+
+**Approved (aac, D-585),** with the texts and Claude's choices; committed on `slice/pp1.13-s05b`,
+pushed, PR #109 against `slice/pp1.13-s05a`. P1.13 is complete in code; the next step is the
+phase PR to `main`.
+
+**Follow-up (D-586): the browser-test seed empties the test database first.** Sabona asked for the
+fix of the leftover-rows problem above. `apps/api/test/e2e-seed.ts` now runs `truncateAll` (the
+integration tests' helper, as the database owner) before it seeds, and clears the cached settings
+(`cache:settings:v1:*`) with the sign-in counters and rate limits. Checked by planting a leftover
+admin after an integration file: full browser suite 195 passed, 41 skipped; afterwards only the
+`e2e-*` accounts were left. Lint, format and depcruise pass. Committed and pushed on
+`slice/pp1.13-s05b` (PR #109).
+
+**Phase PR (D-587).** `slice/pp1.13-pr`: one combined commit on `main` with the same tree as this
+branch, as for P1.12; PR #110 to `main` carries the description and deploy notes. Writing them showed
+that `docs/metrics.md` called pre-P1.13 activity rows dev-only; corrected (production has them, by
+UTC day) and the missing activation history before the deploy stated.
+
