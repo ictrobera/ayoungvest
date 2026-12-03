@@ -610,3 +610,113 @@ PM0.4 ──▶ S08 (staging, backups, restore) ──▶ S02 (load campaign) �
 **Release-checklist item added 2026-10-21 (D-170):** Verify log retention is set to 30 days (or the counsel-approved value) wherever logs are stored, and record where.
 
 **Release-checklist item added 2026-10-21 (D-172):** Send a real Sentry test event from production/staging and confirm it carries `environment` = APP_ENV, the release/version and the user ID only, with no cookies, headers, body, query string, email or IP address.
+
+---
+
+## 12. Slice notes
+
+Each P1.14 slice gets a note here when it starts (as in P1.13 §12): scope, files, estimate, tests,
+open questions with a recommended option, then the answers (as D-numbers) and what was built.
+
+### PP1.14-S00a — Dependency fixes
+
+**Branch:** `slice/pp1.14-s00a`, from `slice/pp1.14-plan` (PR #114 → #113 → `main`). Built by
+Sabona with Claude. Status: **built 2026-12-03 (D-591).**
+
+**What was found (2026-12-03, `npm ls`, `npm view`, the GitHub alert list):**
+
+| Alert | Package | Severity, scope | Where it comes from | Fix |
+|---|---|---|---|---|
+| #15–#18 | `react-router` 8.5.0 | high, runtime (web) | `apps/web` (pinned `8.5.0`) | 8.5.1 (2026-10-27); latest 8.5.3 (2026-11-24); PRs #89, #90 (8.5.1), #112 (8.5.3) |
+| #21 | `cross-spawn` 7.0.6 | critical, dev (Windows batch files) | eslint 10.13 (`^7.0.6`) | 7.1.0+; lockfile only, no override needed; PR #96 (7.1.2). 7.1.0–7.1.2 are 5 days old (2026-11-28/29); the 7-day cooldown doesn't apply to security updates |
+| #23 | `terser` 5.51.2 | medium, dev | vite, vitest | 5.51.3+; lockfile only; PR #111 (5.51.4) |
+| #9–#13 | `hono` 4.13.13 | medium/low, dev | shadcn CLI → `@modelcontextprotocol/sdk` (`^4.11.4`) | 4.13.16; lockfile only; no PR |
+| #7, #8 | `@hono/node-server` 2.1.5 | medium, dev | same | 2.1.6; lockfile only; no PR |
+| #6 | `minimatch` 10.2.6 | medium, **runtime** | API: `@sentry/node` 11.9 → `@sentry/bundler-plugins` → glob 13 → minimatch 10; also eslint, typescript-eslint, glob 11 (workbox-build), ts-morph (shadcn) | 11.0.1+; can't be done today (parents need `^10`) |
+
+`npm audit`: 21 (1 critical, 1 high, 19 moderate). Both react-router advisories concern server
+rendering and the turbo-stream deserializer; the web is a client-only SPA on Cloudflare Pages, so
+neither reaches our use, but the runtime alert is high and the update is a patch.
+
+**The parents have moved since D-565/D-588.** eslint 10.15+, `@eslint/config-array` 0.23.6+,
+typescript-eslint 8.74, `@ts-morph/common` 0.29 (shadcn 4.24) and glob 14 now take minimatch `^11`;
+`@sentry/bundler-plugins` 11.12+ (so `@sentry/node` ≥ 11.12) takes glob `^14`. Group PR #112 brings
+eslint 10.15, typescript-eslint 8.74 and `@sentry/node` 11.18, which would move the API's runtime
+chain to glob 14 / minimatch 11. The one parent still holding both back is **workbox-build 7.4.1**
+(latest; glob `^11`; dev, the PWA build). So the ignore rules are still needed, and their revisit
+note points at workbox-build.
+
+**Scope (as D-589 says, plus the questions below):**
+
+1. `apps/web/package.json`: `react-router` 8.5.0 → 8.5.3 (Q-1), lockfile.
+2. Lockfile: `cross-spawn` → 7.1.2 (Q-2).
+3. `.github/dependabot.yml`: ignore rules for `glob` (`versions: ['>=14']`) and `minimatch`
+   (`versions: ['>=11']`), each with a comment and a revisit note (Q-3). GitHub's docs: `versions`
+   rules also filter security updates; `update-types` rules don't, so they wouldn't stop the failing
+   runs.
+4. The plan's `docs/IMPLEMENTATION_PLAN.md` decision log, handoff, these notes.
+
+**Files:** `apps/web/package.json`, `package-lock.json`, `.github/dependabot.yml`; docs.
+**Estimated lines:** ~15 production (1 in `package.json`, ~14 in `dependabot.yml`) + lockfile.
+**Tests:** lint, typecheck, depcruise, format:check, `npm test`, `npm run test:int -w
+@ayoungvest/api`, the web build and `size-limit`, and the **full Playwright suite** (router upgrade),
+run after the integration tests, not alongside (D-586). `npm audit` before and after. Node 26.12.0
+here (CI uses 24).
+
+**Open questions (recommended option first):**
+
+- **Q-1 react-router version.** (a) **8.5.3**, the latest patch (out 9 days, past the cooldown):
+  #112 would take it there anyway, so the full browser suite runs once on the version we keep;
+  (b) 8.5.1 as written in D-589, the smallest fix; #112 moves it to 8.5.3 later and the browser
+  suite runs again then. *Recommended: (a).*
+- **Q-2 cross-spawn.** (a) **Lockfile only, 7.1.2** (eslint asks `^7.0.6`, so no override; as PR
+  #96); (b) an `overrides` entry `cross-spawn: ^7.1.0`, which keeps it fixed if the lockfile is ever
+  rebuilt but has to be removed later. *Recommended: (a).*
+- **Q-3 Ignore rules.** (a) **`versions` rules** (`glob >=14`, `minimatch >=11`), the comment
+  naming D-565/D-588/D-589 and "remove when workbox-build allows glob ≥ 14 and minimatch ≥ 11
+  (checked 2026-12-03: 7.4.1, glob `^11`)"; (b) `update-types: semver-major` rules, which match the
+  existing style but don't apply to security updates. *Recommended: (a).*
+- **Q-4 Alert #6 (minimatch, runtime, open).** With the rule from Q-3 Dependabot should stop trying
+  11. (a) **Leave it open until #112 lands** (the API's chain moves to minimatch 11), then check
+  what remains (dev only: workbox-build, maybe shadcn) and dismiss it with that reason; (b) dismiss
+  now as not used, like #22. *Recommended: (a).* If a Dependabot run on `main` still fails after
+  S00a merges, I ask before changing anything else (D-589).
+- **Q-5 The other open alerts** (terser #23, hono #9–#13, `@hono/node-server` #7/#8; all dev,
+  all lockfile-only within the existing ranges). (a) **Include them in S00a** (`npm update` of
+  those three; the same kind of change, the same test run), so `npm audit` drops to the minimatch
+  and glob items only; PR #111 then superseded; (b) leave terser to #111 and hono for later
+  (#112 doesn't include hono). *Recommended: (a).*
+- **Q-6 Superseded Dependabot PRs** (#89, #90, #96, and #111 with Q-5 (a)). (a) **Leave them until
+  S00a reaches `main`**: Dependabot closes its own PRs once the update is on the default branch;
+  any still open then, I ask you before closing; (b) close them now with a comment pointing at the
+  S00a PR. *Recommended: (a).*
+
+**Answers (D-591, the recommended options):** (Q-1) react-router 8.5.3; (Q-2) cross-spawn 7.1.2,
+lockfile only; (Q-3) `versions` ignore rules with the workbox-build revisit note; (Q-4) alert #6
+open until #112, then checked and dismissed with the reason; (Q-5) terser, hono and
+`@hono/node-server` fixed here; (Q-6) the superseded PRs (#89, #90, #96, #111) left for Dependabot
+to close once S00a is on `main`, any left open then asked about.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `apps/web/package.json` | `react-router` `8.5.0` → `8.5.3` (exact, as before) |
+| `package-lock.json` | react-router 8.5.3, cross-spawn 7.1.2, terser 5.51.4, hono 4.13.23, `@hono/node-server` 2.1.11; nothing else moved |
+| `.github/dependabot.yml` | ignore rules `glob >=14`, `minimatch >=11` with the reason and the revisit note |
+
+hono 4.13.23 is 6 days old (2026-11-26), inside the 7-day cooldown; it's what `npm update` takes
+within `^4.11.4`, and security fixes don't wait for the cooldown. The others are 7 days or older.
+
+`npm audit` after: 16 moderate, 0 high, 0 critical (was 21: 1 critical, 1 high, 19 moderate). What
+remains is the minimatch and glob chain only (eslint, typescript-eslint, ts-morph via shadcn,
+workbox-build via vite-plugin-pwa).
+
+**Size:** production lines: 1 changed in `package.json`, 10 added in `dependabot.yml`; plus the
+lockfile (5 versions). Estimate ~15.
+
+**Checks (Node 26.12.0, 2026-12-03; CI uses 24):** lint (0 errors; the 10 existing web warnings),
+typecheck, depcruise (558 modules, no violations; raw SQL ok), format:check, unit tests (shared
+121, api 565, web 573), web build and size-limit (197.85 kB of 250 kB), API integration tests
+(728), and the full Playwright suite after them (195 passed, 41 skipped, the same skips as P1.13)
+all green.

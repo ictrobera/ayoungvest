@@ -19,6 +19,16 @@ updates:
       # Remove when the project moves to a newer Node LTS (.nvmrc / engines).
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # D-565, D-588, D-591: the security updates to glob 14 and minimatch 11 can't succeed while a
+      # parent needs the older major, and each failed run made Render skip a deploy. `versions`
+      # rules also stop security updates (`update-types` rules don't).
+      # Remove both when workbox-build allows glob >= 14 and minimatch >= 11 (checked 2026-12-03:
+      # workbox-build 7.4.1, the latest, needs glob ^11; eslint, typescript-eslint, @sentry/node
+      # and shadcn already allow them).
+      - dependency-name: glob
+        versions: ['>=14']
+      - dependency-name: minimatch
+        versions: ['>=11']
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
