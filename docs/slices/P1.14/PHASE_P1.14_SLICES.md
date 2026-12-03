@@ -1108,7 +1108,7 @@ difference.
 ### PP1.14-S02 — Web security headers and CSP
 
 **Branch:** `slice/pp1.14-s02`, from `slice/pp1.14-s01` (#118). Built by Sabona with Claude.
-Status: **notes written 2026-12-03; waiting for answers before building.** Baseline: §0.3's S02 row
+Status: **answers recorded 2026-12-03 (D-595: all the recommended options); building.** Baseline: §0.3's S02 row
 (SEC-04, A-12; the build-secret canary for SEC-02), D-590 Q-1 (HSTS 1 year with
 `includeSubDomains`) and Q-2 (report-only for one week in production, then enforced once the last 3
 days have no unexplained violations).
@@ -1167,7 +1167,11 @@ endpoint ~60, CI tools ~45), ~300 tests. No new user-visible text. No new workfl
 page); the hash check fails on a changed theme script; the canary fails on a planted secret
 (shown in the notes, not committed); the report endpoint (types, size, limit, what's logged).
 
-**Open questions (recommended option first):**
+**Answers (Sabona, 2026-12-03; D-595: the recommended option for each):** Q-1 (a) one module,
+three outlets; Q-2 (a) a constant, enforcing in its own PR after the week; Q-3 (a) R2's signed-link
+host hard-coded, the files domain added with the domain; Q-4 (a) the report endpoint logs only;
+Q-5 (a) the full header set; Q-6 (a) the canary in the CI build step; Q-7 (a) the CI hash check.
+The options as asked:
 
 - **Q-1 Where the headers are defined.** (a) **One module, three outlets:** the Vite build writes
   `dist/_headers` from it, `functions/_middleware.ts` adds the same headers to Function responses
