@@ -1006,6 +1006,7 @@ depcruise (558 modules, no violations; raw SQL ok), format:check, unit tests (sh
 web 573), API integration tests (104 files, 728 tests), full browser suite (195 passed, 41 skipped
 by design; mobile, desktop and `platform-wide`; axe clean).
 
-**Approved (aac, D-585),** with the texts and Claude's choices; committed on `slice/pp1.13-s05b`.
-P1.13 is complete in code; the next step is the phase PR to `main` (to be asked first).
+**Approved (aac, D-585),** with the texts and Claude's choices; committed on `slice/pp1.13-s05b`,
+pushed, PR #109 against `slice/pp1.13-s05a`. P1.13 is complete in code; the next step is the
+phase PR to `main`.
 
