@@ -63,6 +63,8 @@ export const E2E_ACCOUNTS = {
   picks: { email: 'e2e-picks@example.com', verified: true, roles: ['member'] },
   onboarding: { email: 'e2e-onboarding@example.com', verified: true, roles: ['member'] },
   onboardingSkip: { email: 'e2e-onboarding-skip@example.com', verified: true, roles: ['member'] },
+  // Reads dates in the Ethiopian calendar in the l10n spec (PP1.14-S06), and nothing else.
+  l10n: { email: 'e2e-l10n@example.com', verified: true, roles: ['member'] },
 } as const;
 
 const password = process.env.E2E_PASSWORD;
@@ -90,6 +92,7 @@ try {
         emailNormalized: account.email,
         passwordHash,
         emailVerifiedAt: account.verified ? new Date() : null,
+        calendar: name === 'l10n' ? 'ethiopian' : 'gregorian',
         // The admin role comes from the admin:create path below, so the audit log has its entry.
         roles: { create: account.roles.filter((r) => r !== 'admin').map((role) => ({ role })) },
         profile: {

@@ -30,6 +30,7 @@ export const E2E_EMAIL = {
   picks: 'e2e-picks@example.com',
   onboarding: 'e2e-onboarding@example.com',
   onboardingSkip: 'e2e-onboarding-skip@example.com',
+  l10n: 'e2e-l10n@example.com',
 } as const;
 
 const authDir = resolve(dirname(fileURLToPath(import.meta.url)), '../.auth');

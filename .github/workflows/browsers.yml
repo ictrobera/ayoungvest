@@ -1,0 +1,135 @@
+# Weekly Firefox and WebKit run (PP1.14-S06, D-597 Q-3; SRS 2.3 browsers): the critical browser
+# specs (sign-up and sign-in, onboarding, projects and publishing, opportunity save, feed) on desktop
+# Firefox and WebKit, full stack as in ci.yml's e2e job. Weekly and by hand only, never on pull
+# requests (D-519, D-590 Q-3). A failure opens or updates one issue labelled "browsers".
+name: Other browsers
+
+on:
+  schedule:
+    - cron: '0 8 * * 1' # Mondays 08:00 UTC, after the ZAP baseline
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
+    # Full stack since PP1.1-S10 (D-244): the browser tests sign in for real against the API and
+    # worker on this database and read emails from Mailpit. The job runs in the Playwright container,
+    # so the services are reached by their names (postgres, redis, mailpit). Local-only CI
+    # credentials, as in the integration job; never real secrets.
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: ayoungvest
+          POSTGRES_PASSWORD: ayoungvest
+          POSTGRES_DB: ayoungvest_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4.11
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.31.5
+        ports: ['1025:1025', '8025:8025']
+      # Object storage for the project file tests (D-319); same image and keys as docker-compose.
+      # The image starts the server on its own, so a service container works here; the buckets are
+      # created by tools/ci/ensure-buckets.mjs because this container has no Docker CLI.
+      rustfs:
+        image: rustfs/rustfs:1.0.1
+        env:
+          RUSTFS_ACCESS_KEY: ayoungvest-local
+          RUSTFS_SECRET_KEY: ayoungvest-local-secret
+          RUSTFS_ADDRESS: ':9000'
+        ports: ['9000:9000']
+    env:
+      NODE_ENV: test
+      APP_ENV: test
+      # Two roles (PP1.2-S01, D-251): the app and tests as the restricted app_user, migrations as the owner.
+      DATABASE_URL: postgresql://app_user:ayoungvest@postgres:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://app_user:ayoungvest@postgres:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
+      REDIS_URL: redis://redis:6379
+      MAIL_PROVIDER: smtp
+      MAIL_SMTP_HOST: mailpit
+      MAIL_SMTP_PORT: '1025'
+      MAIL_FROM: AyoungVest <no-reply@localhost>
+      APP_ORIGIN: http://localhost:4173
+      API_ORIGIN: http://localhost:3000
+      PORT: '3000'
+      SESSION_SECRET: change-me
+      SESSION_COOKIE_NAME: av_sid
+      RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
+      IP_HASH_SALT: change-me-ip-hash-salt
+      PSEUDONYM_SECRET: change-me-pseudonym-secret
+      S3_ENDPOINT: http://rustfs:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ayoungvest-local
+      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
+      S3_BUCKET_PUBLIC: av-public
+      S3_BUCKET_PRIVATE: av-private
+      S3_PUBLIC_BASE_URL: http://rustfs:9000/av-public
+      S3_FORCE_PATH_STYLE: 'true'
+      # The browser tests read emails from Mailpit by its service name (e2e/support/mailpit.ts).
+      MAILPIT_URL: http://mailpit:8025
+      # The API is built in a step below, so Playwright's start script doesn't build it again.
+      E2E_SKIP_BUILD: '1'
+      # The Firefox and WebKit projects exist only with this (playwright.config.ts).
+      OTHER_BROWSERS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npm run build -w @ayoungvest/shared
+      - name: Create buckets
+        run: node tools/ci/ensure-buckets.mjs
+      - run: npm run db:roles -w @ayoungvest/api
+      - run: npm run db:deploy -w @ayoungvest/api
+      - run: npm run build -w @ayoungvest/api
+      - name: Critical specs on Firefox and WebKit
+        working-directory: apps/web
+        run: npx playwright test --project=firefox --project=webkit
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-other-browsers
+          path: apps/web/playwright-report
+          retention-days: 30
+
+  # The Playwright container has no GitHub CLI, so the issue is written from the runner.
+  report:
+    needs: browsers
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create browsers --color 1D76DB --description "Firefox and WebKit runs" 2>/dev/null || true
+          title="Weekly Firefox/WebKit run failed"
+          printf 'The critical browser specs failed on Firefox or WebKit. Report: the playwright-report-other-browsers artifact of this run.\n\nRun: %s\n' "$RUN_URL" > issue-body.md
+          num=$(gh issue list --label browsers --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body-file issue-body.md
+          else
+            gh issue create --title "$title" --label browsers --body-file issue-body.md
+          fi

@@ -10,6 +10,29 @@ import { defineConfig, devices } from '@playwright/test';
 // D-584 answer 7).
 const PLATFORM_WIDE = /admin\/settings\.spec\.ts$/;
 
+// Firefox and WebKit run the critical specs weekly (PP1.14-S06, D-597; SRS 2.3): sign-up and
+// sign-in, onboarding (UC-01), projects and publishing (UC-04), opportunity save and the feed. The
+// projects exist only with OTHER_BROWSERS=1 (.github/workflows/browsers.yml), so pull requests stay
+// on Chromium.
+const CRITICAL = /(auth\/sign-(up|in)|onboarding|projects|opportunity-save|feed)\.spec\.ts$/;
+const otherBrowsers =
+  process.env.OTHER_BROWSERS === '1'
+    ? [
+        {
+          name: 'firefox',
+          dependencies: ['setup'],
+          testMatch: CRITICAL,
+          use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 800 } },
+        },
+        {
+          name: 'webkit',
+          dependencies: ['setup'],
+          testMatch: CRITICAL,
+          use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } },
+        },
+      ]
+    : [];
+
 export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
@@ -49,6 +72,7 @@ export default defineConfig({
       testMatch: PLATFORM_WIDE,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
+    ...otherBrowsers,
   ],
   webServer: [
     {
