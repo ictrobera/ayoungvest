@@ -32,6 +32,7 @@ export const keys = {
     processingRestriction: (userId: string) => ['admin', 'processing-restriction', userId] as const,
     audit: (filters: Record<string, string>) => ['admin', 'audit', filters] as const,
     systemStatus: () => ['admin', 'system-status'] as const,
+    settings: () => ['admin', 'settings'] as const,
     metrics: (range: { from: string; to: string; granularity: string; breakdown: string }) =>
       ['admin', 'metrics', range] as const,
     moderationMetrics: (range: {

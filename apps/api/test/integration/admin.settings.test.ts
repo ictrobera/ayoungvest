@@ -45,7 +45,7 @@ const asAdmin = async (opts?: { reauth?: boolean }) =>
 const put = (client: Client, key: string, body: unknown) =>
   client.agent.put(`${SETTINGS}/${key}`).set('X-CSRF-Token', client.csrf).send(body);
 const settingOf = async (client: Client, key: string) =>
-  (await client.agent.get(SETTINGS).expect(200)).body.data.find(
+  (await client.agent.get(SETTINGS).expect(200)).body.data.settings.find(
     (s: { key: string }) => s.key === key,
   );
 
@@ -53,8 +53,9 @@ describe('[ADM-01] platform settings', () => {
   it('lists every key with its default; the legal versions are read-only', async () => {
     const admin = await asAdmin();
     const res = await admin.agent.get(SETTINGS).expect(200);
+    expect(res.body.data.reportingTz).toBe(container.config.REPORTING_TZ); // PP1.13-S05a
     const byKey = Object.fromEntries(
-      res.body.data.map((s: { key: string }) => [s.key, s]),
+      res.body.data.settings.map((s: { key: string }) => [s.key, s]),
     ) as Record<string, { value: unknown; readOnly: boolean; updatedAt: string | null }>;
     expect(Object.keys(byKey)).toEqual([...SETTING_KEYS]);
     expect(byKey['legal.currentVersions']!.readOnly).toBe(true);

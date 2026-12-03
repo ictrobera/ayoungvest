@@ -139,6 +139,7 @@ describe('routes for an admin', () => {
       'Data requests',
       'Retention review',
       'Metrics',
+      'Settings',
     ]);
   });
 });

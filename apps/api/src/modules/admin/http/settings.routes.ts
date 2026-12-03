@@ -1,6 +1,7 @@
 import {
   settingKeyParamsSchema,
   updateSettingRequestSchema,
+  type AdminSettingsResponse,
   type SettingKey,
 } from '@ayoungvest/shared';
 import { Router } from 'express';
@@ -18,12 +19,18 @@ import type { SettingsService } from '../application/settings.service.js';
 export function settingsRoutes(deps: {
   settings: Pick<SettingsService, 'list' | 'set'>;
   clock: { now(): Date };
+  /** For the banner editor's times (PP1.13-S05a, D-582). */
+  reportingTz: string;
 }): Router {
   const router = Router();
   const admin = [requireAuth, requireRole('admin')];
 
   router.get('/admin/settings', ...admin, async (_req, res) => {
-    ok(res, await deps.settings.list());
+    const body: AdminSettingsResponse = {
+      settings: await deps.settings.list(),
+      reportingTz: deps.reportingTz,
+    };
+    ok(res, body);
   });
 
   router.put(

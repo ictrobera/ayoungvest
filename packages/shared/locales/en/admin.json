@@ -504,5 +504,69 @@
     "overdueRequests_one": "{{count}} data request is past its due date.",
     "overdueRequests_other": "{{count}} data requests are past their due date.",
     "overdueRequestsLink": "Review data requests"
+  },
+  "settings": {
+    "title": "Platform settings",
+    "intro": "Changes apply to everyone. Each change asks for your password and is recorded in the audit log.",
+    "save": "Save",
+    "saved": "Setting saved.",
+    "legal": {
+      "title": "Current legal versions",
+      "hint": "These follow the published legal documents and can’t be changed here.",
+      "version": "Version {{version}}"
+    },
+    "recheck": {
+      "title": "Opportunity rechecks",
+      "label": "Days before a listing is rechecked",
+      "hint": "Between 7 and 180 days."
+    },
+    "urgent": {
+      "title": "Report reasons treated as urgent",
+      "hint": "Urgent reports are reviewed first. Scam or fraud is always urgent. Changes apply to new reports."
+    },
+    "scam": {
+      "title": "Scam guidance link",
+      "label": "Link",
+      "hint": "Where members can read about scams. Leave it empty for none."
+    },
+    "banner": {
+      "title": "Announcement banner",
+      "none": "No banner is set.",
+      "text": {
+        "en": "Text in English",
+        "am": "Text in Amharic (optional)",
+        "om": "Text in Afaan Oromoo (optional)"
+      },
+      "count": "{{count}} of {{max}} characters",
+      "level": "Level",
+      "levels": {
+        "info": "Information (can be dismissed)",
+        "warning": "Warning (stays until it ends)"
+      },
+      "link": "Link (optional, https)",
+      "zone": "Times are in {{zone}}.",
+      "startsAt": "Starts",
+      "endsAt": "Ends",
+      "utc": "{{time}} UTC",
+      "audience": "Who sees it",
+      "audiences": {
+        "everyone": "Everyone",
+        "signed_in": "Signed-in members only"
+      },
+      "preview": "Preview",
+      "save": "Save banner",
+      "remove": "Remove banner"
+    },
+    "errors": {
+      "ENDS_BEFORE_START": "The end must be after the start.",
+      "ENDS_IN_PAST": "The end time has already passed.",
+      "HTTPS_REQUIRED": "Use a link that starts with https://.",
+      "INVALID_URL": "Enter a full link, starting with https://.",
+      "TOO_LONG": "Keep it to 300 characters.",
+      "REQUIRED": "This is needed.",
+      "PLAIN_TEXT_ONLY": "Write it on one line, without special characters.",
+      "SCAM_FRAUD_REQUIRED": "Scam or fraud must stay urgent.",
+      "other": "Check this value and try again."
+    }
   }
 }

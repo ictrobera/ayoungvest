@@ -11,6 +11,7 @@ import { StatTile } from './StatTile';
 import { ToggleChip } from '@/shared/components/TagPicker';
 import { cn } from '@/shared/lib/cn';
 import { useFormat } from '@/shared/lib/useFormat';
+import { zoneName } from '@/shared/lib/zone-name';
 
 // The metrics of one answer (PP1.13-S04a, S04b): the zone line, a tile per metric, the selected
 // metric's chart and, where it allows one, its breakdown. Used by Admin → Metrics and by the
@@ -19,16 +20,6 @@ import { useFormat } from '@/shared/lib/useFormat';
 /** Weekly and monthly active members: the total is the value on the range's last day (D-570). */
 const LAST_DAY = new Set(['wau', 'mau']);
 const NONE = 'none';
-
-/** "East Africa Time", in the page's language; the zone ID if the browser can't name it. */
-function zoneName(tz: string, locale: string): string {
-  try {
-    const parts = new Intl.DateTimeFormat(locale, { timeZone: tz, timeZoneName: 'long' });
-    return parts.formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value ?? tz;
-  } catch {
-    return tz;
-  }
-}
 
 export function MetricsBoard({
   data,

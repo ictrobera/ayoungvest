@@ -186,5 +186,10 @@
   "person": {
     "formerMember": "Former member",
     "formerMemberMention": "@Former member"
+  },
+  "banner": {
+    "label": "Announcement",
+    "link": "See details",
+    "dismiss": "Dismiss announcement"
   }
 }

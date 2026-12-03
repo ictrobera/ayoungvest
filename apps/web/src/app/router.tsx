@@ -572,6 +572,14 @@ export const routes: RouteObject[] = [
                                 (m) => ({ Component: m.RetentionReviewPage }),
                               ),
                           },
+                          // Platform settings (PP1.13-S05a), admins only.
+                          {
+                            path: ROUTES.adminSettings,
+                            lazy: () =>
+                              import('@/features/admin/settings/pages/SettingsPage').then((m) => ({
+                                Component: m.SettingsPage,
+                              })),
+                          },
                           // ADM-02 metrics (PP1.13-S04a), admins only.
                           {
                             path: ROUTES.adminMetrics,

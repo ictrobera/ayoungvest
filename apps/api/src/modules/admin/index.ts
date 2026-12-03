@@ -120,7 +120,13 @@ export function register(container: Container, router: Router): void {
   router.use(adminUsersRoutes({ users: adminUsersService(container), clock: container.clock }));
   // Platform settings (PP1.13-S03a): admin + re-authentication, audited.
   const settings = settingsService(container);
-  router.use(settingsRoutes({ settings, clock: container.clock }));
+  router.use(
+    settingsRoutes({
+      settings,
+      clock: container.clock,
+      reportingTz: container.config.REPORTING_TZ,
+    }),
+  );
   // The announcement banner and the read-only runtime limits (PP1.13-S03b).
   router.use(
     bannerRoutes({

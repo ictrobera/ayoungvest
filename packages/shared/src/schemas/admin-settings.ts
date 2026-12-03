@@ -86,6 +86,9 @@ export type AdminSetting = {
   updatedAt: string | null;
 };
 
+/** `GET /admin/settings`: every key, and the zone the banner editor shows times in (S05a). */
+export type AdminSettingsResponse = { settings: AdminSetting[]; reportingTz: string };
+
 /** `GET /banner` (public): the text in this language, or English. */
 export const bannerQuerySchema = z.object({ lang: z.enum(BANNER_LANGUAGES).default('en') });
 export const bannerIdParamsSchema = z.object({ bannerId: z.string().uuid('ID_INVALID') });

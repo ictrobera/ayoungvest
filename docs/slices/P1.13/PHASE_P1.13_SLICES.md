@@ -812,3 +812,85 @@ skipped by design; mobile and desktop; axe clean).
 
 **Approved (aac, D-581),** with the texts and Claude's choices; committed on `slice/pp1.13-s04b`.
 
+### PP1.13-S05a — Admin settings page and banner editor
+
+**Branch:** `slice/pp1.13-s05a`, from `slice/pp1.13-s04b`. Built by Sabona with Claude.
+
+**Answers (D-582, the recommended options):**
+
+1. **Split.** S05a: the admin Settings page (one form per key, the banner editor with a live preview,
+   the password check on save, the field-error texts). S05b: the banner in the public and app
+   layouts with dismissals, the Runtime limits page, the team-cap override and the browser test
+   `admin/settings.spec.ts`.
+2. **Banner times** are entered in the reporting time zone, with UTC shown under each. `GET
+   /admin/settings` now returns `{ settings, reportingTz }`; nothing read it before this slice.
+3. **One Settings nav entry** with three tabs: Platform settings, Runtime limits, Team caps (S05b
+   adds the last two).
+4. **Current team cap (S05b):** a small admin-only `GET /admin/projects/:id/team-cap` (project
+   title, override or default, team size); the project is found by its URL or ID.
+5. **Runtime limit descriptions (S05b):** one short sentence per code (~75) in `admin.json`, listed
+   for approval with S05b; a code the web app doesn't know shows as the code.
+6. **Saving** shows "Setting saved." and the new value on the page; before and after stay in the
+   audit log.
+
+**Baseline:** the branch starts at S04b's commit, whose state passed every check (D-581: lint,
+typecheck, depcruise, format, unit, integration and browser tests, Node 26.12.0).
+
+**Claude's choices, for review:** the forms use plain state with `withReauth`, as the other admin
+panels (not React Hook Form); the banner is checked with the shared schema before it is sent and
+the problems are shown next to their fields; the server's 422 codes are shown under the card;
+banner times are converted with `Intl` only (`zoned-time.ts`, twice around clock changes); the
+preview and S05b's banner share `shared/components/BannerView.tsx` (texts in `common:banner.*`, as
+the banner shows in every layout); the zone name moved to `shared/lib/zone-name.ts` (used by the
+metrics pages too); each card restarts from the saved value (keyed by `updatedAt`); legal versions
+link to `/legal/<slug>/<version>` through the shared document list (stored types such as
+`code_of_conduct` differ from the slugs; found when the page was looked at in a browser).
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `packages/shared/src/schemas/admin-settings.ts`, `admin/http/settings.routes.ts`, `admin/index.ts` | `GET /admin/settings` returns `{ settings, reportingTz }` |
+| `features/admin/settings/api.ts` | `getSettings`, `putSetting`, `useSettings`, `useSaveSetting` (password check, toast, 422 codes) |
+| `features/admin/settings/zoned-time.ts` | reporting-zone wall clock ↔ UTC |
+| `features/admin/settings/components/SettingForms.tsx` | the card, problem texts, legal versions, recheck days, urgent reasons (scam or fraud locked), scam link |
+| `features/admin/settings/components/BannerEditor.tsx` | texts per language with counts, level, link, start and end with UTC, audience, preview, save, remove |
+| `features/admin/settings/pages/SettingsPage.tsx` | the page |
+| `shared/components/BannerView.tsx`, `shared/lib/zone-name.ts` | the banner as shown; the zone name |
+| `features/admin/sections.ts`, `app/{routes.ts, router.tsx}`, `shared/api/keys.ts` | Settings shown in the nav; admin-only route |
+| `packages/shared/locales/en/{admin.json, common.json}` | `admin:settings.*`, `common:banner.*` |
+
+**Texts for approval (English):** the planned drafts (page title and intro, "Setting saved.", the
+setting titles and hints, the banner editor's labels, "{{count}} of {{max}} characters", "{{time}}
+UTC", "Preview", "Save banner", "Remove banner", "No banner is set.", the field errors), plus:
+"Save", "Opportunity rechecks" (card title), "Between 7 and 180 days.", "Urgent reports are
+reviewed first. Scam or fraud is always urgent. Changes apply to new reports.", "Where members can
+read about scams. Leave it empty for none.", "Link", "These follow the published legal documents
+and can’t be changed here.", "Version {{version}}", "Times are in {{zone}}.", "Level", "Who sees
+it", "Enter a full link, starting with https://.", "This is needed.", "Scam or fraud must stay
+urgent.", "Check this value and try again.", and for the banner itself (`common`): "Announcement"
+(its region name), "See details" (its link), "Dismiss announcement" (its close button, S05b).
+
+**Tests:** `settings-rules.test.ts` (EAT ↔ UTC, a zone with summer time, unfinished fields; the
+banner value and each problem by field); `SettingsPage.test.tsx` (every card; legal links by slug;
+recheck days saved with "Setting saved."; scam or fraud locked and a reason added in list order;
+the server's problem in words; the banner sent with EAT times as UTC and a preview; problems next
+to fields with nothing sent; an existing banner shown in EAT and removed); `BannerView.test.tsx`
+(region, language, safe link, close button only when dismissible); `admin.settings.test.ts` now
+reads `{ settings, reportingTz }`; Settings added to the nav lists (`sections.test.ts`,
+`router.test.tsx`, `shell.spec.ts`).
+
+**Looked at in a browser** (desktop and 360 px phone): clean; the legal names were raw keys for two
+documents, fixed above.
+
+**Size:** production code about 810 lines added and 13 removed (new files 708 raw, 623 code lines
+by cloc; modified files +100 / −13). Estimate ~450; over it mainly because of the banner editor
+(validation by field, times with UTC, preview) and the four separate forms.
+
+**Checks (Node 26.12.0, 2026-12-03):** lint (0 errors; the 10 existing web warnings), typecheck,
+depcruise, format:check, unit tests (shared 121, api 565, web 540), API integration tests (104
+files, 724 tests), browser test `admin/shell.spec.ts` (passed, mobile and desktop, axe clean).
+
+**Approved (D-583),** with the texts and Claude's choices: Sabona asked to commit, push and open
+the PR, taken as the aac. Committed on `slice/pp1.13-s05a`, pushed, PR against `slice/pp1.13-s04b`.
+

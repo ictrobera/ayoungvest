@@ -55,6 +55,7 @@ export const ROUTES = {
   adminDataRequests: '/admin/data-requests',
   adminRetentionReview: '/admin/retention-review',
   adminMetrics: '/admin/metrics',
+  adminSettings: '/admin/settings',
   adminModerationMetrics: '/admin/moderation/metrics',
   adminOpportunities: '/admin/opportunities',
   adminCurationReports: '/admin/opportunities/reports',
