@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  apiSitemap,
   CLIENT_IP_HEADER,
   escapeHtml,
   opportunitiesSitemap,
@@ -10,6 +11,7 @@ import {
   projectPage,
   PROXY_SECRET_HEADER,
   proxyToApi,
+  robotsTxt,
   SERVICE_UNAVAILABLE_RETRY_SEC,
   upstreamOrigin,
 } from './edge';
@@ -402,5 +404,44 @@ describe('escapeHtml', () => {
     expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
       '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;',
     );
+  });
+});
+
+describe('apiSitemap and robotsTxt (PP1.14-S04, D-593)', () => {
+  it.each([
+    ['index', '/sitemap.xml'],
+    ['profiles', '/sitemap-profiles.xml'],
+    ['projects', '/sitemap-projects.xml'],
+  ] as const)("relays the API's %s sitemap from %s, without the query", async (name, path) => {
+    const seen: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      seen.push(String(input));
+      return new Response('<urlset/>', { headers: { 'Content-Type': 'application/xml' } });
+    }) as typeof fetch;
+    const res = await apiSitemap(
+      name,
+      new Request(`https://app.example.com${path}?x=1`),
+      PROD,
+      impl,
+    );
+    expect(seen).toEqual([`${PROD.API_ORIGIN}/api/v1/sitemaps/${name}.xml`]);
+    expect(res.headers.get('content-type')).toBe('application/xml');
+  });
+
+  it('writes robots.txt with the sitemap on the request origin', async () => {
+    for (const origin of ['https://ayoungvest.pages.dev', 'https://www.example.org']) {
+      const res = robotsTxt(new Request(`${origin}/robots.txt`));
+      expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      const text = await res.text();
+      expect(text.startsWith('User-agent: *\n')).toBe(true);
+      expect(text).toContain(`Sitemap: ${origin}/sitemap.xml`);
+      for (const path of ['/admin', '/settings', '/api/', '/onboarding', '/projects/*/edit']) {
+        expect(text).toContain(`Disallow: ${path}\n`);
+      }
+      // Public pages stay crawlable.
+      for (const path of ['/u/', '/projects\n', '/opportunities\n', 'Disallow: /\n']) {
+        expect(text).not.toContain(path);
+      }
+    }
   });
 });

@@ -4,6 +4,7 @@
 //   adds a shared secret and the visitor's IP, which the API trusts only with that secret (D-196).
 // - `/u/:id` and `/projects/:id` documents get link-preview tags for public profiles and published
 //   Public summary projects, and `X-Robots-Tag: noindex` for everything else (indexing fails closed).
+// - `/robots.txt` and the `/sitemap*.xml` relays (PP1.10-S05b, PP1.14-S04).
 // The settings are server-side Pages variables, never `VITE_*`. PR previews come later (D-414).
 
 export type EdgeEnv = {
@@ -324,9 +325,62 @@ export function opportunitiesSitemap(
   env: EdgeEnv,
   fetchImpl: typeof fetch = fetch,
 ): Promise<Response> {
+  return apiSitemap('opportunities', request, env, fetchImpl);
+}
+
+/** The sitemaps the API builds (PP1.14-S04, D-593): `/sitemap.xml` is the API's index. */
+export type ApiSitemap = 'index' | 'profiles' | 'projects' | 'opportunities';
+
+/** Relays one of the API's sitemaps, served at the web's `/sitemap*.xml` addresses. */
+export function apiSitemap(
+  name: ApiSitemap,
+  request: Request,
+  env: EdgeEnv,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
   const url = new URL(request.url);
-  url.pathname = '/api/v1/sitemaps/opportunities.xml';
+  url.pathname = `/api/v1/sitemaps/${name}.xml`;
+  url.search = '';
   return proxyToApi(new Request(url, { method: 'GET' }), env, null, fetchImpl);
+}
+
+// Paths crawlers are asked to skip (PP1.14-S04, D-593): the admin console, settings, the API, and
+// signed-in or link-only pages. Guidance only: the API protects them either way.
+const ROBOTS_DISALLOW = [
+  '/admin',
+  '/settings',
+  '/api/',
+  '/onboarding',
+  '/notifications',
+  '/invitations',
+  '/profile/edit',
+  '/projects/new',
+  '/projects/mine',
+  '/projects/*/edit',
+  '/projects/*/team',
+  '/opportunities/saved',
+  '/account/',
+  '/reset-password',
+  '/verify-email',
+  '/appeal',
+];
+
+/** `robots.txt`, with the sitemap on the address the request came to (pages.dev or the domain). */
+export function robotsTxt(request: Request): Response {
+  const { origin } = new URL(request.url);
+  const body = [
+    'User-agent: *',
+    ...ROBOTS_DISALLOW.map((path) => `Disallow: ${path}`),
+    '',
+    `Sitemap: ${origin}/sitemap.xml`,
+    '',
+  ].join('\n');
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+    },
+  });
 }
 
 /** index.html with the page's tags, or the generic ones and `noindex` (indexing fails closed). */

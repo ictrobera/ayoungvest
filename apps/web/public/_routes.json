@@ -1,5 +1,15 @@
 {
   "version": 1,
-  "include": ["/api/*", "/u/*", "/projects/*", "/opportunities/*", "/sitemap-opportunities.xml"],
+  "include": [
+    "/api/*",
+    "/u/*",
+    "/projects/*",
+    "/opportunities/*",
+    "/sitemap-opportunities.xml",
+    "/robots.txt",
+    "/sitemap.xml",
+    "/sitemap-profiles.xml",
+    "/sitemap-projects.xml"
+  ],
   "exclude": []
 }
