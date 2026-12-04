@@ -70,9 +70,11 @@ export function MediaSection({ project, readOnly }: { project: ProjectDto; readO
   const media = [...project.media].sort((a, b) => a.position - b.position);
   const byKind = (kind: ProjectMediaDto['kind']) => media.filter((m) => m.kind === kind);
 
-  const failed = (error: unknown) => {
+  const failed = (error: unknown, name = '') => {
     if (isApiError(error) && error.code === 'FILE_TOO_LARGE')
       return setProblem(t('projects:media.tooLarge'));
+    if (isApiError(error) && error.code === 'DOCUMENT_TOO_LARGE_UNPACKED')
+      return setProblem(t('projects:media.tooLargeUnpacked', { name }));
     const { key, values } = errorMessage(error);
     setProblem(t(key, values ?? {}));
   };
@@ -102,7 +104,7 @@ export function MediaSection({ project, readOnly }: { project: ProjectDto; readO
         added += 1;
         extra[kind] += 1;
       } catch (error) {
-        failed(error);
+        failed(error, file.name);
         break;
       }
     }

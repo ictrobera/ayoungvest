@@ -1,8 +1,8 @@
 # Evidence: security automation (P1.14)
 
-Decisions: D-594 (PP1.14-S01), D-595 (PP1.14-S02). Requirements: SEC-01 (authorization on every
-route), SEC-02 (no secrets in the web build), SEC-04 (web headers and CSP), SEC-05 (rate limits).
-ZAP and the upload guard are added by S03.
+Decisions: D-594 (PP1.14-S01), D-595 (PP1.14-S02), D-596 (PP1.14-S03). Requirements: SEC-01
+(authorization on every route), SEC-02 (no secrets in the web build), SEC-04 (web headers, CSP,
+uploads, ZAP), SEC-05 (rate limits), SEC-06 (transport).
 
 ## Authorization inventory (SEC-01)
 
@@ -159,3 +159,59 @@ Checked on 2026-12-03 with planted changes, not committed. A production build wi
 secrets check (`assets/index-….js  AV_BUILD_CANARY`). A changed theme script fails the hash check
 (its unit test). An inline script injected in the browser was blocked, and its report reached the
 API in under a second (`security-headers.spec.ts`).
+
+## Office documents and zip bombs (SEC-04, D-596 Q-1, Q-2)
+
+Word, Excel and PowerPoint files are zips. The server only ever unpacks `[Content_Types].xml`
+(1 MB at most) to recognise them, so a zip bomb can't hurt it. It could hurt the people who
+download and open the file, though. Before a document is stored, `documentInspector.unpackedCheck`
+(`projects/infrastructure/document-validator.ts`):
+
+- reads the zip's central directory and refuses more than **1,000 entries**, Zip64 markers,
+  encrypted entries and compression methods other than stored and deflate (415
+  `UNSUPPORTED_TYPE`);
+- unpacks every entry as a stream, off the main thread, discarding the output and counting the
+  bytes. It stops as soon as the total passes **50 MB** and answers 413
+  `DOCUMENT_TOO_LARGE_UNPACKED`. The project editor says: "{{name}} can’t be added: it’s over 50 MB
+  once opened. Save a smaller copy and try again."
+
+The **real** size is measured, because the sizes a zip declares can be forged; a unit test forges
+them to 1 byte. The cost is at most 50 MB of unpacking per document upload (3 documents per
+project, 60 uploads an hour). One trade-off: XML compresses 10–20×, so an unusually large
+spreadsheet of data can be refused.
+
+## Transport (SEC-06, D-596 Q-3, Q-4)
+
+- **Database:** in `preview`, `staging` and `production`, `DATABASE_URL` must have
+  `sslmode=verify-full`, or the API refuses to start, naming the variable but never its value.
+  Render then keeps the previous version serving. The certificate is checked against the committed
+  Supabase CA (`NODE_EXTRA_CA_CERTS`, D-400). Prisma's migration engine and the backup's `pg_dump`
+  still use `require`, because they don't understand `verify-full`. Checking their certificates is
+  D-400's open follow-up and needs a test against Supabase with the founder.
+- **Redis:** Render Key Value on the private network only (`ipAllowList: []`). Render offers no TLS
+  for internal connections, so the connection is unencrypted inside Render's network and never
+  reachable from outside. If Redis ever moves outside Render, `rediss://` becomes required.
+- **HTTPS:** the API sends HSTS for 1 year with `includeSubDomains` (helmet), and the web the same
+  (S02). Render and Cloudflare Pages serve only HTTPS.
+- **`TRUST_PROXY=1`:** rechecked after the S03 deploy with two requests, one with a made-up
+  `X-Forwarded-For` (`deploy.md` §6). The result is recorded as a D-number.
+
+## ZAP baseline (SEC-04, D-596 Q-5, Q-6)
+
+`.github/workflows/zap-baseline.yml` runs on Mondays at 07:00 UTC and by hand, never on pull
+requests (D-519). It starts the browser tests' stack on the runner (Postgres, Redis, Mailpit,
+RustFS, the seeded test database, the API and worker), builds the web for production and serves it
+with `vite preview`, which sends the enforced S02 headers and relays `/api`. ZAP 2.17.0 (pinned by
+digest) then runs `zap-baseline.py` against `http://localhost:4173`, not signed in, with the AJAX
+spider for 3 minutes, so it finds the app's routes. The signed-in full scan is Gate B.
+
+`tools/ci/zap-gate.mjs` reads the JSON report. A medium or high alert fails the run unless
+`.zap/rules.tsv` accepts it (`<plugin id>\tIGNORE\t(reason)`, the reason at least 3 words). The
+summary goes to the job page, and on failure to one open `security` issue (a comment if it exists).
+Low and informational alerts are only in the report, kept 90 days.
+
+**Status (2026-12-03):** no scan has run yet. Pulling the image from `ghcr.io` timed out from the
+development machine, and a by-hand run needs the workflow on `main`, so the first scan runs after
+the merge. `.zap/rules.tsv` starts empty. Each medium alert it reports is either fixed or accepted
+there, with a reason, in a follow-up PR; CSP `style-src 'unsafe-inline'` (accepted in D-595) is
+expected among them.

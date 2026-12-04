@@ -1272,3 +1272,137 @@ the signed storage links point at `http://rustfs:9000` (the service's name), whi
 flagged the invented Resend key in `check-build-secrets.test.mjs` (commit `2bbb457`): its two
 lines are fingerprinted in `.gitleaksignore` and listed in the PM0.1-S06 table, and the value is
 now obviously fake.
+
+### PP1.14-S03 — Uploads, transport and ZAP
+
+**Branch:** `slice/pp1.14-s03`, from `slice/pp1.14-s02` (#119). Built by Sabona with Claude.
+Status: **built 2026-12-03 (D-596); the ZAP scan runs first after the merge (below).** Baseline: §0.3's S03
+row: the OOXML guard, a verified TLS database connection required in production, `TRUST_PROXY`
+re-verified, and a weekly ZAP baseline against the local stack (D-590 Q-3: weekly and by hand).
+
+**What exists (read 2026-12-03):**
+
+- **Uploads:** project documents (PP1.6-S07) are PDF, Word, Excel or PowerPoint, 10 MB at most, 3
+  per project. `projects/infrastructure/document-validator.ts` reads the zip's central directory and
+  inflates **only** `[Content_Types].xml`, capped at 1 MB, to find the main part and refuse macros.
+  So the server never unpacks a whole file, and a zip bomb can't hurt it. The risk is to people who
+  download and open the file. Nothing checks the total unpacked size or the entry count. A refused
+  document is a 415 `UNSUPPORTED_TYPE`, which the project editor shows as the generic "This type of
+  content can't be sent here."
+- XML compresses 10–20×, so an ordinary 10 MB `.xlsx` of data can unpack to more than 50 MB.
+  Images inside `.pptx` and `.docx` are stored already compressed.
+- **Database TLS:** every URL Node's `pg` reads uses `sslmode=verify-full` with the committed
+  Supabase CA (`NODE_EXTRA_CA_CERTS`, D-400), including Render's `DATABASE_URL`. Prisma's migration
+  engine (`MIGRATION_DATABASE_URL`) and `pg_dump` (backups) use `require`, because they don't
+  understand `verify-full`. D-400 left checking their certificates as a follow-up. **Nothing makes
+  the API refuse to start with a weaker `DATABASE_URL`.**
+- **Redis** is Render Key Value on the private network only (`ipAllowList: []`, `redis://`).
+  Render doesn't offer TLS for internal connections, so the plan's "Redis over TLS" doesn't apply
+  while it's internal-only.
+- **`TRUST_PROXY=1`** (D-190: Render's load balancer, one hop). The web relay sends the visitor's IP
+  in its own header with a shared secret (D-416), so the hop count matters only for direct calls
+  to the API. The request log has `clientIp` (masked) and `xffCount`, and each answer carries
+  `X-Request-Id`, so one log line shows what the API saw. Only the founder can read Render's logs.
+- **ZAP:** nothing yet. CI's browser-test job already starts Postgres, Redis, Mailpit and RustFS,
+  builds the API and web, and serves the web with `vite preview`, which now sends the enforced CSP
+  (S02). `security.yml` shows the weekly pattern: a scheduled job that opens or updates an issue
+  labelled `security`.
+
+**Scope (proposed):**
+
+1. **Document guard** (Q-1, Q-2): measure the unpacked size of an Office file and count its
+   entries; refuse over the limits.
+2. **Config:** in `preview` and `production`, `DATABASE_URL` must say `sslmode=verify-full` (Q-3);
+   the problem names the variable, never the URL.
+3. **`TRUST_PROXY` check** (Q-4): a procedure with the founder, recorded in `docs/runbooks/deploy.md`
+   and `docs/launch/security-automation.md`.
+4. **ZAP** (Q-5, Q-6): `.github/workflows/zap-baseline.yml`, weekly and by hand, against the local
+   stack; `.zap/rules.tsv` (each ignored rule with a reason); `tools/ci/zap-gate.mjs` (+ test) fails
+   on medium or high alerts the file doesn't accept, and the workflow opens or updates a `security`
+   issue.
+5. Docs: `security-automation.md` (S03 part), the encryption-in-transit notes, the runbook.
+
+**Files:** `projects/infrastructure/document-validator.ts` (+ test), maybe a new error code and web
+text (Q-2), `config/env.ts` (+ test), the ZAP workflow, `.zap/rules.tsv`, `tools/ci/zap-gate.mjs`
+(+ test), docs. **Estimated lines:** ~200 production (guard ~60, config ~20, gate ~70, workflow ~50),
+~200 tests. No CI minutes on PRs: ZAP runs weekly, about 10 minutes.
+
+**Answers (Sabona, 2026-12-03; D-596: the recommended option for each):** Q-1 (a) unpack as a
+stream; Q-2 (a) 50 MB and 1,000 entries, with the new code and its text (approved with the option);
+Q-3 (a) `verify-full` required in preview and production; Q-4 (a) checked with the founder after
+the next deploy; Q-5 (a) the web with the AJAX spider; Q-6 (a) medium/high fail and open a
+`security` issue. The options as asked:
+
+- **Q-1 How the document guard measures.** (a) **Unpack every entry as a stream, discarding the
+  output, and stop as soon as the total passes the limit.** The sizes the file declares can be
+  forged, so only unpacking gives the real size. It runs off the main thread (zlib's async
+  stream), costs at most the limit's worth of unpacking per document upload (documents are 3 per
+  project, uploads 60 an hour), and refuses broken, Zip64 or encrypted entries; (b) add up the
+  sizes the central directory declares. That's instant, but a forged header gets past it.
+  *Recommended: (a).*
+- **Q-2 The limits, and what the uploader sees.** (a) **50 MB unpacked (the plan's figure) and 1,000
+  entries, with a new code `DOCUMENT_TOO_LARGE_UNPACKED` and a text for approval:** "{{name}} can’t
+  be added: it’s over 50 MB once opened. Save a smaller copy and try again."; (b) the same limits,
+  answering the existing 415, which shows the generic "This type of content can't be sent here." (no
+  new text, but confusing for a large spreadsheet); (c) 100 MB, which lets more large
+  spreadsheets through. *Recommended: (a).*
+- **Q-3 Which TLS the config requires.** (a) **In `preview` and `production`, `DATABASE_URL` must
+  have `sslmode=verify-full`**: the API refuses to start otherwise, and Render keeps the previous
+  version serving. The live value already has it (D-400). `MIGRATION_DATABASE_URL` and the backup
+  stay `require`, and D-400's follow-up stays open (it needs testing against Supabase with the
+  founder). Redis is documented as internal-only; (b) also try Prisma's `sslaccept=strict` with the
+  CA for migrations now. *Recommended: (a).*
+- **Q-4 Re-verifying `TRUST_PROXY`.** (a) **A short check with the founder after the next deploy.**
+  Claude sends two requests to the live API, one plain and one with a made-up
+  `X-Forwarded-For: 203.0.113.99`, and gives the founder their `X-Request-Id`s. The founder finds
+  the two log lines in Render and sends back `clientIp` and `xffCount`. With one hop, both lines
+  must show the same (masked) client address, never `203.0.113.0`. The result goes in the notes
+  and as a D-number; (b) add a diagnostic endpoint that echoes what the API sees (no founder step,
+  but one more public route that reveals request details). *Recommended: (a).*
+- **Q-5 What ZAP scans.** (a) **The web on `vite preview` (with the enforced headers and the `/api`
+  relay), unauthenticated, with ZAP's AJAX spider capped at 3 minutes**, so it finds the app's
+  routes, not just `index.html`. The authenticated full scan stays at Gate B; (b) the traditional
+  spider only (faster, but it sees almost nothing of a single-page app). *Recommended: (a).*
+- **Q-6 What fails the run, and where findings go.** (a) **Any medium or high alert not accepted in
+  `.zap/rules.tsv` fails the run, and the workflow opens or comments on one `security` issue, as the
+  weekly audit does.** Low and informational alerts go only in the uploaded report (kept 90 days);
+  (b) ZAP's own issue writer (one issue rewritten each run, including low alerts). *Recommended: (a).*
+
+**Built (2026-12-03):**
+
+- **Document guard:** `documentInspector.unpackedCheck` walks the central directory (more than
+  1,000 entries, Zip64 markers, encrypted entries or other compression methods → 415
+  `UNSUPPORTED_TYPE`), then inflates each entry with zlib's async stream, counting bytes and
+  stopping past 50 MB (413 `DOCUMENT_TOO_LARGE_UNPACKED`). `ProjectMediaService.prepare` calls it
+  for Office files. The code is in the shared `ErrorCode` list with both approved texts: the
+  editor's, with the file name, and the general one, "This file is over 50 MB once opened. Save a
+  smaller copy and try again." (approved separately, because every shared code needs one).
+- **Config:** `DATABASE_URL` must have `sslmode=verify-full` in every hosted environment (preview,
+  staging, production; there is no staging yet). The problem names the variable, never its value.
+  The PR-preview placeholder URL carries it too. Comments in `render.yaml`.
+- **`TRUST_PROXY`:** `deploy.md` §6 now has the two-request check with request IDs. It passes when
+  both log lines show the same `clientIp` and neither shows `203.0.113.0`. **Waiting on the founder
+  after the S03 deploy.**
+- **ZAP:** `.github/workflows/zap-baseline.yml` (Mondays 07:00 UTC and by hand), the browser tests'
+  stack on the runner, the production web build on `vite preview --host 0.0.0.0` (Java's ZAP
+  connects over IPv4), the e2e seed, ZAP 2.17.0 pinned by digest (2.17.1 is from 2026-11-29,
+  usable from 2026-12-06). `tools/ci/zap-gate.mjs` (+ tests): medium and high alerts fail unless
+  IGNOREd with a 3+ word reason; a summary goes to the job page and the `security` issue.
+  `.zap/rules.tsv` starts empty.
+- Evidence: `security-automation.md` (uploads, transport, ZAP).
+
+**Not run here: the ZAP scan itself.** Pulling the ZAP image from `ghcr.io` timed out four times
+from this machine (`connection timed out` to GitHub's download servers), so no local report exists
+yet. A by-hand run needs the workflow on `main`, so the **first scan runs after the merge**. Its
+medium alerts are then either fixed or accepted in `.zap/rules.tsv` in a small follow-up PR, each
+with a reason. Expected among them: CSP `style-src 'unsafe-inline'` (accepted in D-595).
+
+**Negative checks:** a zip bomb (a 50 MB + 1 entry, under 200 KB on disk) is refused, also with
+every declared size forged to 1 byte. Five 11 MB entries add up past the limit. A real upload of a
+bomb `.xlsx` gets 413 and isn't stored (`projects.media.test.ts`). The ZAP gate fails on an
+unaccepted medium alert and on an IGNORE without a reason (its tests).
+
+**Checks:** lint 0 errors (the 10 existing warnings), typecheck, depcruise, format, unit (shared 121,
+API 586, web 593), tools 108, integration 108 files and 747 tests (+1 zip bomb upload), on Node
+26.12.0. No browser test changed. **Actual lines:** production about 205 (document guard 96, config
+17, editor and texts 8, ZAP gate 84) plus the workflow (146 lines of YAML); tests about 190.

@@ -1,7 +1,11 @@
-import { inflateRawSync } from 'node:zlib';
+import { createInflateRaw, inflateRawSync } from 'node:zlib';
 
 import type { DocumentInspector } from '../application/ports.js';
-import { DOCUMENT_TYPES } from '../domain/project-media-rules.js';
+import {
+  DOCUMENT_ENTRIES_MAX,
+  DOCUMENT_TYPES,
+  DOCUMENT_UNPACKED_BYTES_MAX,
+} from '../domain/project-media-rules.js';
 
 // Project documents (PP1.6-S07, PRJ-04, SEC-04, A-8): a PDF by its `%PDF-` header, or an Office
 // file (Word, Excel, PowerPoint) whose zip holds `[Content_Types].xml` naming the main part of
@@ -51,7 +55,79 @@ function zipEntry(zip: Buffer, wanted: string): Buffer | null {
   return null;
 }
 
+type Entry = { method: number; flags: number; data: Buffer };
+
+/** Every entry's stored bytes, from the central directory; null when it can't be read safely. */
+function zipEntries(zip: Buffer): Entry[] | null {
+  const from = Math.max(0, zip.length - 22 - 0xffff);
+  let eocd = -1;
+  for (let i = zip.length - 22; i >= from; i -= 1) {
+    if (zip.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return null;
+  const count = zip.readUInt16LE(eocd + 10);
+  let at = zip.readUInt32LE(eocd + 16);
+  // Zip64 marks its real values elsewhere with 0xFFFF / 0xFFFFFFFF; Office files never need it.
+  if (count === 0xffff || at === 0xffffffff) return null;
+  if (count > DOCUMENT_ENTRIES_MAX) return null;
+  const entries: Entry[] = [];
+  for (let n = 0; n < count; n += 1) {
+    if (at + 46 > zip.length || zip.readUInt32LE(at) !== 0x02014b50) return null;
+    const flags = zip.readUInt16LE(at + 8);
+    const method = zip.readUInt16LE(at + 10);
+    const size = zip.readUInt32LE(at + 20);
+    const local = zip.readUInt32LE(at + 42);
+    if (size === 0xffffffff || local === 0xffffffff) return null;
+    at += 46 + zip.readUInt16LE(at + 28) + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
+    if (local + 30 > zip.length || zip.readUInt32LE(local) !== 0x04034b50) return null;
+    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    if (start + size > zip.length) return null;
+    entries.push({ method, flags, data: zip.subarray(start, start + size) });
+  }
+  return entries;
+}
+
+/** Inflates one entry off the main thread, counting its bytes; stops once `budget` is passed. */
+function inflatedSize(data: Buffer, budget: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const inflate = createInflateRaw();
+    let total = 0;
+    inflate.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > budget) {
+        inflate.destroy();
+        resolve(total);
+      }
+    });
+    inflate.on('end', () => resolve(total));
+    inflate.on('error', reject);
+    inflate.end(data);
+  });
+}
+
 export const documentInspector: DocumentInspector = {
+  async unpackedCheck(zip) {
+    const entries = zipEntries(zip);
+    if (!entries) return 'refused';
+    let total = 0;
+    for (const entry of entries) {
+      if (entry.flags & 0x1) return 'refused'; // encrypted
+      if (entry.method === 0) total += entry.data.length;
+      else if (entry.method === 8) {
+        try {
+          total += await inflatedSize(entry.data, DOCUMENT_UNPACKED_BYTES_MAX - total);
+        } catch {
+          return 'refused'; // broken compression
+        }
+      } else return 'refused';
+      if (total > DOCUMENT_UNPACKED_BYTES_MAX) return 'too_large';
+    }
+    return 'ok';
+  },
+
   documentType(bytes, kind) {
     if (kind === 'pdf') return PDF;
     let xml: string;

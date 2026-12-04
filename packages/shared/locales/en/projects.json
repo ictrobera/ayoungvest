@@ -76,6 +76,7 @@
     "added_other": "{{count}} files added.",
     "wrongType": "{{name}} can’t be added. Choose a JPEG, PNG or WebP image, or a PDF, Word, Excel or PowerPoint file.",
     "tooLarge": "This file is too large. Choose one under 10 MB.",
+    "tooLargeUnpacked": "{{name}} can’t be added: it’s over 50 MB once opened. Save a smaller copy and try again.",
     "cover": "Cover",
     "setCover": "Set as cover",
     "coverSet": "Cover image set.",

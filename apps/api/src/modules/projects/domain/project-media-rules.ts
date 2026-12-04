@@ -13,6 +13,12 @@ export const DOCUMENT_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 ] as const;
+/**
+ * An Office file is a zip; one that unpacks past these is refused (PP1.14-S03, D-596), so a zip
+ * bomb never reaches the people who open it. Its real unpacked size is measured, not the declared.
+ */
+export const DOCUMENT_UNPACKED_BYTES_MAX = 50 * 1024 * 1024;
+export const DOCUMENT_ENTRIES_MAX = 1_000;
 /** Refused even when the bytes look like Office files (A-8). */
 export const MACRO_EXTENSIONS = ['.docm', '.xlsm', '.pptm', '.dotm', '.xltm', '.potm'] as const;
 

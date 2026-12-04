@@ -8,6 +8,15 @@ import { isPreviewInstance, previewSource } from './preview.js';
 
 const APP_ENVS = ['development', 'test', 'preview', 'staging', 'production'] as const;
 const HOSTED = new Set(['preview', 'staging', 'production']);
+
+/** The `sslmode` of a database URL, or null (also for a URL that doesn't parse). */
+function sslModeOf(url: string): string | null {
+  try {
+    return new URL(url).searchParams.get('sslmode');
+  } catch {
+    return null;
+  }
+}
 const STRICT = new Set(['staging', 'production']);
 // Local Docker values and obvious placeholders: refused in staging and production (D-151, D-161).
 const LOCAL_VALUES = ['ayoungvest-local', 'change-me', 'preview-placeholder'];
@@ -229,7 +238,7 @@ const EXPECTED: Record<Name, string> = {
   APP_ENV: 'one of development, test, preview, staging, production',
   NODE_ENV: 'one of development, test, production',
   LOG_LEVEL: 'one of fatal, error, warn, info, debug, trace, silent',
-  DATABASE_URL: 'a postgresql:// URL',
+  DATABASE_URL: 'a postgresql:// URL (with sslmode=verify-full in hosted environments)',
   DATABASE_URL_TEST: 'a postgresql:// URL (required in test)',
   REDIS_URL: 'a redis:// or rediss:// URL',
   S3_ENDPOINT: 'an http(s):// URL',
@@ -393,6 +402,11 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     }
     if (raw.S3_PUBLIC_BASE_URL && !raw.S3_PUBLIC_BASE_URL.startsWith('https://')) {
       problems.push(`S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in ${appEnv})`);
+    }
+    // The database over TLS with its certificate checked (PP1.14-S03, D-596; D-400). Never echoes
+    // the URL, which holds the password.
+    if (raw.DATABASE_URL && sslModeOf(raw.DATABASE_URL) !== 'verify-full') {
+      problems.push(`DATABASE_URL — invalid (expected sslmode=verify-full in ${appEnv})`);
     }
     if (raw.RATE_LIMIT_PEPPER && raw.RATE_LIMIT_PEPPER.length < 32) {
       problems.push(`RATE_LIMIT_PEPPER — invalid (expected at least 32 characters in ${appEnv})`);

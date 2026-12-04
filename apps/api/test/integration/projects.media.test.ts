@@ -106,6 +106,15 @@ describe('[PRJ-04] limits and types', () => {
     expect(await prisma.projectMedia.count()).toBe(0);
   });
 
+  it('[SEC-04] an Office file over 50 MB unpacked (a zip bomb) → 413 (PP1.14-S03, D-596)', async () => {
+    const bomb = office('xlsx', { 'xl/bomb.xml': '0'.repeat(50 * 1024 * 1024 + 1) });
+    expect(bomb.length).toBeLessThan(1024 * 1024);
+    const res = await send(bomb, 'budget.xlsx').expect(413);
+    expect(res.body.error.code).toBe('DOCUMENT_TOO_LARGE_UNPACKED');
+    await send(office('xlsx'), 'budget.xlsx').expect(201);
+    expect(await prisma.projectMedia.count()).toBe(1);
+  });
+
   it('[PRIV-01] images are stored as WebP within 1600 px, without EXIF; history and event', async () => {
     const res = await send(jpeg, 'field.jpg').expect(201);
     expect(res.body.data).toMatchObject({

@@ -10,6 +10,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  PayloadTooLargeError,
   UnsupportedMediaTypeError,
   ValidationError,
 } from '../../../shared/domain/errors.js';
@@ -152,6 +153,12 @@ export class ProjectMediaService {
     if (file.kind === 'pdf' || file.kind === 'zip') {
       const mime = this.deps.documents.documentType(file.buffer, file.kind);
       if (!mime) throw new UnsupportedMediaTypeError();
+      // Office files are zips: measured unpacked, so a zip bomb is refused (PP1.14-S03, D-596).
+      if (file.kind === 'zip') {
+        const unpacked = await this.deps.documents.unpackedCheck(file.buffer);
+        if (unpacked === 'too_large') throw new PayloadTooLargeError('DOCUMENT_TOO_LARGE_UNPACKED');
+        if (unpacked === 'refused') throw new UnsupportedMediaTypeError();
+      }
       return {
         kind: 'document' as MediaKind,
         mime,
