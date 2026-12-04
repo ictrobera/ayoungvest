@@ -46,7 +46,12 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   S3_ACCESS_KEY_ID: 'AKIDREALLOOKINGKEY01',
   S3_SECRET_ACCESS_KEY: 'realLookingSecretKeyValue0123456789abcd',
   S3_PUBLIC_BASE_URL: 'https://media.example.com',
-  MAIL_SMTP_HOST: 'smtp.example.com',
+  // Production needs Resend and Sentry (D-592); no SMTP settings with Resend.
+  MAIL_PROVIDER: 'resend',
+  MAIL_SMTP_HOST: undefined,
+  MAIL_SMTP_PORT: undefined,
+  RESEND_API_KEY: 're_hosted_test_key', // gitleaks:allow fake Resend key, only for config validation
+  SENTRY_DSN: 'https://publickey@o1.ingest.de.sentry.io/1', // gitleaks:allow fake DSN, only for config validation
   APP_ORIGIN: 'https://app.example.com',
   API_ORIGIN: 'https://api.example.com',
   SESSION_SECRET: SECRET,
@@ -141,6 +146,50 @@ describe('loadConfig', () => {
       RESEND_API_KEY: 're_test_123',
     }); // gitleaks:allow fake Resend key, only for config validation
     expect(config.RESEND_API_KEY).toBe('re_test_123');
+  });
+
+  it('requires the SMTP host and port only for MAIL_PROVIDER=smtp (PP1.14-S00b, D-592)', () => {
+    expect(errorOf(omit(valid(), 'MAIL_SMTP_HOST')).message).toContain('MAIL_SMTP_HOST — missing');
+    expect(errorOf(omit(valid(), 'MAIL_SMTP_PORT')).message).toContain('MAIL_SMTP_PORT — missing');
+    const config = loadConfig({
+      ...omit(valid(), 'MAIL_SMTP_HOST', 'MAIL_SMTP_PORT'),
+      MAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 're_test_123',
+    }); // gitleaks:allow fake Resend key, only for config validation
+    expect(config.MAIL_SMTP_HOST).toBeUndefined();
+    expect(config.MAIL_SMTP_PORT).toBeUndefined();
+  });
+
+  describe('production requirements (PP1.14-S00b, D-592)', () => {
+    it('accepts Resend without SMTP settings', () => {
+      expect(loadConfig(hosted('production')).MAIL_PROVIDER).toBe('resend');
+    });
+
+    it('requires SENTRY_DSN in production only', () => {
+      expect(errorOf(omit(hosted('production'), 'SENTRY_DSN')).message).toContain(
+        'SENTRY_DSN — missing',
+      );
+      expect(loadConfig(omit(hosted('staging'), 'SENTRY_DSN')).SENTRY_DSN).toBeUndefined();
+    });
+
+    it('refuses MAIL_PROVIDER=smtp in production only', () => {
+      const smtp = {
+        MAIL_PROVIDER: 'smtp',
+        MAIL_SMTP_HOST: 'smtp.example.com',
+        MAIL_SMTP_PORT: '587',
+      };
+      expect(errorOf({ ...hosted('production'), ...smtp }).message).toContain(
+        'MAIL_PROVIDER — invalid (expected resend in production)',
+      );
+      expect(loadConfig({ ...hosted('staging'), ...smtp }).MAIL_PROVIDER).toBe('smtp');
+    });
+
+    it('refuses the placeholder SMTP host left over from preview mode', () => {
+      const leftover = { MAIL_SMTP_HOST: 'preview-placeholder.invalid', MAIL_SMTP_PORT: '1025' };
+      expect(errorOf({ ...hosted('production'), ...leftover }).message).toContain(
+        'MAIL_SMTP_HOST — refused',
+      );
+    });
   });
 
   it('requires PSEUDONYM_SECRET (32+ characters when hosted; PP1.12-S01, D-517)', () => {

@@ -7,19 +7,19 @@ import { ResendMailer } from './mailer.resend.js';
 import { SmtpMailer } from './mailer.smtp.js';
 
 // Picks the mail adapter from MAIL_PROVIDER (PM0.2-S10). Config validation guarantees
-// RESEND_API_KEY when the provider is resend.
+// RESEND_API_KEY when the provider is resend, and the SMTP host and port when it is smtp.
 export function createMailer(config: Config): Mailer {
-  // Placeholder settings (no Resend account yet, or a preview): fail loudly, never pretend (D-189).
-  if (config.MAIL_PROVIDER === 'smtp' && isPlaceholderValue(config.MAIL_SMTP_HOST)) {
-    return notConfiguredMailer;
-  }
   if (config.MAIL_PROVIDER === 'resend') {
     return new ResendMailer({
       MAIL_FROM: config.MAIL_FROM,
       RESEND_API_KEY: config.RESEND_API_KEY ?? '',
     });
   }
-  return new SmtpMailer(config);
+  const { MAIL_SMTP_HOST: host, MAIL_SMTP_PORT: port } = config;
+  // Placeholder settings (no Resend account yet, or a preview): fail loudly, never pretend (D-189).
+  // Config validation requires both for smtp (D-592); the check keeps the types honest.
+  if (!host || !port || isPlaceholderValue(host)) return notConfiguredMailer;
+  return new SmtpMailer({ ...config, MAIL_SMTP_HOST: host, MAIL_SMTP_PORT: port });
 }
 
 const notConfiguredMailer: Mailer = {

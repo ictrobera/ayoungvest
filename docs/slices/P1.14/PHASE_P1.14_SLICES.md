@@ -720,3 +720,155 @@ typecheck, depcruise (558 modules, no violations; raw SQL ok), format:check, uni
 121, api 565, web 573), web build and size-limit (197.85 kB of 250 kB), API integration tests
 (728), and the full Playwright suite after them (195 passed, 41 skipped, the same skips as P1.13)
 all green.
+
+### PP1.14-S00b — Production services
+
+**Branch:** `slice/pp1.14-s00b`, from `slice/pp1.14-s00a` (#115). Built by Sabona with Claude; the
+accounts, secrets, costs and dashboard steps are the founder's (D-589). Status: **built 2026-12-03
+(D-592); the founder's steps follow the merge.**
+
+**What production runs today (read 2026-12-03):**
+
+- `render.yaml`: `APP_ENV=preview`; every `S3_*` and `MAIL_*` value is a `preview-placeholder`
+  (uploads fail with "storage not configured", email with "email not configured"); no `SENTRY_DSN`
+  (the API's Sentry reporter exists, PM0.2-S03, and stays off without it); `PSEUDONYM_SECRET` was
+  added by hand in the dashboard (D-567) and isn't listed in the Blueprint.
+- `docs/runbooks/email-and-storage-setup.md` (2026-11-20) already covers the domain, Resend and R2
+  for the founder; it has no DMARC, Sentry, `APP_ENV` switch or smoke check. `deploy.md` §4 still
+  lists the old Render database.
+- **A bug the switch would hit:** in `staging`/`production` the config refuses any value containing
+  `preview-placeholder`, and `MAIL_SMTP_HOST`/`MAIL_SMTP_PORT` are required even when
+  `MAIL_PROVIDER=resend`. The runbook says to leave them as placeholders, so the API would refuse to
+  start in production.
+- **Order trap:** while `render.yaml` holds the placeholder values, a Blueprint sync (on a push to
+  `main`) writes them back over anything the founder sets in the dashboard. The placeholders must
+  become `sync: false` and reach `main` **before** the founder enters real values.
+- Uploads go through the API (`PutObject` server-side); private files are signed `GET` links the
+  browser opens directly. So the R2 buckets need no CORS rule; the smoke check confirms it.
+- The web has no Sentry (the plan's §1 table says web + API).
+- Production serves version `0` of the four legal documents; v1 is R6's (lawyer), a Gate A item.
+- D-239's open before-launch item: review the Sentry and AWS SDK defaults before turning them on.
+
+**Scope (proposed):**
+
+1. `docs/runbooks/production-services.md`, one ordered checklist for the founder, replacing
+   `email-and-storage-setup.md` (its content moves in, checked again against the providers' pages
+   on the day): (0) the domain, bought in the same Cloudflare account (price from Cloudflare's page,
+   the founder approves), Pages custom domain, `pages.dev` redirect; (1) Resend: sending subdomain,
+   SPF and DKIM records as Resend shows them, a DMARC record (Q-4); (2) R2: two EU buckets, the
+   public bucket's custom domain, a token limited to the two buckets; (3) Sentry: organization and
+   API project (Q-5), the DSN; (4) Render: the values, in the order that avoids the sync trap; the
+   web origin, the relay and the keep-alive URL moved to the domain; (5) the smoke check; (6) the
+   `APP_ENV=production` switch (Q-2). Each step says what to send back (no secrets, ever).
+2. `render.yaml`: `S3_*`, `MAIL_*` → `sync: false`; `RESEND_API_KEY`, `SENTRY_DSN`,
+   `PSEUDONYM_SECRET` listed as `sync: false`; comments updated. `deploy.md` §4 corrected.
+3. `apps/api/src/config/env.ts`: `MAIL_SMTP_HOST`/`MAIL_SMTP_PORT` required only for
+   `MAIL_PROVIDER=smtp`; plus Q-3.
+4. Smoke check (Q-1): a read-only script `scripts/smoke-production.mjs` run here (health and
+   version, `db`/`redis` ok, the public bucket's domain over HTTPS, SPF/DKIM/DMARC records over DNS),
+   plus the founder's browser steps (an avatar upload, a private file download, a password reset to
+   their inbox with SPF/DKIM/DMARC "pass" in the headers, the Sentry test event checked against
+   D-172).
+5. D-239: Sentry 11 and AWS SDK defaults read and recorded in the runbook; anything that needs a
+   setting changed is done here (for example the SDK's newer checksum defaults against R2).
+
+**Files:** `docs/runbooks/production-services.md` (new), `email-and-storage-setup.md` (removed),
+`deploy.md`, `render.yaml`, `apps/api/src/config/env.ts` (+ test), `scripts/smoke-production.mjs`,
+Q-1's endpoint and button if chosen; docs.
+**Estimated lines:** ~110 production (config ~15, `render.yaml` ~20, smoke script ~60, Q-1 (a)
+~25 + the button) + ~250 docs.
+**Tests:** `env.test.ts` (Resend without SMTP settings passes in production; SMTP without a host
+fails; Q-3's rule); Q-1 (a): integration with an `[SEC-01]` block (visitor 401, member, curator and
+moderator 403, admin 200 and audited) and a web unit test; the smoke script run against today's
+production in preview mode (it must report the placeholders, not pass). Full checks as usual.
+
+**Open questions (recommended option first):**
+
+- **Q-1 Sentry test event (D-172).** Render's free plan has no shell, so the event must come from the
+  running API. (a) **An admin-only `POST /admin/system/test-error`** (audited, 1 a minute) that
+  reports a test error with the admin's ID, and a "Send a test error" button on the admin home's
+  system card (text for your approval in the build); (b) a one-time `SENTRY_TEST_ON_BOOT=true`
+  variable that sends one event at start (no user, so the "user ID only" check can't be seen; the
+  founder must remove it after); (c) wait for a real error. *Recommended: (a).*
+- **Q-2 The `APP_ENV` switch.** (a) **Two steps:** this PR (placeholders → `sync: false`) merges;
+  the founder enters the values; the smoke check passes in `preview`; then a one-line PR sets
+  `APP_ENV: production` (a refused value stops the new deploy and Render keeps the old one serving);
+  (b) switch it in this PR (the deploy fails until every value is in). *Recommended: (a).*
+- **Q-3 What production must have.** (a) **Also require `SENTRY_DSN` and refuse `MAIL_PROVIDER=smtp`
+  in `production`** (not `staging`), so production can't run silently without error tracking or
+  with a mail server nobody set up; (b) only the SMTP fix. *Recommended: (a).*
+- **Q-4 DMARC.** (a) **`p=none` first with aggregate reports to Cloudflare's DMARC Management**
+  (in the same dashboard; whether it costs anything checked on the day), then `p=quarantine` after
+  two weeks of clean reports (a dated step in the runbook); (b) `p=quarantine` from the start, no
+  reports; (c) reports to the founder's own mailbox. *Recommended: (a).*
+- **Q-5 Sentry account.** (a) **The free plan, EU data region** (Frankfurt, like Supabase and Render;
+  the region can't be changed later), one project for the API now; the plan's limits checked on
+  Sentry's pricing page on the day and shown to the founder; (b) the US region. *Recommended: (a).*
+- **Q-6 Web error reporting.** (a) **Its own slice after S02** (a new dependency, the bundle budget,
+  and the CSP's `connect-src` from S02; the same scrubbing as the API); (b) in S00b. *Recommended:
+  (a).*
+- **Q-7 Legal documents at version 0.** (a) **Nothing in S00b:** v1 stays with R6 (the lawyer) and is
+  a Gate A item; the runbook's last step lists it as open; (b) make the API refuse to start in
+  `production` with v0 documents (it would stop the switch until the lawyer is done).
+  *Recommended: (a).*
+
+**Answers (D-592, the recommended options):** (Q-1) admin test-error endpoint and button; (Q-2) two
+steps, `APP_ENV` in its own PR; (Q-3) production requires `SENTRY_DSN` and Resend; (Q-4) DMARC
+`p=none` with Cloudflare reports, `p=quarantine` after two weeks; (Q-5) Sentry free, EU region;
+(Q-6) web error reporting in its own slice after S02; (Q-7) legal v1 stays with R6.
+
+**Claude's choices, for review:** the button sits on **Admin → Audit log**, next to "Verify chain"
+(the admin home only redirects to the first section; there is no system card); the bucket names and
+`S3_REGION` are `sync: false` too, so every storage value is in one place in the dashboard; the smoke
+script lives in `tools/ops/` (with its test, run by `npm run test:tools`) and reads DNS through
+Cloudflare's public DNS-over-HTTPS (domain names only).
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `apps/api/src/config/env.ts` (+ test) | SMTP host and port required only for smtp; production requires `SENTRY_DSN` and refuses smtp |
+| `apps/api/src/shared/infrastructure/mailer.factory.ts`, `mailer.smtp.ts` | the optional SMTP settings narrowed before the SMTP mailer is built |
+| `apps/api/src/shared/infrastructure/storage.s3.ts` (+ test) | checksums only when required (D-239 review) |
+| `apps/api/src/modules/admin/http/admin-system.routes.ts`, `admin/index.ts` | `POST /admin/system/test-error`: admin, rate limited, audited, reports with the admin ID and request ID |
+| `apps/api/src/shared/http/rate-limit-policies.ts`, `admin/domain/runtime-limits.ts` | `errorTest` policy (1 a minute per admin), listed in Runtime limits |
+| `packages/shared/src/schemas/admin.ts` | `SystemTestErrorResponse` |
+| `apps/web/src/features/admin/api.ts`, `hooks.ts`, `audit/pages/AuditLogPage.tsx` (+ test) | the button and its three results |
+| `packages/shared/locales/en/admin.json` | `audit.testError.*`, the `errorTest` limit description (texts below) |
+| `render.yaml` | storage, email, Sentry and `PSEUDONYM_SECRET` as `sync: false`; SMTP placeholders no longer listed; comments |
+| `tools/ops/smoke-production.mjs` (+ test) | the read-only smoke check |
+| `docs/runbooks/production-services.md` (new), `deploy.md` §4; `email-and-storage-setup.md` removed | the founder's checklist |
+
+**New texts (need Sabona's approval, voice-and-tone):**
+
+| Key | Text |
+|---|---|
+| `admin:audit.testError.button` | Send a test error |
+| `admin:audit.testError.sending` | Sending… |
+| `admin:audit.testError.sent` | Test error sent. It should appear in Sentry within a minute. |
+| `admin:audit.testError.off` | Error tracking is off here, so nothing was sent. |
+| `admin:audit.testError.failed` | The test error couldn't be sent. Please wait a minute and try again. |
+| `admin:limits.descriptions.rateLimit.errorTest` | Test errors an admin sends to error tracking. |
+
+**Smoke check against today's production** (`preview`, 2026-12-03): API health and the web relay
+pass (still on `17bdfac`: P1.13 isn't deployed yet); the files domain, DMARC, SPF and DKIM checks
+fail, as they should before the domain exists.
+
+**Tests added:** `env.test.ts` (SMTP settings only for smtp; production requires `SENTRY_DSN`,
+refuses smtp and the leftover SMTP placeholder); `storage.s3.test.ts` (signed links carry no
+checksum parameter; fails without the setting); `rate-limit.test.ts` (the `errorTest` policy);
+integration `admin.system.test.ts` (`[SEC-01]` visitor 401, member, curator and moderator 403,
+missing CSRF token 403, nothing reported; an admin's call reports one error with the admin ID and
+request ID only, is audited, and the second within a minute gets 429); web
+`AuditLogPage.test.tsx` (the three results); browser `admin/shell.spec.ts` (the button on the
+real stack and the audit entry; desktop only, one a minute); `tools/ops/smoke-production.test.mjs`.
+
+**Size:** production code about 150 lines added (config 25, mailer 10, storage 5, endpoint and
+wiring 45, policy 3, schema 4, web 45, `render.yaml` net +10), plus the smoke script (~110, run by
+hand; tooling) and ~200 lines of runbook. Estimate ~110.
+
+**Checks (Node 26.12.0, 2026-12-03; CI uses 24):** lint (0 errors; the 10 existing web warnings),
+typecheck, depcruise (558 modules, no violations; raw SQL ok), format:check, tool tests (93), unit
+tests (shared 121, api 571, web 576), web build and size-limit (197.82 kB of 250 kB), API
+integration tests (731), then the browser specs touched: `admin/shell.spec.ts` (12 passed, 3
+skipped by design) and `admin/settings.spec.ts` alone in `platform-wide` (5 passed). All green.

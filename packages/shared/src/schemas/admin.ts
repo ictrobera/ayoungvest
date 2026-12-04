@@ -112,3 +112,7 @@ export const systemStatusSchema = z.object({
   overdueDataRequests: z.number().int().nonnegative(),
 });
 export type SystemStatus = z.infer<typeof systemStatusSchema>;
+
+/** POST /admin/system/test-error (PP1.14-S00b, D-172, D-592): false when error tracking is off. */
+export const systemTestErrorResponseSchema = z.object({ reported: z.boolean() });
+export type SystemTestErrorResponse = z.infer<typeof systemTestErrorResponseSchema>;

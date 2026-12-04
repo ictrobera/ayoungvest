@@ -834,7 +834,10 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
   | File | Line | Reason |
   |---|---|---|
   | `apps/api/src/main.process.test.ts` | 70 | Deliberately random fake `SESSION_SECRET` used only to prove config values never appear in output (PM0.2-S01). |
-  | `apps/api/src/config/env.test.ts` | 124 | Fake Resend API key used only to test that config requires the key when `MAIL_PROVIDER=resend` (PM0.2-S10). |
+  | `apps/api/src/config/env.test.ts` | 158 | Fake Resend API key used only to test that config requires the key when `MAIL_PROVIDER=resend` (PM0.2-S10; line moved by PP1.14-S00b). |
+  | `apps/api/src/config/env.test.ts` | 53 | Fake Resend API key in the hosted-environment fixture; production needs Resend (PP1.14-S00b, D-592). |
+  | `apps/api/src/config/env.test.ts` | 54 | Fake Sentry DSN in the hosted-environment fixture; production needs one (PP1.14-S00b, D-592). |
+  | `apps/api/src/config/env.test.ts` | 147 | Fake Resend API key used only to test that Resend needs no SMTP settings (PP1.14-S00b, D-592). |
   | `apps/api/src/shared/infrastructure/mailer.test.ts` | 10 | Fake Resend API key used only to prove the key never appears in error messages (PM0.2-S10). |
   | `apps/api/src/config/preview.test.ts` | 7 | Fake live `SESSION_SECRET` used only to prove preview mode replaces it (PM0.2-S12; reason in the comment above). |
   | `apps/api/src/config/preview.test.ts` | 8 | Fake live `RATE_LIMIT_PEPPER` used only to prove preview mode replaces it (PM0.2-S12). |

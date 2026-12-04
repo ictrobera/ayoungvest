@@ -6,6 +6,7 @@ import {
   getUser,
   listAuditEvents,
   searchUsers,
+  sendTestError,
   setUserRoles,
   verifyAuditChain,
   type AuditFilters,
@@ -38,6 +39,11 @@ export function useVerifyAuditChain() {
 /** Admins only; `enabled: false` for other staff (the overdue notice, PP1.13-S04b). */
 export function useSystemStatus({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({ queryKey: keys.admin.systemStatus(), queryFn: getSystemStatus, enabled });
+}
+
+/** Sends one test error to error tracking (PP1.14-S00b); the D-172 check on production. */
+export function useSendTestError() {
+  return useMutation({ mutationFn: sendTestError });
 }
 
 export function useAdminUsers(filters: UserFilters) {

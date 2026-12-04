@@ -7,7 +7,7 @@ import { sessionFor } from '../../../../test/session';
 import { AuditLogPage } from './AuditLogPage';
 
 // The audit log viewer (PP1.2-S03, TRS-06; D-251 A-4); Verify chain and the dead-letter warning
-// (PP1.2-S04, D-253, D-254).
+// (PP1.2-S04, D-253, D-254); Send a test error (PP1.14-S00b, D-592).
 
 beforeAll(setupAppTest);
 afterEach(() => {
@@ -34,10 +34,12 @@ function fakeApi({
   events = [event(2), event(1)],
   dead = 0,
   verify = { valid: true, checkedCount: 2 } as Record<string, unknown>,
+  testError = json(200, { data: { reported: true } }),
 } = {}) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = String(input);
     if (url.endsWith('/auth/session')) return json(200, { data: sessionFor('admin') });
+    if (url.endsWith('/admin/system/test-error')) return testError.clone();
     if (url.includes('/admin/audit-events/verify')) return json(200, { data: verify });
     if (url.includes('/admin/audit-events')) return json(200, { data: events, nextCursor: null });
     if (url.endsWith('/admin/system/status'))
@@ -125,6 +127,27 @@ describe('AuditLogPage', () => {
         'Chain broken at entry #5. Stop staff changes and follow the audit-log runbook.',
       ),
     ).toBeTruthy();
+  });
+
+  it.each([
+    [
+      json(200, { data: { reported: true } }),
+      'Test error sent. It should appear in Sentry within a minute.',
+    ],
+    [json(200, { data: { reported: false } }), 'Error tracking is off here, so nothing was sent.'],
+    [
+      json(429, { error: { code: 'RATE_LIMITED', message: 'x', requestId: 'r' } }),
+      "The test error couldn't be sent. Please wait a minute and try again.",
+    ],
+  ])('sends a test error and says what happened (%#)', async (response, text) => {
+    const fetch = fakeApi({ testError: response });
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Send a test error' }));
+    expect(await screen.findByText(text)).toBeTruthy();
+    const call = fetch.mock.calls.find(([input]) =>
+      String(input).endsWith('/admin/system/test-error'),
+    );
+    expect((call?.[1] as RequestInit | undefined)?.method).toBe('POST');
   });
 
   it('warns about dead-lettered events only when there are some (D-253)', async () => {

@@ -70,6 +70,8 @@ export const defaultRateLimitPolicies = {
   ai: [{ windowSec: 60, max: 20, keyBy: 'user' }], // + AI-12 daily quota (P3.10)
   upload: [{ windowSec: H, max: 60, keyBy: 'user' }],
   health: [{ windowSec: 60, max: 60, keyBy: 'ip' }], // D-187; /health/live is never limited
+  // The admins' test error for error tracking (PP1.14-S00b, D-592): one a minute.
+  errorTest: [{ windowSec: 60, max: 1, keyBy: 'user' }],
 } as const satisfies Record<string, readonly RateRule[]>;
 
 export type PolicyName = keyof typeof defaultRateLimitPolicies;

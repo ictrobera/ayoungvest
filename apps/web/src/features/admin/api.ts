@@ -6,6 +6,7 @@ import type {
   SetRolesRequest,
   SetRolesResponse,
   SystemStatus,
+  SystemTestErrorResponse,
 } from '@ayoungvest/shared';
 
 import { apiFetch } from '@/shared/api/client';
@@ -35,6 +36,11 @@ export function verifyAuditChain(): Promise<AuditVerifyResponse> {
 
 export function getSystemStatus(): Promise<SystemStatus> {
   return apiFetch<SystemStatus>('/admin/system/status');
+}
+
+/** One test error for error tracking (PP1.14-S00b, D-172); admins only, one a minute. */
+export function sendTestError(): Promise<SystemTestErrorResponse> {
+  return apiFetch<SystemTestErrorResponse>('/admin/system/test-error', { method: 'POST' });
 }
 
 // Users (PP1.2-S04): search and detail for admins and moderators.

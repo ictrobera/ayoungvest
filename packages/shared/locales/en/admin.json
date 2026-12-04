@@ -63,6 +63,13 @@
       "broken": "Chain broken at entry #{{seq}}. Stop staff changes and follow the audit-log runbook.",
       "failed": "The check couldn't run. Please try again."
     },
+    "testError": {
+      "button": "Send a test error",
+      "sending": "Sending…",
+      "sent": "Test error sent. It should appear in Sentry within a minute.",
+      "off": "Error tracking is off here, so nothing was sent.",
+      "failed": "The test error couldn't be sent. Please wait a minute and try again."
+    },
     "deadLetters_one": "{{count}} email or event couldn't be delivered after 10 attempts. Fix the cause, then requeue it with the outbox:requeue command (deploy runbook, section 11).",
     "deadLetters_other": "{{count}} emails or events couldn't be delivered after 10 attempts. Fix the cause, then requeue them with the outbox:requeue command (deploy runbook, section 11).",
     "targetTypes": {
@@ -636,7 +643,8 @@
         "message": "Direct messages. Not in use until messaging is available.",
         "ai": "AI Mentor requests. Not in use until the AI Mentor is available.",
         "upload": "File uploads.",
-        "health": "Health check requests."
+        "health": "Health check requests.",
+        "errorTest": "Test errors an admin sends to error tracking."
       },
       "NOTIFICATIONS_UNDO_SECONDS": "How long “Mark all as read” can be undone.",
       "NOTIFICATIONS_RETENTION_DAYS": "How long notifications are kept.",

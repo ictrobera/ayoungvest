@@ -1,0 +1,202 @@
+# Production services: setup checklist (PP1.14-S00b)
+
+Domain, email (Resend), file storage (Cloudflare R2), error tracking (Sentry), then the switch to
+`APP_ENV=production`. Decisions: D-189, D-239, D-589, D-592. It replaces
+`email-and-storage-setup.md` (2026-11-20).
+
+**Who does what.** The founder creates the accounts, pays where something costs money, and enters
+every secret in the dashboards. Claude never sees a key, a password or a DSN. After each step the
+founder sends back only what the step's "Send back" line asks for. Claude checks it and runs the
+smoke check (§6).
+
+**Facts and prices.** The plan facts below were read on the providers' pages on 2026-11-20 (the
+sources are at the end). Check them again on the day; if a page shows something different, stop and
+tell Claude. No price is written here: each cost is read on the provider's page on the day and
+approved by the founder first.
+
+## 0. Before you start: the order matters
+
+1. **The S00b PR must be merged and deployed first.** Before it, `render.yaml` held placeholder
+   values, and every push to `main` wrote them back over anything set in the dashboard. Since S00b
+   these settings are `sync: false`: Render keeps whatever is in the dashboard.
+2. Render also **keeps variables that `render.yaml` no longer lists**. You delete those by hand (step
+   2.6).
+3. `APP_ENV` stays `preview` until step 7. In `preview` the API accepts the old placeholders, so
+   steps 1–6 can be done one at a time without breaking anything.
+
+**Send back:** "S00b deployed" once `GET https://ayoungvest-api.onrender.com/api/v1/health` shows
+the S00b merge commit as `version`.
+
+## 1. The domain (a cost: approve first)
+
+1. In the **same Cloudflare account** as Pages: **Domain Registration → Register Domains**. Search
+   for the name you want, for example `ayoungvest.com`. Read the price on the page, and decide.
+   Buying it here means Cloudflare manages its DNS, which steps 2–4 need.
+2. **Workers & Pages → `ayoungvest` (the Pages project) → Custom domains → Set up a custom
+   domain:** the domain itself (for example `ayoungvest.com`). Wait until it shows **Active**.
+3. Leave `ayoungvest.pages.dev` as it is. Moving visitors from it to the domain, and the search
+   engine rules, are slice S04's.
+
+**Send back:** the domain name, and "Pages custom domain active".
+
+## 2. Resend (email)
+
+**Free plan (resend.com/pricing, 2026-11-20):** $0 a month, 3,000 emails a month, at most 100 a day,
+3 domains. Sending needs a verified domain you own (step 1).
+
+1. Create an account at resend.com, on the Free plan.
+2. **Domains → Add domain:** a sending subdomain, for example `mail.ayoungvest.com`. Choose the EU
+   region if Resend offers a choice.
+3. Resend shows DNS records (an MX record and SPF on a `send.` name, a DKIM record on
+   `resend._domainkey.`, possibly others). Add **each one exactly as shown** in **Cloudflare → the
+   domain → DNS → Records**. Then press **Verify** in Resend and wait for **Verified**.
+4. **API Keys → Create API key:** permission **Sending access**, limited to that domain. Copy it
+   once into Bitwarden; Resend won't show it again.
+5. **Render → `ayoungvest-api` → Environment** (reveal each value before you paste, D-409):
+
+   | Key | Value |
+   |---|---|
+   | `MAIL_PROVIDER` | `resend` |
+   | `RESEND_API_KEY` | the key from step 4 (secret) |
+   | `MAIL_FROM` | `AyoungVest <no-reply@mail.ayoungvest.com>` (your verified domain) |
+
+6. **Delete `MAIL_SMTP_HOST` and `MAIL_SMTP_PORT`** in the same screen. Resend doesn't use them, and
+   production refuses their placeholder values (D-592).
+7. Save, without deploying yet.
+
+**Send back:** the sending domain, and the DNS **names** Resend asked for (not the values), so the
+smoke check looks in the right place.
+
+## 3. DMARC (email authentication policy)
+
+DMARC tells receiving servers what to do with mail that fails SPF and DKIM. We start by only
+watching (`p=none`), with the reports going to Cloudflare (D-592).
+
+1. **Cloudflare → the domain → Email → DMARC Management** (that was the menu name when this was
+   written). Check on the page whether it costs anything. If it does, stop and ask. If it's free,
+   turn it on. It adds or updates the `_dmarc` TXT record with Cloudflare's report address.
+2. Check that the record at `_dmarc.<domain>` starts with `v=DMARC1; p=none`.
+3. **In two weeks** (write the date in the slice notes): if the reports show only our own mail
+   passing, change `p=none` to `p=quarantine`. Claude reads the reports with you.
+
+**Send back:** "DMARC on", and the date for the two-week check.
+
+## 4. Cloudflare R2 (files)
+
+**Free tier (R2 pricing page, 2026-11-20):** each month 10 GB stored, 1 million Class A (write) and
+10 million Class B (read) operations, free egress, for **Standard** storage only. R2 must be
+subscribed to before API tokens can be made. Subscribing may ask for a payment method even if usage
+stays within the free tier: approve that first.
+
+1. **R2 Object Storage →** subscribe (see above).
+2. **Create two buckets:** Standard storage, location **EU** (jurisdiction "European Union" if
+   offered):
+   - `ayoungvest-public`: avatars and project images shown to everyone;
+   - `ayoungvest-private`: files only members may download; never made public.
+3. **Public bucket only:** bucket → **Settings → Custom Domains → Add**, for example
+   `files.ayoungvest.com`. Don't turn on the `r2.dev` address: it's rate-limited and meant for
+   development only.
+4. **No CORS rule is needed.** Uploads go through the API, and private files are signed links the
+   browser opens directly (checked in §6).
+5. **API token:** R2 → **Manage API tokens → Create Account API token**, permission **Object Read &
+   Write**, limited to the two buckets. Cloudflare shows an **Access Key ID** and a **Secret Access
+   Key** once: copy both into Bitwarden. Note the S3 endpoint it shows for EU buckets
+   (`https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`).
+6. **Render → `ayoungvest-api` → Environment**, then save without deploying:
+
+   | Key | Value |
+   |---|---|
+   | `S3_ENDPOINT` | the EU endpoint from step 5 |
+   | `S3_REGION` | `auto` |
+   | `S3_ACCESS_KEY_ID` | from step 5 (secret) |
+   | `S3_SECRET_ACCESS_KEY` | from step 5 (secret) |
+   | `S3_BUCKET_PUBLIC` | `ayoungvest-public` |
+   | `S3_BUCKET_PRIVATE` | `ayoungvest-private` |
+   | `S3_PUBLIC_BASE_URL` | `https://files.ayoungvest.com` (the custom domain) |
+
+   `S3_FORCE_PATH_STYLE` stays `true` (it comes from `render.yaml`).
+
+**Send back:** the public files domain, and "R2 values saved".
+
+## 5. Sentry (error tracking)
+
+1. Create an account at sentry.io. **Choose the EU data region** when asked. It can't be changed
+   later, and the rest of our data is in Frankfurt (D-386). Read the free plan's limits on Sentry's
+   pricing page and show them to the founder (Claude doesn't write numbers it hasn't checked).
+2. **Create a project:** platform **Node.js / Express**, name `ayoungvest-api`.
+3. **Project settings → Security & Privacy:** turn on **Prevent storing of IP addresses**, and keep
+   the **data scrubber** on. Our API already removes cookies, headers, bodies, query strings, emails
+   and IP addresses before sending (D-172). These settings are a second layer.
+4. **Project settings → Client Keys (DSN):** copy the DSN into Bitwarden.
+5. **Render → `ayoungvest-api` → Environment:** `SENTRY_DSN` = the DSN. Save.
+6. Alert rules come later, in R3 (availability).
+
+**Send back:** "Sentry DSN saved", and the region you chose.
+
+## 6. Deploy and smoke check (still in `preview`)
+
+1. **Render → `ayoungvest-api` → Manual Deploy → Deploy latest commit.** Wait for **Live**.
+2. **Claude runs the read-only check** (public URLs and public DNS only):
+
+   ```sh
+   node tools/ops/smoke-production.mjs --api https://ayoungvest-api.onrender.com \
+     --web https://<domain> --domain <domain> --mail-domain <sending domain> \
+     --files https://<files domain> --version <deployed commit>
+   ```
+
+   If Resend used other DNS names, add `--spf-name` and `--dkim-name`.
+3. **The founder, in the browser** at `https://<domain>`, signed in as the admin account:
+   1. **Upload:** change your profile photo. It shows, and the image address starts with the files
+      domain. Then run the script again with `--file-url <that image address>`.
+   2. **Private files:** add an image to one of your projects; it shows (the private bucket, through
+      a signed link). Then **Settings → Data export**: request an export and download it when the
+      email arrives.
+   3. **Email:** sign out, then **Forgot password** with your own address. The email arrives (check
+      spam). In Gmail: **⋮ → Show original**. SPF, DKIM and DMARC must each say **PASS**.
+   4. **Error tracking (D-172):** **Admin → Audit log → Send a test error.** The page says it was
+      sent. In Sentry, open the event "Test error sent by an admin (D-172 check)" and check:
+      `environment` = `preview` (it becomes `production` after step 7), `release` = the deployed
+      commit, the user shows **an ID only**. There must be no cookies, headers, request body, query
+      string, email address or IP address anywhere in the event.
+4. **Send back:** a pass or fail for each of 3.1–3.4, and screenshots without secrets or personal
+   details.
+
+## 7. Switch to production (its own PR, D-592)
+
+1. Claude opens a one-line PR: `APP_ENV: production` (and `APP_ORIGIN` = `https://<domain>`) in
+   `render.yaml`. The founder approves the merge.
+2. Production refuses placeholders and requires Resend and `SENTRY_DSN`. **If anything is missing,
+   the new deploy fails at start with the variable's name in the log, and Render keeps the previous
+   version serving.** Fix the value, then deploy again.
+3. After **Live**: the smoke check again, and step 6.3.4 again (now `environment` = `production`).
+
+**Send back:** "Live", and the test event's environment.
+
+## 8. Still open after this checklist
+
+- **Legal documents v1:** production still serves version `0` of all four. The lawyer's work (R6);
+  a Gate A item.
+- **Web error reporting:** the web app has no Sentry yet. It gets its own slice after S02 (CSP)
+  (D-592).
+- **Uptime monitor and Sentry alert rules:** R3.
+- **`pages.dev` to the domain, `robots.txt`, sitemaps:** S04.
+- **DMARC `p=quarantine`:** the two-week check from step 3.
+
+## Notes from the D-239 review (2026-12-03)
+
+- **AWS SDK (`@aws-sdk/client-s3`):** since 3.729 the SDK adds CRC32 checksums to every request by
+  default. R2 supports them only in part, and Cloudflare's SDK guidance turns them off. The S3
+  client now sets `requestChecksumCalculation` and `responseChecksumValidation` to
+  `WHEN_REQUIRED` (unit test: signed links carry no checksum parameter). Step 6.3.1 confirms
+  uploads on R2.
+- **Sentry (`@sentry/node` 11):** the reporter sets each personal-data option explicitly
+  (`dataCollection` all off, no tracing, no local variables, scrubbing in `beforeSend`), so a
+  changed default can't turn one back on. Step 6.3.4 checks the real event, and step 5.3 adds
+  Sentry's own scrubbing.
+
+## Sources
+
+- [Resend pricing](https://resend.com/pricing) and [Resend domains](https://resend.com/docs/dashboard/domains/introduction) (read 2026-11-20)
+- [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/), [R2 public buckets](https://developers.cloudflare.com/r2/buckets/public-buckets/), [R2 API tokens](https://developers.cloudflare.com/r2/api/s3/tokens/) (read 2026-11-20)
+- [R2 S3 API compatibility](https://developers.cloudflare.com/r2/api/s3/api/) and [R2 with aws-sdk-java](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-java/) (the checksum guidance; read 2026-12-03)
+- [Render Blueprint reference](https://render.com/docs/blueprint-spec) (`sync: false`, and variables left out of the file; read 2026-12-03)
