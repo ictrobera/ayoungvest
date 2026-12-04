@@ -859,6 +859,8 @@ CI runs lint, typecheck, tests, architecture rules and secret scanning on every 
   | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/product/srs-change-proposals.md:generic-api-key:209` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
   | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3946` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
   | `890a05b59461fbf27643ba7371ba341a7ef67f44:docs/IMPLEMENTATION_PLAN.md:generic-api-key:3983` | False positive (D-259): the PR #59 squash commit repeats a line already accepted under D-249/D-250; no secret. |
+  | `2bbb457ddecff79c5faa3dc29122afbf38538f2e:tools/ci/check-build-secrets.test.mjs:generic-api-key:29` | Invented Resend key in the fake environment of the build-secret check's test (PP1.14-S02, D-603); later replaced by `fake-resend-key-for-tests`. |
+  | `2bbb457ddecff79c5faa3dc29122afbf38538f2e:tools/ci/check-build-secrets.test.mjs:generic-api-key:37` | The same invented key in the same test's expected result (PP1.14-S02, D-603); replaced likewise. |
 
 - **Follow-up (founder, 2026-10-20 — later small PR or slice, not now):** add Dependabot updates for the Docker images in `docker-compose.yml` (postgres, redis, rustfs, aws-cli, mailpit) with the same 7-day cooldown and no auto-merge.
 - **After merge (2026-10-20):** CI on `main` (`4902fd4`) passed 10/10 (run 39517447065). Manual `workflow_dispatch` of `security.yml` on `main` (run 39517649098) passed: audit "no unexcepted high or critical advisories", full-history gitleaks "10 commits scanned, no leaks found", artifact `audit-report` uploaded (90-day retention).
