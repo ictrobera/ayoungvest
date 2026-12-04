@@ -8,12 +8,16 @@ import './styles/index.css';
 import { Providers } from './app/providers';
 import { createAppRouter } from './app/router';
 import { fetchSession } from './features/auth/useSession';
+import { errorReporting } from './features/error-reporting/error-reporting';
 import { keys } from './shared/api/keys';
 import { queryClient } from './shared/api/query-client';
 import { i18next, initI18n } from './shared/i18n';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element #root not found');
+
+// Error reporting listens from the start (off unless the build sets VITE_SENTRY_DSN, D-602).
+errorReporting.start();
 
 const i18nReady = initI18n();
 // The session is asked for now, while the router loads the page's chunk, not after it: every

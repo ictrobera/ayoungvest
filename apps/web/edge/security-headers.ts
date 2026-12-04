@@ -30,6 +30,47 @@ export const CSP_REPORT_PATH = '/api/v1/csp-reports';
  */
 export const STORAGE_IMG_SOURCES: readonly string[] = ['https://*.eu.r2.cloudflarestorage.com'];
 
+/**
+ * Where the browser sends error reports (PP1.14-S09, D-602 Q-4): the web Sentry project's ingest
+ * origin, from its DSN (`https://o<org>.ingest.de.sentry.io`). Empty while error reporting is off;
+ * the origin is added in its own PR before `VITE_SENTRY_DSN` is set for production.
+ */
+export const ERROR_REPORTING_SOURCES: readonly string[] = [];
+
+/** The origin a Sentry DSN sends to. Throws (without the value) when it isn't a DSN. */
+export function dsnOrigin(dsn: string): string {
+  let url: URL | null = null;
+  try {
+    url = new URL(dsn);
+  } catch {
+    // reported below
+  }
+  if (!url || !/^https?:$/.test(url.protocol) || !url.username || url.pathname.length < 2) {
+    throw new Error('VITE_SENTRY_DSN is not a Sentry DSN (https://<key>@<host>/<project>).');
+  }
+  return url.origin;
+}
+
+/**
+ * Fails the build when error reporting is on but the CSP would block its reports (D-602 Q-4):
+ * `VITE_SENTRY_DSN` is set and its origin isn't in `ERROR_REPORTING_SOURCES`.
+ */
+export function checkErrorReportingSource(
+  dsn: string | undefined,
+  sources: readonly string[] = ERROR_REPORTING_SOURCES,
+): void {
+  const value = dsn?.trim();
+  if (!value) return;
+  const origin = dsnOrigin(value);
+  if (!sources.includes(origin)) {
+    throw new Error(
+      `VITE_SENTRY_DSN is set, but ${origin} isn't in ERROR_REPORTING_SOURCES ` +
+        '(apps/web/edge/security-headers.ts), so the CSP would block every error report. ' +
+        'Add it in its own PR first (D-602 Q-4).',
+    );
+  }
+}
+
 export type SecurityHeaderOptions = {
   mode?: CspMode;
   /** More image sources, e.g. the local storage in the browser tests. */
@@ -53,7 +94,7 @@ export function contentSecurityPolicy(options: SecurityHeaderOptions = {}): stri
       ...(options.extraImgSources ?? []),
     ],
     ['font-src', "'self'"],
-    ['connect-src', "'self'"],
+    ['connect-src', "'self'", ...ERROR_REPORTING_SOURCES],
     ['worker-src', "'self'"],
     ['manifest-src', "'self'"],
     ['object-src', "'none'"],

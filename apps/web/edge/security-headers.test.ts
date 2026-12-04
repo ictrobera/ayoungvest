@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  checkErrorReportingSource,
   CSP_MODE,
   contentSecurityPolicy,
+  dsnOrigin,
+  ERROR_REPORTING_SOURCES,
   headersFile,
   INLINE_SCRIPT_HASHES,
   securityHeaders,
@@ -48,6 +51,30 @@ describe('security headers', () => {
     ]);
     const local = contentSecurityPolicy({ extraImgSources: ['http://localhost:9000'] });
     expect(directive(local, 'img-src')).toContain('http://localhost:9000');
+  });
+
+  it('sends error reports only where ERROR_REPORTING_SOURCES allows (PP1.14-S09, D-602 Q-4)', () => {
+    expect(ERROR_REPORTING_SOURCES).toEqual([]); // off until the Sentry web project exists
+    expect(directive(contentSecurityPolicy(), 'connect-src')).toEqual([
+      "'self'",
+      ...ERROR_REPORTING_SOURCES,
+    ]);
+  });
+
+  it('fails the build when a DSN is set but its origin is not in connect-src', () => {
+    const dsn = 'https://key123@o1.ingest.de.sentry.io/42';
+    expect(dsnOrigin(dsn)).toBe('https://o1.ingest.de.sentry.io');
+    expect(() => checkErrorReportingSource(undefined)).not.toThrow();
+    expect(() => checkErrorReportingSource('  ')).not.toThrow();
+    expect(() => checkErrorReportingSource(dsn, [])).toThrow(
+      /https:\/\/o1\.ingest\.de\.sentry\.io isn't in ERROR_REPORTING_SOURCES/,
+    );
+    expect(() => checkErrorReportingSource(dsn, ['https://o1.ingest.de.sentry.io'])).not.toThrow();
+    for (const bad of ['not a url', 'https://o1.ingest.de.sentry.io/42', 'ftp://k@x.test/1']) {
+      expect(() => checkErrorReportingSource(bad, [])).toThrow(/not a Sentry DSN/);
+    }
+    // The message never repeats the DSN's key.
+    expect(() => checkErrorReportingSource(dsn, [])).toThrow(/^(?!.*key123)/);
   });
 
   it('reports to the API through the relay, by report-uri only', () => {
