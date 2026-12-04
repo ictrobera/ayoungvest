@@ -26,7 +26,7 @@ describe('watchedValues', () => {
       watchedValues({
         AV_BUILD_CANARY: CANARY,
         SENTRY_DSN: 'https://abc123@o1.ingest.example/1',
-        RESEND_API_KEY: 're_1234567890abcdef',
+        RESEND_API_KEY: 'fake-resend-key-for-tests',
         VITE_PUBLIC_KEY: 'public-by-design-0123',
         SESSION_SECRET: 'short',
         PATH: '/usr/bin:/bin:/usr/local/bin',
@@ -34,7 +34,7 @@ describe('watchedValues', () => {
       {
         AV_BUILD_CANARY: CANARY,
         SENTRY_DSN: 'https://abc123@o1.ingest.example/1',
-        RESEND_API_KEY: 're_1234567890abcdef',
+        RESEND_API_KEY: 'fake-resend-key-for-tests',
       },
     );
   });

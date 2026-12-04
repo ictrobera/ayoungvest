@@ -83,10 +83,14 @@ export default defineConfig(({ command }) => ({
   // Same-origin `/api/*` (PM0.3-S07): the dev and preview servers forward it to the local API.
   server: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:3000' } },
   // The preview (and so every browser test) runs under the enforced policy (D-595 Q-1), with the
-  // local storage (RustFS) as an image host.
+  // local storage (RustFS) as an image host: localhost here, the `rustfs` service in CI's browser
+  // job, whose signed links point there (D-603).
   preview: {
     proxy: { '/api': 'http://localhost:3000' },
-    headers: securityHeaders({ mode: 'enforce', extraImgSources: ['http://localhost:9000'] }),
+    headers: securityHeaders({
+      mode: 'enforce',
+      extraImgSources: ['http://localhost:9000', 'http://rustfs:9000'],
+    }),
   },
   build: {
     rollupOptions: {
