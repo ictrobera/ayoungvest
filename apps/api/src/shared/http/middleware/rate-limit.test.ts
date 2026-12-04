@@ -12,6 +12,7 @@ import {
 } from '../rate-limit-policies.js';
 
 import { errorHandler } from './error-handler.js';
+import { markRateLimit, rateLimitPoliciesOf } from './rate-limit-mark.js';
 import { createRateLimit } from './rate-limit.js';
 import { requestId } from './request-id.js';
 
@@ -193,6 +194,17 @@ describe('rateLimit (memory store)', () => {
   it('throws at route definition for an unknown policy', () => {
     const { rateLimit } = setup();
     expect(() => rateLimit('nope' as PolicyName)).toThrow('Unknown rate-limit policy "nope"');
+  });
+
+  it('marks each handler with its policy, for the attachment test (PP1.14-S01, D-594)', () => {
+    const { rateLimit } = setup();
+    expect(rateLimit('signIn').map(rateLimitPoliciesOf)).toEqual([['signIn'], ['signIn']]);
+    const plain: RequestHandler = (_req, _res, next) => next();
+    expect(rateLimitPoliciesOf(plain)).toEqual([]);
+    expect(rateLimitPoliciesOf(undefined)).toEqual([]);
+    const wrapper = markRateLimit(plain, ['searchVisitor', 'searchMember']);
+    expect(rateLimitPoliciesOf(wrapper)).toEqual(['searchVisitor', 'searchMember']);
+    expect(Object.keys(wrapper)).toEqual([]); // not enumerable
   });
 });
 

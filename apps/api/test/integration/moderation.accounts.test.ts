@@ -86,6 +86,26 @@ beforeEach(async () => {
 });
 afterAll(() => container.lifecycle.shutdown());
 
+describe('[SEC-01] account actions are for moderators and admins (PP1.14-S01, D-594 Q-5)', () => {
+  it('a curator gets 403 FORBIDDEN before the body check and the account lookup', async () => {
+    const curator = await signInAs(
+      app,
+      container,
+      await createVerifiedUser(container, { roles: ['member', 'curator'] }),
+    );
+    const { user } = await person();
+    for (const [target, body] of [
+      [user.id, suspend(3)],
+      [user.id, {}],
+      [randomUUID(), suspend(3)],
+    ] as const) {
+      const res = await actOn(curator, target, body).expect(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+    }
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).status).toBe('active');
+  });
+});
+
 describe('[TRS-04] suspension', () => {
   it('ends sessions, hides profile and posts, emails a signed-out appeal link; sign-in shows why', async () => {
     const { user, postId, client } = await person();

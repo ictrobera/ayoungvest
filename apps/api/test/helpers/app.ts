@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 
 import { createApp } from '../../src/app.js';
-import { loadConfig } from '../../src/config/env.js';
+import { loadConfig, type Config } from '../../src/config/env.js';
 import { buildContainer, type Container, type ContainerOverrides } from '../../src/container.js';
 
 import { FakeClock } from './clock.js';
@@ -13,6 +13,8 @@ export function buildTestApp(
   overrides: Omit<ContainerOverrides, 'clock' | 'mailer'> & {
     clock?: FakeClock;
     mailer?: FakeMailer;
+    /** Replaces config values for this app only, e.g. RATE_LIMIT_OVERRIDES (PP1.14-S01). */
+    config?: Partial<Config>;
   } = {},
 ): {
   app: Express;
@@ -22,6 +24,7 @@ export function buildTestApp(
 } {
   const clock = overrides.clock ?? new FakeClock();
   const mailer = overrides.mailer ?? new FakeMailer();
-  const container = buildContainer(loadConfig(), { ...overrides, clock, mailer });
+  const { config, ...rest } = overrides;
+  const container = buildContainer({ ...loadConfig(), ...config }, { ...rest, clock, mailer });
   return { app: createApp(container), container, clock, mailer };
 }

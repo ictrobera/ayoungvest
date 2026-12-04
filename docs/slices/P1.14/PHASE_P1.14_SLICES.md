@@ -993,3 +993,114 @@ tests (shared 121, api 571, web 584), API integration tests (735), then the **fu
 (every page has the notice now): 191 passed, 42 skipped by design, 2 failed — the old "no footer yet"
 test (D-197) on both sizes, now "a footer with no legal links yet"; `layouts.spec.ts` again: 25
 passed, 6 skipped. All green.
+
+### PP1.14-S01 — Authorization inventory and rate-limit attachment
+
+**Branch:** `slice/pp1.14-s01`, from `slice/pp1.14-s04` (#117). Built by Sabona with Claude.
+Status: **built 2026-12-03 (D-594); checks below.** Baseline: the 2026-10-18
+S03's first two bullets (SEC-01 inventory, SEC-05 attachment test); the rest of that S03 is now
+S02/S03 (D-589).
+
+**What exists (read 2026-12-03, by walking the Express router in a throwaway test):**
+
+- **214 routes** under `/api/v1` (GET 89, POST 68, DELETE 24, PUT 19, PATCH 14). By area: `me` 44,
+  `projects` 40, `admin` 33, `curation` 16, `auth` 10, `moderation` 8, and 63 more across 22 areas.
+  (§0 said 199; S00b and S04 added five, and the count was from an older reading.)
+- Guards: `requireAuth` (401), `requireVerified` / `socialAction` (403 `EMAIL_NOT_VERIFIED`),
+  `requireRole(...)` (401, then 403 `FORBIDDEN`), `requireRecentAuth` (403 `REAUTH_REQUIRED`), CSRF on
+  every write. Some checks also sit in services (for example the moderation queues by role).
+- Express 5 reports every guard as an anonymous function, so the routes can't be read for their
+  guards by name. **Rate limits** are attached with `container.rateLimit(policy)` (also anonymous).
+- `[SEC-01]` blocks: 36, in 26 of 105 integration files, each for its own routes. There's no list
+  of every route, so a new route without a check goes unnoticed.
+- The rate-limit mechanism has unit tests (`rate-limit.test.ts`, including 429); nothing checks that
+  each policy is attached to its routes.
+
+**Scope (as proposed; built below):**
+
+1. `apps/api/test/authz/matrix.ts`: one line per route, `'METHOD /path': access`, where access is
+   `public`, `member`, `verified`, or a role list (`['admin']`, `['moderator', 'admin']`, …), with
+   flags where needed (`recentAuth`, `selfOnly`, `ownerOnly`).
+2. `apps/api/test/integration/authz-inventory.test.ts`: walks the router; **fails on any route
+   without an entry, and on any entry whose route is gone**. For each route it sends one request
+   for each of six actors: visitor, unverified member, member, curator, moderator, admin. Path IDs
+   are random UUIDs and bodies are empty, with CSRF tokens. It checks that the denied ones get 401 or
+   403 with a gate code (`UNAUTHENTICATED`, `EMAIL_NOT_VERIFIED`, `FORBIDDEN`), and that the allowed
+   ones don't (they get the handler's answer: 400/404/422/200, or `REAUTH_REQUIRED`). Routes that
+   change the session (sign-out, password change, account deletion) get a session of their own.
+3. **Rate-limit attachment (Q-3):** `createRateLimit` marks each handler with its policy name (about
+   10 production lines). `rate-limit-attachment.test.ts` compares every route's policies with an
+   expected table, and checks that every policy is attached somewhere. `message` and `ai` are
+   exempt until R2/R3. One request per policy, with that policy's limit set to 1, gets the 429.
+4. `docs/launch/security-automation.md` (the first part): what the inventory covers and how to add a
+   route.
+
+**Files:** `apps/api/src/shared/http/middleware/rate-limit.ts` (the mark);
+`apps/api/test/authz/matrix.ts`, `apps/api/test/authz/probe.ts`,
+`apps/api/test/integration/authz-inventory.test.ts`, `rate-limit-attachment.test.ts`; docs.
+**Estimated lines:** ~10 production; ~650 test (matrix ~230, probe and tests ~420). Not split: the
+production part is tiny (D-562 splits by production lines).
+**Tests:** the inventory itself; a planted unlisted route fails it, and a planted route whose guard
+is weaker than its entry fails it (both shown in the notes, not committed); a policy taken off a
+route fails the attachment test.
+
+**Answers (Sabona, 2026-12-03; D-594):**
+
+- **Q-1 How access is checked:** (a) by behaviour, a real request per route and actor.
+- **Q-2 Another member's resources (IDOR):** (a) not in the inventory; it checks the gate only.
+  Ownership stays in the feature tests, and the `selfOnly`/`ownerOnly` flags list routes for R1.
+- **Q-3 Rate-limit attachment:** (a) each handler is marked with its policy name; a route-to-policy
+  table is checked without requests; one 429 per policy with its limit set to 1.
+- **Q-4 Where it runs:** (a) in the integration suite, on every PR.
+- **Q-5 A route weaker than expected:** **(b) fixed as found, inside S01** (not the recommended
+  option). Each fix is listed under "Fixes found" below and in the PR body; a fix that needs new
+  user-visible text waits for that text's approval.
+
+**Built (2026-12-03):**
+
+- `shared/http/middleware/rate-limit-mark.ts`: `markRateLimit` / `rateLimitPoliciesOf` (a
+  non-enumerable symbol on the handler). `createRateLimit` marks each rule's handler; the search tier
+  middleware marks itself with its three tiers. It's a file of its own so `search/http` doesn't
+  import the limiter.
+- `test/authz/routes.ts` walks `app.router` → `/api/v1` → the nested routers, and gives each route
+  its policies (its own handlers plus `router.use` handlers before it, as for `health` and the
+  avatar `upload`). `test/authz/matrix.ts` (214 lines: 34 public, 68 member, 55 verified, 57 by
+  role; 9 `recentAuth`, 1 `session`, 35 `ownerOnly`, 17 `selfOnly`). It was written from the route
+  source, guard aliases resolved by hand, then checked for intent against the route comments, and
+  not copied from test output. `test/authz/probe.ts` creates the six actors, fills the paths and
+  compares the answers. A `recentAuth` route must answer allowed actors 403 `REAUTH_REQUIRED`
+  (probe actors never re-entered their password), and any 5xx fails.
+- `authz-inventory.test.ts` (1,284 requests, about 5 s; limits raised to 10,000 for that app only)
+  and `rate-limit-attachment.test.ts` (30 limited routes; all policies but `message` and `ai`
+  attached; one 429 per policy for 22 policies, checked against that policy's Redis counter
+  because the search tiers share a handler). `buildTestApp` takes a `config` patch for the limits,
+  so no `process.env` change leaks to other files, and `test/helpers/rate-limit.ts` clears the
+  counters afterwards.
+- `docs/launch/security-automation.md` (first part): coverage, how to add a route, findings.
+- Only sign-out needs its own session. Password change and account deletion stop at
+  `REAUTH_REQUIRED`, so the actors' sessions survive.
+
+**Fixes found (D-594 Q-5 b):**
+
+- **`POST /moderation/users/:id/actions`:** the gate let curators through (the `staff` list
+  includes curators for the curation queue). The domain rule `canAct` always refused them, but only
+  after the body check and the account lookup. So a curator got 422 or 404 instead of 403, and could
+  tell whether an account ID exists. The gate is now `requireRole('moderator', 'admin')`. A new
+  `[SEC-01]` test in `moderation.accounts.test.ts` sends a real account with a valid body, an empty
+  body and an unknown ID, and checks 403 `FORBIDDEN` with the account unchanged. It and the
+  inventory fail on the old gate (422 `VALIDATION_FAILED`). No web change: the account actions are
+  on the admin user page, which curators can't open. No new text.
+- No other route answered differently from its intended access. Two draft lines were wrong, not the
+  routes: `GET /users/:userId/connections` and `/mutual-connections` are for signed-in members
+  (D-286); the source reading had missed their `...list` alias.
+
+**Negative checks (planted, run, reverted; not committed):** an unlisted `GET /authz-planted`
+failed the first inventory test. `GET /admin/settings` without its admin guard failed the second
+(200 for visitor, unverified, member, curator, moderator). `connectionsList` removed from the
+network routes failed all three attachment tests.
+
+**Actual lines:** production 35 added, 4 removed (`rate-limit-mark.ts` 22, `rate-limit.ts` 4,
+`search-rate-limit.ts` 4, `moderation.routes.ts` 5); tests about 770 (matrix 271, probe 117, routes
+56, inventory 72, attachment 202, helpers 14, unit 12, moderation 20). The matrix was estimated at
+about 230 lines and the tests at 420; the attachment test's `TRIP` table with valid bodies made the
+difference.
