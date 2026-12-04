@@ -194,8 +194,19 @@ stays within the free tier: approve that first.
   site (EU; price approved first), Claude's one-line PR adds its endpoint to the CSP, then set
   `VITE_PLAUSIBLE_DOMAIN` in Cloudflare Pages (Production) and redeploy
   (`docs/launch/analytics.md`).
-- **Web error reporting:** the web app has no Sentry yet. It gets its own slice after S02 (CSP)
-  (D-592).
+- **Web error reporting (S09, D-602):** built and switched off. To switch it on:
+  1. In Sentry (the same account, EU region), create a second project: platform **Browser
+     JavaScript**, name `ayoungvest-web`. In its settings, turn on **Prevent storing of IP
+     addresses** and keep the data scrubber on (as in §5); under **Client Security**, set
+     **Allowed Domains** to the site's domain.
+  2. Send Claude the DSN's host (the part after `@`, like `o123.ingest.de.sentry.io`). Claude's
+     one-line PR adds it to the CSP (`ERROR_REPORTING_SOURCES`); until then the web build refuses
+     the DSN.
+  3. After that PR is merged: **Cloudflare Pages → Settings → Variables (Production)**:
+     `VITE_SENTRY_DSN` = the DSN (public by design, but keep it in Bitwarden with the rest) and
+     `VITE_APP_ENV` = `production`. Redeploy.
+  4. Admin → Audit log → **Send a test error**: two events should appear in Sentry, one from the
+     server and one from the browser.
 - **Uptime monitor and Sentry alert rules:** R3.
 - **The StartupET link:** the founder sends the official address (plan Q-29); Claude adds it
   (`apps/web/src/shared/config/links.ts`).

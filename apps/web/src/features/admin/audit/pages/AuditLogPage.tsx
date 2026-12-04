@@ -12,6 +12,7 @@ import {
   useVerifyAuditChain,
 } from '../../hooks';
 
+import { errorReporting } from '@/features/error-reporting/error-reporting';
 import { PageMeta } from '@/shared/components/PageMeta';
 import { QueryBoundary } from '@/shared/components/states/QueryBoundary';
 import { useFormat } from '@/shared/lib/useFormat';
@@ -246,15 +247,30 @@ function TestError() {
   const { t } = useTranslation(['admin']);
   const send = useSendTestError();
   const result = send.data;
+  // When the server's test error was sent, the browser sends its own too, if web error reporting
+  // is on (PP1.14-S09, D-602 Q-7).
+  const sendBoth = () =>
+    send.mutate(undefined, {
+      onSuccess: ({ reported }) => {
+        if (!reported) return;
+        const error = new Error('Test error sent by an admin from the browser (D-172 check)');
+        errorReporting.report(error, 'admin-test');
+      },
+    });
   return (
     <div className="flex flex-col items-start gap-2 sm:items-end">
-      <Button variant="outline" disabled={send.isPending} onClick={() => send.mutate()}>
+      <Button variant="outline" disabled={send.isPending} onClick={sendBoth}>
         <BugIcon aria-hidden />
         {send.isPending ? t('admin:audit.testError.sending') : t('admin:audit.testError.button')}
       </Button>
       <p role="status" className="max-w-sm text-sm sm:text-right">
         {send.isError && t('admin:audit.testError.failed')}
-        {result?.reported === true && t('admin:audit.testError.sent')}
+        {result?.reported === true &&
+          t(
+            errorReporting.enabled
+              ? 'admin:audit.testError.sentBoth'
+              : 'admin:audit.testError.sent',
+          )}
         {result?.reported === false && t('admin:audit.testError.off')}
       </p>
     </div>

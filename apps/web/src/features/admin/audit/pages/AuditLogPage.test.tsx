@@ -6,8 +6,11 @@ import { sessionFor } from '../../../../test/session';
 
 import { AuditLogPage } from './AuditLogPage';
 
+import { errorReporting } from '@/features/error-reporting/error-reporting';
+
 // The audit log viewer (PP1.2-S03, TRS-06; D-251 A-4); Verify chain and the dead-letter warning
-// (PP1.2-S04, D-253, D-254); Send a test error (PP1.14-S00b, D-592).
+// (PP1.2-S04, D-253, D-254); Send a test error (PP1.14-S00b, D-592; from the browser too, PP1.14-S09,
+// D-602).
 
 beforeAll(setupAppTest);
 afterEach(() => {
@@ -148,6 +151,40 @@ describe('AuditLogPage', () => {
       String(input).endsWith('/admin/system/test-error'),
     );
     expect((call?.[1] as RequestInit | undefined)?.method).toBe('POST');
+  });
+
+  it('also sends a browser test error when web error reporting is on (D-602 Q-7)', async () => {
+    const report = vi.spyOn(errorReporting, 'report').mockImplementation(() => {});
+    const enabled = errorReporting.enabled;
+    Object.assign(errorReporting, { enabled: true });
+    try {
+      fakeApi();
+      renderApp(<AuditLogPage />, { path: '/admin/audit' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Send a test error' }));
+      expect(
+        await screen.findByText(
+          'Test errors sent from the server and from this browser. They should appear in Sentry within a minute.',
+        ),
+      ).toBeTruthy();
+      expect(report).toHaveBeenCalledTimes(1);
+      expect(report.mock.calls[0]![0]).toEqual(
+        new Error('Test error sent by an admin from the browser (D-172 check)'),
+      );
+      expect(report.mock.calls[0]![1]).toBe('admin-test');
+    } finally {
+      Object.assign(errorReporting, { enabled });
+    }
+  });
+
+  it('sends no browser test error when the server’s tracking is off', async () => {
+    const report = vi.spyOn(errorReporting, 'report').mockImplementation(() => {});
+    fakeApi({ testError: json(200, { data: { reported: false } }) });
+    renderApp(<AuditLogPage />, { path: '/admin/audit' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Send a test error' }));
+    expect(
+      await screen.findByText('Error tracking is off here, so nothing was sent.'),
+    ).toBeTruthy();
+    expect(report).not.toHaveBeenCalled();
   });
 
   it('warns about dead-lettered events only when there are some (D-253)', async () => {

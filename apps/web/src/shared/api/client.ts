@@ -75,9 +75,18 @@ function toApiError(status: number, headers: HeaderSource, payload: unknown): Ap
   return new ApiError(code, status, message, details, requestId, retryAfter(headers));
 }
 
+/** The latest failed call's request ID, for browser error reports (PP1.14-S09, D-602 Q-3). */
+let lastFailure: { requestId: string; at: number } | null = null;
+
+/** The request ID of an API call that failed within the last minute, if any. */
+export function recentFailedRequestId(now: number = Date.now()): string | undefined {
+  return lastFailure && now - lastFailure.at < 60_000 ? lastFailure.requestId : undefined;
+}
+
 /** The error for a failed response. Only a lost session (UNAUTHENTICATED) signs the user out. */
 function failure(status: number, headers: HeaderSource, payload: unknown): ApiError {
   const error = toApiError(status, headers, payload);
+  if (error.requestId) lastFailure = { requestId: error.requestId, at: Date.now() };
   // Other 401s are answers about credentials, e.g. a wrong password in the re-authentication
   // dialog (PP1.1-S13).
   if (status === 401 && error.code === 'UNAUTHENTICATED') {

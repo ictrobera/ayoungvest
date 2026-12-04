@@ -71,6 +71,7 @@ over ~500 is split when it starts (D-562 pattern).
 | **S06** | Code | Quality CI: MySQL schema check (PORT-01) and the raw-SQL rule; full-site `en-XA` run with overflow checks and Ethiopian dates (L10N-01, UI-06); Firefox and WebKit projects for the critical specs (weekly); data-inventory generator (PRIV-01) | ~300 | portability fails on a planted `@db.Uuid`; l10n fails on a planted overflow | Sabona |
 | **S07** | Code | Analytics (SI-09, USE-01 timing): cookieless Plausible on public pages and the three funnel events, none on admin/settings or for restricted members; needs the domain and an account (S00b) | ~250 | not loaded on admin or for restricted members; events carry no IDs | Sabona; Robera (account) |
 | **S08** | Tooling | Local load test (PERF-02/03 early): synthetic seed generator (10k users, 200k posts…), k6 scenarios (feed, search, profile, project, opportunities, auth, admin metrics), results in `docs/perf/r1-load-test.md`; fixes in their own slices | ~0 (+ ~600 tooling) | thresholds reported, not gating | Sabona |
+| **S09** | Code | Web error reporting (D-592 Q-6; SI-09, MNT-02): Sentry in the browser in a lazy chunk, scrubbed like the API's (D-172), off until a build variable gives a DSN; its ingest origin in `connect-src` before it's switched on; the admin test-error button also tests the browser | 414 (added with the slice; no earlier estimate) | scrubbed events; off loads nothing; the build refuses a DSN the CSP would block | Sabona |
 
 **Readiness (briefs and templates written early; done in parallel):**
 
@@ -1737,3 +1738,65 @@ check covers scripts, not only the app). The seed now draws the likes first and 
 with its count. Checked with a full `load:setup`: 200,000 posts whose counts add up to the
 500,000 likes, and no post's count differs from its rows. Also: `npm run load:drop` failed from the
 repository root (it reads the API's `.env` from its working folder); it now runs from `apps/api`.
+
+### PP1.14-S09 — Web error reporting
+
+**Branch:** `slice/pp1.14-s09`, from `slice/pp1.14-s08` (#125). Built by Sabona with Claude.
+Status: **built 2026-12-04 (D-602: the recommended options); off until a DSN is set.** Baseline:
+D-592 Q-6 (web error reporting in its own slice after S02).
+
+**Answers (Sabona, 2026-12-04; D-602, the recommended option for each):** Q-1 the Sentry browser
+SDK in a lazy chunk, loaded when the page is idle, a small first-load part keeping up to 10 errors
+until then; Q-2 the API's scrubbing rules (paths with `:id`, member ID only, no headers, cookies,
+bodies or query strings, emails and IPs replaced, breadcrumbs only for navigations and our API
+calls, only our own scripts' errors); Q-3 no sampling, at most 10 events per page load, not API
+errors with a status or offline noise, a failed call's `request_id` tag; Q-4 the ingest origin in
+`ERROR_REPORTING_SOURCES` in its own PR, and the build refuses a DSN that isn't listed; Q-5
+`VITE_SENTRY_DSN` (off while empty), `VITE_APP_ENV`, the commit SHA as release, a second Sentry
+project; Q-6 no source maps for now; Q-7 the admin test-error button also sends a browser error
+(text approved). From now on Sabona is asked only business and infrastructure questions; Claude
+decides technical details and records them.
+
+**Built:**
+
+- `src/features/error-reporting/`: `error-reporting.ts` (first load: the switch, which errors are
+  worth a report, the listeners, the queue, the idle load), `sentry.ts` (lazy: a `BrowserClient`
+  with event filters, dedupe, linked errors and fetch/XHR/history breadcrumbs; no session tracking,
+  global handlers, tracing, replay or feedback), `scrub.ts` (events and breadcrumbs).
+- `RouteError` reports what it shows (a 404 answer isn't an error); `main.tsx` starts the
+  listeners; the API client remembers the last failed call's request ID for a minute.
+- `edge/security-headers.ts`: `ERROR_REPORTING_SOURCES` (empty) in `connect-src`, and
+  `checkErrorReportingSource`, which the Vite build runs. `vite.config.ts` sets the release from
+  `CF_PAGES_COMMIT_SHA`.
+- Admin → Audit log: "Send a test error" also sends a browser test error when web reporting is on
+  and the server's error was sent. One new text (approved in Q-7).
+- `production-services.md` §8: how to switch it on (the founder's Sentry project, Claude's CSP PR,
+  then the variables).
+
+**Claude's choices while building (D-602):** `@sentry/browser` **11.9.0**, the API's version, not
+11.19.0: with 11.19.0, npm nested a second `@sentry/core` under each Sentry package. A trimmed
+`BrowserClient` instead of `init`: 28 kB gzip instead of 34. No `tracesSampleRate`, because even 0
+turns span recording on. The SDK import is read from the build variable directly, so a build
+without a DSN contains no Sentry chunk and the service worker precaches nothing for it.
+`enhanceFetchErrorMessages: false`, so the SDK never rewrites the app's fetch errors.
+
+**Dependencies (exact, all published 2026-10-23 or earlier):** `@sentry/browser` 11.9.0, and
+indirectly `@sentry/browser-utils`, `@sentry/feedback`, `@sentry/replay`, `@sentry/replay-canvas`
+11.9.0 and `web-vitals` 6.2.3. `@sentry/core` and `@sentry/conventions` were already there (the
+API's). `npm audit`: nothing new.
+
+**Checks:** first load 205.49 kB of 250 (204.72 before: +0.77 kB); with a DSN 206.64 kB plus the
+lazy Sentry chunk (26.4 kB gzip). A build with a DSN not in `ERROR_REPORTING_SOURCES` fails.
+**Checked by hand in Chromium** under the enforced preview CSP, with a local stand-in for Sentry
+(the origin listed only for that run): an error before the SDK loaded and a later unhandled
+rejection both arrived, with the page as `/u/:id` and `/projects/:id/edit`, the email, IP address
+and link token replaced, `infer_ip: never`, no cookies, only API-path and navigation breadcrumbs,
+and no CSP violation. Lint 0 errors (the 10 existing warnings), typecheck, depcruise, format; unit
+(shared 121, API 586, web 636: +26), tools 119; on Node 26.12.0.
+
+**Found:** the IPv6 pattern copied from the API's scrubber misses compressed addresses
+(`fe80::1:2:3` kept `fe80::`); the web's pattern allows empty groups. The API's is left for R1.
+
+**Actual lines:** production 414 (the error-reporting module 320, the CSP source and check 42,
+the admin button 18, the Vite config 10, the client 9, the rest 15); tests 533. No estimate
+existed beforehand (the slice came from D-592 Q-6).

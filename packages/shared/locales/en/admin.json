@@ -67,6 +67,7 @@
       "button": "Send a test error",
       "sending": "Sending…",
       "sent": "Test error sent. It should appear in Sentry within a minute.",
+      "sentBoth": "Test errors sent from the server and from this browser. They should appear in Sentry within a minute.",
       "off": "Error tracking is off here, so nothing was sent.",
       "failed": "The test error couldn't be sent. Please wait a minute and try again."
     },

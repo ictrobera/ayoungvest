@@ -7,7 +7,12 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-import { headersFile, securityHeaders } from './edge/security-headers';
+import { checkErrorReportingSource, headersFile, securityHeaders } from './edge/security-headers';
+
+// The release on browser error reports: the commit Cloudflare Pages builds (PP1.14-S09, D-602 Q-5).
+if (!process.env.VITE_APP_RELEASE && process.env.CF_PAGES_COMMIT_SHA) {
+  process.env.VITE_APP_RELEASE = process.env.CF_PAGES_COMMIT_SHA;
+}
 
 // The approved default description (D-199) doubles as the install description, so it can't drift.
 const common = JSON.parse(
@@ -22,6 +27,10 @@ export default defineConfig(({ command }) => ({
     {
       name: 'av-security-headers',
       apply: 'build',
+      // Error reporting needs its Sentry origin in connect-src first (PP1.14-S09, D-602 Q-4).
+      configResolved(config) {
+        checkErrorReportingSource(config.env.VITE_SENTRY_DSN as string | undefined);
+      },
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
       },
