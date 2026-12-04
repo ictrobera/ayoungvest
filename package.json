@@ -30,7 +30,7 @@
     "infra:reset": "docker compose down -v && docker compose up -d --wait",
     "load:setup": "node load/setup.mjs",
     "load:run": "node load/run.mjs",
-    "load:drop": "node apps/api/scripts/load-db.mjs drop"
+    "load:drop": "cd apps/api && node scripts/load-db.mjs drop"
   },
   "devDependencies": {
     "@eslint-react/eslint-plugin": "5.28.8",

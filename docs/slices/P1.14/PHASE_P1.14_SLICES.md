@@ -1731,3 +1731,9 @@ change and was discarded.
 
 **Actual lines:** no app code. Tooling about 700 (seed 246, k6 scenario 200, runner 131, database
 scripts 101, setup 17, npm scripts 3), the guard's test 29. The estimate was about 600 of tooling.
+
+**CI fix (2026-12-04, D-603):** CI's raw-SQL check failed on the seed's one `$executeRaw` (the
+check covers scripts, not only the app). The seed now draws the likes first and writes each post
+with its count. Checked with a full `load:setup`: 200,000 posts whose counts add up to the
+500,000 likes, and no post's count differs from its rows. Also: `npm run load:drop` failed from the
+repository root (it reads the API's `.env` from its working folder); it now runs from `apps/api`.

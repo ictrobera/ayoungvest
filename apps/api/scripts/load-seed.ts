@@ -154,15 +154,16 @@ await inBatches(
   'project members',
 );
 
-// Posts and likes.
+// Posts and likes. The likes are drawn first, so each post is written with its count (no raw SQL
+// afterwards: the PORT-01 check covers scripts too, D-603).
 const posts = Array.from({ length: SIZE.posts }, (_, i) => ({
   id: newId(),
   authorId: pick(ids),
   body: `Load post ${i + 1}: progress notes for the week.`,
   category: pick(POST_CATEGORIES),
+  likeCount: 0,
   createdAt: ago(90),
 }));
-await inBatches(posts, (batch) => prisma.post.createMany({ data: batch }), 'posts');
 const liked = new Set<string>();
 const likes: { userId: string; targetType: 'post'; targetId: string; createdAt: Date }[] = [];
 while (likes.length < SIZE.likes) {
@@ -171,10 +172,11 @@ while (likes.length < SIZE.likes) {
   const key = `${userId}:${post.id}`;
   if (liked.has(key)) continue;
   liked.add(key);
+  post.likeCount += 1;
   likes.push({ userId, targetType: 'post', targetId: post.id, createdAt: ago(90) });
 }
+await inBatches(posts, (batch) => prisma.post.createMany({ data: batch }), 'posts');
 await inBatches(likes, (batch) => prisma.like.createMany({ data: batch }), 'likes');
-await prisma.$executeRaw`UPDATE posts SET like_count = l.n FROM (SELECT target_id, count(*)::int AS n FROM likes WHERE target_type = 'post' GROUP BY target_id) l WHERE posts.id = l.target_id`;
 
 // Opportunities, through the Hub's own services (like the e2e seed).
 const hub = opportunityImport({
