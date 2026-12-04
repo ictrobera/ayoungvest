@@ -1800,3 +1800,19 @@ and no CSP violation. Lint 0 errors (the 10 existing warnings), typecheck, depcr
 **Actual lines:** production 414 (the error-reporting module 320, the CSP source and check 42,
 the admin button 18, the Vite config 10, the client 9, the rest 15); tests 533. No estimate
 existed beforehand (the slice came from D-592 Q-6).
+
+### R1 — Internal security review
+
+**Branches:** `slice/pp1.14-r1-f1`, `-f2` and `-f3`, stacked from `slice/pp1.14-s09` (#126). Done
+2026-12-04 (D-604). Write-up: `docs/security/r1-review.md`.
+
+**Result:** `/security-review` over the P1.14 changes found nothing, and neither did the hand review
+of the checklist (ownership and IDOR on the 52 flagged routes, uploads, sessions and CSRF, admin
+and moderation, redirects). Three low findings, each fixed in its own slice.
+
+- **F1 (`slice/pp1.14-r1-f1`):** the API's Sentry scrubber now replaces compressed IPv6 addresses
+  whole. 1 production line, 1 test. Checks: the reporter's tests (4), lint, typecheck, format.
+
+**Also fixed on S09 while CI ran:** the `RouteError` test asserted before the report's effect had
+run on CI's slower runner; it now waits for the call.
+

@@ -8,7 +8,8 @@ import type { ErrorReporter } from '../application/ports.js';
 // events never carry cookies, headers, bodies, query strings, emails or IP addresses.
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const IPV4 = /\b\d{1,3}(?:\.\d{1,3}){3}\b/g;
-const IPV6 = /\b(?:[0-9a-f]{1,4}:){2,7}[0-9a-f]{0,4}\b/gi;
+// Empty groups too, so compressed addresses (`fe80::1`) are caught whole (R1-F1, D-604).
+const IPV6 = /\b(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}\b/gi;
 
 const scrubText = (text: string) =>
   text.replace(EMAIL, '[email]').replace(IPV4, '[ip]').replace(IPV6, '[ip]');

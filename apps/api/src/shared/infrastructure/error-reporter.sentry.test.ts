@@ -42,6 +42,13 @@ describe('scrubEvent', () => {
     expect(text).not.toMatch(EMAIL);
     expect(text).not.toMatch(IPV4);
   });
+
+  it('replaces whole IPv6 addresses, compressed ones too (R1-F1, D-604)', () => {
+    const event = scrubEvent({
+      message: 'from fe80::1:2:3 and 2001:db8:0:0:0:0:0:1 and 2001:db8::7',
+    } as ErrorEvent);
+    expect(event.message).toBe('from [ip] and [ip] and [ip]');
+  });
 });
 
 describe('createErrorReporter', () => {
