@@ -180,7 +180,8 @@ export class DataExportService {
     await this.deps.repo.recordDownload({ id: this.deps.newId(), exportId, userId, at: now });
     await this.deps.auditSelf('privacy.export.download', userId, { exportId });
     return this.deps.storage.getSignedUrl(row.storageKey, LINK_TTL_SEC, {
-      downloadAs: `ayoungvest-data-${row.requestedAt.toISOString().slice(0, 10)}.zip`,
+      // A full Content-Disposition, not just the name (R1-F3, D-604); the name is plain ASCII.
+      downloadAs: `attachment; filename="ayoungvest-data-${row.requestedAt.toISOString().slice(0, 10)}.zip"`,
     });
   }
 }

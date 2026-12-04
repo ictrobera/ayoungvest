@@ -1815,6 +1815,10 @@ and moderation, redirects). Three low findings, each fixed in its own slice.
 - **F2 (`slice/pp1.14-r1-f2`):** `safeNextPath` refuses control characters and backslashes. 4
   production lines, 5 test cases. Checks: web unit tests 641, lint, typecheck, format; the specs
   that use `next` (sign-in, routing, saving an opportunity): 26 passed, 5 skipped by design.
+- **F3 (`slice/pp1.14-r1-f3`):** the data-export link now sends `attachment;
+  filename="ayoungvest-data-<date>.zip"` instead of the bare name. 1 production line; the export's
+  integration test checks the header (it fails on the old line). Checks: API unit 587, integration
+  748, typecheck, depcruise, lint, format.
 
 **Also fixed on S09 while CI ran:** the `RouteError` test asserted before the report's effect had
 run on CI's slower runner; it now waits for the call.

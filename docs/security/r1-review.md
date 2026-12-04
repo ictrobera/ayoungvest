@@ -43,7 +43,7 @@ No high or medium findings. Checked and sound:
 |---|---|---|---|---|
 | F1 | Low (privacy) | The API's Sentry scrubber missed compressed IPv6 addresses (`fe80::1:2:3` was sent as `fe80::[ip]`). | The pattern allows empty groups, with a test. | Fixed (R1-F1) |
 | F2 | Low (defense in depth) | `safeNextPath` let through tabs, newlines and backslashes, which browsers can turn into `//host`. Not exploitable today: `next` only goes through React Router, which stays on the site. | Refuse any control character or backslash, with tests. | Fixed (R1-F2) |
-| F3 | Low (bug) | The data-export link sent `Content-Disposition: ayoungvest-data-….zip`, which isn't a valid header, so browsers may ignore the filename. | An `attachment` header built like the documents', with a test. | Open (R1-F3) |
+| F3 | Low (bug) | The data-export link sent `Content-Disposition: ayoungvest-data-….zip`, which isn't a valid header, so browsers may ignore the filename. | A full `attachment; filename="…"` header, with a test. | Fixed (R1-F3) |
 
 ## Not covered here
 
