@@ -5,7 +5,100 @@
 **Prerequisite decompositions:** `docs/slices/M0.1/` – `M0.4/`, `P1.1/` – `P1.13/` (planned, **not built**; their slice specs are the baseline).
 **Slice ID format:** `PP1.14-Sxx`.
 **Format (your decision):** mixed. **Code slices** (S01–S05) use the normal template with production LOC budgets (300–500 target). **Readiness slices** (S06–S12) use the M0.4 adapted template (deliverables, effort, verification) and each states its **owner role**, **pass/fail criteria** and **evidence location** (`docs/launch/<slice>.md`). The launch-gate slice (S12) depends on every other slice and lists each evidence link as a checkbox.
-**Status:** planning only. No code has been written; no reviews or tests have been run.
+**Status:** revised 2026-12-03 (§0, D-589); planning only. No P1.14 code has been written.
+
+---
+
+## 0. Revision 2026-12-03 (D-589): the plan against what is built
+
+Written at the start of P1.14, after P1.13 (D-588). **This section replaces the slice overview (§3),
+order (§6) and budget (§9) below**; the 2026-10-18 specs (§4–§5) stay as the baseline for each
+slice's scope, and each slice gets its notes in §12 when it starts (as in P1.13). Owner of the work:
+Sabona; Robera for accounts, costs, people and the founder sign-offs.
+
+### 0.1 What changed since 2026-10-18
+
+| Plan assumed | Now |
+|---|---|
+| Web on Vercel (CSP in Vercel middleware, previews) | Cloudflare Pages Free (D-414, D-416): `functions/` for the `/api` relay, link previews and the opportunities sitemap; no web previews |
+| Render Postgres with managed backups | Supabase, Frankfurt (D-386); nightly encrypted `db-backup` workflow with a restore check (D-518, D-567) |
+| Persistent small-plan staging | None; API on Render's free plan with the keep-alive Worker (D-421) |
+| R2, Resend and Sentry before P1.1 (D-189) | `render.yaml` still runs `APP_ENV=preview` with placeholder storage and email; no Sentry. Unless the dashboard has real values, uploads and verification emails fail in production |
+| Legal documents v1 before launch | Production serves version `0` of all four documents |
+| Dependabot keeps dependencies current | Two security updates can't succeed (glob D-565, minimatch D-588) and made Render skip two deploys; react-router (high, web runtime, PRs #89/#90) and cross-spawn (critical, dev only, PR #96) open since 2026-12-01 |
+| CI minutes not a constraint | ~62–68% of the free 2,000 minutes used each month after D-519/D-521; new workflows must be weekly or manual |
+
+**Already in place:** size-limit budget in CI (PERF-04 JS), gitleaks on every push and weekly, the
+weekly dependency audit (SEC-07), `[SEC-01]` blocks in 28 integration files, `rate-limit-policies.ts`,
+helmet HSTS (1 year, `includeSubDomains`), `TRUST_PROXY=1` (D-190), the `en-XA` pseudo-locale, the
+Ethiopian calendar helpers, axe in the browser tests, the opportunities sitemap, the nightly backup.
+
+**Missing:** Lighthouse CI; a route-wide authz inventory (199 routes); the rate-limit attachment test;
+any web CSP or security headers on Cloudflare Pages; `robots.txt` (the live `/robots.txt` returns the
+app's HTML); profile and project sitemaps; the LEG-03 disclaimer; Plausible; the MySQL portability
+check; Firefox and WebKit runs; ZAP; an OOXML (DOCX/XLSX/PPTX) uncompressed-size guard; all of
+`docs/launch/`, `docs/security/`, `docs/privacy/`, `docs/a11y/`, `docs/perf/`, `load/`.
+
+### 0.2 Sabona's start answers (D-589)
+
+1. **A new first slice S00, launch prerequisites:** production services (R2, Resend with SPF/DKIM/DMARC,
+   Sentry, the domain, `APP_ENV=production`) set up by Robera from checklists written here, verified
+   here; plus the Dependabot fixes. Gate A can't pass without it.
+2. **Load tests run locally now** (Docker, reduced scale, for early numbers and fixes, no cost); paid
+   staging (cost approved by Robera) only before Gate B. ZAP baseline runs against the local stack.
+3. **Dependabot:** merge the fixable security updates (react-router, cross-spawn); ignore rules in
+   `.github/dependabot.yml` for the majors the parents can't take yet (glob 14, minimatch 11), each
+   with a revisit note; if a security run still fails after that, ask before changing anything else.
+4. **Code first, checklists ready:** the code slices are built first; for each readiness slice the
+   briefs, scripts and evidence templates are written early so Robera can recruit and brief the lawyer
+   in parallel. Gate A items stay open until done.
+
+### 0.3 Revised slices
+
+Estimates are production lines (tests, specs, k6 scripts and seed generators excluded, as before),
+raised from the 2026-10-18 numbers: P1.13 came to ~5,100 lines against ~2,140 estimated, so a slice
+over ~500 is split when it starts (D-562 pattern).
+
+| Slice | Type | What | Est. lines | Tests | Owner |
+|---|---|---|---|---|---|
+| **S00a** | Code | Dependency fixes: react-router 8.5.1 (web), cross-spawn ≥ 7.1 (override if transitive), Dependabot ignore rules for glob 14 and minimatch 11 with revisit notes; close the PRs this supersedes (ask) | ~30 + lockfile | full suite; browser tests (router) | Sabona |
+| **S00b** | Mixed | Production services: `docs/runbooks/production-services.md` (domain and DNS; R2 buckets, CORS, public domain; Resend with SPF/DKIM/DMARC; Sentry API and web with the D-172 test event; `APP_ENV=production`); `render.yaml` placeholders → `sync: false`; a read-only smoke check (upload, email to a test inbox, Sentry event) | ~150 | config tests; smoke run on production | Robera (accounts, secrets, cost); Sabona (config, checks) |
+| **S01** | Code | Authz inventory (SEC-01): list every route from the Express stack, `test/authz-matrix.ts` with the expected status for visitor, unverified, other member and each role; fails on a route without an entry. Rate-limit attachment test (SEC-05). Likely split by module group | ~80 (+ ~1,200 test) | the inventory itself; a planted route fails it | Sabona |
+| **S02** | Code | Web headers (SEC-04, A-12): Cloudflare Pages `_headers` (CSP with the theme-script hash, `frame-ancestors 'none'`, referrer, permissions and content-type policies), report-only first, then enforced; CSP report endpoint on the API (rate limited, logged); CI checks for the script hash and a build-secret canary (SEC-02) | ~350 | header tests on the built site; hash check fails on a changed script; canary fails on a planted secret | Sabona |
+| **S03** | Code | Uploads, transport, ZAP: OOXML uncompressed-size and entry-count guard (50 MB, zip bombs); production config requires a verified TLS database connection; `TRUST_PROXY` re-verified for Cloudflare → Render; ZAP baseline against the local stack (weekly + manual; an issue on new high/medium; reviewed ignore file) | ~300 | zip bomb rejected; config validation; ZAP report | Sabona |
+| **S04** | Code | SEO and LEG-03: `robots.txt` (disallow `/admin`, `/settings`, `/me`, `/api`; sitemap link); sitemap index plus profiles (public, active, not restricted) and projects (published `public_summary`); the "AyoungVest does not grant startup designation" footer line and help text with the StartupET link (texts need approval) | ~450 | only eligible entities listed; robots rules; footer on every layout | Sabona |
+| **S05** | Code | Performance (PERF-01, PERF-04): Lighthouse CI on the built web with the local API (mobile, slow 3G, median of 3) for `/`, `/home`, `/opportunities`; fixes found by it; `Cache-Control: immutable` on public objects; prerendered landing. Split S05a (measure, cache headers) / S05b (fixes, prerender) | ~550 | Lighthouse assertions; prerendered `/` has the hero text | Sabona |
+| **S06** | Code | Quality CI: MySQL schema check (PORT-01) and the raw-SQL rule; full-site `en-XA` run with overflow checks and Ethiopian dates (L10N-01, UI-06); Firefox and WebKit projects for the critical specs (weekly); data-inventory generator (PRIV-01) | ~300 | portability fails on a planted `@db.Uuid`; l10n fails on a planted overflow | Sabona |
+| **S07** | Code | Analytics (SI-09, USE-01 timing): cookieless Plausible on public pages and the three funnel events, none on admin/settings or for restricted members; needs the domain and an account (S00b) | ~250 | not loaded on admin or for restricted members; events carry no IDs | Sabona; Robera (account) |
+| **S08** | Tooling | Local load test (PERF-02/03 early): synthetic seed generator (10k users, 200k posts…), k6 scenarios (feed, search, profile, project, opportunities, auth, admin metrics), results in `docs/perf/r1-load-test.md`; fixes in their own slices | ~0 (+ ~600 tooling) | thresholds reported, not gating | Sabona |
+
+**Readiness (briefs and templates written early; done in parallel):**
+
+| Slice | What | Gate | Owner |
+|---|---|---|---|
+| **R1** Internal security review | `/security-review` over the R1 code + checklist (access control and IDOR, uploads, sessions and CSRF, admin and moderation, open redirects); `docs/security/r1-review.md`, `sec-03.md`; fixes in their own slices | A | Sabona; Robera accepts mediums |
+| **R2** Privacy and incidents | Data inventory purposes, `docs/security/encryption.md` (Cloudflare, Render, Supabase, R2, Sentry), `docs/runbooks/breach-response.md` and one drill; Privacy Notice checked against behavior | A | Robera + lawyer; Sabona (docs) |
+| **R3** Availability | Uptime monitor and alerts, `docs/runbooks/restore.md` and a timed restore drill from a nightly backup (RPO < 24 h, RTO < 8 h), Sentry alert rules | A | Sabona; Robera (accounts) |
+| **R4** Accessibility | NVDA and TalkBack runs of UC-01 and UC-04, keyboard only, 200% zoom, one Android and one iPhone; `docs/a11y/r1.md` | A | Sabona + a tester |
+| **R5** Usability (USE-01) | 5 moderated sessions (script, consent, timer); ≥ 4 of 5 publish a project in < 10 min without help | A | Robera (recruiting); Sabona |
+| **R6** Legal and copy | Legal documents v1 published; LEG-03 copy review; StartupET URL; SEC-07 patch SLA; MNT-01 check | A | Robera + lawyer |
+| **R7** Gate A | `docs/launch/r1-gate.md`, each item linked to its evidence; Robera signs | A | Robera |
+| **Gate B** (later) | Paid staging and the full load campaign, external pen test, authenticated ZAP scan, D-1 counsel confirmation | B | Robera |
+
+**Order:** S00a → S00b (Robera's part runs alongside) → S04 → S01 → S02 → S03 → S06 → S05 → S07
+(after the domain) → S08; R1 after S01–S03; R2–R6 briefs written alongside S00b; R7 last.
+Total: about 2,500 production lines in code slices plus ~1,800 test and tooling lines.
+
+### 0.4 Questions answered (D-590; Sabona chose the recommended option each time)
+
+- **Q-1 HSTS:** keep the API's 1 year with `includeSubDomains`; the plan's T9 now says 1 year (replaces A-1's 180 days).
+- **Q-2 CSP rollout without staging:** report-only in production for one week during the invite-only period (violations logged by the report endpoint), then enforced once the last 3 days have no unexplained violations.
+- **Q-3 New CI workflows:** Lighthouse, ZAP and Firefox/WebKit run weekly and by hand before a release, never on every PR (CI minutes, D-519).
+- **Q-4 Analytics:** Plausible Cloud (EU) once the domain exists, the price checked on its site and approved by Robera; until then the usability moderator times sessions by hand. S07 waits for the domain.
+- **Q-5 Usability environment:** production before Gate A, on participants' own phones, with consent; their accounts deleted afterwards unless they ask to keep them. Needs legal v1 (R6) and working email (S00b) first.
+- **Q-6 Dependabot group PR #91 (29 minor and patch updates):** its own PR after S00a, with the full suite.
+
+**Next:** S00a (branch `slice/pp1.14-s00a`), its notes in §12 when it starts.
 
 ---
 
