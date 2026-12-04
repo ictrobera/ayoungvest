@@ -872,3 +872,124 @@ typecheck, depcruise (558 modules, no violations; raw SQL ok), format:check, too
 tests (shared 121, api 571, web 576), web build and size-limit (197.82 kB of 250 kB), API
 integration tests (731), then the browser specs touched: `admin/shell.spec.ts` (12 passed, 3
 skipped by design) and `admin/settings.spec.ts` alone in `platform-wide` (5 passed). All green.
+
+### PP1.14-S04 — SEO, sitemaps and LEG-03
+
+**Branch:** `slice/pp1.14-s04`, from `slice/pp1.14-s00b` (#116). Built by Sabona with Claude.
+Status: **built 2026-12-03 (D-593).** Analytics moved to S07
+(D-589), so S04 is sitemaps, `robots.txt` and the designation disclaimer.
+
+**What exists (read 2026-12-03):**
+
+- `/sitemap-opportunities.xml`: a Pages Function relays the API's `GET /sitemaps/opportunities.xml`
+  (built on request from open, verified listings not under review; at most 5,000; cached an hour;
+  P1.10, D-430). No sitemap index, and no sitemap for profiles or projects.
+- The indexing rules already exist: a profile is indexable when a visitor could open it
+  (`canViewProfile` with no viewer: active, not deleted, visible to moderation, `public`); a project
+  when a visitor sees its summary (`ProjectMetaService.previewable`). Everything else gets
+  `X-Robots-Tag: noindex`.
+- `https://ayoungvest.pages.dev/robots.txt` returns the app's `index.html` (no `robots.txt`).
+- A processing-restricted account (P1.12) leaves search, picks and suggestions, but its public
+  profile still opens.
+- The only footer is in `PublicLayout`, and it shows only when a footer link is enabled. The legal
+  links wait for the legal review, so today there's no footer at all. The signed-in layout has none.
+  There's no help or FAQ page.
+- The StartupET address is open question Q-29 (the founder supplies it). A web search found no
+  official address to propose.
+- Copy review (LEG-03, "no UI copy implies designation"): the English strings mention "startup" only
+  as a vocabulary label (`vocab:…startup`, "Startup") and "official source" only for opportunities.
+  Nothing implies designation.
+
+**Scope (proposed):**
+
+1. API: `GET /sitemaps/profiles.xml` and `GET /sitemaps/projects.xml`, the same pattern and limits
+   as opportunities. The eligibility is the existing visitor rules as queries, through ports in each
+   module. Plus `GET /sitemaps/index.xml` listing the three.
+2. Web edge (Pages Functions): `/sitemap.xml` (the index), `/sitemap-profiles.xml`,
+   `/sitemap-projects.xml` relayed like the opportunities one; `/robots.txt` (Q-3); `_routes.json`.
+3. LEG-03: the footer line and help note (Q-5, Q-6, Q-7); the footer shows even without legal links.
+4. Notes, evidence in `docs/launch/seo.md` (what's indexed and why, with the checks below).
+
+**Files:** `apps/api/src/modules/{profiles,projects}/…` (port, Prisma query, service, route),
+an index route; `functions/sitemap.xml.ts`, `functions/sitemap-profiles.xml.ts`,
+`functions/sitemap-projects.xml.ts`, `functions/robots.txt.ts`, `apps/web/edge/edge.ts`,
+`apps/web/public/_routes.json`; `PublicLayout.tsx`, `AppLayout.tsx`, the project editor; a link
+constant; `packages/shared/locales/en/*.json`.
+**Estimated lines:** ~350 production (API ~170, edge ~70, web ~70, texts ~40).
+**Tests:** integration: each sitemap lists exactly the eligible items (members-only, hidden, deleted,
+suspended, draft, private, archived and Q-2's restricted accounts left out), with `lastmod`, the 5,000
+cap and the cache header; edge unit tests (relay paths, `robots.txt` built from the request's origin,
+the content types); web unit: the footer line on the public and signed-in layouts, the link once a
+URL is set; browser: `layouts.spec.ts` checks the line on a public and a signed-in page (with axe).
+
+**Open questions (recommended option first):**
+
+- **Q-1 How the sitemaps are served.** (a) **Built by the API on request and relayed by Pages
+  Functions, cached an hour**, like the opportunities sitemap (no job, nothing stored, and R2 isn't
+  set up yet); (b) a daily job writing them to the public R2 bucket (the 2026-10-18 plan), after
+  S00b's R2 exists. *Recommended: (a).*
+- **Q-2 Processing-restricted accounts.** (a) **Left out of the profiles sitemap**, as they're left
+  out of search and suggestions; their projects stay listed (the restriction concerns the person's
+  data); (b) listed while their profile is public. *Recommended: (a).*
+- **Q-3 `robots.txt`.** (a) **A Pages Function** that writes the sitemap line from the request's own
+  origin (right on `pages.dev` now and on the domain later). It disallows `/admin`, `/settings`,
+  `/api`, plus the signed-in and link-only pages (`/onboarding`, `/notifications`, `/invitations`,
+  `/profile/edit`, `/projects/new`, `/account/`, `/reset-password`, `/verify-email`, `/appeal`,
+  `/appeals/`). (b) A static file with today's address, changed when the domain comes. *Recommended:
+  (a).* `robots.txt` is guidance for crawlers, not protection; the pages stay protected by the API.
+- **Q-4 `pages.dev` once the domain exists.** (a) **A Cloudflare Bulk Redirect** from `pages.dev` to
+  the domain, done by the founder in the dashboard and added to `production-services.md` §1 (no
+  code, and no Function call per page view on the free plan); (b) a Pages middleware redirecting every
+  request (it would run a Function on every page view). *Recommended: (a).*
+- **Q-5 Where the disclaimer shows.** (a) **The public footer** (always, now even without legal
+  links), **a line at the bottom of the signed-in layout**, and **a note in the project editor**
+  (where founders describe their startup); (b) the public footer only. *Recommended: (a).*
+- **Q-6 The StartupET link.** (a) **Ship the text now without a link**; the founder supplies the
+  official address (Q-29) and a one-line change adds it (a constant, with a test that it's
+  `https://`); (b) wait for the address before building. *Recommended: (a).*
+- **Q-7 The texts** (voice-and-tone; for your approval or changes):
+  - Footer and signed-in line: "AyoungVest doesn't grant startup designation. Designation comes only
+    from the official StartupET platform." (once there's a link, "StartupET platform" is the link).
+  - Project editor note: "Publishing a project on AyoungVest doesn't make it a designated startup.
+    To apply for designation, use the official StartupET platform."
+
+**Answers (D-593, the recommended options; the texts in Q-7 approved as written):** (Q-1) API on
+request, relayed by Pages Functions; (Q-2) restricted accounts left out; (Q-3) `robots.txt` as a Pages
+Function; (Q-4) Bulk Redirect for `pages.dev` (runbook §1.4); (Q-5) public footer, signed-in layout
+and project editor; (Q-6) no link until the founder supplies the address; (Q-7) the two texts.
+
+**Claude's choices, for review:** the sitemaps live in a new `seo` module (it reads profiles, projects
+and privacy through their indexes; nothing imports it, so no cycle); archived projects aren't listed
+(the 2026-10-18 spec) though their pages stay indexable when linked; each text's second sentence is
+the link once the address exists (inline tags would break the pseudo-locale); the curly apostrophe
+(’), as most strings use.
+
+**Built:**
+
+| Path | Change |
+|---|---|
+| `apps/api/src/modules/seo/` (new: index, `application/ports.ts`, `sitemaps.service.ts`, `http/sitemaps.routes.ts`); `modules/index.ts` | `GET /sitemaps/index.xml`, `/sitemaps/profiles.xml`, `/sitemaps/projects.xml` |
+| `profiles/infrastructure/prisma-profile-sitemap.ts`, `profiles/index.ts` | public profiles of active accounts, minus the given IDs |
+| `projects/infrastructure/prisma-project-sitemap.ts`, `projects/index.ts` | published public-summary projects |
+| `apps/web/edge/edge.ts`; `functions/sitemap.xml.ts`, `sitemap-profiles.xml.ts`, `sitemap-projects.xml.ts`, `robots.txt.ts`; `_routes.json` | the relays and `robots.txt` |
+| `apps/web/src/shared/components/DesignationNotice.tsx`, `shared/config/links.ts` | the notice and the StartupET constant |
+| `PublicLayout.tsx`, `AppLayout.tsx`, `ProjectEditPage.tsx` | where it shows |
+| `packages/shared/locales/en/common.json` | `designation.*` |
+| `docs/runbooks/production-services.md` §1.4, `docs/launch/seo.md` | the redirect step; the evidence |
+
+**Tests:** integration `seo.sitemaps.test.ts` (the index; profiles: members-only, suspended, banned,
+hidden, deleted and restricted left out; projects: draft, archived, members, invited, private, hidden,
+removed and deleted left out; `lastmod`, content type, cache header; an empty sitemap is valid);
+edge (the three relays, `robots.txt` on two origins); web `DesignationNotice.test.tsx` (no link while
+unknown; the link, new tab, `rel`; https only; both layouts); browser `layouts.spec.ts` (a public and a
+signed-in page, both sizes, with axe).
+
+**Size:** production code about 230 lines added (API ~120: `seo` module ~85, the two queries ~40;
+edge ~65; web ~55; texts 4) and 13 changed. Estimate ~350.
+
+**Checks (Node 26.12.0, 2026-12-03; CI uses 24):** lint (0 errors; the 10 existing web warnings),
+typecheck, depcruise (564 modules, no violations; raw SQL ok), format:check, gitleaks-allow, unit
+tests (shared 121, api 571, web 584), API integration tests (735), then the **full Playwright suite**
+(every page has the notice now): 191 passed, 42 skipped by design, 2 failed — the old "no footer yet"
+test (D-197) on both sizes, now "a footer with no legal links yet"; `layouts.spec.ts` again: 25
+passed, 6 skipped. All green.

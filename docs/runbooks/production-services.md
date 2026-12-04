@@ -34,8 +34,13 @@ the S00b merge commit as `version`.
    Buying it here means Cloudflare manages its DNS, which steps 2–4 need.
 2. **Workers & Pages → `ayoungvest` (the Pages project) → Custom domains → Set up a custom
    domain:** the domain itself (for example `ayoungvest.com`). Wait until it shows **Active**.
-3. Leave `ayoungvest.pages.dev` as it is. Moving visitors from it to the domain, and the search
-   engine rules, are slice S04's.
+3. Check `https://<domain>/robots.txt`: its last line must be `Sitemap: https://<domain>/sitemap.xml`.
+4. **Send `pages.dev` to the domain (S04, D-593):** so search engines see one address. Cloudflare
+   dashboard → **Bulk Redirects** (under Rules): create a list with one redirect, source URL
+   `ayoungvest.pages.dev`, target `https://<domain>`, status **301**, with **Preserve query string**,
+   **Subpath matching** and **Preserve path suffix** on; then a Bulk Redirect rule that uses the
+   list. Check: `https://ayoungvest.pages.dev/opportunities` opens `https://<domain>/opportunities`.
+   (Free; no code and no Function call per page view.)
 
 **Send back:** the domain name, and "Pages custom domain active".
 
@@ -179,7 +184,8 @@ stays within the free tier: approve that first.
 - **Web error reporting:** the web app has no Sentry yet. It gets its own slice after S02 (CSP)
   (D-592).
 - **Uptime monitor and Sentry alert rules:** R3.
-- **`pages.dev` to the domain, `robots.txt`, sitemaps:** S04.
+- **The StartupET link:** the founder sends the official address (plan Q-29); Claude adds it
+  (`apps/web/src/shared/config/links.ts`).
 - **DMARC `p=quarantine`:** the two-week check from step 3.
 
 ## Notes from the D-239 review (2026-12-03)

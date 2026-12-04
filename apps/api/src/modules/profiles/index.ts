@@ -17,6 +17,7 @@ import { metaRoutes } from './http/meta.routes.js';
 import { profileRoutes } from './http/profiles.routes.js';
 import { removedProfileGuard } from './http/removed-guard.js';
 import { PrismaProfileEntriesRepository } from './infrastructure/prisma-profile-entries.repository.js';
+import { PrismaProfileSitemap } from './infrastructure/prisma-profile-sitemap.js';
 import {
   PrismaAvatarStore,
   PrismaProfileRepository,
@@ -46,6 +47,13 @@ export function profileGuard(container: Container) {
   return async (viewer: Actor, userId: string): Promise<void> => {
     await profiles.getProfile(viewer, userId);
   };
+}
+
+/** The profiles sitemap's rows (PP1.14-S04): public profiles, minus the given accounts. */
+export function profileSitemap(container: Pick<Container, 'prisma'>) {
+  const query = new PrismaProfileSitemap(container.prisma);
+  return (limit: number, excludeUserIds: readonly string[]) =>
+    query.indexable(limit, excludeUserIds);
 }
 
 export function register(container: Container, router: Router): void {

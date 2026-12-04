@@ -23,6 +23,7 @@ import * as profiles from './profiles/index.js';
 import * as projects from './projects/index.js';
 import { registerProjectNotifications } from './projects/notifications.js';
 import * as search from './search/index.js';
+import * as seo from './seo/index.js';
 
 // Every module exports `register(container, router)` from its index.ts; the router is mounted at
 // /api/v1. Modules register in this order (plan M0.2 "Integration"); identity comes first so its
@@ -52,6 +53,8 @@ export const modules: readonly Module[] = [
   opportunities,
   // Links in opportunity notifications (PP1.10-S03a); outside the index to avoid a cycle.
   { register: (container) => registerOpportunityNotifications(container) },
+  // The sitemap index and the profiles and projects sitemaps (PP1.14-S04).
+  seo,
   // Reports, moderation and appeals (PP1.11), and each module's part in them (S02a, S05a); the
   // hooks live outside the module indexes to avoid cycles.
   moderation,

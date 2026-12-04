@@ -39,6 +39,7 @@ import { documentInspector } from './infrastructure/document-validator.js';
 import { englishLabels } from './infrastructure/english-labels.js';
 import { PrismaEmailInviteLog } from './infrastructure/prisma-email-invite-log.js';
 import { PrismaOwnershipRepository } from './infrastructure/prisma-ownership.repository.js';
+import { PrismaProjectSitemap } from './infrastructure/prisma-project-sitemap.js';
 import { PrismaProjectRepository } from './infrastructure/prisma-project.repository.js';
 import { PrismaTeamMembersRepository } from './infrastructure/prisma-team-members.repository.js';
 import { PrismaTeamRepository } from './infrastructure/prisma-team.repository.js';
@@ -267,6 +268,12 @@ export function teamRules(container: Container): TeamItemRules {
     reminderDays: c.JOIN_EXPIRY_REMINDER_DAYS,
     historyDays: c.TEAM_HISTORY_RETENTION_DAYS,
   };
+}
+
+/** The projects sitemap's rows (PP1.14-S04): published public-summary projects. */
+export function projectSitemap(container: Pick<Container, 'prisma'>) {
+  const query = new PrismaProjectSitemap(container.prisma);
+  return (limit: number) => query.indexable(limit);
 }
 
 export function register(container: Container, router: Router): void {
