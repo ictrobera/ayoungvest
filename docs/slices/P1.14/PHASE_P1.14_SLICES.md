@@ -1812,6 +1812,9 @@ and moderation, redirects). Three low findings, each fixed in its own slice.
 
 - **F1 (`slice/pp1.14-r1-f1`):** the API's Sentry scrubber now replaces compressed IPv6 addresses
   whole. 1 production line, 1 test. Checks: the reporter's tests (4), lint, typecheck, format.
+- **F2 (`slice/pp1.14-r1-f2`):** `safeNextPath` refuses control characters and backslashes. 4
+  production lines, 5 test cases. Checks: web unit tests 641, lint, typecheck, format; the specs
+  that use `next` (sign-in, routing, saving an opportunity): 26 passed, 5 skipped by design.
 
 **Also fixed on S09 while CI ran:** the `RouteError` test asserted before the report's effect had
 run on CI's slower runner; it now waits for the call.
