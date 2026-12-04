@@ -34,3 +34,8 @@ packages/shared/locales/en-XA/
 
 # Browser-test signed-in sessions (PP1.1-S10): created per run, never committed
 apps/web/e2e/.auth/
+
+# Lighthouse CI results (PP1.14-S05a)
+apps/web/.lighthouseci/
+apps/web/lighthouse-report/
+apps/web/assert.txt

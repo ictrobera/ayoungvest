@@ -1,0 +1,145 @@
+# Weekly Lighthouse run (PP1.14-S05a, PERF-01, D-598): the web app as built for production, served by
+# `vite preview` with the local API and the e2e seed, as in zap-baseline.yml. `/` as a visitor,
+# `/home` and `/opportunities` as a member; three runs each with Lighthouse's default mobile profile
+# (PERF-01's "slow 3G", D-598 Q-1); the medians must reach LCP <= 3 s and CLS <= 0.1
+# (apps/web/lighthouserc.cjs). Weekly and by hand only, never on pull requests (D-519, D-590 Q-3).
+# A failure opens or updates one issue labelled "performance".
+name: Lighthouse
+
+on:
+  schedule:
+    - cron: '0 9 * * 1' # Mondays 09:00 UTC, after the other weekly runs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: ayoungvest
+          POSTGRES_PASSWORD: ayoungvest
+          POSTGRES_DB: ayoungvest_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4.11
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.31.5
+        ports: ['1025:1025', '8025:8025']
+      rustfs:
+        image: rustfs/rustfs:1.0.1
+        env:
+          RUSTFS_ACCESS_KEY: ayoungvest-local
+          RUSTFS_SECRET_KEY: ayoungvest-local-secret
+          RUSTFS_ADDRESS: ':9000'
+        ports: ['9000:9000']
+    env:
+      NODE_ENV: test
+      APP_ENV: test
+      DATABASE_URL: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      REDIS_URL: redis://localhost:6379
+      MAIL_PROVIDER: smtp
+      MAIL_SMTP_HOST: localhost
+      MAIL_SMTP_PORT: '1025'
+      MAIL_FROM: AyoungVest <no-reply@localhost>
+      APP_ORIGIN: http://localhost:4173
+      API_ORIGIN: http://localhost:3000
+      PORT: '3000'
+      SESSION_SECRET: change-me
+      SESSION_COOKIE_NAME: av_sid
+      RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
+      IP_HASH_SALT: change-me-ip-hash-salt
+      PSEUDONYM_SECRET: change-me-pseudonym-secret
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: ayoungvest-local
+      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
+      S3_BUCKET_PUBLIC: av-public
+      S3_BUCKET_PRIVATE: av-private
+      S3_PUBLIC_BASE_URL: http://localhost:9000/av-public
+      S3_FORCE_PATH_STYLE: 'true'
+      E2E_SKIP_BUILD: '1'
+      # The browser tests' seeded accounts (apps/web/e2e/support/accounts.ts); local data only.
+      E2E_PASSWORD: e2e correct horse battery
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npm run build -w @ayoungvest/shared
+      - name: Create buckets
+        run: node tools/ci/ensure-buckets.mjs
+      - run: npm run db:roles -w @ayoungvest/api
+      - run: npm run db:deploy -w @ayoungvest/api
+      - run: npm run build -w @ayoungvest/api
+      - name: Seed the database (the browser tests' data)
+        working-directory: apps/api
+        run: node scripts/with-test-db.mjs npx tsx --conditions=development test/e2e-seed.ts
+      - name: Start the API and worker, and the web app as built for production
+        run: |
+          (node apps/web/e2e/support/start-api.mjs > api.log 2>&1 &)
+          npm run build -w @ayoungvest/web
+          (cd apps/web && npx vite preview --host 0.0.0.0 --port 4173 --strictPort > ../../preview.log 2>&1 &)
+          for i in $(seq 1 60); do
+            curl -fsS http://localhost:4173/api/v1/health/live > /dev/null && echo "ready" && exit 0
+            sleep 2
+          done
+          cat api.log preview.log; exit 1
+      - name: Lighthouse (median of 3 per page)
+        id: lighthouse
+        working-directory: apps/web
+        run: |
+          export CHROME_PATH="$(command -v google-chrome)"
+          npx lhci collect --config=lighthouserc.cjs --url=http://localhost:4173/
+          cookie=$(curl -s -i -X POST http://localhost:4173/api/v1/auth/sign-in \
+            -H 'Content-Type: application/json' -H 'Origin: http://localhost:4173' \
+            --data "{\"email\":\"e2e-member@example.com\",\"password\":\"$E2E_PASSWORD\"}" \
+            | grep -i '^set-cookie' | head -1 | sed -E 's/^[Ss]et-[Cc]ookie: ([^;]+).*/\1/' | tr -d '\r')
+          npx lhci collect --config=lighthouserc.cjs \
+            --url=http://localhost:4173/home --url=http://localhost:4173/opportunities \
+            --settings.extraHeaders="{\"Cookie\":\"$cookie\"}"
+          npx lhci upload --config=lighthouserc.cjs
+          npx lhci assert --config=lighthouserc.cjs 2>&1 | tee assert.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-report
+          path: |
+            apps/web/lighthouse-report
+            apps/web/assert.txt
+          retention-days: 90
+      - name: Open or update the performance issue
+        if: failure() && steps.lighthouse.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create performance --color FBCA04 --description "Performance budgets" 2>/dev/null || true
+          title="Weekly Lighthouse run over budget"
+          { echo 'PERF-01: a page missed LCP <= 3 s or CLS <= 0.1 (median of 3). Details:'; echo; echo '```'; sed 's/\x1b\[[0-9;]*m//g' apps/web/assert.txt | tail -40; echo '```'; echo; echo "Run: $RUN_URL"; } > issue-body.md
+          num=$(gh issue list --label performance --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --body-file issue-body.md
+          else
+            gh issue create --title "$title" --label performance --body-file issue-body.md
+          fi
