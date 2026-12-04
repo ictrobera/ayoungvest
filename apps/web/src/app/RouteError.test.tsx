@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -33,6 +33,7 @@ describe('RouteError', () => {
     ]);
     render(<RouterProvider router={router} />);
     expect(await screen.findByRole('heading')).toBeTruthy();
-    expect(report).toHaveBeenCalledWith(failure, 'route');
+    // The report is sent from an effect, after the heading is on screen (CI's slower runner).
+    await waitFor(() => expect(report).toHaveBeenCalledWith(failure, 'route'));
   });
 });
