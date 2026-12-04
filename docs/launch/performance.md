@@ -39,7 +39,36 @@ The signed-in pages miss PERF-01. On `/home`:
 - the page loads 455 KB in all (about 9 s at DevTools' 400 kbps);
 - the layout shifts when the banner and picks arrive.
 
-S05b fixes them one at a time and records each step's effect here (D-598 Q-3).
+## The fixes, one at a time (S05b, D-598 Q-3)
+
+Same method, median of 3, default mobile profile (the `/` collection is the same in every row:
+0.75 s, CLS 0):
+
+| Step | `/home` | `/opportunities` (member) |
+|---|---|---|
+| Before (remeasured) | LCP 5.14 s, CLS 0 | LCP 4.20 s, CLS 0.052 (max 0.093) |
+| A: the session request starts at app start (`main.tsx`), not when the guard renders | LCP 5.17 s | LCP 4.40 s |
+| B: a `/home` route loader starts the feed and picks requests during navigation | **LCP 0.75 s**, CLS 0 | 4.70 s |
+| C: an `/opportunities` loader starts the list and a member's preference the same way | 0.76 s, CLS 0 | **LCP 0.75 s, CLS 0** |
+
+Step A alone changed nothing: the feed still waited for the page's chunk and the session before it
+was even asked for. Once its requests start with the navigation (B, C), the largest paint no longer
+waits on a chain of requests. Both pages now meet PERF-01. So the planned fourth step, grouping
+vendor code into fewer chunks, isn't needed, and the build is left as it was. The prefetches add
+1.8 kB gzip to the first load (201.8 → 203.6 kB of the 250 kB budget). Lighthouse simulates the
+network from the requests it sees, so these are its estimates, not field measurements.
+
+## The prerendered landing (S05b, D-599)
+
+`npm run build -w @ayoungvest/web` (Cloudflare Pages' build command) runs
+`scripts/prerender-landing.ts` after `vite build`. It renders the public layout with the landing
+page (`src/prerender/landing.tsx`) in English, light theme, as a visitor, to
+`dist/prerender/landing.html` (about 13 KB). `functions/index.ts` serves `/`. For visitors it puts
+that HTML into the shell's `<div id="root">`; for members (a session cookie) it serves the plain
+shell, because the app sends them to `/home`. Every other path, and the service worker, keep the
+plain shell. The app renders over the prerendered HTML only once its router, the session and the
+English strings are ready (three seconds at most), so the page doesn't flash a loading state.
+Crawlers and link previews now see the landing's text at `/`.
 
 ## Public objects (PERF-04)
 

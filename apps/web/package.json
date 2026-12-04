@@ -7,7 +7,7 @@
     "predev": "npm run pseudo",
     "pseudo": "tsx scripts/pseudo-locale.ts",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && tsx scripts/prerender-landing.ts",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
     "test": "vitest run",

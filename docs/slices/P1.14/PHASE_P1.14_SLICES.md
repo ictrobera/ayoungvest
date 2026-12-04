@@ -1556,3 +1556,60 @@ API 586, web 593), tools 117, integration 108 files and 748 tests (+1, the cache
 26.12.0. No browser test changed. **Actual lines:** production 11 (the cache header), the
 Lighthouse config 26 and workflow 145 (YAML); tests 10; the lockfile grows by about 2,500 lines
 (the dev dependency's tree).
+
+### PP1.14-S05b — Performance fixes and the prerendered landing
+
+**Branch:** `slice/pp1.14-s05b`, from `slice/pp1.14-s05a` (#122). Built by Sabona with Claude.
+Status: **built 2026-12-03 (D-598 Q-3, Q-4; D-599).**
+
+**Fixes, measured one at a time (D-598 Q-3):** the table is in `docs/launch/performance.md`.
+
+- **A.** `main.tsx` starts `GET /auth/session` as the app starts, instead of when the auth guard
+  first renders. On its own: no change (`/home` 5.14 → 5.17 s).
+- **B.** A `loader` on `/home` (`features/feed/prefetch.ts`) starts the feed and picks requests
+  during navigation, with the same keys as the page, so it finds them fresh: **`/home` 5.17 →
+  0.75 s**, CLS 0.
+- **C.** A `loader` on `/opportunities` (`features/opportunities/prefetch.ts`) starts the first
+  page of the list for the URL's filters and, once the session says it's a member, the "Include
+  unverified" preference: **`/opportunities` 4.70 → 0.75 s**, CLS 0.052 → 0.
+- PERF-01 is met on all three pages, so the planned vendor-chunk grouping isn't needed and wasn't
+  made. The prefetches add 1.8 kB gzip to the first load (203.6 of 250 kB). The prefetch modules
+  import nothing from the shared package's runtime (Zod stays out of the first load, D-200); the
+  Hub's prefetch leaves paging to the page's own options.
+
+**The prerender (D-598 Q-4), and a choice asked about (D-599):** `index.html` is the shell for every
+page and the service worker's fallback, so the landing's HTML can't go into it. Asked and answered:
+**a Pages Function for `/`** (the recommended option), like the link-preview Functions.
+
+- `src/prerender/landing.tsx` renders the public layout with the landing page (English, light theme,
+  a visitor). `scripts/prerender-landing.ts` runs it after `vite build` through Vite's SSR loader,
+  with a minimal `window` (no stored theme, light scheme), and writes
+  `dist/prerender/landing.html` (about 13 KB) in about 2 seconds. It ends with `process.exit`,
+  because Vite leaves watchers open after `close()` (the first run took minutes to exit).
+- `functions/index.ts` + `edge/landing.ts`: for visitors, the shell with that HTML inside
+  `<div id="root" data-prerendered="landing">` (`Vary: Cookie`); for members (the `av_sid` cookie,
+  or `SESSION_COOKIE_NAME`), the plain shell. If the fragment is missing, the shell. `/` is in
+  `_routes.json`; the security-headers middleware covers it.
+- **Not hydrated, replaced when ready (Claude's choice, noted here):** the router's first client
+  render is its loading state, not the page, so React can't hydrate the prerendered HTML cleanly.
+  `main.tsx` instead waits until the route is loaded, the session is known and the English strings
+  are in (three seconds at most), then renders. The first real render is the same page, so nothing
+  flashes; in another language the text simply changes.
+
+**Tests:** `edge/landing.test.ts` (visitor, member, missing fragment, cookie name);
+`src/prerender/landing.test.tsx` (the approved hero text, the layout, nothing user-specific);
+`e2e/prerender.spec.ts` plays the Function (the preview has none) and checks that the app replaces
+the prerendered HTML with the real landing, with no console errors.
+
+**Found by the full suite:** `layouts.spec.ts`'s phone tab-bar test read the labels as soon as the
+page was ready and, under full-suite load, once before "Opportunities" had rendered. It passed 12
+times out of 12 alone. Pages render sooner now; the test waits for that label first.
+
+**Checks:** lint 0 errors (the 10 existing warnings), typecheck, depcruise, format, web unit 598
+(+5), tools 117, the size budget (203.6 of 250 kB), **the full Playwright suite: 205 passed, 49
+skipped by design, 0 failed**, on Node 26.12.0. No API code changed, so the integration suite
+wasn't rerun.
+
+**Actual lines:** production 244 (prefetches 56, `main.tsx` +34, router +11, the landing render 43
+and build step 53, edge and Function 45, routes and build script 2), tests 146 (edge 66, render 42,
+take-over 36, layouts 2).

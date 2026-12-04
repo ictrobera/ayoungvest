@@ -54,6 +54,8 @@ test.describe('phone', () => {
       await open(page, 'member', path);
       await ready(page);
       const tabBar = page.getByRole('navigation', { name: 'Main' });
+      // The labels arrive with their translations; read them only once they're all there.
+      await expect(tabBar.getByRole('link', { name: 'Opportunities', exact: true })).toBeVisible();
       const labels = await tabBar.locator('li span').evaluateAll((spans) =>
         spans.map((span) => {
           const range = document.createRange();
