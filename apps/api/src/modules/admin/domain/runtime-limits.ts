@@ -76,6 +76,7 @@ const POLICY_SOURCES: Readonly<Record<string, string>> = {
   deletionLink: 'P1.12',
   dataRequest: 'P1.12',
   errorTest: 'P1.14',
+  cspReport: 'P1.14',
 };
 
 type Rule = { windowSec: number; max: number; keyBy: 'ip' | 'user' | 'email' | 'token' };

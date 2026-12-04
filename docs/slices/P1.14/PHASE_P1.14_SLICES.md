@@ -1104,3 +1104,171 @@ network routes failed all three attachment tests.
 56, inventory 72, attachment 202, helpers 14, unit 12, moderation 20). The matrix was estimated at
 about 230 lines and the tests at 420; the attachment test's `TRIP` table with valid bodies made the
 difference.
+
+### PP1.14-S02 — Web security headers and CSP
+
+**Branch:** `slice/pp1.14-s02`, from `slice/pp1.14-s01` (#118). Built by Sabona with Claude.
+Status: **built 2026-12-03 (D-595); checks below.** Baseline: §0.3's S02 row
+(SEC-04, A-12; the build-secret canary for SEC-02), D-590 Q-1 (HSTS 1 year with
+`includeSubDomains`) and Q-2 (report-only for one week in production, then enforced once the last 3
+days have no unexplained violations).
+
+**What exists (read 2026-12-03):**
+
+- The web on Cloudflare Pages sends **no security headers**: no `_headers` file. `public/` has only
+  `_routes.json`.
+- Pages Functions serve `/api/*` (the relay; the API's own helmet headers pass through), the link
+  previews `/u/:id`, `/projects/:id`, `/opportunities/:id` (the app's HTML with tags; `edge.ts`
+  builds a new `Response` with only `Content-Type`), `/robots.txt` and the sitemaps. **Cloudflare
+  doesn't apply `_headers` to Function responses**, so the preview pages need the headers set in
+  code as well.
+- The built `index.html` has one inline script, the theme script (PM0.3-S01): today
+  `sha256-Ef3Ez9dYL14bcZpcgju2M2vR1NUA2/jqyY0InUJHlS8=`. No `eval`, no `new Function`, no
+  `dangerouslySetInnerHTML`, no iframes; the service worker is `/sw.js` (self).
+- Three bundles add `<style>` elements at run time (Sonner toasts, Radix scroll lock), so
+  `style-src` needs `'unsafe-inline'`. A static site can't use nonces. Styles can't run script.
+- The web calls the API on its own origin (`/api/v1`, relayed). Uploads go through the API as
+  `FormData`, so nothing connects to storage directly. Fonts are self-hosted (`@fontsource`). The
+  crop dialog shows `blob:` images.
+- Images: avatars and public media come from `S3_PUBLIC_BASE_URL`, and private project media from
+  signed links. In production that's Cloudflare R2: signed links on
+  `https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`, and the public bucket on its custom domain
+  (`files.<domain>`), which comes with the domain (`production-services.md` §2). Locally it's RustFS
+  on `http://localhost:9000`.
+- The browser tests serve the built app with `vite preview` (`--mode test`), which can send headers.
+- CI's `build` step already builds the web; `check-web-prod-bundle.mjs` and `check-vite-env.mjs`
+  check the bundle and `VITE_*` names, but nothing checks that no server value is in the build.
+
+**Scope (proposed):**
+
+1. `apps/web/edge/security-headers.ts`: one module builds the header set: CSP, `X-Content-Type-Options`,
+   `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, `Cross-Origin-Opener-Policy`, HSTS.
+   It holds the theme script's hash and the mode (Q-2).
+2. Where they're sent (Q-1): the Vite build writes `dist/_headers` from the module for the static
+   files; `functions/_middleware.ts` adds the same headers to every Function response except `/api/*`;
+   `vite preview` sends them **enforced** in the browser tests.
+3. CSP (proposed): `default-src 'self'; script-src 'self' 'sha256-…'; style-src 'self' 'unsafe-inline';
+   img-src 'self' data: blob: <storage (Q-3)>; font-src 'self'; connect-src 'self'; worker-src 'self';
+   manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';
+   upgrade-insecure-requests; report-uri /api/v1/csp-reports; report-to csp`.
+4. The report endpoint (Q-4) in the API, with its line in the authz matrix and the rate-limit table
+   (the S01 tests require both).
+5. CI checks (Q-6, Q-7): the CSP hash check and the build-secret canary, as steps after the existing
+   build step.
+6. `docs/launch/security-automation.md`: the header set, the report-only week and how to read the
+   reports; `production-services.md`: what to check after the deploy.
+
+**Files:** `apps/web/edge/security-headers.ts` (+ test), `apps/web/vite.config.ts`,
+`functions/_middleware.ts`, an API route for the reports (+ policy, matrix, table),
+`tools/ci/check-csp-hash.mjs`, `tools/ci/check-build-secrets.mjs` (+ tests), `ci.yml` (two steps),
+docs. **Estimated lines:** ~230 production (headers module ~90, middleware and Vite ~35, report
+endpoint ~60, CI tools ~45), ~300 tests. No new user-visible text. No new workflow (D-519).
+**Tests:** header unit tests; the full browser suite under the enforced policy (it shows on every
+page); the hash check fails on a changed theme script; the canary fails on a planted secret
+(shown in the notes, not committed); the report endpoint (types, size, limit, what's logged).
+
+**Answers (Sabona, 2026-12-03; D-595: the recommended option for each):** Q-1 (a) one module,
+three outlets; Q-2 (a) a constant, enforcing in its own PR after the week; Q-3 (a) R2's signed-link
+host hard-coded, the files domain added with the domain; Q-4 (a) the report endpoint logs only;
+Q-5 (a) the full header set; Q-6 (a) the canary in the CI build step; Q-7 (a) the CI hash check.
+The options as asked:
+
+- **Q-1 Where the headers are defined.** (a) **One module, three outlets:** the Vite build writes
+  `dist/_headers` from it, `functions/_middleware.ts` adds the same headers to Function responses
+  (not `/api/*`), and `vite preview` sends them enforced, so every browser test runs under the
+  policy; (b) a hand-written `public/_headers`, with the same values copied into the preview code.
+  *Recommended: (a).*
+- **Q-2 The report-only → enforce switch.** (a) **A constant in the module**, starting at
+  `report-only`; enforcing it is its own one-line PR after the week (D-590 Q-2), recorded as a
+  D-number. The browser tests always enforce; (b) a Pages environment variable (no code change,
+  but it still needs a redeploy, and git doesn't record when it changed). *Recommended: (a).*
+- **Q-3 Storage hosts in `img-src`.** (a) **Hard-code `https://*.eu.r2.cloudflarestorage.com`** (the
+  signed links; the account ID stays out of git) and add `https://files.<domain>` in the domain PR
+  that also sets up the `pages.dev` redirect. The browser tests add `http://localhost:9000`; (b) a
+  Pages variable `CSP_IMG_SOURCES` the founder sets, read at build time and by the Functions (one more
+  founder step, but no code change for the domain). *Recommended: (a).*
+- **Q-4 The report endpoint.** (a) **`POST /api/v1/csp-reports`, public.** It takes
+  `application/csp-report` and `application/reports+json` up to 16 KB, has a per-IP limit (new
+  policy `cspReport`, 30 a minute) and answers 204. It logs one warn line per violation: directive,
+  blocked origin (no path or query), page path (no query), and script file and line. No IP, cookie
+  or query string. Not sent to Sentry, because browser extensions cause noise, and D-590 says
+  "logged"; (b) the same, and also to Sentry. *Recommended: (a).*
+- **Q-5 The other headers.** (a) **`X-Content-Type-Options: nosniff`;
+  `Referrer-Policy: strict-origin-when-cross-origin`; `Permissions-Policy: camera=(), microphone=(),
+  geolocation=(), payment=(), usb=(), browsing-topics=()`; `X-Frame-Options: DENY` (old browsers,
+  alongside `frame-ancestors`); `Cross-Origin-Opener-Policy: same-origin`;
+  `Strict-Transport-Security: max-age=31536000; includeSubDomains`** (D-590 Q-1; `pages.dev` is
+  already HSTS-preloaded, so it matters on the domain). The file picker isn't affected by `camera=()`;
+  (b) the same without COOP. *Recommended: (a).*
+- **Q-6 The build-secret canary (SEC-02).** (a) **In the existing CI build step:** set a canary
+  in a non-`VITE_` variable for that step, then `tools/ci/check-build-secrets.mjs` fails if the
+  canary, or any value of a secret-looking variable in the step's environment (`KEY`, `SECRET`,
+  `TOKEN`, `PASSWORD`, `DSN`), appears in `apps/web/dist`. No extra build and no new workflow; (b) a
+  weekly workflow with its own build. *Recommended: (a).*
+- **Q-7 The CSP hash check.** (a) **`tools/ci/check-csp-hash.mjs` after the build:** it hashes every
+  inline script in the built `index.html` and fails unless the hashes are exactly the module's. The
+  browser tests under the enforced policy catch the same thing later; (b) compute the hash at build
+  time and drop the check. The Functions are bundled from source, not from `dist`, so they couldn't
+  read it. *Recommended: (a).*
+
+**Text approved (Sabona, 2026-12-03):** the `cspReport` row on Admin → Runtime limits: "Reports
+browsers send when the site’s security policy blocks something."
+
+**Built (2026-12-03):**
+
+- `apps/web/edge/security-headers.ts` (`CSP_MODE = 'report-only'`, `INLINE_SCRIPT_HASHES`,
+  `STORAGE_IMG_SOURCES`, `securityHeaders()`, `headersFile()`, `withSecurityHeaders()`). The Vite
+  plugin `av-security-headers` writes `dist/_headers`. `functions/_middleware.ts` adds the headers to
+  every Function response but `/api/*`. `vite preview` sends them enforced, with
+  `http://localhost:9000` for local images. The shared browser fixture records
+  `securitypolicyviolation` events and fails a test that has any.
+- The API module `csp-reports`: `POST /csp-reports` (public, CSRF-exempt, `cspReport` 30 a minute
+  per IP, 16 KB, 204). `domain/violation.ts` keeps only the directive, blocked origin, page path and
+  script position from either report format, at most 10 per request. One warn line per violation
+  (`csp violation`). The route has its matrix line and rate-limit table line (S01's tests require
+  both). The runtime-limits row has the approved text.
+- CI: `AV_BUILD_CANARY` on the build step, then `check-build-secrets.mjs` and `check-csp-hash.mjs`
+  (both with tests). No new workflow.
+- `tools/ops/smoke-production.mjs` now also checks the headers on `/` and on `/robots.txt` (a
+  Function), and that the files domain is in `img-src`. `production-services.md` §6.2 and §8: the
+  files-domain line before enforcing, and how the founder reads the report-only week's logs.
+- Evidence: `docs/launch/security-automation.md`.
+
+**Found while building:**
+
+- **Chrome ignores `report-uri` when `report-to` is present, and in the browser tests Chromium
+  never delivered `report-to` reports.** Its Reporting API queued each report and tried to send it,
+  then queued it again. Nothing arrived, with a relative or an absolute endpoint, and not even at a
+  local server that accepted every request. `report-uri` reports arrived at once. The policy now
+  uses **`report-uri` only** (no `report-to`, no `Reporting-Endpoints`). This changes a detail of
+  the policy proposed in these notes, not an answer; the endpoint still accepts both formats.
+- **Zod 4's `new Function` probe:** the first enforced browser run failed on `/opportunities` with
+  `script-src blocked eval`. Zod 4 checks once whether `new Function` works, to speed up object
+  parsing. The check is caught, but under the policy every page that parses data would report it.
+  The web now sets `config({ jitless: true })` before anything parses
+  (`src/app/zod-config.ts`, imported first in `main.tsx`). There's one Zod copy, so the setting
+  reaches the shared schemas too. The API, which has no CSP, keeps the fast path.
+- The policy has no `upgrade-insecure-requests`: it's ignored while report-only, every allowed
+  source is https, and in the browser tests it would upgrade the local `http://localhost:9000`
+  images.
+
+**Negative checks (planted, run, reverted; not committed):** a production build with
+`envPrefix: ['VITE_', 'AV_']` and `import.meta.env.AV_BUILD_CANARY` read in `main.tsx` failed
+`check-build-secrets` (`assets/index-….js  AV_BUILD_CANARY`; the value isn't printed). A theme
+script changed by one character fails `check-csp-hash` (unit test). An injected inline script is
+blocked, and its report reaches the API (`security-headers.spec.ts`).
+
+**Actual lines:** production about 500: web 147 (headers module 112, Vite 16, middleware 12, Zod 7),
+API 197 (violation parsing 140, route and module 49, wiring 8), CI tools 126 and two CI steps (12),
+smoke check 30. Tests about 590. The estimate was about 230: the violation parser keeps only safe
+fields from two report formats (140 instead of about 30), and the smoke check and the browser
+fixture were added. Not split: D-562 splits at about 750–850 lines, and the parts depend on each
+other (the endpoint needs the policy that reports to it).
+
+**CI fixes (2026-12-04, D-603):** CI's browser job failed on this PR and every one above it. There,
+the signed storage links point at `http://rustfs:9000` (the service's name), which the preview's
+`img-src` didn't allow: the upload test saw 22 violations, and their reports used up the
+`cspReport` limit before the report test ran (429). The preview now allows both hosts. Gitleaks
+flagged the invented Resend key in `check-build-secrets.test.mjs` (commit `2bbb457`): its two
+lines are fingerprinted in `.gitleaksignore` and listed in the PM0.1-S06 table, and the value is
+now obviously fake.

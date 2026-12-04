@@ -31,10 +31,19 @@ const full = {
   files: 'https://files.example.org',
 };
 
+const CSP =
+  "default-src 'self'; img-src 'self' data: blob: https://files.example.org; frame-ancestors 'none'";
+const page = (csp = CSP) =>
+  new Response('<html></html>', {
+    headers: { 'content-security-policy-report-only': csp, 'x-content-type-options': 'nosniff' },
+  });
+
 const allGood = () =>
   fakeFetch([
-    ['api.test/api/v1/health', () => healthy()],
+    ['web.test/robots.txt', () => page()],
     ['web.test/api/v1/health', () => healthy()],
+    ['https://web.test/', () => page()],
+    ['api.test/api/v1/health', () => healthy()],
     ['files.example.org', () => new Response(null, { status: 404 })],
     ['_dmarc.example.org', () => dnsAnswer('"v=DMARC1; p=none; rua=mailto:x@example.org"')],
     ['send.mail.example.org', () => dnsAnswer('"v=spf1 include:amazonses.com ~all"')],
@@ -99,5 +108,29 @@ describe('smoke-production', () => {
       throw new Error('ECONNREFUSED');
     });
     assert.deepEqual(checks[0], ['API health (db, redis, version)', false, 'ECONNREFUSED']);
+  });
+
+  it('fails when the web sends no policy, or its img-src lacks the files domain (PP1.14-S02)', async () => {
+    const bare = fakeFetch([
+      ['web.test/api/v1/health', () => healthy()],
+      ['https://web.test/', () => new Response('<html></html>')],
+    ]);
+    const noHeaders = await runChecks({ api: 'https://api.test', web: 'https://web.test' }, bare);
+    assert.deepEqual(
+      noHeaders.filter(([name]) => name.startsWith('Web security headers')).map(([, ok]) => ok),
+      [false, false],
+    );
+    const noFiles = fakeFetch([
+      ['web.test/api/v1/health', () => healthy()],
+      ['https://web.test/', () => page("img-src 'self'; frame-ancestors 'none'")],
+      ['files.example.org', () => new Response(null, { status: 404 })],
+    ]);
+    const checks = await runChecks(
+      { api: 'https://api.test', web: 'https://web.test', files: 'https://files.example.org' },
+      noFiles,
+    );
+    const [, ok, detail] = checks.find(([name]) => name === 'Files domain allowed in the web CSP');
+    assert.equal(ok, false);
+    assert.match(detail, /img-src 'self'/);
   });
 });

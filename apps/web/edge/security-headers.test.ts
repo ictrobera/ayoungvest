@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  CSP_MODE,
+  contentSecurityPolicy,
+  headersFile,
+  INLINE_SCRIPT_HASHES,
+  securityHeaders,
+  withSecurityHeaders,
+} from './security-headers';
+
+// PP1.14-S02 (SEC-04, D-595).
+
+const directive = (csp: string, name: string) =>
+  csp
+    .split('; ')
+    .find((d) => d.startsWith(`${name} `))
+    ?.split(' ')
+    .slice(1);
+
+describe('security headers', () => {
+  it('starts report-only (D-590 Q-2) and enforces when asked', () => {
+    expect(CSP_MODE).toBe('report-only');
+    expect(Object.keys(securityHeaders())).toContain('Content-Security-Policy-Report-Only');
+    const enforced = securityHeaders({ mode: 'enforce' });
+    expect(Object.keys(enforced)).toContain('Content-Security-Policy');
+    expect(Object.keys(enforced)).not.toContain('Content-Security-Policy-Report-Only');
+  });
+
+  it('allows scripts only from the site and the hashed theme script', () => {
+    const csp = contentSecurityPolicy();
+    expect(directive(csp, 'script-src')).toEqual([
+      "'self'",
+      ...INLINE_SCRIPT_HASHES.map((h) => `'${h}'`),
+    ]);
+    expect(csp).not.toMatch(/unsafe-eval|script-src[^;]*unsafe-inline/);
+    expect(directive(csp, 'object-src')).toEqual(["'none'"]);
+    expect(directive(csp, 'frame-ancestors')).toEqual(["'none'"]);
+    expect(directive(csp, 'connect-src')).toEqual(["'self'"]);
+  });
+
+  it('allows images from R2 signed links, plus extra sources only when given', () => {
+    expect(directive(contentSecurityPolicy(), 'img-src')).toEqual([
+      "'self'",
+      'data:',
+      'blob:',
+      'https://*.eu.r2.cloudflarestorage.com',
+    ]);
+    const local = contentSecurityPolicy({ extraImgSources: ['http://localhost:9000'] });
+    expect(directive(local, 'img-src')).toContain('http://localhost:9000');
+  });
+
+  it('reports to the API through the relay, by report-uri only', () => {
+    expect(directive(contentSecurityPolicy(), 'report-uri')).toEqual(['/api/v1/csp-reports']);
+    // With report-to, Chrome would ignore report-uri (see security-headers.ts).
+    expect(directive(contentSecurityPolicy(), 'report-to')).toBeUndefined();
+    expect(securityHeaders()['Reporting-Endpoints']).toBeUndefined();
+  });
+
+  it('sends the other headers (D-595 Q-5)', () => {
+    expect(securityHeaders()).toMatchObject({
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Frame-Options': 'DENY',
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    });
+    expect(securityHeaders()['Permissions-Policy']).toContain('camera=()');
+  });
+
+  it('writes a _headers file that applies every header to every path', () => {
+    const lines = headersFile().split('\n');
+    const start = lines.indexOf('/*');
+    expect(start).toBeGreaterThan(-1);
+    const rules = lines.slice(start + 1).filter(Boolean);
+    expect(rules).toHaveLength(Object.keys(securityHeaders()).length);
+    expect(rules.every((line) => /^ {2}[A-Za-z-]+: \S/.test(line))).toBe(true);
+  });
+
+  it('adds the headers to a response, replacing any of the same name and keeping the rest', async () => {
+    const original = new Response('<html></html>', {
+      status: 404,
+      headers: { 'Content-Type': 'text/html', 'X-Frame-Options': 'SAMEORIGIN' },
+    });
+    const response = withSecurityHeaders(original);
+    expect(response.status).toBe(404);
+    expect(response.headers.get('Content-Type')).toBe('text/html');
+    expect(response.headers.get('X-Frame-Options')).toBe('DENY');
+    expect(response.headers.get('Content-Security-Policy-Report-Only')).toContain(
+      "default-src 'self'",
+    );
+    expect(await response.text()).toBe('<html></html>');
+  });
+});

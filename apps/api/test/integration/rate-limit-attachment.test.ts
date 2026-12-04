@@ -52,6 +52,7 @@ const EXPECTED: Readonly<Record<string, readonly PolicyName[]>> = {
   'POST /account/delete-confirm': ['deletionLink'],
   'POST /account/delete-cancel': ['deletionLink'],
   'POST /me/data-requests': ['dataRequest'],
+  'POST /csp-reports': ['cspReport'],
   'GET /health': ['health'],
 };
 
@@ -104,6 +105,7 @@ const TRIP: Readonly<
   deletionLink: { route: 'POST /account/delete-cancel', who: 'visitor', body: { token: TOKEN } },
   dataRequest: { route: 'POST /me/data-requests', who: 'member' },
   health: { route: 'GET /health', who: 'visitor' },
+  cspReport: { route: 'POST /csp-reports', who: 'visitor' },
 };
 
 const config = loadConfig();

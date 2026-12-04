@@ -149,7 +149,11 @@ stays within the free tier: approve that first.
      --files https://<files domain> --version <deployed commit>
    ```
 
-   If Resend used other DNS names, add `--spf-name` and `--dkim-name`.
+   If Resend used other DNS names, add `--spf-name` and `--dkim-name`. It also checks the web's
+   security headers on a page and on a Function response (S02, D-595), and that the files domain
+   is in the CSP's `img-src`. That last check fails until Claude's one-line PR adds
+   `https://<files domain>` to `STORAGE_IMG_SOURCES` in `apps/web/edge/security-headers.ts`, which
+   must be merged before the policy is enforced, or profile photos would be blocked.
 3. **The founder, in the browser** at `https://<domain>`, signed in as the admin account:
    1. **Upload:** change your profile photo. It shows, and the image address starts with the files
       domain. Then run the script again with `--file-url <that image address>`.
@@ -181,6 +185,11 @@ stays within the free tier: approve that first.
 
 - **Legal documents v1:** production still serves version `0` of all four. The lawyer's work (R6);
   a Gate A item.
+- **The web CSP is report-only (S02, D-595):** for one week after S02 is deployed (D-590 Q-2).
+  Near the end, **Render → `ayoungvest-api` → Logs**, search `csp violation`, and send Claude the
+  lines from the last 3 days. They hold the directive, the blocked origin and the page path (which
+  may include a profile or project ID), no IP or cookie. When none is unexplained, Claude opens the
+  one-line PR that enforces the policy.
 - **Web error reporting:** the web app has no Sentry yet. It gets its own slice after S02 (CSP)
   (D-592).
 - **Uptime monitor and Sentry alert rules:** R3.

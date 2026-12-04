@@ -3,8 +3,22 @@ import { test as base, expect } from '@playwright/test';
 
 // Every test gets an accessibility scan of its final page state (PM0.3-S02, ACC-A-01): WCAG 2.0,
 // 2.1 and 2.2 A/AA rules; serious or critical violations fail the test and are listed.
+// The preview enforces the web's CSP (PP1.14-S02, D-595), and any violation during a test fails it.
 export const test = base.extend({
   page: async ({ page }, runTest) => {
+    const cspViolations: string[] = [];
+    await page.exposeBinding('__avCspViolation', (_source, violation: string) => {
+      cspViolations.push(violation);
+    });
+    await page.addInitScript(() => {
+      document.addEventListener('securitypolicyviolation', (event) => {
+        const report = (window as unknown as { __avCspViolation: (v: string) => void })
+          .__avCspViolation;
+        report(
+          `${event.effectiveDirective} blocked ${event.blockedURI || 'inline'} on ${location.pathname}`,
+        );
+      });
+    });
     await runTest(page);
     await page.waitForLoadState('networkidle');
     const { violations } = await new AxeBuilder({ page })
@@ -21,6 +35,7 @@ export const test = base.extend({
       ),
       'axe: serious or critical accessibility violations',
     ).toEqual([]);
+    expect(cspViolations, 'CSP violations (the preview enforces the web policy)').toEqual([]);
   },
 });
 
