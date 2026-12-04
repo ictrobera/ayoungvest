@@ -1406,3 +1406,85 @@ unaccepted medium alert and on an IGNORE without a reason (its tests).
 API 586, web 593), tools 108, integration 108 files and 747 tests (+1 zip bomb upload), on Node
 26.12.0. No browser test changed. **Actual lines:** production about 205 (document guard 96, config
 17, editor and texts 8, ZAP gate 84) plus the workflow (146 lines of YAML); tests about 190.
+
+### PP1.14-S06 — Quality CI: portability, en-XA, browsers, data inventory
+
+**Branch:** `slice/pp1.14-s06`, from `slice/pp1.14-s03`. Built by Sabona with Claude. Status:
+**built 2026-12-03 (D-597); checks below.** Baseline: §0.3's S06
+row and the original quality slice (§4, "PP1.14-S05 — Quality, portability and cross-browser CI").
+The questions were asked while S03's checks ran, and written here afterwards.
+
+**What exists (read 2026-12-03):**
+
+- **PORT-01** (SRS v0.3; plan §1 rule 4): PostgreSQL now, MySQL possible later. Raw SQL only in
+  `infrastructure/*.pg.ts`, each with a `*.mysql.md` note on the MySQL alternative
+  (`check-raw-sql.mjs` runs with `npm run depcruise`). The schema copied with `provider = "mysql"`
+  fails `prisma validate` on exactly **5** spots: the 4 GIN indexes of the search index
+  (`tsvector`, PP1.9; MySQL alternative in the search notes) and `AccountDeletion.purgedModules`
+  (`String[]`, PP1.12-S03c).
+- **en-XA:** the pseudo-locale (`npm run pseudo`) is in test builds. Overflow is checked on three
+  pages (`layouts.spec.ts`: `/home`, `/`, `/admin`) and in the gallery. Ethiopian dates are checked
+  on the profile's experience months only (`preferences.spec.ts`).
+- **Browsers:** Chromium only (phone and desktop projects). The Playwright image used in CI has
+  Firefox and WebKit too.
+- **Data inventory:** none (`docs/privacy/` doesn't exist). The schema has 73 models and about 700
+  fields, many with `///` comments.
+
+**Answers (Sabona, 2026-12-03; D-597: the recommended option for each):**
+
+- **Q-1 Portability:** `tools/ci/check-mysql-schema.mjs` validates a MySQL copy of the schema and
+  fails on any error not in an allow-list; each allowed item has a reason and its `*.mysql.md`
+  alternative (a new note for `purgedModules`: a JSON column). No migration now. It runs in the
+  existing CI job (about 2 seconds, no database).
+- **Q-2 en-XA:** a new `l10n.spec.ts` visits every R1 page (about 30, as visitor, member and
+  admin) in en-XA and fails on horizontal overflow, and on headings, buttons and form labels left
+  in plain English (seeded names and titles excluded); Ethiopian dates on the profile, project and
+  opportunity pages. Desktop only, in the normal browser-test job (about 1 minute more per PR).
+- **Q-3 Browsers:** a weekly, by-hand workflow runs the critical specs on desktop Firefox and
+  WebKit: sign-up and sign-in, onboarding (UC-01), project publish (UC-04), opportunity save and
+  the feed. A failure opens or updates one issue.
+- **Q-4 Data inventory:** a script turns `schema.prisma` into `docs/privacy/data-inventory.md`:
+  every model and field, its type, its `///` comment and a first guess at "personal data" by name.
+  Purposes are left for S07 and kept across regeneration. CI fails when the file is out of date.
+
+**Built (2026-12-03):**
+
+- `tools/ci/check-mysql-schema.mjs` + `apps/api/prisma/mysql-allow.json` (5 items, each with a
+  reason and a note; lines compared with whitespace collapsed, because `prisma format` realigns
+  columns). A new note, `privacy/infrastructure/prisma-deletion.mysql.md`. A CI step after
+  depcruise.
+- `apps/web/e2e/l10n.spec.ts`: 45 pages in en-XA, plus Ethiopian deadlines on the Hub and a
+  listing page. The seed has a new account, `e2e-l10n`, set to the Ethiopian calendar, so no other
+  spec's account changes. Language and country names are excluded as the browser's `Intl` output
+  (D-256), computed in the page from the shared vocab.
+- Playwright projects `firefox` and `webkit` (only with `OTHER_BROWSERS=1`; 47 tests) and
+  `.github/workflows/browsers.yml` (weekly, by hand). The issue is written by a second job on the
+  runner, because the Playwright container has no GitHub CLI.
+- `tools/ci/data-inventory.mjs` → `docs/privacy/data-inventory.md` (73 tables, 586 columns, 88
+  "likely" personal) and a CI step with `--check`.
+- Evidence: `docs/launch/quality-ci.md`.
+
+**Found while building:** the first run flagged ten spoken-language buttons on `/profile/edit` as
+untranslated (Amharic, Afaan Oromoo, …). They're language names from `Intl.DisplayNames`, which has
+no en-XA data, not missing translations; the spec now treats Intl's language and country names as
+content. On `/profile` the page heading is the member's name, so the spec waits for en-XA text
+anywhere in `main`.
+
+**Negative checks (planted, run, reverted; not committed):** `@db.Uuid` in `AccountDeletion` fails
+the MySQL check (its test). A 3,000 px element after `main` failed 19 member pages. A hard-coded
+"Calendar system" legend failed `/settings/preferences`.
+
+**A second finding, from the full suite:** other specs create projects ("Inbox 1796…"), whose
+titles show as headings on `/projects`. A title that is wholly a link to a project, profile,
+listing or post now counts as content.
+
+**Checks:** lint 0 errors (the 10 existing warnings), typecheck, depcruise, format, unit (shared
+121, API 586, web 593), tools 117, the inventory and MySQL checks, on Node 26.12.0. **The full
+Playwright suite: 204 passed, 48 skipped by design, 0 failed.** No API code changed (only the e2e
+seed), so the integration suite wasn't rerun. The Firefox and WebKit projects weren't run here:
+WebKit's download timed out on this machine (Firefox installed); their first run is the weekly
+workflow after the merge.
+
+**Actual lines:** no app code. Tools about 260 (MySQL check 122, inventory 138), the browser
+workflow 135 lines of YAML, Playwright config 24, CI steps 8, allow-list and note 53; tests about
+310 (l10n spec 148, tool tests 158, seed and accounts 4). Estimate ~300.

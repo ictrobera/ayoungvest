@@ -146,6 +146,14 @@ jobs:
       - name: depcruise
         if: needs.changes.outputs.code == 'true'
         run: npm run depcruise
+      # PORT-01: the schema stays portable to MySQL, except allowed items with notes (D-597).
+      - name: 'portability: MySQL schema check'
+        if: needs.changes.outputs.code == 'true'
+        run: node tools/ci/check-mysql-schema.mjs
+      # PRIV-01: docs/privacy/data-inventory.md lists every column of the schema (D-597).
+      - name: 'privacy: data inventory up to date'
+        if: needs.changes.outputs.code == 'true'
+        run: node tools/ci/data-inventory.mjs --check
       - name: 'unit: tests'
         if: needs.changes.outputs.code == 'true'
         run: npm test
