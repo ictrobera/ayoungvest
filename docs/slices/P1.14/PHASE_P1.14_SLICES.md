@@ -1674,3 +1674,66 @@ design, 0 failed**, on Node 26.12.0. No API code changed.
 
 **Actual lines:** production 189 (analytics module 168, router 12, the three events 8, the
 dependency 1); tests 210.
+
+### PP1.14-S08 — Local load test
+
+**Branch:** `slice/pp1.14-s08`, from `slice/pp1.14-s07` (#124). Built by Sabona with Claude.
+Status: **answers recorded 2026-12-03 (D-601: the recommended options); building.** Baseline:
+§0.3's S08 row (local, reduced, results reported not gating; D-589) and plan T3 (the data set, the
+scenarios, p95 < 500 ms overall and search < 2 s, `docs/perf/r1-load-test.md`).
+
+**What exists (read 2026-12-03):** no load tooling; k6 isn't installed; the local Postgres holds the
+development and test databases; `apps/api/scripts/with-test-db.mjs` shows how a script points the
+API at another database.
+
+**Answers (Sabona, 2026-12-03; D-601: the recommended option for each):**
+
+- **Q-1 Scale:** the plan's full data set (10,000 users, 3,000 projects, 200,000 posts, 500,000
+  likes, 1,000 opportunities, 50,000 connections); load ramps to **100** virtual users with think
+  time (one machine runs both sides); the thresholds are reported, not gating.
+- **Q-2 k6:** the official `grafana/k6` Docker image, pinned by digest, started by a script.
+- **Q-3 Database:** a separate local database, `ayoungvest_load`, created, migrated and seeded by
+  the script and dropped with one command; the test and development databases are untouched.
+- **Q-4 Accounts and limits:** 200 seeded load accounts with one local-only password; each virtual
+  user signs in once and keeps its session; the API for the run raises every rate limit
+  (`RATE_LIMIT_OVERRIDES`), and a short separate scenario checks that sign-in still answers 429.
+
+**Built (2026-12-04):**
+
+- `apps/api/scripts/with-load-db.mjs` (points a command at `ayoungvest_load`; refuses any host but
+  localhost and 127.0.0.1), `scripts/load-db.mjs create|drop` (create, app role, migrations, app
+  role again for the new tables, reference seed; drop with `FORCE`), `scripts/load-seed.ts` (the
+  data set, deterministic; opportunities through the Hub's services and then put in the Hub's
+  index, since no worker runs).
+- `load/k6/scenarios.js` (100 members with think time; a per-request p95 for each endpoint; the
+  sign-in protection check), `load/run.mjs` (the built API with raised limits, then k6 in Docker,
+  `grafana/k6` 2.4.0 pinned by digest), `load/setup.mjs`, and the npm scripts `load:setup`,
+  `load:run`, `load:drop`. Results are written to `load/results/` (git-ignored).
+- `docs/perf/r1-load-test.md`: how to run it and the results.
+- A test of the database guard (`tools/ci/load-db-url.test.mjs`).
+
+**Results (details in `docs/perf/r1-load-test.md`):**
+
+- At **25 users**: API p95 18 ms, search 243 ms, both met.
+- At **100 users** (62 requests a second, the API, Postgres, Redis and k6 on one machine): API p95
+  632 ms (missed), search 1,360 ms (met). Even `GET /auth/session` waits 476 ms, so this is queueing
+  in one process, not slow queries.
+- People search is the heaviest request (271 ms unloaded). Sign-in stays protected (lockout after
+  5, rate limit at the 11th).
+- **Proposed:** no fix slice from this run; the capacity question goes to the staging campaign
+  (Gate B). Sabona decides.
+
+**Found while building (the tooling, not the app):** the first scenario read results one `data`
+level too high, so no profile, project or listing page was requested. The admin metrics need
+`from` and `to`. ACC-04's lockout answers 429 `SIGN_IN_LOCKED` from the 6th wrong password, before
+the rate limit's 11th. The Hub was empty until the seed indexed it. One run crossed a system clock
+change and was discarded.
+
+**Actual lines:** no app code. Tooling about 700 (seed 246, k6 scenario 200, runner 131, database
+scripts 101, setup 17, npm scripts 3), the guard's test 29. The estimate was about 600 of tooling.
+
+**CI fix (2026-12-04, D-603):** CI's raw-SQL check failed on the seed's one `$executeRaw` (the
+check covers scripts, not only the app). The seed now draws the likes first and writes each post
+with its count. Checked with a full `load:setup`: 200,000 posts whose counts add up to the
+500,000 likes, and no post's count differs from its rows. Also: `npm run load:drop` failed from the
+repository root (it reads the API's `.env` from its working folder); it now runs from `apps/api`.
