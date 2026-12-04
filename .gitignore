@@ -39,3 +39,6 @@ apps/web/e2e/.auth/
 apps/web/.lighthouseci/
 apps/web/lighthouse-report/
 apps/web/assert.txt
+
+# Local load-test results (PP1.14-S08)
+load/results/
