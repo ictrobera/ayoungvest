@@ -30,3 +30,9 @@ e3b67a2271623aa696fe6dab2127f139d0d9d4c8:apps/api/src/config/preview.test.ts:gen
 # P1.12 PR #95 (D-563): invented PSEUDONYM_SECRET in the fake "live env" of preview.test.ts, used only
 # to prove preview mode drops it; not a real credential. The line now carries gitleaks:allow.
 f2a7a8fb928cfc3bece3ae725f84a36d2297e632:apps/api/src/config/preview.test.ts:generic-api-key:38
+
+# PP1.14-S02 PR #119 (D-603): invented Resend key in the fake environment of
+# check-build-secrets.test.mjs, used only to prove the build-secret check watches it; not a real
+# credential. Replaced by an obviously fake value in a later commit.
+2bbb457ddecff79c5faa3dc29122afbf38538f2e:tools/ci/check-build-secrets.test.mjs:generic-api-key:29
+2bbb457ddecff79c5faa3dc29122afbf38538f2e:tools/ci/check-build-secrets.test.mjs:generic-api-key:37
