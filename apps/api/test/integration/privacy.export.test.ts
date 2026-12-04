@@ -104,9 +104,12 @@ describe('[PRF-09] data export', () => {
       .get(`/api/v1/me/data-exports/${exportId}/download`)
       .expect(302);
     expect(link.headers.location).toContain('X-Amz-Expires=300');
-    const zip = unzipSync(
-      new Uint8Array(await (await fetch(link.headers.location!)).arrayBuffer()),
+    const file = await fetch(link.headers.location!);
+    // A download with the export's name (R1-F3, D-604).
+    expect(file.headers.get('content-disposition')).toMatch(
+      /^attachment; filename="ayoungvest-data-\d{4}-\d{2}-\d{2}\.zip"$/,
     );
+    const zip = unzipSync(new Uint8Array(await file.arrayBuffer()));
     expect(Object.keys(zip)).toEqual(
       expect.arrayContaining(['data.json', 'README.txt', 'csv/consents.csv', 'csv/posts.csv']),
     );
