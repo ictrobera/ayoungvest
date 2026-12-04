@@ -1264,3 +1264,11 @@ smoke check 30. Tests about 590. The estimate was about 230: the violation parse
 fields from two report formats (140 instead of about 30), and the smoke check and the browser
 fixture were added. Not split: D-562 splits at about 750–850 lines, and the parts depend on each
 other (the endpoint needs the policy that reports to it).
+
+**CI fixes (2026-12-04, D-603):** CI's browser job failed on this PR and every one above it. There,
+the signed storage links point at `http://rustfs:9000` (the service's name), which the preview's
+`img-src` didn't allow: the upload test saw 22 violations, and their reports used up the
+`cspReport` limit before the report test ran (429). The preview now allows both hosts. Gitleaks
+flagged the invented Resend key in `check-build-secrets.test.mjs` (commit `2bbb457`): its two
+lines are fingerprinted in `.gitleaksignore` and listed in the PM0.1-S06 table, and the value is
+now obviously fake.
