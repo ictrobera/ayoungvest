@@ -54,21 +54,26 @@ test.describe('phone', () => {
       await open(page, 'member', path);
       await ready(page);
       const tabBar = page.getByRole('navigation', { name: 'Main' });
-      // The labels arrive with their translations; read them only once they're all there.
-      await expect(tabBar.getByRole('link', { name: 'Opportunities', exact: true })).toBeVisible();
-      const labels = await tabBar.locator('li span').evaluateAll((spans) =>
-        spans.map((span) => {
-          const range = document.createRange();
-          range.selectNodeContents(span);
-          const style = getComputedStyle(span);
-          return {
-            label: span.textContent ?? '',
-            text: range.getBoundingClientRect().width,
-            box: span.getBoundingClientRect().width,
-            ellipsis: style.textOverflow === 'ellipsis' && style.overflow === 'hidden',
-          };
-        }),
-      );
+      const readLabels = () =>
+        tabBar.locator('li span').evaluateAll((spans) =>
+          spans.map((span) => {
+            const range = document.createRange();
+            range.selectNodeContents(span);
+            const style = getComputedStyle(span);
+            return {
+              label: span.textContent ?? '',
+              text: range.getBoundingClientRect().width,
+              box: span.getBoundingClientRect().width,
+              ellipsis: style.textOverflow === 'ellipsis' && style.overflow === 'hidden',
+            };
+          }),
+        );
+      // The label texts can render after the links (whose title already names them) under load:
+      // measure only once the "Opportunities" label itself is there.
+      await expect
+        .poll(async () => (await readLabels()).some(({ label }) => label === 'Opportunities'))
+        .toBe(true);
+      const labels = await readLabels();
       const cut = labels
         .filter(({ label, text, box }) => label !== 'Opportunities' && text > box + 0.01)
         .map(({ label, text, box }) => `${label}: ${text.toFixed(2)} > ${box.toFixed(2)}`);

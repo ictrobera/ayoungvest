@@ -8,6 +8,7 @@ import { useAnySaving } from '../edit/save-status';
 import { useProjectChange } from '../hooks';
 
 import { ROUTES } from '@/app/routes';
+import { analytics } from '@/features/analytics/analytics';
 import { isApiError } from '@/shared/api/api-error';
 import { errorMessage } from '@/shared/api/error-messages';
 import { Button } from '@/shared/ui/button';
@@ -66,6 +67,7 @@ export function PublishDialog({
         visibility: level,
         ...(needsAck ? { ipNoticeAcknowledged: true } : {}),
       });
+      if (mode === 'publish') void analytics.event('project_published'); // PP1.14-S07
       showToast((toast) =>
         toast.success(
           t(mode === 'publish' ? 'projects:publish.published' : 'projects:publish.changed'),

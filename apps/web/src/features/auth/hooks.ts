@@ -16,6 +16,7 @@ import {
 } from './api';
 import { fetchSession, VISITOR } from './useSession';
 
+import { analytics } from '@/features/analytics/analytics';
 import { keys } from '@/shared/api/keys';
 
 // Auth mutations (PP1.1-S10). Sign-in answers with the user but not the CSRF token, so the
@@ -60,6 +61,7 @@ export function useVerifyEmail() {
   return useMutation({
     mutationFn: (token: string) => verifyEmail(token),
     onSuccess: async () => {
+      void analytics.event('signup_completed'); // PP1.14-S07: the sign-up funnel's first step
       await queryClient.fetchQuery({
         queryKey: keys.session(),
         queryFn: fetchSession,

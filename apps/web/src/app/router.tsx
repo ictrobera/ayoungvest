@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 
 import { RequireAuth } from './guards/RequireAuth';
 import { RequireOnboarding } from './guards/RequireOnboarding';
@@ -17,6 +17,7 @@ import {
   STAFF_ROLES,
   USERS_ROLES,
 } from '@/features/admin/sections';
+import { AnalyticsPageviews } from '@/features/analytics/AnalyticsPageviews';
 import { signInPath } from '@/features/auth/next-path';
 import { prefetchHomeFeed } from '@/features/feed/prefetch';
 import { prefetchHub } from '@/features/opportunities/prefetch';
@@ -52,8 +53,19 @@ const devRoutes: RouteObject[] =
         },
       ];
 
+/** Above every page: the analytics pageview counter (PP1.14-S07; off unless configured). */
+function RootRoute() {
+  return (
+    <>
+      <AnalyticsPageviews />
+      <Outlet />
+    </>
+  );
+}
+
 export const routes: RouteObject[] = [
   {
+    element: <RootRoute />,
     errorElement: <RouteError />,
     children: [
       ...devRoutes,
