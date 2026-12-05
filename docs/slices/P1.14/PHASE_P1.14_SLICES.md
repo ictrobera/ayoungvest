@@ -1904,14 +1904,16 @@ minor (Filters dialog): each fixed in its own slice (R4-F1 to F3). A-4 and A-5 m
 
 **Built:** `src/app/FocusOnNavigate.tsx` in the root route: after a path change, when the element
 that had focus has gone (removed, or hidden by React while a lazy page loads) and nothing has
-focus, focus moves to `<main>`; watched for 2 s. CI caught a first version that also moved focus
-merely on `<body>` (a redirect after load then skipped the skip link); corrected, with a test.
+focus, focus moves to `<main>` (looked for 2 s, restored for up to 10 s). CI caught two earlier
+versions: one moved focus merely on `<body>` (a redirect after load skipped the skip link), one
+stopped while the old link was still focused during the router's transition; both have tests now.
 
-**Checks (Node 26.12.0; CI uses 24):** unit tests (3: focus moves after a navigation; a blur is
-left alone; a page's own focus is kept), each failing without its rule; `accessibility.spec.ts` now expects `<main>` focused
+**Checks (Node 26.12.0; CI uses 24):** unit tests (4: focus moves after a navigation; it waits
+while the old link is still on screen; a blur is left alone; a page's own focus is kept), each
+failing without its rule; `accessibility.spec.ts` now expects `<main>` focused
 after opening a listing and after finishing onboarding. Full list in the PR.
 
-**Actual lines:** production 65 (component 59, router 6); tests 76 (unit 73, spec 3).
+**Actual lines:** production 73 (component 67, router 6); tests 106 (unit 102, spec 4).
 
 ### R4-F2 — Onboarding steps take focus on their heading
 

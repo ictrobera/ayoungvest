@@ -6,11 +6,13 @@ import { useLocation } from 'react-router';
 // page and a keyboard user started again from the top. After a path change, when the element
 // that last had focus has gone (removed, or hidden: React hides the old page with display: none
 // while a lazy page loads) and nothing else has focus, focus moves to <main id="main"
-// tabIndex={-1}> (both layouts), without scrolling. It keeps watching for WATCH_MS, since <main>
-// itself is hidden once during that load. Focus that was never taken (a fresh page load) or let
-// go on purpose (blur) is left alone, as is focus anywhere else.
+// tabIndex={-1}> (both layouts), without scrolling. A loss is looked for during WATCH_MS; once
+// found, focus is restored as soon as <main> shows (it is hidden during that load too), for up to
+// RESTORE_MS on a slow device. Focus that was never taken (a fresh page load) or let go on
+// purpose (blur) is left alone, as is focus moved anywhere else.
 
 const WATCH_MS = 2_000;
+const RESTORE_MS = 10_000;
 
 /** Removed from the page, or not rendered (checkVisibility is missing in jsdom: rendered). */
 const gone = (el: Element) =>
@@ -34,7 +36,10 @@ export function FocusOnNavigate() {
       firstRef.current = false;
       return;
     }
-    const until = performance.now() + WATCH_MS;
+    const start = performance.now();
+    // The router navigates in a transition: the old page, with the focused link, can stay on
+    // screen a few frames after the path changed. Focus still there hasn't moved yet.
+    const origin = document.activeElement;
     let frame = 0;
     // Set when focus is found lost to an element that went away; cleared once <main> has it, so a
     // hidden <main> is focused again when it shows, and a later blur is left alone.
@@ -47,10 +52,13 @@ export function FocusOnNavigate() {
         restoring = true;
         main?.focus({ preventScroll: true });
         if (main && document.activeElement === main) restoring = false;
-      } else if (!lost && active !== main) {
+      } else if (!lost && active !== main && active !== origin) {
         return;
       }
-      if (performance.now() < until) frame = requestAnimationFrame(check);
+      const elapsed = performance.now() - start;
+      if (elapsed < WATCH_MS || (restoring && elapsed < RESTORE_MS)) {
+        frame = requestAnimationFrame(check);
+      }
     };
     frame = requestAnimationFrame(check);
     return () => cancelAnimationFrame(frame);
