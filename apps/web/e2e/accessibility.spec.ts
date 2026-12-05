@@ -69,6 +69,8 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
   await page.keyboard.press('Enter');
   for (let step = 3; step <= 7; step += 1) {
     await expect(page.getByText(`Step ${step} of 8`)).toBeVisible();
+    // R4-F2: each new step starts at its heading.
+    await expect(page.getByRole('heading', { level: 2 })).toBeFocused();
     await reach(page, 'Skip for now');
     await page.keyboard.press('Enter');
   }
