@@ -165,6 +165,8 @@ test('UC-04 with the keyboard only: filter the Hub, open a listing, check the so
   await reach(page, 'Show results');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/sectors=agritech/);
+  // R4-F3: closing the sheet returns focus to its button.
+  await expect(page.getByRole('button', { name: /^Filters/ })).toBeFocused();
   await reach(page, 'E2E Seed Grant');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'E2E Seed Grant' })).toBeVisible();

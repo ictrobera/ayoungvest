@@ -1922,3 +1922,17 @@ without the change); `accessibility.spec.ts` checks it on steps 3 to 7; onboardi
 specs pass. Full list in the PR.
 
 **Actual lines:** production 13 (−2); tests 6.
+
+### R4-F3 — The filter sheet returns focus to its button
+
+**Branch:** `slice/pp1.14-r4-f3`, from `slice/pp1.14-r4-f2`. Done 2026-12-05 (D-611). Finding A-3.
+
+**Built:** `FilterSheet` takes `returnFocusTo` and focuses that button on close; the Hub, the
+Marketplace and Find people pass their Filters button's id.
+
+**Checks (Node 26.12.0; CI uses 24):** a new unit test replaces the button while the sheet is open
+and expects focus back on it (fails without the change); `accessibility.spec.ts` expects the
+Filters button focused after "Show results"; the Hub, Marketplace and co-founder specs pass. Full
+list in the PR.
+
+**Actual lines:** production 23 (−4); tests 60.

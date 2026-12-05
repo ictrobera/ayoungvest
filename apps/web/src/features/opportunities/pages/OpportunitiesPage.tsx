@@ -56,6 +56,7 @@ export function OpportunitiesPage() {
   const { t } = useTranslation(['opportunities', 'common', 'search']);
   const inputId = useId();
   const windowId = useId();
+  const filtersId = useId();
   const [state, update] = useSearchState(OPPORTUNITY_PARAMS);
   const [panelOpen, setPanelOpen] = useState(false);
   const filters = countOpportunityFilters(state);
@@ -110,7 +111,7 @@ export function OpportunitiesPage() {
         />
       </form>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" onClick={() => setPanelOpen(true)}>
+        <Button id={filtersId} type="button" variant="outline" onClick={() => setPanelOpen(true)}>
           <ListFilterIcon aria-hidden />
           {filters > 0
             ? t('search:filters.buttonCount', { count: filters })
@@ -145,6 +146,7 @@ export function OpportunitiesPage() {
       <OpportunityFilterChips state={state} update={update} />
       <IncludeUnverifiedToggle />
       <FilterSheet
+        returnFocusTo={filtersId}
         open={panelOpen}
         onOpenChange={setPanelOpen}
         description={t('opportunities:hub.filtersDescription')}
