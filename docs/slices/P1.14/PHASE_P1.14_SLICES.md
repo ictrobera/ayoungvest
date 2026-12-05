@@ -1907,16 +1907,17 @@ that had focus has gone (removed, or hidden by React while a lazy page loads) an
 focus, focus moves to `<main>` (looked for 2 s, restored for up to 10 s). CI caught two earlier
 versions: one moved focus merely on `<body>` (a redirect after load skipped the skip link), one
 stopped while the old link was still focused during the router's transition; both have tests now.
-A third still failed on CI only; the watch now uses a 50 ms timer instead of animation frames
-(paused in a page that isn't visible), and the browser test names the focused element and the
-page's visibility if it fails again.
+Two more still failed on CI only: the watch now uses a 50 ms timer, and its state (path seen,
+last focused element, timer) lives at module level, so a remount during a slow navigation can't
+reset it (CI showed the page visible, focus on `<body>`). The browser test prints the focused
+element, the page's visibility and the last focus events if it fails again.
 
-**Checks (Node 26.12.0; CI uses 24):** unit tests (4: focus moves after a navigation; it waits
-while the old link is still on screen; a blur is left alone; a page's own focus is kept), each
-failing without its rule; `accessibility.spec.ts` now expects `<main>` focused
+**Checks (Node 26.12.0; CI uses 24):** unit tests (5: focus moves after a navigation; it waits
+while the old link is still on screen; a blur is left alone; it survives a remount; a page's own
+focus is kept), each failing without its rule; `accessibility.spec.ts` now expects `<main>` focused
 after opening a listing and after finishing onboarding. Full list in the PR.
 
-**Actual lines:** production 75 (component 69, router 6); tests 123 (unit 102, spec 21).
+**Actual lines:** production 88 (component 82, router 6); tests 178 (unit 131, spec 47).
 
 ### R4-F2 — Onboarding steps take focus on their heading
 

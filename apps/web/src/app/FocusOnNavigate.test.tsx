@@ -5,10 +5,13 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { renderApp, setupAppTest } from '../test/render-app';
 
-import { FocusOnNavigate } from './FocusOnNavigate';
+import { FocusOnNavigate, resetFocusOnNavigate } from './FocusOnNavigate';
 
 beforeAll(setupAppTest);
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetFocusOnNavigate();
+});
 
 /** Lets the watch run a few ticks (it checks every 50 ms). */
 const frame = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 120)));
@@ -89,6 +92,32 @@ describe('FocusOnNavigate (R4-F1, ACC-A-01)', () => {
     await frame();
     await frame();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('still moves focus when the component remounts with the navigation', async () => {
+    function Remounting() {
+      const { pathname } = useLocation();
+      return <FocusOnNavigate key={pathname} />;
+    }
+    renderApp(
+      <>
+        <Remounting />
+        <main id="main" tabIndex={-1}>
+          <Routes>
+            <Route path={A} element={<Link to={B}>{NEXT}</Link>} />
+            <Route path={B} element={<h2>{PAGE_B}</h2>} />
+          </Routes>
+        </main>
+      </>,
+      { path: '/a' },
+    );
+    const next = screen.getByRole('link', { name: NEXT });
+    next.focus();
+    await act(async () => {
+      fireEvent.click(next);
+    });
+    await frame();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 
   it('keeps the focus a page set itself', async () => {
