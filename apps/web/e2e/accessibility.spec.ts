@@ -23,7 +23,31 @@ async function reach(page: Page, target: string | RegExp, max?: number) {
 }
 const hidden = (stops: Stop[]) => stops.filter((s) => !s.visibleFocus).map((s) => s.name);
 
-/** R4-F1: after a navigation, <main> has focus. On failure, says what has it and if the page shows. */
+/** Keeps the last focus events in the page, for the message when focus isn't where expected. */
+async function recordFocus(page: Page) {
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    (window as unknown as { __focusLog: string[] }).__focusLog = log;
+    const describe = (el: EventTarget | null) =>
+      el instanceof Element
+        ? `${el.tagName}:${(el.textContent ?? '').trim().slice(0, 16)}`
+        : String(el);
+    for (const type of ['focusin', 'focusout'] as const) {
+      document.addEventListener(
+        type,
+        (event) => {
+          log.push(
+            `${Math.round(performance.now())} ${type} ${describe(event.target)} ${location.pathname}`,
+          );
+          if (log.length > 12) log.shift();
+        },
+        true,
+      );
+    }
+  });
+}
+
+/** R4-F1: after a navigation, <main> has focus. On failure, says what has it and the last events. */
 async function expectMainFocused(page: Page) {
   await expect
     .poll(
@@ -32,7 +56,8 @@ async function expectMainFocused(page: Page) {
           const el = document.activeElement;
           if (el?.id === 'main') return 'main';
           const name = `${el?.tagName ?? 'none'} "${(el?.textContent ?? '').trim().slice(0, 30)}"`;
-          return `${name}, page ${document.visibilityState}`;
+          const log = (window as unknown as { __focusLog?: string[] }).__focusLog ?? [];
+          return `${name}, page ${document.visibilityState}; ${log.join(' | ')}`;
         }),
       { message: 'focus after navigation (R4-F1)' },
     )
@@ -43,6 +68,7 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
   page,
 }) => {
   test.setTimeout(120_000);
+  await recordFocus(page);
   const email = `keyboard-${Date.now()}@example.com`;
   const since = new Date();
   await page.goto('/sign-up');
@@ -166,6 +192,7 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
 test('UC-04 with the keyboard only: filter the Hub, open a listing, check the source, save', async ({
   page,
 }) => {
+  await recordFocus(page);
   await openAs(page, 'member', '/opportunities');
   await expect(async () => {
     await page.reload();
