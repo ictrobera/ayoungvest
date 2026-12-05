@@ -83,6 +83,15 @@ describe('[NET-09] people search', () => {
     expect(await names('q=Me')).toEqual([]); // never yourself
   });
 
+  it('word matches come before typo matches (PP1.14-S10, D-605)', async () => {
+    await person({ name: 'Tigst Alemu' }); // a typo of the query: found only by similarity
+    await person({ name: 'Tigist Alemu' });
+    expect(await names(`q=${encodeURIComponent('Tigist Alemu')}`)).toEqual([
+      'Tigist Alemu',
+      'Tigst Alemu',
+    ]);
+  });
+
   it('[TRS-02] nobody in a block with the searcher, in either direction', async () => {
     const blocker = await person({ name: 'Liya Blocker' });
     const blocked = await person({ name: 'Liya Blocked' });

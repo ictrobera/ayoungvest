@@ -6,6 +6,7 @@
 // Usage: node scripts/with-load-db.mjs npx tsx --conditions=development scripts/load-seed.ts
 import { POST_CATEGORIES, PROJECT_STAGES, PROJECT_TYPES, SECTORS } from '@ayoungvest/shared/vocab';
 
+import { loadName } from '../../../load/names.mjs';
 import { loadConfig } from '../src/config/env.js';
 import { buildContainer } from '../src/container.js';
 import { Argon2PasswordHasher } from '../src/modules/identity/infrastructure/argon2.hasher.js';
@@ -77,7 +78,7 @@ await inBatches(
 await inBatches(
   ids.map((userId, i) => ({
     userId,
-    displayName: `Load User ${pad(i + 1)}`,
+    displayName: loadName(i + 1),
     headline: random() < 0.7 ? `Building in ${pick(SECTORS)}` : null,
     city: random() < 0.6 ? pick(['Addis Ababa', 'Adama', 'Bahir Dar', 'Hawassa', 'Mekelle']) : null,
     countryCode: 'ET',

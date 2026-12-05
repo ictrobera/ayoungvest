@@ -12,7 +12,7 @@ import type {
 // - Eligible: a profile document whose account is active and verified and whose profile isn't
 //   deleted (checked again here, A-2); never the searcher or anyone in a block with them.
 // - Keyword: every word as a prefix in the member text (`'word':*`, so `ሀ` finds `ሀና`), or a
-//   close trigram match of the whole text typed (typos, partial words). Ranked by both.
+//   close trigram match of the whole text typed (typos, partial words). Word matches rank first.
 // - Filters: any value within a filter, every filter given. Languages with a minimum level
 //   match only people who stated a level at least that high. "Open to co-found" (FD-5c) matches
 //   either co_founder in looking for or co_founding in can help with.
@@ -90,7 +90,11 @@ export const peopleSearchPg = (prisma: PrismaClient): PeopleSearchStore => ({
     if (filters.q && tsq) {
       const query = Prisma.sql`to_tsquery('simple', ${tsq})`;
       where.push(Prisma.sql`(d.tsv_member @@ ${query} OR ${filters.q} <% d.member_text)`);
-      rank = Prisma.sql`ts_rank(d.tsv_member, ${query}) + word_similarity(${filters.q}, d.member_text)`;
+      // Word matches first, by ts_rank; typo matches after, by similarity. Similarity is computed
+      // only for those, not for every match: a broad word ("Ethiopia") took 91 ms over 10,000
+      // profiles with it, 27 ms without (PP1.14-S10, D-605).
+      rank = Prisma.sql`CASE WHEN d.tsv_member @@ ${query} THEN 1 + ts_rank(d.tsv_member, ${query})
+        ELSE word_similarity(${filters.q}, d.member_text) END`;
     }
     for (const [key, kind] of TAG_FILTERS) {
       const values = filters[key];

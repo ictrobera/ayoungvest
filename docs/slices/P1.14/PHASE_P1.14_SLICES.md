@@ -1823,3 +1823,16 @@ and moderation, redirects). Three low findings, each fixed in its own slice.
 **Also fixed on S09 while CI ran:** the `RouteError` test asserted before the report's effect had
 run on CI's slower runner; it now waits for the call.
 
+### PP1.14-S10 — People search performance
+
+**Branch:** `slice/pp1.14-s10`, from `slice/pp1.14-r1-f3` (all of #113–#129 merged into `main`
+2026-12-04). Done 2026-12-05 (D-605). Sabona accepted S08's proposal of no fix slice and asked for
+this one.
+
+**Built:** the load seed's names (`load/names.mjs`, shared with k6); people search ranks word
+matches first and computes similarity only for typo matches (`people-search.pg.ts`); a test that
+word matches come before typo matches. Results in `docs/perf/r1-load-test.md`: 271 ms was the
+data; with real names 77 → 72 ms p95 at 25 users; a broad word 91 → 27 ms in the database.
+
+**Checks:** see the PR. **Actual lines:** production 6 (the query); load tooling 88 (the names 83, the seed 3, k6 2); tests 9.
+

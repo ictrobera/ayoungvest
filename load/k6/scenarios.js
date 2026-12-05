@@ -9,6 +9,8 @@
 import { check, sleep } from 'k6';
 import http from 'k6/http';
 
+import { loadName } from '../names.mjs';
+
 const API = __ENV.API || 'http://localhost:3000/api/v1';
 const PASSWORD = __ENV.LOAD_PASSWORD || 'load test password, local only';
 const ACCOUNTS = 200;
@@ -102,7 +104,7 @@ export function member() {
 
   const n = 1 + Math.floor(Math.random() * 9999);
   const people = get(
-    `/search/people?q=${encodeURIComponent(`Load User ${n}`)}`,
+    `/search/people?q=${encodeURIComponent(loadName(n))}`,
     'GET /search/people',
     'search',
     c,
