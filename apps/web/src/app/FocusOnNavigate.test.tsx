@@ -10,8 +10,8 @@ import { FocusOnNavigate } from './FocusOnNavigate';
 beforeAll(setupAppTest);
 afterEach(cleanup);
 
-const frame = () =>
-  act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+/** Lets the watch run a few ticks (it checks every 50 ms). */
+const frame = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 120)));
 
 // Test pages (not interface text): paths and names as values, out of the JSX.
 const [A, B, X, C] = ['/a', '/b', '/x', '/c'];
@@ -23,7 +23,7 @@ function Lingering() {
   const [shown, setShown] = useState(true);
   useEffect(() => {
     if (pathname !== '/s') {
-      const timer = setTimeout(() => setShown(false), 80);
+      const timer = setTimeout(() => setShown(false), 300);
       return () => clearTimeout(timer);
     }
   }, [pathname]);
@@ -69,9 +69,9 @@ describe('FocusOnNavigate (R4-F1, ACC-A-01)', () => {
     await act(async () => {
       fireEvent.click(slow);
     });
-    await frame();
-    expect(document.activeElement).toBe(slow); // still on screen
     await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
+    expect(document.activeElement).toBe(slow); // still on screen, and the watch goes on
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300))); // the link goes
     await frame();
     expect(document.activeElement).toBe(screen.getByRole('main'));
   });
