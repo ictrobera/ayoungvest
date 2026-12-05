@@ -13,6 +13,8 @@ import { useLocation } from 'react-router';
 
 const WATCH_MS = 2_000;
 const RESTORE_MS = 10_000;
+/** A timer, not animation frames: browsers pause those in a page that isn't visible. */
+const TICK_MS = 50;
 
 /** Removed from the page, or not rendered (checkVisibility is missing in jsdom: rendered). */
 const gone = (el: Element) =>
@@ -38,9 +40,9 @@ export function FocusOnNavigate() {
     }
     const start = performance.now();
     // The router navigates in a transition: the old page, with the focused link, can stay on
-    // screen a few frames after the path changed. Focus still there hasn't moved yet.
+    // screen a moment after the path changed. Focus still there hasn't moved yet.
     const origin = document.activeElement;
-    let frame = 0;
+    let timer = 0;
     // Set when focus is found lost to an element that went away; cleared once <main> has it, so a
     // hidden <main> is focused again when it shows, and a later blur is left alone.
     let restoring = false;
@@ -57,11 +59,11 @@ export function FocusOnNavigate() {
       }
       const elapsed = performance.now() - start;
       if (elapsed < WATCH_MS || (restoring && elapsed < RESTORE_MS)) {
-        frame = requestAnimationFrame(check);
+        timer = window.setTimeout(check, TICK_MS);
       }
     };
-    frame = requestAnimationFrame(check);
-    return () => cancelAnimationFrame(frame);
+    timer = window.setTimeout(check, 0);
+    return () => window.clearTimeout(timer);
   }, [pathname]);
   return null;
 }
