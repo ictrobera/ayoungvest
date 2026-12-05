@@ -23,6 +23,22 @@ async function reach(page: Page, target: string | RegExp, max?: number) {
 }
 const hidden = (stops: Stop[]) => stops.filter((s) => !s.visibleFocus).map((s) => s.name);
 
+/** R4-F1: after a navigation, <main> has focus. On failure, says what has it and if the page shows. */
+async function expectMainFocused(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const el = document.activeElement;
+          if (el?.id === 'main') return 'main';
+          const name = `${el?.tagName ?? 'none'} "${(el?.textContent ?? '').trim().slice(0, 30)}"`;
+          return `${name}, page ${document.visibilityState}`;
+        }),
+      { message: 'focus after navigation (R4-F1)' },
+    )
+    .toBe('main');
+}
+
 test('UC-01 with the keyboard only: sign up, set up the profile, post and publish a project', async ({
   page,
 }) => {
@@ -103,7 +119,7 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/u\//);
   await expect(page.getByRole('heading', { level: 1, name: 'Keyboard Person' })).toBeVisible();
-  await expect(page.getByRole('main')).toBeFocused(); // R4-F1
+  await expectMainFocused(page);
 
   await reach(page, 'Post a project', 120);
   await page.keyboard.press('Enter');
@@ -168,7 +184,7 @@ test('UC-04 with the keyboard only: filter the Hub, open a listing, check the so
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'E2E Seed Grant' })).toBeVisible();
   // R4-F1: the new page starts at main, not at the top of the browser window.
-  await expect(page.getByRole('main')).toBeFocused();
+  await expectMainFocused(page);
   await reach(page, 'View source');
   await reach(page, 'Save');
   await page.keyboard.press('Enter');
