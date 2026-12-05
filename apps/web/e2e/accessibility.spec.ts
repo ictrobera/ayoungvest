@@ -207,7 +207,7 @@ test('main pages: visible focus on every stop, skip link first, no sideways scro
     '/notifications',
     '/settings/account',
     '/settings/privacy',
-    '/search?q=e2e',
+    '/search/people?q=e2e',
   ];
   const visitor = ['/', '/sign-in', '/sign-up', '/opportunities', '/projects'];
   const cookies = await page.context().cookies();
