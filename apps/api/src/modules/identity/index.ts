@@ -190,6 +190,20 @@ export async function purgeAuthTokens(
   return count;
 }
 
+/**
+ * Sessions past their expiry (R2-F1, D-607). An expired session is otherwise deleted only when its
+ * cookie comes back, so one never used again kept its IP hash and user agent for good.
+ */
+export async function purgeExpiredSessions(
+  container: Pick<Container, 'prisma'>,
+  cutoff: Date,
+): Promise<number> {
+  const { count } = await container.prisma.session.deleteMany({
+    where: { expiresAt: { lt: cutoff } },
+  });
+  return count;
+}
+
 /** A person's consents, newest first (Settings → Privacy, PP1.12-S07a; LEG-01). */
 export async function consentHistory(container: Pick<Container, 'prisma'>, userId: string) {
   const rows = await container.prisma.consent.findMany({

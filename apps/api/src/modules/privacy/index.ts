@@ -13,6 +13,7 @@ import {
   deletionLinks,
   generateToken,
   purgeAuthTokens,
+  purgeExpiredSessions,
   setSignInDeletion,
 } from '../identity/index.js';
 import { accountEffects, moderationHolds } from '../moderation/index.js';
@@ -298,6 +299,10 @@ export function retentionService(container: Container): RetentionService {
       {
         rule: 'usedAuthTokens',
         run: async (cutoff) => ({ authTokens: await purgeAuthTokens(container, cutoff) }),
+      },
+      {
+        rule: 'expiredSessions',
+        run: async (cutoff) => ({ sessions: await purgeExpiredSessions(container, cutoff) }),
       },
       {
         rule: 'dispatchedOutbox',
