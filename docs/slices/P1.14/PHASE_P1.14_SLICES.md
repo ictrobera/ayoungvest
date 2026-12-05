@@ -1879,3 +1879,21 @@ errors), typecheck, depcruise, format:check, `npm test` (121 + 587 + 641), test:
 749.
 
 **Actual lines:** production 23 (code 12, comments 11); tests 24.
+
+### R4 — Accessibility: the checks run here
+
+**Branch:** `slice/pp1.14-r4`, from `slice/pp1.14-r2-f1`. Done 2026-12-05 (D-608). Results:
+`docs/a11y/r1.md`.
+
+**Built:** `e2e/support/keyboard.ts` (Tab to a control by name; each stop's focus style) and
+`e2e/accessibility.spec.ts`: UC-01 (sign-up to a published project) and UC-04 (Hub to saved
+listing) with the keyboard only; visible focus, skip link first and no sideways scrolling at 320
+px, 640 px and 200% text on 16 pages.
+
+**Found:** no blocker; A-1 and A-2 major (focus lost after navigation and on onboarding steps), A-3
+minor (Filters dialog): each fixed in its own slice (R4-F1 to F3). A-4 and A-5 minor, logged.
+
+**Checks (Node 26.12.0; CI uses 24):** the spec 4 passed, 3 skipped (mobile, by design); UC-01
+5 of 5 with `--repeat-each=5`. Full list in the PR.
+
+**Actual lines:** production 0; test 330 (spec 225, helper 105); docs 50.
