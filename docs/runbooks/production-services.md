@@ -41,8 +41,10 @@ the S00b merge commit as `version`.
    **Subpath matching** and **Preserve path suffix** on; then a Bulk Redirect rule that uses the
    list. Check: `https://ayoungvest.pages.dev/opportunities` opens `https://<domain>/opportunities`.
    (Free; no code and no Function call per page view.)
+5. **Minimum TLS 1.2 (SEC-06, R2):** the domain → **SSL/TLS → Edge Certificates → Minimum TLS
+   Version → TLS 1.2**. Cloudflare's default is TLS 1.0 (`docs/security/encryption.md`).
 
-**Send back:** the domain name, and "Pages custom domain active".
+**Send back:** the domain name, "Pages custom domain active" and "Minimum TLS 1.2 set".
 
 ## 2. Resend (email)
 
