@@ -102,6 +102,7 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
   await reach(page, 'Finish setup');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/u\//);
+  await expect(page.getByRole('heading', { level: 1, name: 'Keyboard Person' })).toBeVisible();
   await expect(page.getByRole('main')).toBeFocused(); // R4-F1
 
   await reach(page, 'Post a project', 120);

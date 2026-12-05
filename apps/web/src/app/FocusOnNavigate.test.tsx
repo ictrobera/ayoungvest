@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { Link, Route, Routes } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { renderApp, setupAppTest } from '../test/render-app';
@@ -14,7 +15,20 @@ const frame = () =>
 
 // Test pages (not interface text): paths and names as values, out of the JSX.
 const [A, B, X, C] = ['/a', '/b', '/x', '/c'];
-const [NEXT, AGAIN, PAGE_B, FIELD] = ['Next', 'Again', 'Page B', 'Field'];
+const [NEXT, AGAIN, PAGE_B, FIELD, SLOW] = ['Next', 'Again', 'Page B', 'Field', 'Slow'];
+
+/** A link that stays a few frames after the path changed, as the old page does in a transition. */
+function Lingering() {
+  const { pathname } = useLocation();
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    if (pathname !== '/s') {
+      const timer = setTimeout(() => setShown(false), 80);
+      return () => clearTimeout(timer);
+    }
+  }, [pathname]);
+  return shown && pathname !== '/c' ? <Link to={B}>{SLOW}</Link> : null;
+}
 
 function Pages() {
   return (
@@ -27,6 +41,7 @@ function Pages() {
           <Route path={X} element={<Link to={C}>{AGAIN}</Link>} />
           <Route path={C} element={<input aria-label={FIELD} ref={(el) => el?.focus()} />} />
         </Routes>
+        <Lingering />
       </main>
     </>
   );
@@ -43,6 +58,20 @@ describe('FocusOnNavigate (R4-F1, ACC-A-01)', () => {
     await act(async () => {
       fireEvent.click(next);
     });
+    await frame();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+  });
+
+  it('waits while the old page, with the focused link, is still on screen', async () => {
+    renderApp(<Pages />, { path: '/s' });
+    const slow = screen.getByRole('link', { name: SLOW });
+    slow.focus();
+    await act(async () => {
+      fireEvent.click(slow);
+    });
+    await frame();
+    expect(document.activeElement).toBe(slow); // still on screen
+    await act(() => new Promise((resolve) => setTimeout(resolve, 120)));
     await frame();
     expect(document.activeElement).toBe(screen.getByRole('main'));
   });
