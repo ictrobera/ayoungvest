@@ -155,6 +155,12 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
   await reach(page, /^Publish project$/);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Visible to: Private')).toBeVisible();
+  // The fixture's accessibility scan follows: let the confirmation finish fading in first (a
+  // half-faded toast measures as low contrast).
+  await expect(page.getByText('Project published.')).toBeVisible();
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) => animation.playState !== 'running'),
+  );
 });
 
 test('UC-04 with the keyboard only: filter the Hub, open a listing, check the source, save', async ({
