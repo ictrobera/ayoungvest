@@ -47,6 +47,21 @@ describe('FocusOnNavigate (R4-F1, ACC-A-01)', () => {
     expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 
+  it('leaves focus that was let go on purpose (blur) on the page', async () => {
+    renderApp(<Pages />, { path: '/a' });
+    const next = screen.getByRole('link', { name: NEXT });
+    next.focus();
+    await act(async () => {
+      fireEvent.click(next);
+    });
+    await frame();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    act(() => screen.getByRole('main').blur());
+    await frame();
+    await frame();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('keeps the focus a page set itself', async () => {
     renderApp(<Pages />, { path: '/x' });
     await act(async () => {
