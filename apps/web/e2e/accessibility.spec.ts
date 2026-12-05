@@ -102,6 +102,7 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
   await reach(page, 'Finish setup');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/u\//);
+  await expect(page.getByRole('main')).toBeFocused(); // R4-F1
 
   await reach(page, 'Post a project', 120);
   await page.keyboard.press('Enter');
@@ -165,6 +166,8 @@ test('UC-04 with the keyboard only: filter the Hub, open a listing, check the so
   await reach(page, 'E2E Seed Grant');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'E2E Seed Grant' })).toBeVisible();
+  // R4-F1: the new page starts at main, not at the top of the browser window.
+  await expect(page.getByRole('main')).toBeFocused();
   await reach(page, 'View source');
   await reach(page, 'Save');
   await page.keyboard.press('Enter');

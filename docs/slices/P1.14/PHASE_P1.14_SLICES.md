@@ -1897,3 +1897,16 @@ minor (Filters dialog): each fixed in its own slice (R4-F1 to F3). A-4 and A-5 m
 5 of 5 with `--repeat-each=5`. Full list in the PR.
 
 **Actual lines:** production 0; test 330 (spec 225, helper 105); docs 50.
+
+### R4-F1 — Focus after navigation
+
+**Branch:** `slice/pp1.14-r4-f1`, from `slice/pp1.14-r4`. Done 2026-12-05 (D-609). Finding A-1.
+
+**Built:** `src/app/FocusOnNavigate.tsx` in the root route: after a path change, lost focus moves to
+`<main>`, watched for 2 s because a lazy page replaces `<main>` once while it loads.
+
+**Checks (Node 26.12.0; CI uses 24):** unit test (2: focus moves after a navigation; a page's own
+focus is kept), failing without the component; `accessibility.spec.ts` now expects `<main>` focused
+after opening a listing and after finishing onboarding. Full list in the PR.
+
+**Actual lines:** production 41 (component 35, router 6); tests 61 (unit 58, spec 3).
