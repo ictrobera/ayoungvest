@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 
 // Focus after navigation (P1.14 R4-F1, ACC-A-01, D-609). A link or button that navigates is
@@ -20,29 +20,43 @@ const TICK_MS = 50;
 const gone = (el: Element) =>
   !el.isConnected || (typeof el.checkVisibility === 'function' && !el.checkVisibility());
 
+// Module state, not component state: if the root remounts during a slow navigation, the path
+// already seen and the element that had focus must survive it (one router per page).
+// The watch's timer too: unmounting doesn't stop it; the next navigation replaces it.
+const state = {
+  path: null as string | null,
+  last: null as Element | null,
+  listening: false,
+  timer: 0,
+};
+
+const remember = (event: FocusEvent) => {
+  state.last = event.target instanceof Element ? event.target : null;
+};
+
+/** Forgets the path and focus seen (tests render a fresh router each time). */
+export function resetFocusOnNavigate() {
+  window.clearTimeout(state.timer);
+  state.path = null;
+  state.last = null;
+}
+
 export function FocusOnNavigate() {
   const { pathname } = useLocation();
-  const firstRef = useRef(true);
-  const lastRef = useRef<Element | null>(null);
 
   useEffect(() => {
-    const remember = (event: FocusEvent) => {
-      lastRef.current = event.target instanceof Element ? event.target : null;
-    };
-    document.addEventListener('focusin', remember);
-    return () => document.removeEventListener('focusin', remember);
-  }, []);
-
-  useEffect(() => {
-    if (firstRef.current) {
-      firstRef.current = false;
-      return;
+    if (!state.listening) {
+      document.addEventListener('focusin', remember);
+      state.listening = true;
     }
+    const previous = state.path;
+    state.path = pathname;
+    if (previous === null || previous === pathname) return;
+    window.clearTimeout(state.timer);
     const start = performance.now();
     // The router navigates in a transition: the old page, with the focused link, can stay on
     // screen a moment after the path changed. Focus still there hasn't moved yet.
     const origin = document.activeElement;
-    let timer = 0;
     // Set when focus is found lost to an element that went away; cleared once <main> has it, so a
     // hidden <main> is focused again when it shows, and a later blur is left alone.
     let restoring = false;
@@ -50,7 +64,7 @@ export function FocusOnNavigate() {
       const main = document.getElementById('main');
       const active = document.activeElement;
       const lost = !active || active === document.body;
-      if (lost && (restoring || (lastRef.current && gone(lastRef.current)))) {
+      if (lost && (restoring || (state.last && gone(state.last)))) {
         restoring = true;
         main?.focus({ preventScroll: true });
         if (main && document.activeElement === main) restoring = false;
@@ -59,11 +73,10 @@ export function FocusOnNavigate() {
       }
       const elapsed = performance.now() - start;
       if (elapsed < WATCH_MS || (restoring && elapsed < RESTORE_MS)) {
-        timer = window.setTimeout(check, TICK_MS);
+        state.timer = window.setTimeout(check, TICK_MS);
       }
     };
-    timer = window.setTimeout(check, 0);
-    return () => window.clearTimeout(timer);
+    state.timer = window.setTimeout(check, 0);
   }, [pathname]);
   return null;
 }
