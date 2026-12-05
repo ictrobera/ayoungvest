@@ -94,3 +94,19 @@ deliberate wrong passwords):
   empty Hub; its numbers aren't used.
 - The first complete run crossed a system clock change, which produced impossible maximums
   (about 53,000 s). It was discarded and rerun.
+
+## People search (PP1.14-S10, 2026-12-05, D-605)
+
+- **The 271 ms came mostly from the data.** Every seeded profile was named `Load User N` and k6
+  searched for `Load User <n>`, so the typo match (trigram `<%`) matched all 10,000 profiles and
+  ranked every one. Real names don't share two words. The seed now uses common Ethiopian first and
+  family names (`load/names.mjs`, 1,200 distinct names, about 8 people each), and k6 searches for
+  them: "Abebe Abera" matches 9 people by its words and 601 by similarity.
+- **With those names, at 25 users:** people search p95 **77 ms** before the change, **72 ms**
+  after.
+- **A broad word still ranked every match.** "Ethiopia" (in every profile) took about 91 ms in the
+  database, almost all of it the similarity computed for each of the 10,000 matches. Word matches
+  now rank first by `ts_rank`, and similarity is computed only for typo matches: about 27 ms. A
+  name query is unchanged (about 19–20 ms). Timings are the median of 5 `EXPLAIN ANALYZE` runs on
+  the load database.
+
