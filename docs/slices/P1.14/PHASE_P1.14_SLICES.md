@@ -1944,3 +1944,23 @@ Filters button focused after "Show results"; the Hub, Marketplace and co-founder
 list in the PR.
 
 **Actual lines:** production 23 (−4); tests 60.
+
+### PP1.14-S11 — Search filters keep both updates
+
+**Branch:** `slice/pp1.14-s11`, from `main` (`8a07cba`; #132–#137 merged, D-613). Done 2026-12-06
+(D-614). Proposed in the handoff, approved by Sabona.
+
+**Built:** `useSearchState`'s `update` builds each URL from the params it last wrote while no render
+has shown new params (a ref keyed to the render's params object) and passes the finished params to
+`setSearchParams`. Before, its functional form got the last render's params (react-router 8.5.3,
+`lib.js` 757), so the second of two updates in one tick undid the first. Also removed R4's leftover
+`DBG` logging in `accessibility.spec.ts`.
+
+**Checks (Node 26.12.0; CI uses 24):** `useSearchState.test.tsx`: two updates in one tick both kept
+(fails without the fix: `sector` lost), and after a render the URL is the base again. Lint (0
+errors, `main`'s 10 warnings), typecheck, depcruise, format:check, `npm test` (121 + 587 + 649),
+test:tools 123, test:int 749; browser: `find-cofounder`, `marketplace`, `opportunity-save`,
+`empty-feed-opportunities`, `accessibility` (13 passed, 6 skipped mobile; accessibility again with
+`--repeat-each=3`).
+
+**Actual lines:** production 14 (+20/−16, 6 of them comment); tests 49.

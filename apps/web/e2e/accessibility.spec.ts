@@ -119,29 +119,9 @@ test('UC-01 with the keyboard only: sign up, set up the profile, post and publis
   await expect(page.getByText('Step 8 of 8')).toBeVisible();
   // A radio group is one stop (the checked radio); the arrows choose.
   await reach(page, 'Members only');
-  console.log(
-    'DBG before',
-    JSON.stringify(
-      await page.evaluate(() => [
-        document.activeElement?.outerHTML.slice(0, 300),
-        Array.from(document.querySelectorAll('[role=radio]')).map((r) => r.outerHTML.slice(0, 200)),
-      ]),
-    ),
-  );
   // Held like a person would: Radix checks a radio only while the arrow key is still down.
   await page.keyboard.press('ArrowDown', { delay: 50 });
   await page.waitForTimeout(300);
-  console.log(
-    'DBG after',
-    JSON.stringify(
-      await page.evaluate(() => [
-        document.activeElement?.outerHTML.slice(0, 300),
-        Array.from(document.querySelectorAll('[role=radio]')).map((r) =>
-          r.getAttribute('aria-checked'),
-        ),
-      ]),
-    ),
-  );
   await expect(page.getByRole('radio', { name: 'Public' })).toBeChecked();
   await reach(page, 'Finish setup');
   await page.keyboard.press('Enter');
