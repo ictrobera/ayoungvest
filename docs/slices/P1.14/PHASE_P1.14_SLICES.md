@@ -1958,7 +1958,7 @@ has shown new params (a ref keyed to the render's params object) and passes the 
 
 **Checks (Node 26.12.0; CI uses 24):** `useSearchState.test.tsx`: two updates in one tick both kept
 (fails without the fix: `sector` lost), and after a render the URL is the base again. Lint (0
-errors, `main`'s 10 warnings), typecheck, depcruise, format:check, `npm test` (121 + 587 + 651),
+errors, `main`'s 10 warnings), typecheck, depcruise, format:check, `npm test` (121 + 587 + 649),
 test:tools 123, test:int 749; browser: `find-cofounder`, `marketplace`, `opportunity-save`,
 `empty-feed-opportunities`, `accessibility` (13 passed, 6 skipped mobile; accessibility again with
 `--repeat-each=3`).
