@@ -12,6 +12,9 @@ Decision D-615. Requirements: AVL-01, AVL-02, MNT-02. Gate A needs every row don
 | Sentry alert received | `production-services.md` §5 step 6 | **Waiting** on the Sentry account (S00b §5), then Robera |
 | Quarterly drill reminder | `restore-reminder.yml` | Done |
 
+Interim (D-616): the backup and restore tooling is for Supabase/PostgreSQL; the monitors and the
+heartbeat are host-neutral and carry over to Yegara shared hosting (MySQL).
+
 ## Backup gaps before R3
 
 Hours between good backups, 2026-11-20 to 2026-12-05 (once a day at 02:00 UTC, started late by

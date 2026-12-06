@@ -1980,6 +1980,12 @@ email went back to Sabona (open). The backup started 8 to 11 hours late most day
 gaps from 2026-11-20 to 2026-12-05 were over 24 hours (worst 31.3 h, 76.5 h while Actions was
 out of minutes).
 
+**Hosting (D-616, Sabona after the build):** everything moves later to Yegara shared hosting with
+MySQL; the free services stay until then. Host-neutral and kept after the move: the URL monitors,
+the heartbeat (any cron can call it), the Sentry rules, the quarterly reminder, the RPO/RTO targets.
+Interim: `db-backup.yml`, `remote-db restore` and `restore.md` (Supabase/PostgreSQL), rewritten for
+Yegara's backups in the move.
+
 **Built:**
 
 - `db-backup.yml`: twice a day (02:00, 14:00 UTC); the restore check uses the shared filter

@@ -221,7 +221,9 @@ stays within the free tier: approve that first.
 ## 9. Uptime monitors and the backup heartbeat (R3, D-615)
 
 **Waiting on the choice of service** (Sabona: the free plans of UptimeRobot and Better Stack are for
-personal use only). With the chosen service, create:
+personal use only). The monitors check addresses only, so they move with the hosting: after the move
+to Yegara (D-616) only the addresses change, and Yegara's backup cron calls the same heartbeat.
+With the chosen service, create:
 
 | Monitor | Address | Alert when |
 |---|---|---|

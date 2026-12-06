@@ -8,6 +8,9 @@ database is lost" to green health on the restored one).
 Files in R2 aren't in it and don't need restoring (D-615 Q-5). Redis holds only queues and limits;
 it rebuilds itself.
 
+**Interim (D-616):** this runbook is for the free stand-ins (Supabase, PostgreSQL). After the move to
+Yegara shared hosting with MySQL it is rewritten for Yegara's backups; the targets stay.
+
 **Who:** Robera (Supabase, Render, the backup passphrase in Bitwarden) with Sabona. Commands run
 in PowerShell from `apps/api`. Note the clock time at the start and after each step.
 
