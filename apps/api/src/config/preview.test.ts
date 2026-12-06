@@ -11,7 +11,6 @@ const live = {
   NODE_ENV: 'production',
   DATABASE_URL:
     'postgresql://av_live:LiveDbPassw0rd@dpg-live.frankfurt-postgres.render.com/ayoungvest?sslmode=verify-full',
-  REDIS_URL: 'rediss://red-live:LiveRedisPass@frankfurt-keyvalue.render.com:6379',
   S3_ENDPOINT: 'https://acct.r2.cloudflarestorage.com',
   S3_REGION: 'auto',
   S3_ACCESS_KEY_ID: 'LIVEACCESSKEYID0001',
@@ -55,7 +54,6 @@ describe('preview mode (IS_PULL_REQUEST=true, D-189/D-190)', () => {
     }
     for (const name of [
       'DATABASE_URL',
-      'REDIS_URL',
       'S3_ENDPOINT',
       'S3_PUBLIC_BASE_URL',
       'S3_ACCESS_KEY_ID',

@@ -5,11 +5,12 @@ import { PrismaUserActivityRepository } from '../../src/modules/identity/infrast
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.1-S09: daily activity (ADM-02 data source). The middleware records after the response is
 // sent, so the tests wait for the row instead of expecting it at once.
 const { app, container, clock } = buildTestApp();
-const { prisma, redis } = container;
+const { prisma } = container;
 const t0 = new Date('2026-01-01T10:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -25,10 +26,7 @@ async function rows(userId: string, expected: number, timeoutMs = 5_000) {
   return prisma.userActivityDay.findMany({ where: { userId }, orderBy: { day: 'asc' } });
 }
 
-async function clearFlags() {
-  const keys = await redis.keys('activity:*');
-  if (keys.length > 0) await redis.del(...keys);
-}
+const clearFlags = () => clearCounters(prisma, 'activity:');
 
 beforeEach(async () => {
   await truncateAll(prisma);
@@ -38,7 +36,6 @@ beforeEach(async () => {
 afterAll(async () => {
   await clearFlags();
   await prisma.$disconnect();
-  redis.disconnect();
 });
 
 describe('daily activity (PP1.1-S09)', () => {
@@ -62,12 +59,12 @@ describe('daily activity (PP1.1-S09)', () => {
     expect(await prisma.userActivityDay.count()).toBe(0);
   });
 
-  it('a lost Redis flag still leaves one row: the write is idempotent', async () => {
+  it('a lost daily flag still leaves one row: the write is idempotent', async () => {
     const user = await createVerifiedUser(container);
     const client = await signInAs(app, container, user);
     await client.agent.get('/api/v1/auth/session').expect(200);
     expect(await rows(user.id, 1)).toHaveLength(1);
-    await clearFlags(); // as if Redis had restarted
+    await clearFlags(); // as if the flag had been lost
     await client.agent.get('/api/v1/auth/session').expect(200);
     await sleep(300);
     expect(await rows(user.id, 1)).toHaveLength(1);

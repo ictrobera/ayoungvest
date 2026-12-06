@@ -6,6 +6,7 @@ import { startJobs } from '../../src/jobs/runner.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.12-S05a (SRS §5.3, LEG-01; D-545): members submit data-subject requests (5 a day) and see
 // their own with the resolution; admins work through the queue (due in 30 days, overdue flagged)
@@ -34,7 +35,7 @@ let admin: Client;
 beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   mailer.clear();
   const m = await createVerifiedUser(container, { displayName: 'Abebe' });

@@ -9,6 +9,7 @@ import { expectAudited } from '../helpers/audit.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.7-S07 (TRS-02, PRF-03, PRJ-11, D-d, D-h, D-i, A-8): blocks inside teams, the admin team cap,
 // profile projects and the hide switch.
@@ -71,7 +72,7 @@ const join = (projectId: string, client: Client, data: object = {}) =>
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
   clock.set(new Date());
   owner = await signInAs(app, container, await createVerifiedUser(container));
   mate = await signInAs(app, container, await createVerifiedUser(container));

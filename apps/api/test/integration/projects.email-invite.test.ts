@@ -7,6 +7,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.9-S05 (your decision D-d, A-4): invite by exact email. The answer never shows whether the
 // address belongs to anyone; only an eligible member gets an invitation; every attempt is logged
@@ -27,7 +28,7 @@ const invitations = () => prisma.projectInvitation.count({ where: { projectId } 
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   owner = await signInAs(app, container, await createVerifiedUser(container));
   projectId = randomUUID();

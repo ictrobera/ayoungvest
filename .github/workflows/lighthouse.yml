@@ -32,12 +32,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:7.4.11
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 20
       mailpit:
         image: axllent/mailpit:v1.31.5
         ports: ['1025:1025', '8025:8025']
@@ -55,7 +49,6 @@ jobs:
       DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
       MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
       MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
-      REDIS_URL: redis://localhost:6379
       MAIL_PROVIDER: smtp
       MAIL_SMTP_HOST: localhost
       MAIL_SMTP_PORT: '1025'

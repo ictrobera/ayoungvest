@@ -126,7 +126,6 @@ describe('createMailer', () => {
   const base = {
     APP_ENV: 'development',
     DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest',
-    REDIS_URL: 'redis://localhost:6379',
     S3_ENDPOINT: 'http://localhost:9000',
     S3_REGION: 'us-east-1',
     S3_ACCESS_KEY_ID: 'ayoungvest-local',

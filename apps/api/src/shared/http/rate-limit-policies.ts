@@ -79,7 +79,7 @@ export const defaultRateLimitPolicies = {
 export type PolicyName = keyof typeof defaultRateLimitPolicies;
 export type RateLimitPolicies = Record<PolicyName, readonly RateRule[]>;
 
-/** While Redis is down these fall back to a per-instance in-memory limiter (D-187). */
+/** While the counter store fails these fall back to a per-instance in-memory limiter (D-187). */
 export const SENSITIVE_AUTH_POLICIES: ReadonlySet<PolicyName> = new Set([
   'signIn',
   'signUp',

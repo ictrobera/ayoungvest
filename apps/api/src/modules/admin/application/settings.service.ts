@@ -15,7 +15,7 @@ import {
   type EditableSettingKey,
 } from '../domain/settings.js';
 
-// Platform settings (PP1.13-S03a; ADM-01, TRS-06; D-574). Values are cached for 30 seconds in Redis
+// Platform settings (PP1.13-S03a; ADM-01, TRS-06; D-574). Values are cached for 30 seconds (the database cache, PP1.14-H2)
 // (shared by every instance) and the cache entry is dropped on each change. A change is validated
 // against its key's schema and audited with the old and new values; the same value again changes
 // nothing. A stored value that no longer fits its schema reads as the default.

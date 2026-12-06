@@ -9,6 +9,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.7-S01 (PRJ-06, PRJ-10–12, PRF-03, D-i, A-2): the team tables, invitee access and the
 // membership query.
@@ -69,7 +70,7 @@ const join = (projectId: string, userId: string, data: object = {}) =>
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
   clock.set(new Date());
   owner = await signInAs(app, container, await createVerifiedUser(container));
   invitee = await signInAs(app, container, await createVerifiedUser(container));

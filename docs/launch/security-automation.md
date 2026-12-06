@@ -57,7 +57,7 @@ policies per request, marks itself with all three. `rate-limit-attachment.test.t
 3. sets every limit to 1 and checks that the second request on one route per policy answers 429,
    and that the 429 came from that policy's counter (22 policies).
 
-The mechanism itself (keys, Redis, failing open, the in-memory fallback) is covered by
+The mechanism itself (keys, the database counters since PP1.14-H2, failing open, the in-memory fallback) is covered by
 `rate-limit.test.ts` (unit and integration).
 
 ## Adding a route
@@ -188,9 +188,8 @@ spreadsheet of data can be refused.
   Supabase CA (`NODE_EXTRA_CA_CERTS`, D-400). Prisma's migration engine and the backup's `pg_dump`
   still use `require`, because they don't understand `verify-full`. Checking their certificates is
   D-400's open follow-up and needs a test against Supabase with the founder.
-- **Redis:** Render Key Value on the private network only (`ipAllowList: []`). Render offers no TLS
-  for internal connections, so the connection is unencrypted inside Render's network and never
-  reachable from outside. If Redis ever moves outside Render, `rediss://` becomes required.
+- **Redis:** removed in PP1.14-H2 (D-618): counters, the cache and jobs are in the database, over
+  the same verified TLS connection.
 - **HTTPS:** the API sends HSTS for 1 year with `includeSubDomains` (helmet), and the web the same
   (S02). Render and Cloudflare Pages serve only HTTPS.
 - **`TRUST_PROXY=1`:** rechecked after the S03 deploy with two requests, one with a made-up
@@ -199,8 +198,8 @@ spreadsheet of data can be refused.
 ## ZAP baseline (SEC-04, D-596 Q-5, Q-6)
 
 `.github/workflows/zap-baseline.yml` runs on Mondays at 07:00 UTC and by hand, never on pull
-requests (D-519). It starts the browser tests' stack on the runner (Postgres, Redis, Mailpit,
-RustFS, the seeded test database, the API and worker), builds the web for production and serves it
+requests (D-519). It starts the browser tests' stack on the runner (Postgres, Mailpit,
+RustFS, the seeded test database, the API), builds the web for production and serves it
 with `vite preview`, which sends the enforced S02 headers and relays `/api`. ZAP 2.17.0 (pinned by
 digest) then runs `zap-baseline.py` against `http://localhost:4173`, not signed in, with the AJAX
 spider for 3 minutes, so it finds the app's routes. The signed-in full scan is Gate B.

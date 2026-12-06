@@ -1,5 +1,4 @@
 import express from 'express';
-import { Redis } from 'ioredis';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -8,30 +7,27 @@ import { loadConfig } from '../../src/config/env.js';
 import { buildContainer } from '../../src/container.js';
 import type { ErrorContext } from '../../src/shared/application/ports.js';
 import { errorHandler } from '../../src/shared/http/middleware/error-handler.js';
-import { RedisRateLimiter } from '../../src/shared/infrastructure/rate-limiter.redis.js';
+import type { DbCounters } from '../../src/shared/infrastructure/counters.js';
+import { DbRateLimiter } from '../../src/shared/infrastructure/rate-limiter.db.js';
 import { buildTestApp } from '../helpers/app.js';
+import { clearRateLimitKeys } from '../helpers/rate-limit.js';
 
-// Rate limiting against real Redis (PM0.2-S11): shared counters across instances, hashed keys
-// (D-169/D-187), the RateLimiter port, and fail-open behavior with Redis unreachable.
+// Rate limiting on the database counters (PM0.2-S11; PP1.14-H2, before Redis): shared counters
+// across instances, hashed keys (D-169/D-187), the RateLimiter port, and fail-open behavior when
+// the store fails.
 
 const config = loadConfig();
-const admin = new Redis(config.REDIS_URL);
+const { container: admin } = buildTestApp();
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const clear = () => clearRateLimitKeys(admin.prisma);
 
-async function clearRateLimitKeys() {
-  for (const pattern of ['rl:*', 'rlc:*']) {
-    const keys = await admin.keys(pattern);
-    if (keys.length > 0) await admin.del(...keys);
-  }
-}
-
-beforeAll(clearRateLimitKeys);
+beforeAll(clear);
 afterAll(async () => {
-  await clearRateLimitKeys();
-  admin.disconnect();
+  await clear();
+  await admin.lifecycle.shutdown();
 });
 
-describe('rateLimit middleware (real Redis)', () => {
+describe('rateLimit middleware (real database)', () => {
   it('shares the health counter across two app instances and stores no raw IP', async () => {
     const one = buildTestApp();
     const two = buildTestApp();
@@ -45,7 +41,9 @@ describe('rateLimit middleware (real Redis)', () => {
     expect(res.body.error.code).toBe('RATE_LIMITED');
     expect((await request(one.app).get('/api/v1/health/live')).status).toBe(200); // never limited
 
-    const keys = await admin.keys('rl:*');
+    const keys = (
+      await admin.prisma.counter.findMany({ where: { key: { startsWith: 'rl:' } } })
+    ).map((row) => row.key);
     expect(keys.length).toBeGreaterThan(0);
     // The rule window is part of the name (PP1.9-S03): rl:<policy>:<keyBy>:<windowSec>:…
     expect(keys.every((k) => /^rl:health:ip:60:ip:[0-9a-f]{32}$/.test(k))).toBe(true);
@@ -55,7 +53,7 @@ describe('rateLimit middleware (real Redis)', () => {
   });
 });
 
-describe('RedisRateLimiter (real Redis)', () => {
+describe('DbRateLimiter (real database)', () => {
   it('allows max hits, denies the next with a retry time, and resets after the window', async () => {
     const { container } = buildTestApp();
     const { rateLimiter } = container;
@@ -70,15 +68,11 @@ describe('RedisRateLimiter (real Redis)', () => {
     await container.lifecycle.shutdown();
   });
 
-  it('fails open quickly when Redis is unreachable and reports once', async () => {
-    const dead = new Redis('redis://127.0.0.1:6390', {
-      lazyConnect: true,
-      retryStrategy: () => 1_000,
-    });
-    dead.on('error', () => {});
+  it('fails open when the store fails and reports once', async () => {
+    const failing = { hit: () => Promise.reject(new Error('down')) } as unknown as DbCounters;
     const reports: ErrorContext[] = [];
-    const limiter = new RedisRateLimiter({
-      redis: dead,
+    const limiter = new DbRateLimiter({
+      counters: failing,
       logger: { error: () => {} },
       errorReporter: { captureException: (_e, c) => void reports.push(c), flush: async () => {} },
     });
@@ -88,13 +82,16 @@ describe('RedisRateLimiter (real Redis)', () => {
     expect(first.allowed && second.allowed).toBe(true);
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(reports).toHaveLength(1);
-    dead.disconnect();
   });
 });
 
-describe('rateLimit with Redis unreachable', () => {
+describe('rateLimit with the database unreachable', () => {
   it('keeps serving: health fails open, the auth fallback still limits', async () => {
-    const deadContainer = buildContainer({ ...config, REDIS_URL: 'redis://127.0.0.1:6390' });
+    // Nothing listens on port 1, so every counter call fails at once.
+    const deadContainer = buildContainer({
+      ...config,
+      DATABASE_URL: 'postgresql://x:y@127.0.0.1:1/none',
+    });
     const deadApp = createApp(deadContainer);
     for (let i = 0; i < 65; i += 1) {
       const res = await request(deadApp).get('/api/v1/health');

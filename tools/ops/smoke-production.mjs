@@ -40,11 +40,11 @@ export async function runChecks(opts, fetchImpl = fetch) {
   const health = (base) => async () => {
     const { status, body } = await getJson(fetchImpl, `${base}/api/v1/health`);
     const d = body?.data;
-    const ok = status === 200 && d?.checks?.db === 'ok' && d?.checks?.redis === 'ok';
+    const ok = status === 200 && d?.checks?.db === 'ok';
     const versionOk = !opts.version || d?.version === opts.version;
     return [ok && versionOk, `HTTP ${status}, version ${d?.version ?? '?'}`];
   };
-  await add('API health (db, redis, version)', health(opts.api));
+  await add('API health (db, version)', health(opts.api));
   if (opts.web) await add('Web relay to the API', health(opts.web));
   // The web's security headers (PP1.14-S02, D-595): on a static page (`_headers`) and on a
   // Function response (the middleware); and the public files domain in the policy's img-src.

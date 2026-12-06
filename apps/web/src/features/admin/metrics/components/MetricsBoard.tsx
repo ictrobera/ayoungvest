@@ -1,5 +1,5 @@
 import type { AdminMetricsResponse } from '@ayoungvest/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { METRIC_BREAKDOWNS, breakdownOf, type MetricsView } from '../range';
@@ -44,6 +44,9 @@ export function MetricsBoard({
   const selected = data.metrics.find((m) => m.key === view.metric) ?? data.metrics[0];
   const options = selected ? (METRIC_BREAKDOWNS[selected.key] ?? []) : [];
   const breakdown = selected ? breakdownOf({ ...view, metric: selected.key }) : NONE;
+  // Kept here: the chart remounts when a new granularity's data arrives, and a "Show as table"
+  // clicked while it loaded must not be undone by it.
+  const [asTable, setAsTable] = useState(false);
 
   return (
     <div className={cn('flex flex-col gap-4', faded && 'opacity-60')}>
@@ -74,6 +77,8 @@ export function MetricsBoard({
           key={`${selected.key}-${data.granularity}`}
           title={t(`metrics.names.${selected.key}`)}
           granularity={data.granularity}
+          asTable={asTable}
+          onAsTableChange={setAsTable}
           points={selected.series.map((p) => ({
             ...p,
             value: typeof p.value === 'number' ? p.value : 0, // never "<5" outside breakdowns

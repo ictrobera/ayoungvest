@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.8-S03 (NET-05, NET-07, NET-14, TRS-02; D-339 A-1, A-2; D-345): posts against PostgreSQL and
 // the local object store. Small mention caps so the limits can be reached.
@@ -40,7 +41,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   author = await signInAs(app, container, await createVerifiedUser(container));
   reader = await signInAs(app, container, await createVerifiedUser(container));
 });

@@ -10,6 +10,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries, clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.6-S08 (SI-03, D-f, D-305 A-9, A-10): link previews of projects: one generic answer for
 // everything not previewable, English labels, the stable image link and cache clearing.
@@ -59,8 +60,8 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('project-meta:*')) await container.redis.del(key);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'project-meta:');
+  await clearCounters(container.prisma, 'rl');
   await prisma.legalDocument.create({
     data: {
       id: newId(),

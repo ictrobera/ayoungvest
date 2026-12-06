@@ -22,18 +22,6 @@ services:
       timeout: 5s
       retries: 20
 
-  redis:
-    image: redis:7.4.11
-    ports:
-      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
-    volumes:
-      - redis-data:/data
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
   rustfs:
     image: rustfs/rustfs:1.0.1
     environment:
@@ -87,5 +75,4 @@ services:
 
 volumes:
   postgres-data:
-  redis-data:
   rustfs-data:

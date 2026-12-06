@@ -11,6 +11,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.12-S03c (PRF-08; A-4, D-525, D-535, D-537): the 15-minute sweep sends the reminder 48 hours
 // before the purge with a fresh cancel link, purges on time (solo project deleted, shared project
@@ -98,7 +99,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   mailer.clear();
 });

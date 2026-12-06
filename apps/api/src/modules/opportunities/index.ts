@@ -31,7 +31,7 @@ import { PrismaVerificationRepository } from './infrastructure/prisma-verificati
 // verification (S03), the public hub (S04). The rules are in domain/. Other modules use only
 // what is exported here.
 
-/** What the curation services need: also built by the import command, without HTTP or Redis. */
+/** What the curation services need: also built by the import command, without HTTP. */
 export type CoreDeps = Pick<Container, 'prisma' | 'tx' | 'events' | 'clock' | 'displayNames'> & {
   config: Pick<Container['config'], 'REQUIRE_SECOND_CURATOR'>;
 };

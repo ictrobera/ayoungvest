@@ -2105,3 +2105,39 @@ browser suite with `CI=1` (the API alone runs the jobs, emails through Mailpit):
 
 **Actual lines:** production about 400 net (jobs 351, runner 73, tick 22, schema 33; BullMQ
 adapter and worker removed); tests +322/−316.
+
+### PP1.14-H2 — The rest of Redis in the database; Redis removed
+
+**Branch:** `slice/pp1.14-h2`, from `slice/pp1.14-h1`. 2026-12-06 (D-618, D-621).
+
+**Built:**
+
+- `counters` and `cache_entries` (migration `0020_p1_14_counters`). `DbCounters`: a fixed-window
+  `hit` (the increment returns its own row inside a transaction, so concurrent hits each see their
+  count, on PostgreSQL and MySQL), `decrement`, `clear`, `set`, `setOnce`, `remainingMs`,
+  `purgeExpired`. An expired row counts as absent; the hourly `counters.purge` job deletes them.
+- On it: the route rate limits (`DbRateLimitStore` for express-rate-limit, inside the existing
+  fallback wrapper), the `RateLimiter` port, the sign-in attempt counter and lock, the daily
+  activity flags, the email-sent marker; `DbCache` for the Cache port (shared by every process, so
+  a block or a setting change is seen everywhere).
+- Removed: `ioredis`, `rate-limit-redis`, `REDIS_URL`, the Redis health probe (health reports
+  `db` only), the Redis service in Docker Compose, CI, the weekly workflows and `render.yaml`.
+
+- **Found by the browser run:** Admin → Metrics lost "Show as table" when the weekly data arrived
+  after the click (the chart remounts with the new granularity), 1 run in 5 on mobile. The choice
+  now lives in `MetricsBoard`; a unit test changes the data after the click (fails without it);
+  `metrics.spec.ts` 41 of 41 with `--repeat-each=5`.
+
+**After deploy (founder):** delete `ayoungvest-redis` (Render → Key Value) and the API's old
+`REDIS_URL` and `WORKER_MODE` variables; that closes O-1 (`encryption.md`).
+
+**Checks (Node 26.12.0; CI uses 24):** `counters.test.ts` (6: the window, 50 hits at once counted
+exactly (failed before the transaction), decrement and clear, `setOnce` under concurrency, purge,
+the cache); the rate-limit, sign-in (lock expiry, store failing), health (database down) and
+smoke-check tests updated. Lint (0 errors, `main`'s 10 warnings), typecheck, depcruise,
+format:check, MySQL schema check, data inventory, migration drift, `npm test` (121 + 586 + 650),
+test:tools 134, test:int 760; the full browser suite with `CI=1` and the local Redis stopped: 208
+passed, 52 skipped, none flaky.
+
+**Actual lines:** production +88/−280 in existing files plus 279 new (counters 112, cache 49,
+rate limiter 87, daily flags 16, purge job 25): about 90 net; tests +243/−228 and 98 new.

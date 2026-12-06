@@ -200,12 +200,6 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:7.4.11
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s --health-timeout 5s --health-retries 20
       # SMTP test server for the mailer integration test (PM0.2-S10); same image as docker-compose.
       mailpit:
         image: axllent/mailpit:v1.31.5
@@ -217,7 +211,6 @@ jobs:
       DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
       MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
       MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
-      REDIS_URL: redis://localhost:6379
       S3_ENDPOINT: http://localhost:9000
       S3_REGION: us-east-1
       S3_ACCESS_KEY_ID: ayoungvest-local
@@ -290,9 +283,9 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
     # Full stack since PP1.1-S10 (D-244): the browser tests sign in for real against the API (which
-    # runs the background jobs too, PP1.14-H1) on this database and read emails from Mailpit. The job runs in the Playwright container,
-    # so the services are reached by their names (postgres, redis, mailpit). Local-only CI
-    # credentials, as in the integration job; never real secrets.
+    # runs the background jobs too, PP1.14-H1) on this database and read emails from Mailpit. The
+    # job runs in the Playwright container, so the services are reached by their names (postgres,
+    # mailpit). Local-only CI credentials, as in the integration job; never real secrets.
     services:
       postgres:
         image: postgres:17.11
@@ -303,12 +296,6 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U ayoungvest -d ayoungvest_test"
-          --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
-        image: redis:7.4.11
-        ports: ['6379:6379']
-        options: >-
-          --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 20
       mailpit:
         image: axllent/mailpit:v1.31.5
@@ -331,7 +318,6 @@ jobs:
       DATABASE_URL_TEST: postgresql://app_user:ayoungvest@postgres:5432/ayoungvest_test
       MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
       MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
-      REDIS_URL: redis://redis:6379
       MAIL_PROVIDER: smtp
       MAIL_SMTP_HOST: mailpit
       MAIL_SMTP_PORT: '1025'

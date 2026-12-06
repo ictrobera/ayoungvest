@@ -7,6 +7,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S02c: what teams, owners, writers and others see of hidden and removed projects, profiles
 // and notes (TRS-04; D-455, D-459, D-461, D-465 to D-467). Actions are seeded directly (S04
@@ -53,7 +54,7 @@ async function act(
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   owner = await signInAs(
     app,
     container,

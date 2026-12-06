@@ -10,9 +10,9 @@ Everything is defined in `render.yaml` (a Render Blueprint) and runs on the **fr
 |---|---|---|
 | API web service | `ayoungvest-api` | Express API. Also runs the background jobs and the outbox as short ticks over the database (`JOB_TICK=timer`: every minute and after requests that queued work; PP1.14-H1, D-618). On Yegara shared hosting `JOB_TICK=cron` and a cPanel cron runs `npm run tick` every 5 minutes. Sleeps after 15 minutes without traffic; jobs only run while it's awake. |
 | PostgreSQL 17 | `ayoungvest-db` | Free: 1 GB, **expires 30 days after creation** (see §5). Internal access only (`ipAllowList: []`). |
-| Key Value (Redis) | `ayoungvest-redis` | Free: 25 MB, in memory only (lost on restart; the outbox can rebuild important jobs, D-178). `maxmemoryPolicy: noeviction` (BullMQ). Internal access only. |
+| Key Value (Redis) | `ayoungvest-redis` | **No longer used** (PP1.14-H2, D-618): counters, the cache and jobs are in the database. The Blueprint no longer lists it; the founder deletes it in the dashboard after H2 is deployed. |
 
-Health checks: Render checks `GET /api/v1/health/live` (process alive). `GET /api/v1/health` reports `db` and `redis` as `ok`/`down` (200/503) for monitoring (D-179).
+Health checks: Render checks `GET /api/v1/health/live` (process alive). `GET /api/v1/health` reports `db` as `ok`/`down` (200/503) for monitoring (D-179).
 
 **Before any real users** (R1 pilot / P1.14): the move to Yegara shared cPanel hosting (D-616, D-618). Present a cost estimate to the founder first (D-178/D-189 revisit trigger).
 
@@ -32,12 +32,12 @@ Health checks: Render checks `GET /api/v1/health/live` (process alive). `GET /ap
 
 What follows is how previews behave when they're on. A preview **copies all env vars of the live service**, including the database URL and secrets. Render sets `IS_PULL_REQUEST=true` on previews, and the API then:
 
-- replaces the database, Redis, S3, SMTP/Resend and Sentry settings with obvious placeholders;
+- replaces the database, S3, SMTP/Resend and Sentry settings with obvious placeholders;
 - replaces `SESSION_SECRET` and `RATE_LIMIT_PEPPER` with fresh random values (never logged);
 - skips migrations and doesn't start job workers;
 - logs `preview mode: data services disabled`.
 
-So a preview **never touches live data, never sends real email and never uses live storage**. Expected preview results: `/api/v1/health/live` → 200; `/api/v1/health` → 503 with `db` and `redis` `down`. Database code is covered by CI's integration job.
+So a preview **never touches live data, never sends real email and never uses live storage**. Expected preview results: `/api/v1/health/live` → 200; `/api/v1/health` → 503 with `db` `down`. Database code is covered by CI's integration job.
 
 If previews ever need real checks, present a shared preview database (about $6/month) to the founder first (D-189 revisit trigger).
 
@@ -48,7 +48,6 @@ If previews ever need real checks, present a shared preview database (about $6/m
 | Variable | Source on Render | Notes |
 |---|---|---|
 | `DATABASE_URL`, `MIGRATION_DATABASE_URL` | `sync: false`, set by the founder (Supabase, D-386) | The app's pooler URL and the owner's session URL |
-| `REDIS_URL` | `fromService: ayoungvest-redis` | |
 | `SESSION_SECRET`, `RATE_LIMIT_PEPPER`, `IP_HASH_SALT` | `generateValue: true` (Render generates and hides them) | Secrets in prep PRs always use `generateValue` (D-182) |
 | `PSEUDONYM_SECRET`, `WEB_PROXY_SECRETS` | `sync: false`, set by the founder | D-517, D-416 |
 | `APP_ENV` | `preview` | Allows placeholders. Becomes `production` in its own PR after `production-services.md` §1–§6 (D-592); production requires Resend and `SENTRY_DSN` and refuses placeholders. |

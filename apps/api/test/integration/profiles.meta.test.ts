@@ -7,10 +7,11 @@ import { metaCacheKey } from '../../src/modules/profiles/application/meta.servic
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs, type TestUser } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.3-S07 (PRF-06): GET /profiles/:id/meta for link previews, its cache and invalidation.
 const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
-const { prisma, redis } = container;
+const { prisma } = container;
 let owner: TestUser;
 const meta = (id: string) => asVisitor(app).get(`/api/v1/profiles/${id}/meta`).expect(200);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,13 +22,13 @@ async function waitFor(check: () => Promise<boolean>, timeoutMs = 8_000) {
     await sleep(50);
   }
 }
-const cached = () => redis.exists(`cache:${metaCacheKey(owner.id)}`).then((n) => n === 1);
+const cachedRow = () => prisma.cacheEntry.findUnique({ where: { key: metaCacheKey(owner.id) } });
+const cached = () => cachedRow().then((row) => row !== null);
 
 beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  const keys = await redis.keys('cache:profile-meta:*');
-  if (keys.length > 0) await redis.del(...keys);
+  await clearCacheEntries(prisma, 'profile-meta:');
   owner = await createVerifiedUser(container, { displayName: 'Tigist <b>Bekele</b>' });
   await prisma.profile.update({
     where: { userId: owner.id },
@@ -64,7 +65,8 @@ describe('GET /profiles/:id/meta', () => {
   it('is cached for 5 minutes and cleared when the profile changes', async () => {
     await prisma.profile.update({ where: { userId: owner.id }, data: { visibility: 'public' } });
     expect((await meta(owner.id)).body.data.indexable).toBe(true);
-    expect(await redis.ttl(`cache:${metaCacheKey(owner.id)}`)).toBeGreaterThan(290);
+    const expiresAt = (await cachedRow())?.expiresAt.getTime() ?? 0;
+    expect(expiresAt - Date.now()).toBeGreaterThan(290_000);
     // A direct database change isn't seen while cached…
     await prisma.profile.update({ where: { userId: owner.id }, data: { headline: 'Changed' } });
     expect((await meta(owner.id)).body.data.headline).toBe('Agritech founder');

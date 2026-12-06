@@ -14,6 +14,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.8-S04 (TRS-03, NET-07; D-339, D-345): moderators read earlier versions (audited), versions
 // frozen as evidence, the daily cleanup and mention notifications.
@@ -49,7 +50,7 @@ const versions = (client: Client, id: string) =>
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   author = await signInAs(
     app,

@@ -22,9 +22,9 @@ import {
 
 import { markRateLimit } from './rate-limit-mark.js';
 
-// `rateLimit(policyName)` (PM0.2-S11, plan M0.2 T10, D-169, D-187, D-188). Counters live in Redis
-// so limits hold across instances. Keys never contain a raw IP, email or token: they are
-// HMAC-SHA256 with RATE_LIMIT_PEPPER. When Redis is unreachable, the sensitive auth policies use a
+// `rateLimit(policyName)` (PM0.2-S11, plan M0.2 T10, D-169, D-187, D-188). Counters live in the database
+// (PP1.14-H2) so limits hold across processes. Keys never contain a raw IP, email or token: they are
+// HMAC-SHA256 with RATE_LIMIT_PEPPER. When the store fails, the sensitive auth policies use a
 // per-instance in-memory limiter with the same limits and everything else is allowed; the outage
 // is logged at error and reported at most once a minute.
 
@@ -33,7 +33,7 @@ type Log = (obj: Record<string, unknown>, msg: string) => void;
 export type RateLimitDeps = {
   policies: RateLimitPolicies;
   pepper: string;
-  /** Builds the shared (Redis) store for one rule; injected so http/ doesn't import infrastructure. */
+  /** Builds the shared (database) store for one rule; injected so http/ doesn't import infrastructure. */
   createStore: (prefix: string, windowMs: number) => Store;
   logger: { info: Log; warn: Log; error: Log };
   errorReporter: ErrorReporter;
@@ -69,7 +69,7 @@ class ResilientStore implements Store {
   private store(): Store {
     if (!this.primary) {
       this.primary = this.build();
-      // A failed init (Redis down at start) surfaces on the next increment, which rebuilds.
+      // A failed init (the store down at start) surfaces on the next increment, which rebuilds.
       void Promise.resolve(this.options && this.primary.init?.(this.options)).catch(() => {});
     }
     return this.primary;

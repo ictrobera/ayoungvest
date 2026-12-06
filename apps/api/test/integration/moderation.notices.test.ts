@@ -7,6 +7,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S04c: the owner's notices and essential emails (TRS-05; D-473, D-482), through the
 // outbox and the email.send worker (fake mailer). Auto-hide is on for posts at 3 reporters here.
@@ -63,7 +64,7 @@ let caseId: string;
 beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   owner = await signInAs(app, container, await createVerifiedUser(container));
   postId = await seedPost(owner.user.id);

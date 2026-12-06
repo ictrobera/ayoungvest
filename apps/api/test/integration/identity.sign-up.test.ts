@@ -12,15 +12,16 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 import { captureLogs } from '../helpers/log-capture.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.1-S04: POST /auth/sign-up with consents, the outbox handlers and both emails, end to end
-// (real database, Redis, outbox dispatcher and email.send worker; fake mailer).
+// (real database, outbox and email.send job; fake mailer).
 const logs = captureLogs();
 const { app, container, clock, mailer } = buildTestApp({
   logger: logs.logger,
   jobScope: `test-${randomUUID()}`,
 });
-const { prisma, redis } = container;
+const { prisma } = container;
 const t0 = new Date('2026-01-01T00:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 const PASSWORD = 'correct horse battery';
@@ -60,10 +61,7 @@ const signUp = (patch: Record<string, unknown> = {}, ip = '203.0.113.10') =>
 const tokenFrom = (text: string) => /verify-email\?token=([A-Za-z0-9_-]+)/.exec(text)?.[1];
 
 async function clearRateLimits() {
-  for (const pattern of ['rl:*', 'rlc:*']) {
-    const keys = await redis.keys(pattern);
-    if (keys.length > 0) await redis.del(...keys);
-  }
+  await clearCounters(prisma, 'rl:', 'rlc:');
 }
 
 beforeAll(() => void startJobs(container));

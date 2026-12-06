@@ -91,7 +91,7 @@ describe('SmtpMailer (real Mailpit)', () => {
   }, 20_000); // the first SMTP connection after Mailpit starts can be slow
 });
 
-describe('email.send processor (real Redis)', () => {
+describe('email.send processor (real database)', () => {
   const lines: { level: string; text: string }[] = [];
   const logger = {
     info: (obj: Record<string, unknown>, msg: string) =>
@@ -110,7 +110,7 @@ describe('email.send processor (real Redis)', () => {
     mailer,
     templates,
     recipients,
-    redis: container.redis,
+    counters: container.counters,
     logger,
     errorReporter: reporter,
     clock: container.clock,
@@ -146,7 +146,7 @@ describe('email.send processor (real Redis)', () => {
 
     expect(mailer.sent).toHaveLength(1);
     expect(mailer.last()).toMatchObject({ to: 'abebe+u1@example.com', idempotencyKey });
-    expect(await container.redis.get(sentMarkerKey(idempotencyKey))).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(await container.counters.remainingMs(sentMarkerKey(idempotencyKey))).toBeGreaterThan(0);
     expect(lines.map((l) => l.text).join('\n')).not.toContain('abebe');
     expect(lines.at(-1)?.text).toContain('email already sent; skipping');
   });

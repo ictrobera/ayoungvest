@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ActivityService } from './activity.service.js';
 
-// Daily activity (PP1.1-S09, ADM-02): one row per member per day; Redis keeps the database to one
-// write a day, and a Redis outage falls back to the idempotent upsert. Since PP1.13-S01a (D-559) the
+// Daily activity (PP1.1-S09, ADM-02): one row per member per day; a daily flag keeps the database to one
+// write a day, and a flag-store failure falls back to the idempotent upsert. Since PP1.13-S01a (D-559) the
 // day is taken in REPORTING_TZ (Addis Ababa, UTC+3 here) and the row keeps the first request's
 // instant and the zone.
 const TZ = 'Africa/Addis_Ababa';
@@ -36,7 +36,7 @@ describe('ActivityService (PP1.1-S09, PP1.13-S01a)', () => {
     expect(activity.recordDay).not.toHaveBeenCalled();
   });
 
-  it('with Redis unavailable it still writes (the upsert is idempotent)', async () => {
+  it('with the flag store unavailable it still writes (the upsert is idempotent)', async () => {
     const { service, activity } = setup(async () => null);
     await service.record('u1');
     expect(activity.recordDay).toHaveBeenCalledWith('u1', '2026-01-01', expect.anything());

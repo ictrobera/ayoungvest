@@ -4,7 +4,7 @@
      tools/ci/data-purposes.mjs (PP1.14-S06 and R2; D-597, D-606). Do not edit: change the
      purposes in data-purposes.mjs and run the script. CI fails when this file is out of date. -->
 
-75 tables, 607 columns, 168 of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).
+77 tables, 613 columns, 171 of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).
 
 ### OutboxEvent
 
@@ -61,6 +61,30 @@ Kept: One row per repeating job; replaced in place.
 | `name` | `name` | String |  |  |  |
 | `nextRunAt` | `next_run_at` | DateTime |  |  |  |
 | `updatedAt` | `updated_at` | DateTime |  |  |  |
+
+### Counter
+
+Table `counters`. Short-lived counters and flags (PP1.14-H2): rate limits, failed sign-ins and their lock, once-a-day activity flags, the email-sent marker.
+
+Kept: Until it expires (a minute to a day); expired rows deleted hourly.
+
+| Field | Column | Type | Personal | Schema note | Purpose |
+|---|---|---|---|---|---|
+| `key` | `key` | String | yes |  | An HMAC of an IP, email or account (never the raw value), or an account ID in the activity flag. |
+| `count` | `count` | Int |  |  |  |
+| `expiresAt` | `expires_at` | DateTime |  |  |  |
+
+### CacheEntry
+
+Table `cache_entries`. Cached results (PP1.14-H2): profile and project link previews, blocks, unread counts, settings.
+
+Kept: Seconds to minutes until it expires; expired rows deleted hourly.
+
+| Field | Column | Type | Personal | Schema note | Purpose |
+|---|---|---|---|---|---|
+| `key` | `key` | String | yes |  | Can hold an account or project ID. |
+| `value` | `value` | Json | yes |  | A cached copy of data kept elsewhere (a block list, a profile preview). |
+| `expiresAt` | `expires_at` | DateTime |  |  |  |
 
 ### User
 

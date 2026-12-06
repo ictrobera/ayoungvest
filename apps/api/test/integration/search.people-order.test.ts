@@ -7,6 +7,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.9-S04 (NET-09; your decision D-g): the order without a keyword, the "Connected" label and
 // the daily shuffle among equal scores.
@@ -48,7 +49,7 @@ const names = async (query: string) => (await results(query)).map((p) => p.displ
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date('2026-11-16T09:00:00Z'));
   const user = await createVerifiedUser(container, { displayName: 'Me Searcher' });
   await prisma.profile.update({

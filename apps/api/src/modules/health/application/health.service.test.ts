@@ -36,33 +36,33 @@ afterEach(() => {
 
 describe('HealthService', () => {
   it('reports ok with every check ok', async () => {
-    const { health } = service([ok('db'), ok('redis')]);
+    const { health } = service([ok('db'), ok('storage')]);
     expect(await health.check()).toEqual({
       status: 'ok',
       version: 'v1.2.3',
-      checks: { db: 'ok', redis: 'ok' },
+      checks: { db: 'ok', storage: 'ok' },
     });
   });
 
   it('reports degraded with the failing check down and passes the error only to the hook', async () => {
-    const { health, errors } = service([ok('db'), failing('redis')]);
+    const { health, errors } = service([ok('db'), failing('storage')]);
     const result = await health.check();
     expect(result).toEqual({
       status: 'degraded',
       version: 'v1.2.3',
-      checks: { db: 'ok', redis: 'down' },
+      checks: { db: 'ok', storage: 'down' },
     });
     expect(JSON.stringify(result)).not.toMatch(/ECONNREFUSED|10\.0\.0\.5|hunter2/);
     expect(errors).toHaveLength(1);
-    expect(errors[0]?.name).toBe('redis');
+    expect(errors[0]?.name).toBe('storage');
   });
 
   it('counts a hanging probe as down after 1 s', async () => {
     vi.useFakeTimers();
-    const { health, errors } = service([ok('db'), hanging('redis')]);
+    const { health, errors } = service([ok('db'), hanging('storage')]);
     const pending = health.check();
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(await pending).toMatchObject({ status: 'degraded', checks: { redis: 'down' } });
+    expect(await pending).toMatchObject({ status: 'degraded', checks: { storage: 'down' } });
     expect(String(errors[0]?.error)).toContain('timed out');
   });
 
@@ -91,7 +91,7 @@ describe('HealthService', () => {
     let now = 0;
     let up = true;
     const flaky: DependencyProbe = {
-      name: 'redis',
+      name: 'storage',
       check: async () => {
         if (!up) throw new Error('down');
       },
@@ -112,7 +112,7 @@ describe('HealthService', () => {
     await at(70_000); // down → ok: recovery reported
     await at(75_000); // still ok: silent
 
-    expect(errors.map((e) => e.name)).toEqual(['redis', 'redis']);
-    expect(recovered).toEqual(['redis']);
+    expect(errors.map((e) => e.name)).toEqual(['storage', 'storage']);
+    expect(recovered).toEqual(['storage']);
   });
 });

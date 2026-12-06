@@ -11,6 +11,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.5-S01 (TRS-02, ACC-03, A-1, A-2): blocking, its clean-up, the shared block check in
 // profiles and notifications, and [SEC-01] authorization.
@@ -27,7 +28,7 @@ const now = new Date();
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
   a = await signInAs(app, container, await createVerifiedUser(container, { displayName: 'Abebe' }));
   b = await signInAs(app, container, await createVerifiedUser(container, { displayName: 'Bontu' }));
 });

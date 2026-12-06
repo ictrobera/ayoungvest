@@ -6,10 +6,11 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.3-S06 (PRF-07, SEC-04, PRIV-01): POST and DELETE /me/avatar against the real local storage.
 const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
-const { prisma, redis } = container;
+const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let me: Client;
 
@@ -29,8 +30,7 @@ const fetchObject = (url: string) =>
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  const keys = await redis.keys('rl:*');
-  if (keys.length > 0) await redis.del(...keys);
+  await clearCounters(prisma, 'rl:');
   me = await signInAs(app, container, await createVerifiedUser(container));
 });
 afterAll(() => prisma.$disconnect());

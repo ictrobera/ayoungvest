@@ -8,6 +8,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.7-S02, S03 (PRJ-10, PRJ-11, D-b, D-h, A-1, A-3, A-9, D-324): asking to join, accepting within the
 // cap, the neutral decline with its optional note and 30-day wait, withdrawing.
@@ -65,7 +66,7 @@ async function later(days: number) {
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
   clock.set(new Date());
   owner = await signInAs(
     app,

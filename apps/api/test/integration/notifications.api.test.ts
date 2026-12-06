@@ -16,6 +16,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.4-S02 (NOT-01, COM-02, D-c, D-d, A-2–A-4): the notifications API with live lookups, the
 // badge, seen, read, read-all with undo, and [SEC-01] authorization.
@@ -46,9 +47,7 @@ const removedPosts = new Set<string>();
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:notifications:*')) {
-    await container.redis.del(key);
-  }
+  await clearCacheEntries(container.prisma, 'notifications:');
   clock.set(new Date());
   me = await signInAs(app, container, await createVerifiedUser(container, { displayName: 'Me' }));
   other = await signInAs(app, container, await createVerifiedUser(container));

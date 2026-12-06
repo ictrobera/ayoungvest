@@ -21,7 +21,7 @@ function fakeFetch(routes) {
 }
 
 const healthy = (version = 'abc123') =>
-  json(200, { data: { status: 'ok', version, checks: { db: 'ok', redis: 'ok' } } });
+  json(200, { data: { status: 'ok', version, checks: { db: 'ok' } } });
 
 const full = {
   api: 'https://api.test',
@@ -59,12 +59,9 @@ describe('smoke-production', () => {
     );
   });
 
-  it('fails a database or Redis that is down, and a different version', async () => {
+  it('fails a database that is down, and a different version', async () => {
     const down = fakeFetch([
-      [
-        'api.test',
-        () => json(503, { data: { version: 'abc123', checks: { db: 'down', redis: 'ok' } } }),
-      ],
+      ['api.test', () => json(503, { data: { version: 'abc123', checks: { db: 'down' } } })],
     ]);
     const [api] = await runChecks({ api: 'https://api.test' }, down);
     assert.equal(api[1], false);
@@ -77,7 +74,7 @@ describe('smoke-production', () => {
     assert.deepEqual(
       checks.map(([name, ok]) => [name, ok]),
       [
-        ['API health (db, redis, version)', true],
+        ['API health (db, version)', true],
         ['Public files domain over HTTPS', false],
         ['DMARC record', false],
         ['SPF and DKIM records', false],
@@ -107,7 +104,7 @@ describe('smoke-production', () => {
     const checks = await runChecks({ api: 'https://api.test' }, async () => {
       throw new Error('ECONNREFUSED');
     });
-    assert.deepEqual(checks[0], ['API health (db, redis, version)', false, 'ECONNREFUSED']);
+    assert.deepEqual(checks[0], ['API health (db, version)', false, 'ECONNREFUSED']);
   });
 
   it('fails when the web sends no policy, or its img-src lacks the files domain (PP1.14-S02)', async () => {

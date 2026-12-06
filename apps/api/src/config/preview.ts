@@ -30,7 +30,6 @@ export function previewSource(
     APP_ENV: 'preview',
     DATABASE_URL: `postgresql://${P}:${P}@${P}.invalid:5432/${P}?sslmode=verify-full`,
     DATABASE_URL_TEST: undefined,
-    REDIS_URL: `redis://${P}.invalid:6379`,
     S3_ENDPOINT: `https://${P}.invalid`,
     S3_REGION: P,
     S3_ACCESS_KEY_ID: P,

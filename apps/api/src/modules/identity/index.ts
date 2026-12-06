@@ -23,14 +23,14 @@ import { legalRoutes } from './http/legal.routes.js';
 import { sessionMiddleware } from './http/session.middleware.js';
 import { settingsRoutes } from './http/settings.routes.js';
 import { Argon2PasswordHasher } from './infrastructure/argon2.hasher.js';
+import { DbAttemptCounter } from './infrastructure/db-attempt-counter.js';
+import { DbDailyFlags } from './infrastructure/db-daily-flags.js';
 import { PrismaAuthTokenRepository } from './infrastructure/prisma-auth-token.repository.js';
 import { PrismaConsentRepository } from './infrastructure/prisma-consent.repository.js';
 import { PrismaLegalDocumentRepository } from './infrastructure/prisma-legal-document.repository.js';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository.js';
 import { PrismaUserActivityRepository } from './infrastructure/prisma-user-activity.repository.js';
 import { PrismaUserRepository } from './infrastructure/prisma-user.repository.js';
-import { RedisAttemptCounter } from './infrastructure/redis-attempt-counter.js';
-import { RedisDailyFlags } from './infrastructure/redis-daily-flags.js';
 
 // Identity module (PP1.1): accounts, sessions, sign-up and sign-in, legal documents. Registered
 // first, so the session middleware and the CSRF check (S03) run before every other module's routes.
@@ -51,8 +51,8 @@ export function register(container: Container, router: Router): void {
     consents: new PrismaConsentRepository(),
     tokens: new PrismaAuthTokenRepository(prisma),
     sessions,
-    attempts: new RedisAttemptCounter({
-      redis: container.redis,
+    attempts: new DbAttemptCounter({
+      counters: container.counters,
       pepper: config.RATE_LIMIT_PEPPER,
       logger: container.logger,
       errorReporter: container.errorReporter,
@@ -66,7 +66,7 @@ export function register(container: Container, router: Router): void {
   });
   router.use(sessionMiddleware(sessions, cookieName));
   const activity = new ActivityService({
-    flags: new RedisDailyFlags(container.redis),
+    flags: new DbDailyFlags(container.counters),
     activity: new PrismaUserActivityRepository(prisma),
     clock: container.clock,
     reportingTz: config.REPORTING_TZ,

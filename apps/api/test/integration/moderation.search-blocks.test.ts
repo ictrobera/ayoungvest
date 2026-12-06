@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S05c: IP blocks and account search restrictions (P1.9 commitment; D-489): admins only,
 // audited, expiring; search answers 403 SEARCH_RESTRICTED with no reason or end time.
@@ -30,7 +31,7 @@ const send = (c: Client, method: 'post' | 'delete', url: string, body: object) =
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
 });
 afterAll(() => container.lifecycle.shutdown());

@@ -14,7 +14,11 @@ const appWith = (report: HealthReport) => {
 
 describe('health routes', () => {
   it('maps ok to 200 with the report in data', async () => {
-    const report: HealthReport = { status: 'ok', version: 'v1', checks: { db: 'ok', redis: 'ok' } };
+    const report: HealthReport = {
+      status: 'ok',
+      version: 'v1',
+      checks: { db: 'ok', storage: 'ok' },
+    };
     const res = await request(appWith(report)).get('/health');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ data: report });
@@ -24,7 +28,7 @@ describe('health routes', () => {
     const report: HealthReport = {
       status: 'degraded',
       version: 'v1',
-      checks: { db: 'ok', redis: 'down' },
+      checks: { db: 'ok', storage: 'down' },
     };
     const res = await request(appWith(report)).get('/health');
     expect(res.status).toBe(503);

@@ -9,6 +9,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.12-S03a (PRF-08, LEG-01; D-c, D-d, D-535): the preview, the request after re-authentication
 // and the email confirmation, end to end through the outbox and the email worker (fake mailer).
@@ -95,7 +96,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   mailer.clear();
 });

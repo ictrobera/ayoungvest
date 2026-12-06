@@ -8,6 +8,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.5-S03 (NET-01, NET-02, NOT-01, A-4, A-8): request lists, relationship status, removing a
 // connection, and the request notifications through the real outbox handlers.
@@ -53,7 +54,7 @@ async function later(days: number) {
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   a = await signInAs(app, container, await createVerifiedUser(container, { displayName: 'Abebe' }));
   b = await signInAs(app, container, await createVerifiedUser(container, { displayName: 'Bontu' }));

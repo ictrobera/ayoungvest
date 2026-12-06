@@ -6,6 +6,7 @@ import { forbiddenKeys } from '../../src/modules/projects/index.js';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.6-S03 (PRJ-01, PRJ-06, PRJ-14, PRJ-15, NET-04, D-b, D-299 A-5): creating drafts, the view
 // each viewer gets, the identical visitor answer, My projects, and following projects.
@@ -36,7 +37,7 @@ const withoutRequestId = (body: { error?: { requestId?: string } }) => ({
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
   owner = await signInAs(
     app,
     container,
