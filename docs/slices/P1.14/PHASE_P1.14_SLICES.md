@@ -1863,3 +1863,19 @@ typecheck, depcruise, format:check, `npm test` (121 + 587 + 641), test:tools 123
 **Actual lines:** tooling 594 (purposes 528, generator +66/−29); tests +68/−10; docs 397 written
 (encryption 137, breach 158, notice check 70, evidence 15, brief 14, checklist 3) plus the
 regenerated inventory.
+
+### R2-F1 — Expired sessions deleted
+
+**Branch:** `slice/pp1.14-r2-f1`, from `slice/pp1.14-r2`. Done 2026-12-05 (D-607). Found by the
+notice check (row 11).
+
+**Built:** the retention rule `expiredSessions` (no extra days) and its step, which deletes sessions
+past `expires_at` (`purgeExpiredSessions` in identity); the run's audited counts include
+`sessions`.
+
+**Checks (Node 26.12.0; CI uses 24):** the retention integration test now has an expired and a
+valid session; it fails without the fix (`sessions: 1` missing) and passes with it. Lint (0
+errors), typecheck, depcruise, format:check, `npm test` (121 + 587 + 641), test:tools 123, test:int
+749.
+
+**Actual lines:** production 23 (code 12, comments 11); tests 24.

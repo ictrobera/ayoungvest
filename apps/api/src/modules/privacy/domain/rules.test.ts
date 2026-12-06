@@ -24,8 +24,9 @@ describe('retention rules', () => {
     expect(retentionCutoff('expiredExports', NOW, SETTINGS)).toEqual(
       new Date(NOW.getTime() - 7 * DAY),
     );
+    expect(retentionCutoff('expiredSessions', NOW, SETTINGS)).toEqual(NOW);
     const all = retentionCutoffs(NOW, SETTINGS);
-    expect(Object.keys(all)).toHaveLength(6);
+    expect(Object.keys(all)).toHaveLength(7);
     expect(all.reviewListing).toEqual(new Date(NOW.getTime() - 1095 * DAY));
   });
 

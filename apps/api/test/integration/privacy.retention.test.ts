@@ -10,7 +10,8 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.12-S05c (SRS §5.2; D-i, D-549): the nightly retention removes what is past each rule's
 // cutoff and keeps what isn't, or what an open moderation case holds; a deleted comment with
-// others' replies stays as an empty placeholder; the run is audited with the counts.
+// others' replies stays as an empty placeholder; expired sessions go (R2-F1); the run is audited
+// with the counts.
 const { container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
 const { prisma } = container;
 const DAY = 86_400_000;
@@ -132,6 +133,24 @@ describe('[SRS §5.2] nightly retention', () => {
     const withReply = await comment(livePost, a.id, { deletedAt: ago(31) });
     const reply = await comment(livePost, b.id, { parentId: withReply });
     const alone = await comment(livePost, a.id, { deletedAt: ago(31) });
+    // Sessions: deleted once expired, even if the cookie never comes back (R2-F1, D-607).
+    for (const [id, expires] of [
+      ['expired', -60_000],
+      ['valid', 60_000],
+    ] as const) {
+      await prisma.session.create({
+        data: {
+          id: `${id}-${newId()}`,
+          tokenHash: randomUUID(),
+          userId: a.id,
+          csrfToken: randomUUID(),
+          lastSeenAt: ago(30),
+          expiresAt: new Date(clock.now().getTime() + expires),
+          ipHash: 'hash',
+          userAgent: 'Browser',
+        },
+      });
+    }
     // Exports: 7 days after they ended.
     for (const days of [8, 3]) {
       const id = newId();
@@ -159,6 +178,7 @@ describe('[SRS §5.2] nightly retention', () => {
     expect(counts).toEqual({
       exports: 1,
       authTokens: 1,
+      sessions: 1,
       outboxEvents: 1,
       posts: 1,
       updates: 0,
@@ -167,6 +187,7 @@ describe('[SRS §5.2] nightly retention', () => {
     });
 
     expect(await prisma.authToken.count()).toBe(1);
+    expect((await prisma.session.findMany()).map((r) => r.id.split('-')[0])).toEqual(['valid']);
     expect(await prisma.outboxEvent.count()).toBe(2);
     expect((await prisma.post.findMany({ select: { id: true } })).map((p) => p.id).sort()).toEqual(
       [recentPost, heldPost, livePost].sort(),
