@@ -136,7 +136,11 @@ stays within the free tier: approve that first.
    and IP addresses before sending (D-172). These settings are a second layer.
 4. **Project settings → Client Keys (DSN):** copy the DSN into Bitwarden.
 5. **Render → `ayoungvest-api` → Environment:** `SENTRY_DSN` = the DSN. Save.
-6. Alert rules come later, in R3 (availability).
+6. **Alert rules (R3, D-615; MNT-02):** in each project (`ayoungvest-api`, and `ayoungvest-web`
+   once it exists), **Alerts → Create Alert → Issues**:
+   - "A new issue is created" → email; name it `New error`.
+   - "The issue is seen more than 10 times in one hour" → email; name it `Error spike`.
+   Then Admin → Audit log → **Send a test error**: the `New error` email arrives within minutes.
 
 **Send back:** "Sentry DSN saved", and the region you chose.
 
@@ -209,10 +213,28 @@ stays within the free tier: approve that first.
      `VITE_APP_ENV` = `production`. Redeploy.
   4. Admin → Audit log → **Send a test error**: two events should appear in Sentry, one from the
      server and one from the browser.
-- **Uptime monitor and Sentry alert rules:** R3.
+- **Uptime monitors and the backup heartbeat:** §9.
 - **The StartupET link:** the founder sends the official address (plan Q-29); Claude adds it
   (`apps/web/src/shared/config/links.ts`).
 - **DMARC `p=quarantine`:** the two-week check from step 3.
+
+## 9. Uptime monitors and the backup heartbeat (R3, D-615)
+
+**Waiting on the choice of service** (Sabona: the free plans of UptimeRobot and Better Stack are for
+personal use only). With the chosen service, create:
+
+| Monitor | Address | Alert when |
+|---|---|---|
+| API | `https://ayoungvest-api.onrender.com/api/v1/health` | not 200 twice in a row (503 = database or Redis down) |
+| Web | `https://ayoungvest.pages.dev/` | not 200 twice in a row |
+| Relay | `https://ayoungvest.pages.dev/api/v1/health` | not 200 twice in a row (Cloudflare → Render) |
+| Backup heartbeat | the service gives the address | no call for 24 hours (period 12 h, grace 12 h) |
+
+Checks every 5 minutes or faster; alerts by email to Robera and Sabona. Save the heartbeat address
+as the GitHub Actions secret **`BACKUP_HEARTBEAT_URL`** (Settings → Secrets and variables →
+Actions), then run **db-backup** by hand: the heartbeat shows as up.
+
+**Send back:** "monitors created" and the time the heartbeat first showed up.
 
 ## Notes from the D-239 review (2026-12-03)
 

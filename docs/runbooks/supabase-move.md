@@ -106,7 +106,7 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
 
 ## 7. Nightly backup and restore check
 
-- `.github/workflows/db-backup.yml`, at 02:00 UTC (and by hand: Actions → db-backup → Run workflow):
+- `.github/workflows/db-backup.yml`, at 02:00 and 14:00 UTC (R3, D-615; and by hand: Actions → db-backup → Run workflow):
   - **backup:** `pg_dump` (PostgreSQL 17.11) of the `public` schema, compressed, encrypted with
     AES-256 (gpg), kept 30 days as an artifact.
   - **restore-check:** decrypts that file, restores it into a throwaway PostgreSQL 17.11, and checks
@@ -117,10 +117,9 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
   - `BACKUP_PASSPHRASE`: generate a long passphrase in your password manager and save it there as
     **"AyoungVest backup encryption key"**. Without it no backup can be opened, so it must stay in
     the password manager (not only in GitHub, which can't show it again).
-- About 4 Actions minutes a night (≈ 120 of the 2,000 free minutes a month).
-- **When Actions is unavailable** (minutes used up, D-515): run `npm.cmd run db:remote -- backup` (§5) once a day instead. Its files open with the same `gpg --decrypt` as below.
-- **Restore by hand** (if ever needed): download the artifact; `gpg --decrypt` with the passphrase;
-  `pg_restore --no-owner --no-privileges` into the target database (after `CREATE EXTENSION pg_trgm`).
+- About 4 Actions minutes a run, twice a day (≈ 240 of the 2,000 free minutes a month).
+- **When Actions is unavailable** (minutes used up, D-515): run `npm.cmd run db:remote -- backup` (§5) once a day instead. Its files restore the same way (`docs/runbooks/restore.md`).
+- **Restore** (if ever needed), and the quarterly drill: `docs/runbooks/restore.md` (R3).
 
 ## 8. Order of the cut-over
 

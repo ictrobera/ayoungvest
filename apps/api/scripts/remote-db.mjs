@@ -26,30 +26,53 @@
 //   node scripts/remote-db.mjs decrypt <file>   opens such an export again
 //   node scripts/remote-db.mjs backup    the daily encrypted Supabase backup while Actions is
 //                                         unavailable (D-519), to Documents/ayoungvest-backups/supabase
+//   node scripts/remote-db.mjs restore <file.dump.gpg> --ref <ref>   a backup into a new, empty
+//                                         project (R3, D-615; docs/runbooks/restore.md), timed
+//
+// --ref <project ref> (and --host <pooler host> in another region) points any task at another
+// project: a restore target. roles --drill stops after the smoke check (nothing for Render).
 //
 // Nothing here prints, logs or writes a password or connection string.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import {
-  APP_LOGIN,
   checkConnectionString,
   checkPassphrase,
   checkPassword,
   describeLogin,
-  OWNER_LOGIN,
+  loginsFor,
   poolerUrl,
   SSL,
+  SUPABASE,
 } from './db-url.mjs';
+import { cleanStream, dumpTime } from './restore-sql.mjs';
 import { createLineReader } from './terminal-input.mjs';
 
 const task = process.argv[2];
-const rest = process.argv.slice(3);
+const args = process.argv.slice(3);
+/** The value after --name, if given. */
+const option = (name) => {
+  const i = args.indexOf(name);
+  return i === -1 ? undefined : args[i + 1];
+};
+// Arguments other than --ref/--host and their values (passed on to the task).
+const rest = args.filter(
+  (arg, i) => !['--ref', '--host'].includes(arg) && !['--ref', '--host'].includes(args[i - 1]),
+);
 const API_DIR = fileURLToPath(new URL('..', import.meta.url));
 const CA_FILE = join(API_DIR, 'certs', 'supabase-ca.crt');
 const REPO = 'ictrobera/ayoungvest';
@@ -68,9 +91,12 @@ const TASKS = [
   'account-check',
   'account-password',
   'backup',
+  'restore',
 ];
 if (!TASKS.includes(task)) {
-  console.error(`usage: node scripts/remote-db.mjs <${TASKS.join('|')}> [--admin]`);
+  console.error(
+    `usage: node scripts/remote-db.mjs <${TASKS.join('|')}> [--admin] [--ref <ref>] [--host <host>]`,
+  );
   process.exit(2);
 }
 
@@ -110,6 +136,13 @@ const fail = (message) => {
   console.error(`remote-db: ${message}`);
   process.exit(1);
 };
+// Our project, or the one named by --ref (a restore target, R3).
+let OWNER_LOGIN, APP_LOGIN;
+try {
+  ({ owner: OWNER_LOGIN, app: APP_LOGIN } = loginsFor(option('--ref'), option('--host')));
+} catch (error) {
+  fail(error.message);
+}
 const STOP =
   "Stopped after three tries; nothing was saved. Don't paste anything more into this window. " +
   'Start the command again when ready.';
@@ -446,6 +479,122 @@ if (task === 'backup') {
   process.exit(0);
 }
 
+if (task === 'restore') {
+  // R3 (D-615): a backup into a new, empty project, timed: the restore drill's scratch project, or
+  // the replacement after the database is lost (docs/runbooks/restore.md). Decrypted in memory, the
+  // SQL cleaned as in the nightly check (restore-sql.mjs), then the tables and migrations counted.
+  // Never into our current project, and never into one that already has tables.
+  const file = rest.find((arg) => /\.dump\.gpg$/.test(arg));
+  if (!file) fail('usage: node scripts/remote-db.mjs restore <ayoungvest-….dump.gpg> --ref <ref>');
+  if (!option('--ref') || option('--ref') === SUPABASE.ref) {
+    fail("restore needs --ref with the new project's ref; it never writes into the current one.");
+  }
+  if (!existsSync(file)) fail(`no such file: ${file}`);
+  const gpg = findGpg();
+  const { url } = await passwordUrl(
+    OWNER_LOGIN,
+    "The new project's database password: ",
+    SSL.libpq,
+  );
+  const passphrase = await secret(
+    'Backup passphrase (the BACKUP_PASSPHRASE from your password manager): ',
+  );
+  closeReader();
+  const started = Date.now();
+  const minutes = () => `${((Date.now() - started) / 60_000).toFixed(1)} min`;
+  const dec = spawnSync(
+    gpg,
+    [
+      '--batch',
+      '--yes',
+      '--pinentry-mode',
+      'loopback',
+      '--passphrase-fd',
+      '0',
+      '--decrypt',
+      '--quiet',
+      file,
+    ],
+    { input: `${passphrase}\n`, maxBuffer: 1024 * 1024 * 1024 },
+  );
+  if (dec.status !== 0 || !dec.stdout.subarray(0, 5).equals(Buffer.from('PGDMP'))) {
+    fail('the backup did not decrypt (wrong passphrase or a damaged file); nothing was restored.');
+  }
+  // psql in Docker (PostgreSQL 17.11, as the backup); the URL goes in as a variable only. Only an
+  // ERROR line is shown, never the rest of psql's output (it can quote rows).
+  const psqlArgs = (extra) => [
+    'run',
+    '--rm',
+    '-i',
+    '-e',
+    'PGURL',
+    'postgres:17.11',
+    'sh',
+    '-c',
+    `psql "$PGURL" -v ON_ERROR_STOP=1 -q ${extra}`,
+  ];
+  const psqlEnv = { ...process.env, PGURL: url };
+  const firstError = (stderr) =>
+    String(stderr)
+      .split('\n')
+      .find((line) => line.includes('ERROR:'))
+      ?.slice(0, 200) ?? 'no detail';
+  const query = (sql) => {
+    const out = spawnSync('docker', psqlArgs(`-At -c "${sql}"`), {
+      env: psqlEnv,
+      encoding: 'utf8',
+    });
+    if (out.status !== 0) fail(`the query failed: ${firstError(out.stderr)}`);
+    return out.stdout.trim();
+  };
+  const TABLES = "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'";
+  if (query(TABLES) !== '0')
+    fail('that project already has tables in public; nothing was restored.');
+  query('CREATE EXTENSION IF NOT EXISTS pg_trgm');
+  console.log('remote-db: restoring (a few minutes)...');
+  const pgRestore = spawn(
+    'docker',
+    [
+      'run',
+      '--rm',
+      '-i',
+      'postgres:17.11',
+      'pg_restore',
+      '--no-owner',
+      '--no-privileges',
+      '-f',
+      '-',
+    ],
+    { stdio: ['pipe', 'pipe', 'inherit'] },
+  );
+  const psql = spawn('docker', psqlArgs(''), { env: psqlEnv, stdio: ['pipe', 'ignore', 'pipe'] });
+  let psqlErr = '';
+  psql.stderr.on('data', (chunk) => (psqlErr += chunk));
+  psql.stdin.on('error', () => {}); // psql stopped early: its exit code reports it
+  const exited = (child) => new Promise((resolve) => child.on('close', resolve));
+  pgRestore.stdin.end(dec.stdout);
+  pgRestore.stdout.pipe(cleanStream()).pipe(psql.stdin);
+  const [restoreCode, psqlCode] = await Promise.all([exited(pgRestore), exited(psql)]);
+  if (restoreCode !== 0) fail('pg_restore could not read the backup.');
+  if (psqlCode !== 0) fail(`the restore stopped: ${firstError(psqlErr)}`);
+  const tables = Number(query(TABLES));
+  const migrations = Number(
+    query('SELECT count(*) FROM \\"_prisma_migrations\\" WHERE finished_at IS NOT NULL'),
+  );
+  if (tables < 20 || migrations < 1) fail(`the restore looks incomplete (${tables} tables).`);
+  console.log(`remote-db: restored ${tables} tables and ${migrations} migrations in ${minutes()}.`);
+  const taken = dumpTime(basename(file));
+  if (taken) {
+    const hours = ((started - taken.getTime()) / 3_600_000).toFixed(1);
+    console.log(
+      `remote-db: the backup was taken ${taken.toISOString()}, ${hours} h before this restore ` +
+        'started (the data lost if this were a real recovery).',
+    );
+  }
+  console.log('Next: roles --ref (app_user), as in docs/runbooks/restore.md.');
+  process.exit(0);
+}
+
 if (task === 'signin') {
   // The cut-over check "you sign in" (D-402) while no web app is hosted: signs in to the live API
   // with your own account, reads what a member and an admin read, and signs out. Prints only
@@ -638,6 +787,10 @@ if (task === 'roles') {
   // The smoke check with the new login (so its URL never has to be pasted back), tried again
   // while the pooler still has the old password (D-407).
   await smokeUntilAccepted(app.toString());
+  if (rest.includes('--drill')) {
+    console.log('\nDrill: app_user works on the restored database; nothing goes to Render.');
+    process.exit(0);
+  }
   // Both values for Render, one at a time (D-390). Save them in Render without deploying yet.
   await handOver(
     app.toString(),

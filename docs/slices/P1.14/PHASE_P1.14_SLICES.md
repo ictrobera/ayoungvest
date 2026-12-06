@@ -1965,69 +1965,40 @@ test:tools 123, test:int 749; browser: `find-cofounder`, `marketplace`, `opportu
 
 **Actual lines:** production 14 (+20/−16, 6 of them comment); tests 49.
 
-### R3 — Availability: plan and questions
+### R3 — Availability: monitors, backups, restore
 
-**Branch:** `slice/pp1.14-r3`, from `slice/pp1.14-s11`. Started 2026-12-06; **waiting on Sabona's
-answers** to Q-1 to Q-5. Robera sets up the accounts. Requirements AVL-01, AVL-02, MNT-02 (plan T14,
-T18); evidence `docs/launch/availability.md`.
+**Branch:** `slice/pp1.14-r3`, from `slice/pp1.14-s11`. 2026-12-06 (D-615). Requirements AVL-01,
+AVL-02, MNT-02 (plan T14, T18); evidence `docs/launch/availability.md`. Robera sets up the accounts.
 
-**What exists:**
+**Questions (Sabona, 2026-12-06: the recommended options):** Q-1 uptime service UptimeRobot free;
+Q-2 alerts by email to Robera and Sabona; Q-3 backups twice a day with a heartbeat alert; Q-4 the
+drill on a scratch Supabase project; Q-5 the database only (files an accepted gap for Gate A).
 
-- `db-backup.yml`: nightly `pg_dump` of the Supabase database, encrypted (AES-256), kept 30 days as
-  a GitHub artifact, and a restore check into a throwaway PostgreSQL every night. Supabase free has
-  no backups of its own (D-386).
-- `GET /api/v1/health` answers 503 when the database or Redis is down; the keep-alive Worker
-  (D-421) calls `/health/live` every 10 minutes but alerts nobody.
-- The API and the web report errors to Sentry once their DSNs are set (S00b, S09); no alert rules.
+**Found after the answers:** UptimeRobot's free plan has no heartbeat monitors and, like Better
+Stack's, is for personal use only; Sentry's free plan has one user. So Q-1 and how both get Sentry's
+email went back to Sabona (open). The backup started 8 to 11 hours late most days: 7 of the 15
+gaps from 2026-11-20 to 2026-12-05 were over 24 hours (worst 31.3 h, 76.5 h while Actions was
+out of minutes).
 
-**Found:** GitHub starts the 02:00 schedule late, by 8 to 11 hours on most nights (runs since
-2026-11-21 began between 09:07 and 23:45 UTC). From 2026-12-02 23:45 to 2026-12-04 02:48 there
-were 27 hours between backups, over the 24-hour RPO, and no one would have noticed a failed or
-skipped night.
+**Built:**
 
-**Proposed (technical, Claude decides unless a question says otherwise):**
+- `db-backup.yml`: twice a day (02:00, 14:00 UTC); the restore check uses the shared filter
+  `apps/api/scripts/restore-sql.mjs` (replaces the `sed` lines); after a good check it calls
+  `BACKUP_HEARTBEAT_URL` when set.
+- `remote-db restore <file> --ref <ref>`: decrypts in memory, refuses our project and any project
+  with tables, restores through the same filter, counts tables and migrations, prints its time and
+  the backup's age. `--ref`/`--host` point every task at another project (`loginsFor` in
+  `db-url.mjs`); `roles --drill` stops before Render.
+- `docs/runbooks/restore.md` (recovery and drill), `restore-reminder.yml` (an issue each quarter),
+  `production-services.md` §5 step 6 (Sentry alert rules) and §9 (monitors and the heartbeat,
+  waiting on the service), `supabase-move.md` §7 updated.
 
-1. **Uptime monitors:** the API's `/api/v1/health` (fails on non-200, so a down database or Redis
-   counts), the web's `/` and the relay `https://ayoungvest.pages.dev/api/v1/health` (Cloudflare →
-   Render path). Every 5 minutes or faster, an alert after 2 failed checks. Set up by Robera from a
-   checklist in `production-services.md`.
-2. **Backup freshness:** the backup job pings a heartbeat monitor after a good restore check; no ping
-   for 26 hours raises an alert. With Q-3's schedule, this keeps the RPO under 24 hours or tells us.
-3. **`docs/runbooks/restore.md`:** the full recovery, step by step, from "the database is lost" to
-   "health is green on the restored database": pick the newest backup, decrypt, create the Supabase
-   project, restore, `app_user` and roles, Render's two URLs, deploy, check. The restore logic the
-   nightly check uses moves into one script (`tools/ops/restore-backup.mjs`) shared by the workflow
-   and the runbook, so the drill tests the same code.
-4. **Timed drill:** run the runbook against a scratch target (Q-4), timing each step. RPO measured as
-   the drill's start minus the backup's dump time (in its file name); RTO as the time to green
-   health. Results in `docs/launch/availability.md`.
-5. **Sentry alert rules** (MNT-02), on both projects: a new issue → alert; more than 10 events of
-   one issue in an hour → alert; checked with Admin → Audit log → "Send a test error". A checklist
-   for Robera in `production-services.md` §5.
-6. **Quarterly restore reminder:** a scheduled workflow that opens a GitHub issue "Restore drill
-   due" each quarter (seconds of Actions time).
+**Checks (Node 26.12.0; CI uses 24):** `restore-sql.test.mjs` (4: the filter, a stream split
+anywhere, the CLI, the dump time); `loginsFor` unit test; the filter on a real local dump (74
+tables, 19 migrations into a fresh database). `remote-db restore`'s refusals (no `--ref`, our ref, a bad ref, a missing file) in a terminal; the
+restore itself runs first in the drill (it needs a Supabase project). Lint (0 errors, `main`'s 10
+warnings), typecheck, depcruise, format:check, `npm test` (121 + 588 + 649), test:tools 127,
+test:int 749. A backup run by hand on `main` 2026-12-06 09:26: both jobs green.
 
-**Questions for Sabona:**
-
-- **Q-1 Uptime service.** (a) **UptimeRobot, free plan** (recommended: HTTP monitors and
-  heartbeat monitors, email alerts; Robera creates the account); (b) Better Stack, free plan (the
-  same, plus a status page); (c) no new account: GitHub Actions checks every 15 minutes (late like
-  the backup, and about 3,000 Actions minutes a month, over the 2,000 free). The free plans' current
-  limits are read on their pricing pages before Robera signs up.
-- **Q-2 Who gets the alerts, and how.** (a) **Email to Robera and Sabona** (recommended); (b)
-  email plus Telegram (needs a bot set up by Robera); (c) Robera only.
-- **Q-3 Backup schedule against the late starts.** (a) **Twice a day, 02:00 and 14:00 UTC**
-  (recommended: even with late starts no gap reaches 24 hours; about 120 more Actions minutes a
-  month); (b) keep once a day and rely on the heartbeat alert to rerun it by hand; (c) Supabase Pro
-  now (about $25/month, daily backups by Supabase; planned before the pilot anyway, D-386), ours
-  kept as the second copy.
-- **Q-4 Where the timed drill restores to.** (a) **A second, scratch Supabase project** (recommended:
-  the real recovery path, including `app_user` and the Supabase-specific fixes; deleted after the
-  drill; needs Robera for about 2 hours, with the backup passphrase); (b) the local Docker
-  PostgreSQL only (quick, but skips the Supabase and Render steps, so the RTO is not the real one).
-- **Q-5 Uploaded files.** The backup covers the database only; files (avatars, documents) in R2 have
-  no second copy, and Redis holds only queues and limits (rebuilt on start). (a) **Database only for
-  Gate A**, files recorded as an accepted gap until real uploads matter (recommended); (b) a nightly
-  copy of the files bucket to a second R2 bucket (small storage cost; a new job).
-- **Status check (infrastructure):** has Robera done `production-services.md` §5 (the Sentry
-  account and `SENTRY_DSN`)? The alert rules need it.
+**Actual lines:** tooling 234 (`remote-db` +160/−7, `restore-sql` 53, `db-url` +21/−6);
+workflows 65 (+27/−7 and the reminder 38); tests 78; docs: runbook 47, evidence 24, checklist 25.

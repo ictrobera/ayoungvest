@@ -8,6 +8,7 @@ import {
   checkPassphrase,
   checkPassword,
   describeLogin,
+  loginsFor,
   OWNER_LOGIN,
   poolerUrl,
   SSL,
@@ -147,6 +148,20 @@ describe('prompt checks', () => {
     expect(url.port).toBe('6543');
     expect(url.searchParams.get('pgbouncer')).toBe('true');
     expect(url.searchParams.get('sslmode')).toBe('verify-full');
+  });
+
+  it('[R3] builds the logins of another project (a restore target), and checks its ref and host', () => {
+    const { owner, app } = loginsFor('abcdefghij0123456789');
+    expect(decodeURIComponent(new URL(poolerUrl(owner, 'x')).username)).toBe(
+      'postgres.abcdefghij0123456789',
+    );
+    expect(new URL(poolerUrl(app, 'x')).port).toBe('6543');
+    const other = loginsFor('abcdefghij0123456789', 'aws-0-eu-west-2.pooler.supabase.com');
+    expect(new URL(poolerUrl(other.owner, 'x')).hostname).toBe(
+      'aws-0-eu-west-2.pooler.supabase.com',
+    );
+    expect(() => loginsFor('short')).toThrow(/20 letters/);
+    expect(() => loginsFor('abcdefghij0123456789', 'evil.example.com')).toThrow(/pooler/);
   });
 
   it('[D-399] shows host, user and database to confirm, and no password', () => {
