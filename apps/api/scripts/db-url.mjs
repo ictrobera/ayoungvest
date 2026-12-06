@@ -9,10 +9,25 @@ export const SUPABASE = Object.freeze({
   host: 'aws-1-eu-central-1.pooler.supabase.com',
   database: 'postgres',
 });
-/** The owner through the session pooler (migrations, roles, seed, accounts, backups). */
-export const OWNER_LOGIN = Object.freeze({ user: `postgres.${SUPABASE.ref}`, port: 5432 });
-/** The app through the transaction pooler (Render's DATABASE_URL). */
-export const APP_LOGIN = Object.freeze({ user: `app_user.${SUPABASE.ref}`, port: 6543 });
+/**
+ * The owner (session pooler: migrations, roles, seed, accounts, backups) and the app (transaction
+ * pooler: Render's DATABASE_URL) logins of a project. Another project (a restore target, R3) is
+ * named with --ref, and --host when its pooler is in another region.
+ */
+export function loginsFor(ref = SUPABASE.ref, host = SUPABASE.host) {
+  if (!/^[a-z0-9]{20}$/.test(ref))
+    throw new Error('a Supabase project ref is 20 letters or digits');
+  if (!/^[a-z0-9-]+\.pooler\.supabase\.com$/.test(host)) {
+    throw new Error('the pooler host ends in .pooler.supabase.com');
+  }
+  return {
+    owner: Object.freeze({ user: `postgres.${ref}`, port: 5432, host }),
+    app: Object.freeze({ user: `app_user.${ref}`, port: 6543, host }),
+  };
+}
+const ours = loginsFor();
+export const OWNER_LOGIN = ours.owner;
+export const APP_LOGIN = ours.app;
 
 const PLACEHOLDER = '[YOUR-PASSWORD]';
 
@@ -59,7 +74,7 @@ export const SSL = Object.freeze({ node: 'verify-full', prisma: 'require', libpq
  */
 export function poolerUrl(login, password, sslmode = SSL.node) {
   if (!password) throw new Error('the password is empty');
-  const url = new URL(`postgresql://${SUPABASE.host}`);
+  const url = new URL(`postgresql://${login.host}`);
   url.username = encodeURIComponent(login.user);
   // encodeURIComponent leaves ! ' ( ) * alone; encode them too, so nothing is ambiguous.
   url.password = encodeURIComponent(password).replace(
@@ -78,7 +93,7 @@ export function poolerUrl(login, password, sslmode = SSL.node) {
 
 /** What the founder confirms before typing a password: host, port, user and database. */
 export const describeLogin = (login) => [
-  `  host      ${SUPABASE.host}:${login.port}`,
+  `  host      ${login.host}:${login.port}`,
   `  user      ${login.user}`,
   `  database  ${SUPABASE.database}`,
 ];

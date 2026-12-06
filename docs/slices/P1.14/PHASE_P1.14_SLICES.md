@@ -1964,3 +1964,54 @@ test:tools 123, test:int 749; browser: `find-cofounder`, `marketplace`, `opportu
 `--repeat-each=3`).
 
 **Actual lines:** production 14 (+20/−16, 6 of them comment); tests 49.
+
+### R3 — Availability: monitors, backups, restore
+
+**Branch:** `slice/pp1.14-r3`, from `slice/pp1.14-s11`. 2026-12-06 (D-615). Requirements AVL-01,
+AVL-02, MNT-02 (plan T14, T18); evidence `docs/launch/availability.md`. Robera sets up the accounts.
+
+**Questions (Sabona, 2026-12-06: the recommended options):** Q-1 uptime service UptimeRobot free;
+Q-2 alerts by email to Robera and Sabona; Q-3 backups twice a day with a heartbeat alert; Q-4 the
+drill on a scratch Supabase project; Q-5 the database only (files an accepted gap for Gate A).
+
+**Found after the answers:** UptimeRobot's free plan has no heartbeat monitors and, like Better
+Stack's, is for personal use only; Sentry's free plan has one user. So Q-1 and how both get Sentry's
+email went back to Sabona: our own monitor alerting a Telegram group, and Sentry's emails forwarded
+from one mailbox (D-617). The backup started 8 to 11 hours late most days: 7 of the 15
+gaps from 2026-11-20 to 2026-12-05 were over 24 hours (worst 31.3 h, 76.5 h while Actions was
+out of minutes).
+
+**Hosting (D-616, Sabona after the build):** everything moves later to Yegara shared hosting with
+MySQL; the free services stay until then. Host-neutral and kept after the move: the URL monitors,
+the heartbeat (any cron can call it), the Sentry rules, the quarterly reminder, the RPO/RTO targets.
+Interim: `db-backup.yml`, `remote-db restore` and `restore.md` (Supabase/PostgreSQL), rewritten for
+Yegara's backups in the move.
+
+**Built:**
+
+- `db-backup.yml`: twice a day (02:00, 14:00 UTC); the restore check uses the shared filter
+  `apps/api/scripts/restore-sql.mjs` (replaces the `sed` lines); after a good check it calls
+  `BACKUP_HEARTBEAT_URL` when set.
+- `remote-db restore <file> --ref <ref>`: decrypts in memory, refuses our project and any project
+  with tables, restores through the same filter, counts tables and migrations, prints its time and
+  the backup's age. `--ref`/`--host` point every task at another project (`loginsFor` in
+  `db-url.mjs`); `roles --drill` stops before Render.
+- `ops/monitor/worker.js` (replaces `ops/keepalive`): every 5 minutes the API's health, the web and
+  the relay; Telegram alert after 2 failures in a row and when back; the backup heartbeat
+  (`/heartbeat/backup`, KV) with an alert after 24 hours; a Monday "monitor running" message.
+  Set-up for Robera in `ops/monitor/README.md`.
+- `docs/runbooks/restore.md` (recovery and drill), `restore-reminder.yml` (an issue each quarter),
+  `production-services.md` §5 step 6 (Sentry alert rules) and §9 (the monitor, Sentry's
+  forwarded email), `supabase-move.md` §7 updated.
+
+**Checks (Node 26.12.0; CI uses 24):** `monitor.test.mjs` (7: alert after two failures and once
+when back, no alert on one failure, resend when Telegram refused, backup late and back, the
+heartbeat's key, the Monday message, `CHECK_URLS`); `restore-sql.test.mjs` (4: the filter, a stream split
+anywhere, the CLI, the dump time); `loginsFor` unit test; the filter on a real local dump (74
+tables, 19 migrations into a fresh database). `remote-db restore`'s refusals (no `--ref`, our ref, a bad ref, a missing file) in a terminal; the
+restore itself runs first in the drill (it needs a Supabase project). Lint (0 errors, `main`'s 10
+warnings), typecheck, depcruise, format:check, `npm test` (121 + 588 + 649), test:tools 134,
+test:int 749. A backup run by hand on `main` 2026-12-06 09:26: both jobs green.
+
+**Actual lines:** tooling 234 (`remote-db` +160/−7, `restore-sql` 53, `db-url` +21/−6);
+workflows 65 (+27/−7 and the reminder 38); tests 78; docs: runbook 47, evidence 24, checklist 25.

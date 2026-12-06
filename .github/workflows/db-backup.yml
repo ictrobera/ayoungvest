@@ -6,13 +6,18 @@
 # Secrets (set by the founder in GitHub → Settings → Secrets and variables → Actions):
 #   BACKUP_DATABASE_URL  the owner connection string (Supabase session pooler, port 5432)
 #   BACKUP_PASSPHRASE    a long generated passphrase, also kept in the founder's password manager
-# Restore: docs/runbooks/supabase-move.md §7.
+#   BACKUP_HEARTBEAT_URL (optional) the monitor's heartbeat address (ops/monitor), called after a good
+#                        restore check; no call for 24 hours raises an alert (R3, D-615)
+# Twice a day (R3, D-615): GitHub starts scheduled runs hours late, and once a day left 27 hours
+# between backups, over the 24-hour RPO.
+# Restore: docs/runbooks/restore.md.
 
 name: db-backup
 
 on:
   schedule:
     - cron: '0 2 * * *' # 02:00 UTC
+    - cron: '0 14 * * *' # 14:00 UTC
   workflow_dispatch: {}
 
 permissions:
@@ -82,6 +87,13 @@ jobs:
           --health-cmd "pg_isready -U restore" --health-interval 5s --health-timeout 5s
           --health-retries 20
     steps:
+      # Only the SQL filter shared with `remote-db restore` (R3), so both restore the same way.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/api/scripts/restore-sql.mjs
+          sparse-checkout-cone-mode: false
+
       - name: Fetch the backup
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -99,14 +111,11 @@ jobs:
             --decrypt --output "$RUNNER_TEMP/restore.dump" "$file"
           psql_() { docker run --rm -i --network host -e PGPASSWORD postgres:17.11 psql -h 127.0.0.1 -U restore -d restore -v ON_ERROR_STOP=1 "$@"; }
           psql_ -c 'CREATE EXTENSION IF NOT EXISTS pg_trgm'
-          # Supabase's PostgreSQL adds a column option standard PostgreSQL doesn't know
-          # ("ALTER TABLE ONLY … ALTER COLUMN … SET (pg_attver=…)"), which made pg_restore skip
-          # whole tables (D-412). So the dump goes through SQL without those lines; the public
-          # schema already exists here. Any other error stops the check (ON_ERROR_STOP).
+          # The dump goes through SQL, cleaned by restore-sql.mjs (Supabase's pg_attver options,
+          # D-412; the existing public schema). Any other error stops the check (ON_ERROR_STOP).
           docker run --rm -v "$RUNNER_TEMP:/b" postgres:17.11 \
             pg_restore --no-owner --no-privileges -f - /b/restore.dump \
-            | sed -E -e '/^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$/d' \
-                -e 's/^CREATE SCHEMA public;$/CREATE SCHEMA IF NOT EXISTS public;/' \
+            | node apps/api/scripts/restore-sql.mjs \
             | psql_ -q > /dev/null
           tables=$(psql_ -At -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")
           migrations=$(psql_ -At -c 'SELECT count(*) FROM "_prisma_migrations" WHERE finished_at IS NOT NULL')
@@ -116,3 +125,14 @@ jobs:
             exit 1
           fi
           rm -f "$RUNNER_TEMP/restore.dump"
+
+      # The monitor (ops/monitor) alerts when no good backup arrives for 24 hours (R3, D-615).
+      - name: Tell the heartbeat monitor
+        env:
+          HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}
+        run: |
+          if [ -z "$HEARTBEAT_URL" ]; then
+            echo "::notice::BACKUP_HEARTBEAT_URL is not set; no heartbeat sent."
+            exit 0
+          fi
+          curl -fsS --retry 3 --max-time 15 -o /dev/null "$HEARTBEAT_URL"

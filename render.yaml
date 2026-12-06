@@ -36,7 +36,7 @@ services:
     healthCheckPath: /api/v1/health/live
     autoDeployTrigger: checksPass
     # Off since D-421: each PR preview is another free web service using the workspace's 750 free
-    # instance hours, and the keep-alive (ops/keepalive) needs about 744 of them for this one.
+    # instance hours, and the monitor (ops/monitor, which replaced the keep-alive) needs about 744 of them for this one.
     previews:
       generation: off
     envVars:

@@ -136,7 +136,11 @@ stays within the free tier: approve that first.
    and IP addresses before sending (D-172). These settings are a second layer.
 4. **Project settings → Client Keys (DSN):** copy the DSN into Bitwarden.
 5. **Render → `ayoungvest-api` → Environment:** `SENTRY_DSN` = the DSN. Save.
-6. Alert rules come later, in R3 (availability).
+6. **Alert rules (R3, D-615; MNT-02):** in each project (`ayoungvest-api`, and `ayoungvest-web`
+   once it exists), **Alerts → Create Alert → Issues**:
+   - "A new issue is created" → email; name it `New error`.
+   - "The issue is seen more than 10 times in one hour" → email; name it `Error spike`.
+   Then Admin → Audit log → **Send a test error**: the `New error` email arrives within minutes.
 
 **Send back:** "Sentry DSN saved", and the region you chose.
 
@@ -209,10 +213,20 @@ stays within the free tier: approve that first.
      `VITE_APP_ENV` = `production`. Redeploy.
   4. Admin → Audit log → **Send a test error**: two events should appear in Sentry, one from the
      server and one from the browser.
-- **Uptime monitor and Sentry alert rules:** R3.
+- **Uptime monitors and the backup heartbeat:** §9.
 - **The StartupET link:** the founder sends the official address (plan Q-29); Claude adds it
   (`apps/web/src/shared/config/links.ts`).
 - **DMARC `p=quarantine`:** the two-week check from step 3.
+
+## 9. Uptime monitors and the backup heartbeat (R3, D-617)
+
+Our own monitor, a free Cloudflare Worker alerting a Telegram group: set up from
+`ops/monitor/README.md`. It checks the API's health, the web and the relay every 5 minutes, and
+alerts when no good backup arrived for 24 hours (`BACKUP_HEARTBEAT_URL`). It checks addresses only,
+so it carries over to Yegara (D-616).
+
+**Sentry's emails (free plan, one user):** the Sentry account uses one mailbox whose inbox forwards
+Sentry's emails to the other person (a filter on the sender `sentry.io`).
 
 ## Notes from the D-239 review (2026-12-03)
 
