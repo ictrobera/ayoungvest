@@ -2025,8 +2025,8 @@ Node.js app guide; databases; resource limits; backups; deploying; the compare p
   Premium (cPanel, 6,800 Birr/year) adds Node.js and Python "for lightweight apps" through cPanel's
   app selectors, cron jobs, Git, SSH without root; VIP (cPanel, 14,500 Birr/year) is Premium with
   services done for you. Disk and bandwidth unlimited; servers in the UK (and the US), not Ethiopia.
-- **Not on shared hosting:** "always-on background workers", PM2, WebSockets, Docker, **Redis**,
-  MongoDB, remote database connections (VPS only).
+- **We use shared cPanel hosting only, never a VPS (Sabona).** So these are out: "always-on
+  background workers", PM2, WebSockets, Docker, **Redis**, MongoDB, remote database connections.
 - **Node.js:** cPanel "Setup Node.js App" (startup file, environment variables, Run NPM Install,
   Restart after each change; the app listens on the port cPanel gives it). No Node.js versions
   listed; we require Node 24.
