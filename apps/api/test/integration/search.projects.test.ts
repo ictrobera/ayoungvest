@@ -9,7 +9,7 @@ import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.9-S06 (PRJ-09, PRJ-06; D-b, D-c, D-f, A-5): project search for members and visitors.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const indexer = searchIndexer(container);
 type Client = Awaited<ReturnType<typeof signInAs>>;

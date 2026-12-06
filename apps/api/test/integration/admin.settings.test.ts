@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 // Admins only; a change needs a recent password re-entry, is checked against its key's schema and
 // is audited with the old and new values; the legal versions are read-only. The urgent reasons
 // setting decides which new reports make a case urgent.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const SETTINGS = '/api/v1/admin/settings';
 type Client = Awaited<ReturnType<typeof signInAs>>;

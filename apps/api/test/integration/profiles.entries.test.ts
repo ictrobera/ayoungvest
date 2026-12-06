@@ -8,7 +8,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.3-S05 (PRF-02): experience, education and publication entries: create, edit, reorder and
 // delete, owners only, within their caps (50, 50, 100).
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 

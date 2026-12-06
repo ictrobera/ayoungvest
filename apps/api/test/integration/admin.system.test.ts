@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.14-S00b (D-172, D-592): POST /admin/system/test-error, with a recording error reporter.
 const reported: { error: unknown; context: Record<string, unknown> }[] = [];
 const { app, container, clock } = buildTestApp({
-  queuePrefix: `av:test:${randomUUID()}`,
+  jobScope: `test-${randomUUID()}`,
   errorReporter: {
     captureException: (error, context) => reported.push({ error, context }),
     flush: async () => {},

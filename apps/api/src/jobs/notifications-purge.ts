@@ -1,8 +1,8 @@
 import type { NotificationRepository } from '../modules/notifications/index.js';
 import { typesInRetention } from '../modules/notifications/index.js';
 import type { Clock } from '../shared/domain/clock.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Nightly notification purge (PP1.4-S01, D-e, PRIV-01): notifications older than their retention
 // (90 days; moderation notices 365) go in batches of 1,000 with a short pause between batches.

@@ -228,8 +228,11 @@ const schema = z.object({
     })
     .optional(),
   SENTRY_DSN: urlWith('https:', 'http:').optional(),
-  // Where BullMQ workers run: a separate worker process, or inside the API process (D-178).
-  WORKER_MODE: z.enum(['separate', 'in-process']).default('separate'),
+  // How background jobs run (PP1.14-H1, D-618): `timer` = the API ticks every minute and after
+  // requests that queued work (a host that keeps the process up, like Render); `cron` = after
+  // requests only, with `npm run tick` from cron every 5 minutes (Yegara shared hosting); `off` =
+  // never (a preview with no data services).
+  JOB_TICK: z.enum(['timer', 'cron', 'off']).default('timer'),
 });
 
 type Name = keyof typeof schema.shape;
@@ -322,7 +325,7 @@ const EXPECTED: Record<Name, string> = {
   RETENTION_REVIEW_DAYS: 'a whole number of days from 1 to 3650',
   RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
   SENTRY_DSN: 'an https:// DSN, or empty to disable (required in production)',
-  WORKER_MODE: 'separate or in-process',
+  JOB_TICK: 'timer, cron or off',
 };
 
 export type Config = Readonly<

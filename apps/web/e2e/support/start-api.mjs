@@ -1,8 +1,8 @@
-// Starts the API and the worker for the full-stack browser tests (PP1.1-S10, D-244): builds the API
-// once (skipped when E2E_SKIP_BUILD is set, as in CI after its build step), then runs dist/main.js
-// and dist/worker.js against the TEST database (DATABASE_URL = DATABASE_URL_TEST), with APP_ORIGIN
-// set to the test web server so the API accepts its requests and emails link back to it.
-// Playwright waits for GET /api/v1/health/live, and stops this process (and both children) at the end.
+// Starts the API for the full-stack browser tests (PP1.1-S10, D-244): builds the API once (skipped
+// when E2E_SKIP_BUILD is set, as in CI after its build step), then runs dist/main.js against the
+// TEST database (DATABASE_URL = DATABASE_URL_TEST), with APP_ORIGIN set to the test web server so
+// the API accepts its requests and emails link back to it. The API runs the background jobs itself
+// (PP1.14-H1). Playwright waits for GET /api/v1/health/live, and stops this process at the end.
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,7 @@ const env = {
   DATABASE_URL: process.env.DATABASE_URL_TEST,
   APP_ORIGIN: process.env.E2E_APP_ORIGIN ?? 'http://localhost:4173',
 };
-const children = ['dist/main.js', 'dist/worker.js'].map((entry) =>
+const children = ['dist/main.js'].map((entry) =>
   spawn(process.execPath, [entry], { stdio: 'inherit', env }),
 );
 const stop = () => {

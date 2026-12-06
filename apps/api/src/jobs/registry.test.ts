@@ -12,12 +12,10 @@ describe('JobRegistry', () => {
   it('lists registered processors and schedules', () => {
     const registry = new JobRegistry();
     const handler = async () => {};
-    registry.process('test.registry', handler, { concurrency: 2 });
+    registry.process('test.registry', handler);
     registry.schedule('test.registry', { every: 1_000 }, { id: 'x' });
 
-    expect(registry.processors()).toEqual([
-      { name: 'test.registry', handler, options: { concurrency: 2 } },
-    ]);
+    expect(registry.processors()).toEqual([{ name: 'test.registry', handler }]);
     expect(registry.schedules()).toEqual([
       { name: 'test.registry', spec: { every: 1_000 }, payload: { id: 'x' } },
     ]);

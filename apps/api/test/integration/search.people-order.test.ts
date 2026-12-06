@@ -11,7 +11,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.9-S04 (NET-09; your decision D-g): the order without a keyword, the "Connected" label and
 // the daily shuffle among equal scores.
 const clock = new FakeClock(new Date('2026-11-16T09:00:00Z'));
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const indexer = searchIndexer(container);
 type Client = Awaited<ReturnType<typeof signInAs>>;

@@ -9,7 +9,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.5-S04 (NET-02, NET-04, TRS-02, A-5–A-7): connections lists, counts, mutual connections,
 // follows, and my following and followers.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let a: Client;

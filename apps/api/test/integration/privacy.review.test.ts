@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.12-S05d (SRS §5.2; D-i): the monthly review counts moderation records older than 3 years,
 // stores and audits the run and deletes nothing; admins read the runs and the oldest records.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(clock.now().getTime() - days * DAY);

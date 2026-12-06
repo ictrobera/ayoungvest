@@ -7,7 +7,7 @@ import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.8-S11 (NET-06; D-355): picks for an empty feed.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let me: Client;

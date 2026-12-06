@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.8-S06 (PRJ-08, NET-07; D-339 A-4, D-349): owners and admins remove others' updates (audited,
 // the author told); mentions in updates notify with a link to the project.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;
@@ -28,8 +28,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

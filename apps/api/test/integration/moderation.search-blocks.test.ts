@@ -11,7 +11,7 @@ import { truncateAll } from '../helpers/db.js';
 // audited, expiring; search answers 403 SEARCH_RESTRICTED with no reason or end time.
 // One proxy hop, so X-Forwarded-For sets the IP (the setting is read at start).
 process.env.TRUST_PROXY = '1';
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 delete process.env.TRUST_PROXY;
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;

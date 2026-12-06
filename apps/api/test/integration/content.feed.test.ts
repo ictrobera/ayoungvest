@@ -9,7 +9,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.8-S09 (NET-05, NET-06, PRJ-08, TRS-02; D-353, D-356): the home feed against PostgreSQL.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let me: Client;

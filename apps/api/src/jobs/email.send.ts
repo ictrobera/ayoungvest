@@ -15,7 +15,7 @@ import type {
   EmailTemplate,
   EmailTemplateRegistry,
 } from '../shared/infrastructure/email/templates.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 
 // The `email.send` job (PM0.2-S10, A-1, D-184, D-185). Callers enqueue with `enqueueEmail`; the
 // processor resolves the recipient at send time, renders and sends once per idempotency key.

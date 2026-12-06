@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { loadConfig } from '../../src/config/env.js';
 import { emailSendProcessor, enqueueEmail, sentMarkerKey } from '../../src/jobs/email.send.js';
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import type {
   EmailRecipient,
   EmailRecipients,
@@ -239,11 +239,11 @@ describe('email.send processor (real Redis)', () => {
   });
 });
 
-describe('email.send through the job runtime (real Redis)', () => {
+describe('email.send through the job runtime (jobs in the database, PP1.14-H1)', () => {
   it('delivers an enqueued email once and does not retry an unknown template', async () => {
-    const { container, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+    const { container, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
     container.emailTemplates.register(securityTemplate);
-    await startJobWorkers(container);
+    startJobs(container);
 
     await enqueueEmail(container.jobQueue, {
       to: 'abebe+job@example.com',
@@ -263,23 +263,21 @@ describe('email.send through the job runtime (real Redis)', () => {
       vars: {},
       idempotencyKey: unknownKey,
     });
-    const { Queue } = await import('bullmq');
-    const queue = new Queue('email.send', {
-      connection: container.redis,
-      prefix: container.queuePrefix,
-    });
-    await waitFor(async () => (await queue.getJob(unknownKey))?.failedReason !== undefined);
-    const failed = await queue.getJob(unknownKey);
-    expect(failed?.attemptsMade).toBe(1); // no retries
+    const failedJob = () =>
+      container.prisma.job.findUnique({
+        where: { dedupeKey: `${container.jobScope}/email.send/${unknownKey}` },
+      });
+    await waitFor(async () => (await failedJob())?.failedAt != null);
+    const failed = await failedJob();
+    expect(failed?.attempts).toBe(1); // no retries
     // Retention (D-184): completed removed at once, failed kept 24 h.
-    expect(failed?.opts.removeOnComplete).toBe(true);
-    expect(failed?.opts.removeOnFail).toEqual({ age: 86_400 });
-    await queue.close();
+    expect(failed?.removeOnComplete).toBe(true);
+    expect(failed?.keepFailedSec).toBe(86_400);
     await container.lifecycle.shutdown();
   });
 
   it('rejects a bad idempotency key or raw address at enqueue time', async () => {
-    const { container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+    const { container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
     const base = { templateId: 'test.security', locale: 'en', vars: {} };
     await expect(
       enqueueEmail(container.jobQueue, {

@@ -1,7 +1,7 @@
 import type { RetentionReviewService } from '../modules/privacy/application/retention-review.service.js';
 import type { RetentionService } from '../modules/privacy/application/retention.service.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // The nightly retention run (PP1.12-S05c, SRS §5.2): what is past its rule's cutoff goes, in
 // bounded batches; the run is audited with the counts. Monthly (S05d): the 3-year review counts.

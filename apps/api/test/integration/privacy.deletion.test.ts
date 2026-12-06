@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.12-S03a (PRF-08, LEG-01; D-c, D-d, D-535): the preview, the request after re-authentication
 // and the email confirmation, end to end through the outbox and the email worker (fake mailer).
-const { app, container, clock, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 const PASSWORD = 'correct horse battery';
@@ -91,7 +91,7 @@ async function project(ownerId: string, team: string[], title: string) {
 
 beforeAll(async () => {
   passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
-  await startJobWorkers(container);
+  startJobs(container);
 });
 beforeEach(async () => {
   await truncateAll(prisma);

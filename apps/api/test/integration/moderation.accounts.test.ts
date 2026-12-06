@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { moderationService } from '../../src/modules/moderation/index.js';
 import { newId } from '../../src/shared/domain/ids.js';
@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.11-S05a: suspensions and bans (TRS-04, TRS-05, SEC-03; D-484, D-485), end to end through
 // the outbox and the email worker (fake mailer).
-const { app, container, clock, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 const PASSWORD = 'correct horse battery';
@@ -76,7 +76,7 @@ const statusOf = async (postId: string, userId: string) => ({
 
 beforeAll(async () => {
   passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
-  await startJobWorkers(container);
+  startJobs(container);
 });
 beforeEach(async () => {
   await truncateAll(prisma);

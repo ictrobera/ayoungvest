@@ -1,6 +1,6 @@
 import type { JoinMaintenanceService, OwnershipService } from '../modules/projects/index.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Daily team maintenance (PP1.7-S04–S06, D-c, D-e): join-request reminders, expiry notices for
 // requests, invitations and ownership offers, history cleanup.

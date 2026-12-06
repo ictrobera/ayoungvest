@@ -1,7 +1,7 @@
 import { ConfigError } from './config/env.js';
 import type { Container } from './container.js';
 
-// Process plumbing shared by the API (main.ts) and the worker (worker.ts): graceful shutdown on
+// Process plumbing shared by the API (main.ts) and the cron tick (tick.ts): graceful shutdown on
 // SIGTERM/SIGINT (PM0.2-S01) and readable config errors.
 
 export function exitOnSignals({ lifecycle, logger }: Container): void {

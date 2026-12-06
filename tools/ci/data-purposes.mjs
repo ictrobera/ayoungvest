@@ -21,6 +21,22 @@ export const PURPOSES = {
     kept: 'Deleted 30 days after it was handled (nightly retention).',
     personal: { payload: 'The IDs (sometimes an email address) the handler needs.' },
   },
+  Job: {
+    purpose:
+      'Background work waiting or done (an email to send, an export to build), run by the job tick (PP1.14-H1).',
+    kept: 'A completed job a day (an email at once); a failed one 30 days (an email 24 hours); then deleted by the tick.',
+    personal: {
+      payload: 'The IDs (sometimes an email address) the job needs.',
+      dedupeKey: 'Can hold an email idempotency key or an export ID.',
+      lastError: 'The error text, which may name the record that failed.',
+    },
+    notPersonal: ['name'],
+  },
+  JobSchedule: {
+    purpose: 'When each repeating job runs next (PP1.14-H1).',
+    kept: 'One row per repeating job; replaced in place.',
+    notPersonal: ['name'],
+  },
   User: {
     purpose: 'The account: signing in, writing to the member, their settings.',
     kept: 'Until the account is deleted; then the row stays emptied (status deleted, a placeholder email, no password).',

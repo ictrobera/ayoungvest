@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.6-S04 (PRJ-04, UI-05, D-g, D-299 A-6): section saves with version checks, the history rule,
 // and the project followers list.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;

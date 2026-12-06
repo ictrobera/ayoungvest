@@ -289,8 +289,8 @@ jobs:
     # update container images). Tag v1.64.1-noble, build 2026-10-23 (7-day rule: usable from 2026-10-30).
     container:
       image: mcr.microsoft.com/playwright@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
-    # Full stack since PP1.1-S10 (D-244): the browser tests sign in for real against the API and
-    # worker on this database and read emails from Mailpit. The job runs in the Playwright container,
+    # Full stack since PP1.1-S10 (D-244): the browser tests sign in for real against the API (which
+    # runs the background jobs too, PP1.14-H1) on this database and read emails from Mailpit. The job runs in the Playwright container,
     # so the services are reached by their names (postgres, redis, mailpit). Local-only CI
     # credentials, as in the integration job; never real secrets.
     services:

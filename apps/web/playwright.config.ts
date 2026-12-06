@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Browser tests (PM0.3-S02, plan M0.3 T10): a phone and a desktop Chromium project against a
 // test-mode production build served by `vite preview`. Full stack since PP1.1-S10 (D-244): the
-// preview proxies /api to the real API and worker on the test database; a setup project seeds it
+// preview proxies /api to the real API (which runs the jobs too) on the test database; a setup project seeds it
 // and saves signed-in sessions first. Emails go to Mailpit.
 
 // Specs that change platform-wide state (the announcement banner shows on every page): they run
@@ -76,7 +76,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // API and worker on the test database. Never reused: an API already on port 3000 would be
+      // The API (and its job ticks) on the test database. Never reused: an API already on port 3000 would be
       // the development one, on the development database.
       name: 'api',
       command: 'node e2e/support/start-api.mjs',

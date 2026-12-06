@@ -16,7 +16,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.12-S02d1 contract tests (PRF-08, PRF-09; D-e, D-516): saved listings go, curator records keep
 // the pseudonymous ID; moderation records stay pseudonymized, open cases with the person's words as
 // evidence, closed ones without them; restrictions on the account and its appeal links go.
-const { container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 registerPrivacyHooks(container);
 const now = new Date();

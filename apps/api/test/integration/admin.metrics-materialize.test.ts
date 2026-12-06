@@ -11,7 +11,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.13-S02a (ADM-02; plan: "seeded data produces the expected counts per metric"; D-559, D-568):
 // a fixture per metric, placed around midnight in Addis Ababa (UTC+3), then the stored rows.
-const { container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 registerMetricsHooks(container);
 const materializer = metricsMaterializer({

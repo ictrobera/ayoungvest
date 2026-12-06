@@ -11,7 +11,7 @@ import { exe, office, pdf } from '../helpers/office.js';
 
 // PP1.6-S07 (PRJ-04, PRJ-06, SI-03, PRIV-01, A-8): project files against PostgreSQL and the
 // local object store: limits, types, re-encoding, order, cover, deletion and 10-minute links.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;

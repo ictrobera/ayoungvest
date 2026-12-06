@@ -24,7 +24,7 @@ who (`actor_id`, `actor_role`), what (`action`, `target_type`, `target_id`, IDs 
 | Role | Used by | May do on audit tables |
 |---|---|---|
 | Owner (`MIGRATION_DATABASE_URL`) | migrations, `npm run db:roles`, the owner only | everything |
-| `app_user` (`DATABASE_URL`) | the API and the worker | `audit_events`: SELECT, INSERT; `audit_chain_head`: SELECT, UPDATE |
+| `app_user` (`DATABASE_URL`) | the API and its job ticks | `audit_events`: SELECT, INSERT; `audit_chain_head`: SELECT, UPDATE |
 
 - **Local and CI:** `npm run db:roles -w @ayoungvest/api` (and `db:roles:test`) creates `app_user`
   with the password from `DATABASE_URL`, grants it SELECT/INSERT/UPDATE/DELETE on all tables

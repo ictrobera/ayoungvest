@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 // cap, the neutral decline with its optional note and 30-day wait, withdrawing.
 const DAY = 86_400_000;
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;
@@ -30,8 +30,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

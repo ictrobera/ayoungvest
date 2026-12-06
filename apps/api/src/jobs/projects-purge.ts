@@ -1,8 +1,8 @@
 import type { ModerationHoldQuery, ProjectRepository } from '../modules/projects/index.js';
 import type { Storage } from '../shared/application/ports.js';
 import type { Clock } from '../shared/domain/clock.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Nightly project purge (PP1.6-S06, D-i): projects deleted more than 30 days ago (a setting) go
 // for good, with their files, follows and everything attached, in batches. A project under an

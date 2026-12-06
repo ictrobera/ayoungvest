@@ -14,7 +14,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.6-S08 (SI-03, D-f, D-305 A-9, A-10): link previews of projects: one generic answer for
 // everything not previewable, English labels, the stable image link and cache clearing.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;
@@ -37,8 +37,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

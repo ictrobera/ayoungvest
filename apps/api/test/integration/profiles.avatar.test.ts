@@ -8,7 +8,7 @@ import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.3-S06 (PRF-07, SEC-04, PRIV-01): POST and DELETE /me/avatar against the real local storage.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma, redis } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let me: Client;

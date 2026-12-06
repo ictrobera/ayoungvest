@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { contentRepository } from '../../src/modules/content/index.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { searchIndexer } from '../../src/modules/search/index.js';
@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.12-S05b (SRS §5.3, LEG-01; A-7; D-547): the two privacy switches and the admin's processing
 // restriction keep a person out of people search and the empty-feed picks; the restriction needs
 // the admin's password again, is audited and emailed with its reason, and can be lifted.
-const { app, container, clock, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 const PASSWORD = 'correct horse battery';
@@ -51,7 +51,7 @@ let member: Client;
 let admin: Client;
 beforeAll(async () => {
   passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
-  await startJobWorkers(container);
+  startJobs(container);
 });
 beforeEach(async () => {
   await truncateAll(prisma);

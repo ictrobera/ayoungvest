@@ -15,7 +15,7 @@ import { truncateAll } from '../helpers/db.js';
 // normalized and belong to one source; marking a source "not permitted" moves its open listings
 // back to drafts, tells the other curators and is audited; switching back republishes nothing.
 const clock = new FakeClock(new Date('2026-12-01T09:00:00Z'));
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let curator: Client;
@@ -29,8 +29,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

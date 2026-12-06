@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { registerEraser } from '../../src/modules/privacy/index.js';
 import { accountPurgeService } from '../../src/modules/privacy/index.js';
@@ -16,7 +16,7 @@ import { truncateAll } from '../helpers/db.js';
 // before the purge with a fresh cancel link, purges on time (solo project deleted, shared project
 // passed on and its new owner told), sends the final email to the address read before the account
 // was emptied, and resumes a purge that failed part-way.
-const { app, container, clock, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const PASSWORD = 'correct horse battery';
 const HOUR = 3_600_000;
@@ -94,7 +94,7 @@ const cancel = (token: string) =>
 
 beforeAll(async () => {
   passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
-  await startJobWorkers(container);
+  startJobs(container);
 });
 beforeEach(async () => {
   await truncateAll(prisma);

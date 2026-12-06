@@ -2015,3 +2015,93 @@ test:int 749. A backup run by hand on `main` 2026-12-06 09:26: both jobs green.
 
 **Actual lines:** tooling 234 (`remote-db` +160/−7, `restore-sql` 53, `db-url` +21/−6);
 workflows 65 (+27/−7 and the reminder 38); tests 78; docs: runbook 47, evidence 24, checklist 25.
+
+### Yegara shared hosting: what it offers and the plan (D-618)
+
+**Read 2026-12-06** from Yegara's guides (what each plan can run; SSH, terminal and cron; the
+Node.js app guide; databases; resource limits; backups; deploying; the compare page):
+
+- **Plans:** Standard (DirectAdmin, 3,800 Birr/year) runs PHP and static sites only, **no Node.js**;
+  Premium (cPanel, 6,800 Birr/year) adds Node.js and Python "for lightweight apps" through cPanel's
+  app selectors, cron jobs, Git, SSH without root; VIP (cPanel, 14,500 Birr/year) is Premium with
+  services done for you. Disk and bandwidth unlimited; servers in the UK (and the US), not Ethiopia.
+- **We use shared cPanel hosting only, never a VPS (Sabona).** So these are out: "always-on
+  background workers", PM2, WebSockets, Docker, **Redis**, MongoDB, remote database connections.
+- **Node.js:** cPanel "Setup Node.js App" (startup file, environment variables, Run NPM Install,
+  Restart after each change; the app listens on the port cPanel gives it). No Node.js versions
+  listed; we require Node 24.
+- **Databases:** MySQL, unlimited databases on Premium, `localhost` only. PostgreSQL 13 "on some
+  servers only", own account only, no extra extensions. **20 database connections** at a time.
+- **Limits (can't be raised):** 100 processes (cron runs count), 30 requests at the same moment,
+  2 GB memory, 150 outgoing emails an hour. Over a limit: 503 or "spawn EAGAIN".
+- **Cron:** cPanel → Cron Jobs; "do not schedule a heavy script every minute".
+- **Backups:** JetBackup, daily, files, databases and email, kept about three weeks (30 days on
+  the compare page); restore by yourself in cPanel. "A safety net, not an archive": keep our own copy.
+- **Deploying:** build the web locally and upload `dist` to `public_html` with an `.htaccess`
+  rewrite for the SPA; pull code on the server (cPanel Git Version Control or `git pull`), since
+  SSH from GitHub Actions "often fails".
+
+**Decision (D-618):** remove Redis and the always-on worker now, so the API runs on shared hosting
+(and still on Render until the move). Background work becomes rows in the database, run by a
+short **tick**: after a request that queued work (so emails still go out in seconds), on a timer
+while the host keeps the process up (Render), and by a cPanel cron every 5 minutes on Yegara.
+
+| Slice | What | Est. lines |
+|---|---|---|
+| **H1** | Jobs in the database: `jobs` (name, payload, run at, attempts, de-duplication key, lock) and `job_schedules` (the 16 repeating jobs, next run); `runTick` claims due work with a portable conditional update (no `SKIP LOCKED`), runs it within a time budget and exits; the outbox dispatcher runs inside the tick; triggers: after the response, a timer (`JOB_TICK=timer`), or `node dist/tick.js` from cron (`JOB_TICK=cron`); one tick at a time (a lock row). BullMQ, `worker.ts` and `WORKER_MODE` removed | ~450, split if over 500 |
+| **H2** | The rest of Redis on the database: route rate limits (an `express-rate-limit` store), the `RateLimiter` port, the sign-in attempt counter, daily flags, the email-sent marker, and the cache (`cache_entries`: blocks, settings and counts are invalidated on change, so a per-process memory cache would be wrong when the host runs several processes); expired rows removed by a schedule. The Redis probe, `REDIS_URL`, `ioredis`, `bullmq`, `rate-limit-redis`, the Render Key Value, Docker's and CI's Redis removed | ~350 |
+
+**Later, for the move itself** (sized when they start): MySQL (PORT-01: Prisma provider, the
+`.pg.ts` queries' MySQL forms, search without `pg_trgm`); files on the account's disk (a local
+`Storage` adapter, private files through the API); the web on LiteSpeed (`.htaccess` for the
+security headers, CSP and SPA routing; robots, sitemaps and the landing without Pages Functions;
+the API on the same domain, so no relay); deploy by `git pull`, the cron, a connection pool under
+the 20-connection limit, and our own encrypted copy of the daily backup; then the cut-over.
+
+**Questions (infrastructure, Robera to ask Yegara on Telegram):** Q-1 the plan: Premium (Standard
+has no Node.js). Q-2 the Node.js versions in "Setup Node.js App" (we need 24). Q-3 whether our
+server has PostgreSQL 13 with `pg_trgm`: if yes, the MySQL slice could be skipped (Sabona decides).
+
+**Checked online 2026-12-06:** Q-2: Yegara's guides name no Node.js version ("Choose the Node.js
+version"); it depends on the server, so Robera reads the list in the Setup Node.js App dropdown or
+asks support. If 24 isn't there, the API must also run on 22 (a small slice: `engines`, CI on 22).
+Q-3 settled: PostgreSQL there is version 13, "on some Premium servers only", and "Extensions such
+as PostGIS or btree_gist cannot be added" (the plan page: "extra extensions cannot be added"). Our
+search needs `pg_trgm`, an extension, so PostgreSQL on shared hosting is not a path: **MySQL as
+planned.** No MySQL or MariaDB version is named either.
+
+**Answered (Sabona, D-620):** the Node.js version can be switched as needed in cPanel, so it isn't a
+constraint (we stay on 24); the database on Yegara is MySQL, whatever its version. Q-1 Premium
+follows (Standard has no Node.js). No questions left for H1 and H2.
+
+### PP1.14-H1 — Background jobs in the database
+
+**Branch:** `slice/pp1.14-h1`, from `slice/pp1.14-r3`. 2026-12-06 (D-618, D-619).
+
+**Built:**
+
+- `jobs` and `job_schedules` (migration `0019_p1_14_jobs`). A job row has its run time, attempts,
+  backoff, de-duplication key, lease, and how long it is kept when finished; a schedule row has
+  the next run of one repeating job (its pattern stays in the code; `cron-parser`).
+- `shared/infrastructure/jobs.ts`: `DbJobQueue` (the `JobQueue` port), `runTick` (queue the due
+  schedules, deliver the outbox, run due jobs, repeat while work appears and the budget lasts;
+  claims are conditional updates, so ticks running at once share the work), `JobTicker` (in the
+  API: a tick right after a job is queued, after a response that published an event, and every
+  minute with `JOB_TICK=timer`).
+- `src/tick.ts` (`npm run tick`): one tick of up to 4 minutes, for cron every 5 minutes on Yegara
+  (`JOB_TICK=cron`). `JOB_TICK` (`timer`, `cron`, `off`) replaces `WORKER_MODE`; BullMQ,
+  `queue.ts` and `worker.ts` are gone; the browser tests start the API only.
+- `Job.scope`: each integration test file has its own, so it never runs another file's jobs or
+  schedules (they share the test database, as they shared Redis with a queue prefix).
+
+**Checks (Node 26.12.0; CI uses 24):** `jobs.queue.test.ts` (12: payload and keeping a day,
+backoff, the last attempt and its report, `PermanentJobError`, de-duplication, `removeOnComplete`,
+delay, schedules and missed runs, scopes, two ticks at once, the budget, the in-process ticker and
+shutdown); `outbox.test.ts` (`deliverDue`); `email.test.ts` (an unknown template fails once and is
+kept 24 hours); `main.process.test.ts` (the cron tick exits 0 with the database down). Lint (0
+errors, `main`'s 10 warnings), typecheck, depcruise, format:check, MySQL schema check, data
+inventory, `npm test` (121 + 587 + 649), test:tools 134, test:int 754; the full
+browser suite with `CI=1` (the API alone runs the jobs, emails through Mailpit): 208 passed, 52 skipped.
+
+**Actual lines:** production about 400 net (jobs 351, runner 73, tick 22, schema 33; BullMQ
+adapter and worker removed); tests +322/−316.

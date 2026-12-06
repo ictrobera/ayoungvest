@@ -118,10 +118,11 @@ describe('loadConfig', () => {
     expect(short).not.toContain('too-short');
   });
 
-  it('defaults WORKER_MODE to separate and accepts in-process', () => {
-    expect(loadConfig(valid()).WORKER_MODE).toBe('separate');
-    expect(loadConfig({ ...valid(), WORKER_MODE: 'in-process' }).WORKER_MODE).toBe('in-process');
-    expect(() => loadConfig({ ...valid(), WORKER_MODE: 'both' })).toThrow('WORKER_MODE');
+  it('defaults JOB_TICK to timer and accepts cron and off (PP1.14-H1)', () => {
+    expect(loadConfig(valid()).JOB_TICK).toBe('timer');
+    expect(loadConfig({ ...valid(), JOB_TICK: 'cron' }).JOB_TICK).toBe('cron');
+    expect(loadConfig({ ...valid(), JOB_TICK: 'off' }).JOB_TICK).toBe('off');
+    expect(() => loadConfig({ ...valid(), JOB_TICK: 'worker' })).toThrow('JOB_TICK');
   });
 
   it('requires S3_PUBLIC_BASE_URL, strips a trailing slash and needs https in hosted environments', () => {

@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.13-S03b (ADM-01, TRS-06; D-559, D-576): the `site.announcementBanner` setting, GET /banner
 // (public) and POST /me/banner-dismissals/:bannerId. Shown in [startsAt, endsAt) to its audience,
 // in the requested language or English; info banners can be dismissed by signed-in members.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const KEY = 'site.announcementBanner';
 const HOUR = 3_600_000;

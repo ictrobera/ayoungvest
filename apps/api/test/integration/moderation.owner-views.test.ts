@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.11-S02b: what owners and others see of hidden and removed posts, updates and comments
 // (TRS-04; D-456, D-459 to D-463). Moderation actions are seeded directly (the action services
 // arrive in S04).
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let author: Client;

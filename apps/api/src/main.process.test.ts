@@ -1,7 +1,7 @@
 // Process-level checks for the bootstrap (PM0.2-S01 §8): a config error exits 1 with a readable
 // message and no values; SIGTERM shuts down cleanly with exit 0 within 10 s (Linux/CI only —
-// Windows can't deliver a catchable SIGTERM). The worker entry point gets the same checks
-// (PM0.2-S06); with no jobs registered it needs no Redis.
+// Windows can't deliver a catchable SIGTERM). The cron tick (PP1.14-H1) runs once and exits, also
+// when the database is down.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 // flaky under CI load (PM0.2-S09).
 const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
 const mainTs = join(import.meta.dirname, 'main.ts');
-const workerTs = join(import.meta.dirname, 'worker.ts');
+const tickTs = join(import.meta.dirname, 'tick.ts');
 
 const baseEnv = {
   APP_ENV: 'development',
@@ -86,7 +86,7 @@ describe('main (process)', () => {
         await new Promise((r) => setTimeout(r, 100));
       }
       expect(run.output()).toContain('API listening');
-      await waitForOutput(run, 'job workers run in the separate worker process');
+      await waitForOutput(run, 'background jobs ready');
       const sentAt = Date.now();
       run.child.kill('SIGTERM');
       expect(await run.exited).toBe(0);
@@ -96,34 +96,20 @@ describe('main (process)', () => {
   );
 });
 
-describe('worker (process)', () => {
+describe('tick (process)', () => {
   it('exits 1 with a readable message when config is invalid', async () => {
-    const { REDIS_URL: _omit, ...env } = baseEnv;
+    const { DATABASE_URL: _omit, ...env } = baseEnv;
     void _omit;
-    const run = start(env, workerTs);
+    const run = start(env, tickTs);
     expect(await run.exited).toBe(1);
-    expect(run.output()).toContain('REDIS_URL');
+    expect(run.output()).toContain('DATABASE_URL');
   }, 30_000);
 
-  it('keeps running with no jobs registered', async () => {
-    const run = start({ ...baseEnv, PORT: '39126' }, workerTs);
-    await waitForOutput(run, 'worker started');
-    await new Promise((r) => setTimeout(r, 2_000));
-    expect(run.child.exitCode).toBeNull();
-    run.child.kill();
-    await run.exited;
+  it('runs one tick and exits 0, logging a database that is down', async () => {
+    // Nothing listens on port 1, so the tick fails fast and says so.
+    const run = start({ ...baseEnv, DATABASE_URL: 'postgresql://x:y@127.0.0.1:1/none' }, tickTs);
+    expect(await run.exited).toBe(0);
+    expect(run.output()).toContain('job tick failed');
+    expect(run.output()).toContain('"service":"tick"');
   }, 40_000);
-
-  it.skipIf(process.platform === 'win32')(
-    'logs "worker started" with its jobs and exits 0 on SIGTERM',
-    async () => {
-      const run = start({ ...baseEnv, PORT: '39125' }, workerTs);
-      await waitForOutput(run, 'worker started');
-      expect(run.output()).toContain('"service":"worker"');
-      expect(run.output()).toContain('"workerMode":"separate"');
-      run.child.kill('SIGTERM');
-      expect(await run.exited).toBe(0);
-    },
-    40_000,
-  );
 });

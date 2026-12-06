@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { hashToken } from '../../src/modules/identity/domain/token.js';
 import { seedLegalDocuments } from '../../src/modules/identity/infrastructure/legal-documents.seed.js';
 import { newId } from '../../src/shared/domain/ids.js';
@@ -17,7 +17,7 @@ import { captureLogs } from '../helpers/log-capture.js';
 const logs = captureLogs();
 const { app, container, clock, mailer } = buildTestApp({
   logger: logs.logger,
-  queuePrefix: `av:test:${randomUUID()}`,
+  jobScope: `test-${randomUUID()}`,
 });
 const { prisma, redis } = container;
 const t0 = new Date('2026-01-01T00:00:00.000Z');
@@ -79,7 +79,7 @@ async function clearRateLimits() {
   }
 }
 
-beforeAll(() => startJobWorkers(container));
+beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
   await seedLegalDocuments(prisma, newId);

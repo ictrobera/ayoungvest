@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.13-S02c (ADM-02; D-559, D-572): GET /moderation/metrics. Moderators see the moderation metrics
 // of their own queue, admins of every queue, curators and members nothing. Series follow the admin
 // metrics rules; the median time to resolution and overdue urgent cases come with them.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const URL = '/api/v1/moderation/metrics';
 const RANGE = '?from=2026-12-07&to=2026-12-09';

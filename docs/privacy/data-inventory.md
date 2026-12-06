@@ -4,7 +4,7 @@
      tools/ci/data-purposes.mjs (PP1.14-S06 and R2; D-597, D-606). Do not edit: change the
      purposes in data-purposes.mjs and run the script. CI fails when this file is out of date. -->
 
-73 tables, 586 columns, 165 of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).
+75 tables, 607 columns, 168 of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).
 
 ### OutboxEvent
 
@@ -22,6 +22,45 @@ Kept: Deleted 30 days after it was handled (nightly retention).
 | `lockedUntil` | `locked_until` | DateTime? |  |  |  |
 | `attempts` | `attempts` | Int |  |  |  |
 | `lastError` | `last_error` | String? |  |  |  |
+
+### Job
+
+Table `jobs`. Background work waiting or done (an email to send, an export to build), run by the job tick (PP1.14-H1).
+
+Kept: A completed job a day (an email at once); a failed one 30 days (an email 24 hours); then deleted by the tick.
+
+| Field | Column | Type | Personal | Schema note | Purpose |
+|---|---|---|---|---|---|
+| `id` | `id` | String |  |  |  |
+| `scope` | `scope` | String |  | Separates environments sharing a database (each integration test file has its own). |  |
+| `name` | `name` | String |  |  |  |
+| `payload` | `payload` | Json | yes |  | The IDs (sometimes an email address) the job needs. |
+| `dedupeKey` | `dedupe_key` | String? | yes | De-duplication: a second enqueue with the same key is ignored while the row exists. | Can hold an email idempotency key or an export ID. |
+| `runAt` | `run_at` | DateTime |  |  |  |
+| `attempts` | `attempts` | Int |  | Attempts started so far (counted when claimed). |  |
+| `maxAttempts` | `max_attempts` | Int |  |  |  |
+| `backoffMs` | `backoff_ms` | Int |  |  |  |
+| `lockedUntil` | `locked_until` | DateTime? |  |  |  |
+| `lastError` | `last_error` | String? | yes |  | The error text, which may name the record that failed. |
+| `doneAt` | `done_at` | DateTime? |  |  |  |
+| `failedAt` | `failed_at` | DateTime? |  |  |  |
+| `removeOnComplete` | `remove_on_complete` | Boolean |  | Deleted as soon as it completes (emails), instead of kept a day. |  |
+| `keepFailedSec` | `keep_failed_sec` | Int? |  | How long a failed row is kept (default 30 days). |  |
+| `purgeAt` | `purge_at` | DateTime? |  | When a finished row is deleted (completed or failed). |  |
+| `createdAt` | `created_at` | DateTime |  |  |  |
+
+### JobSchedule
+
+Table `job_schedules`. When each repeating job runs next (PP1.14-H1).
+
+Kept: One row per repeating job; replaced in place.
+
+| Field | Column | Type | Personal | Schema note | Purpose |
+|---|---|---|---|---|---|
+| `scope` | `scope` | String |  |  |  |
+| `name` | `name` | String |  |  |  |
+| `nextRunAt` | `next_run_at` | DateTime |  |  |  |
+| `updatedAt` | `updated_at` | DateTime |  |  |  |
 
 ### User
 

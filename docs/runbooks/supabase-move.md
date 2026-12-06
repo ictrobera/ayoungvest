@@ -58,11 +58,11 @@ status: Approved (D-387). P1.8 merged and live first (481d02a). Ops branch chore
 
 | Render variable | Pooler mode | Port | Login | Used by |
 |---|---|---|---|---|
-| `DATABASE_URL` | Transaction | 6543 | `app_user.<project-ref>` | the API and its in-process worker |
+| `DATABASE_URL` | Transaction | 6543 | `app_user.<project-ref>` | the API (and its job ticks) |
 | `MIGRATION_DATABASE_URL` | Session | 5432 | `postgres.<project-ref>` | migrations at start |
 
 - `MIGRATION_DATABASE_URL` is what the plan called `DIRECT_URL` (the repo's name since D-251).
-- The worker runs inside the API (D-178) and uses no session-only features (checked), so it shares
+- The job ticks run inside the API (D-618) and use no session-only features (checked), so they share
   the transaction pooler; only migrations need session mode.
 - **Previews:** the start script now drops `MIGRATION_DATABASE_URL` in PR previews; `DATABASE_URL`
   was already replaced there.

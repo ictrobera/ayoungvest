@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { moderationAct } from '../../src/scripts/moderation-act.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.11-S05b: what a ban does beyond S05a (D-487): shared projects pass to the longest-serving
 // admin (or are archived), pending requests and invitations end silently, the teams are told;
 // and the server command against the only admin.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 
@@ -65,7 +65,7 @@ const ban = (c: Client, userId: string) =>
 const noticesOf = async (userId: string) =>
   (await prisma.notification.findMany({ where: { userId } })).map((n) => n.type);
 
-beforeAll(() => startJobWorkers(container));
+beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
   clock.set(new Date());

@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.5-S03 (NET-01, NET-02, NOT-01, A-4, A-8): request lists, relationship status, removing a
 // connection, and the request notifications through the real outbox handlers.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let a: Client;
@@ -25,8 +25,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

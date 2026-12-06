@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.11-S06b: reviewing appeals (TRS-05, TRS-06; D-491, D-493): reviewer separation, self-review
 // by an admin only, overturns that reverse the effect, and the outcome told in-app and by email.
-const { app, container, clock, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 type Role = 'member' | 'moderator' | 'admin';
@@ -62,7 +62,7 @@ async function hiddenAndAppealed(owner: Client, mod: Client) {
 const decide = (c: Client, appealId: string, decision: 'upheld' | 'overturned') =>
   send(c, `/api/v1/moderation/appeals/${appealId}/decide`, { decision, reason: 'Looked again' });
 
-beforeAll(() => startJobWorkers(container));
+beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
   for (const key of await container.redis.keys('rl*')) await container.redis.del(key);

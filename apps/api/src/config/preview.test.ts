@@ -36,7 +36,7 @@ const live = {
   RATE_LIMIT_PEPPER: LIVE_PEPPER,
   IP_HASH_SALT: 'live-ip-hash-salt-0123456789abcdef0123',
   PSEUDONYM_SECRET: 'live-pseudonym-secret-0123456789abcdef', // gitleaks:allow fake, proves previews drop it
-  WORKER_MODE: 'in-process',
+  JOB_TICK: 'timer',
 };
 
 describe('preview mode (IS_PULL_REQUEST=true, D-189/D-190)', () => {
@@ -69,7 +69,7 @@ describe('preview mode (IS_PULL_REQUEST=true, D-189/D-190)', () => {
     expect(config.MAIL_SMTP_USER).toBeUndefined();
     expect(config.MAIL_SMTP_PASS).toBeUndefined();
     expect(config.SENTRY_DSN).toBeUndefined();
-    expect(config.WORKER_MODE).toBe('separate');
+    expect(config.JOB_TICK).toBe('off');
   });
 
   it('replaces SESSION_SECRET, RATE_LIMIT_PEPPER and IP_HASH_SALT with fresh random values (≥ 32 bytes)', () => {

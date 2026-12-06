@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.8-S10 (PRF-05, NET-07, TRS-02; D-355): a member's activity as each reader may see it, and
 // @mention suggestions.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;
