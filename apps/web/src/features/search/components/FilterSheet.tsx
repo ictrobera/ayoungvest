@@ -15,6 +15,8 @@ import {
 // The filter panel of a search page (PP1.9-S08, reused by the Marketplace in S10): a side sheet,
 // full width on phones. Each change applies at once; "Clear filters" empties every filter, keeps
 // the keyword and resets the panel's own fields (the city box keeps typed text otherwise).
+// Closing returns focus to the page's Filters button by its id (R4-F3, A-3, D-611): each change
+// re-renders the page under the sheet, so the button Radix remembered may be a new element.
 
 export function FilterSheet({
   open,
@@ -22,6 +24,7 @@ export function FilterSheet({
   description,
   count,
   onClear,
+  returnFocusTo,
   children,
 }: {
   open: boolean;
@@ -30,6 +33,8 @@ export function FilterSheet({
   description: string;
   count: number;
   onClear: () => void;
+  /** The id of the button that opens the sheet; focus goes back to it on close. */
+  returnFocusTo: string;
   /** The fields; rendered again from scratch after "Clear filters". */
   children: ReactNode;
 }) {
@@ -37,7 +42,15 @@ export function FilterSheet({
   const [panelKey, setPanelKey] = useState(0);
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md">
+      <SheetContent
+        className="w-full sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          const button = document.getElementById(returnFocusTo);
+          if (!button) return;
+          event.preventDefault();
+          button.focus();
+        }}
+      >
         <SheetHeader>
           <SheetTitle>{t('search:filters.title')}</SheetTitle>
           <SheetDescription className="sr-only">{description}</SheetDescription>

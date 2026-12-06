@@ -28,6 +28,7 @@ import { Input } from '@/shared/ui/input';
 export function FindPeople() {
   const { t } = useTranslation(['search', 'common']);
   const inputId = useId();
+  const filtersId = useId();
   const [state, update] = useSearchState(PEOPLE_PARAMS);
   const [panelOpen, setPanelOpen] = useState(false);
   const filters = countFilters(state);
@@ -72,7 +73,7 @@ export function FindPeople() {
         >
           {t('search:filters.openToCofound')}
         </ToggleChip>
-        <Button type="button" variant="outline" onClick={() => setPanelOpen(true)}>
+        <Button id={filtersId} type="button" variant="outline" onClick={() => setPanelOpen(true)}>
           <ListFilterIcon aria-hidden />
           {filters > 0
             ? t('search:filters.buttonCount', { count: filters })
@@ -81,6 +82,7 @@ export function FindPeople() {
       </div>
       <ActiveFilterChips state={state} update={update} />
       <FilterSheet
+        returnFocusTo={filtersId}
         open={panelOpen}
         onOpenChange={setPanelOpen}
         description={t('search:filters.description')}

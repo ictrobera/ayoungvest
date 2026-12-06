@@ -54,6 +54,7 @@ export function ProjectsBrowsePage() {
   const visitor = !useSession().data?.user;
   const inputId = useId();
   const sortId = useId();
+  const filtersId = useId();
   const [state, update] = useSearchState(PROJECT_PARAMS);
   const [panelOpen, setPanelOpen] = useState(false);
   const filters = countProjectFilters(state);
@@ -104,7 +105,7 @@ export function ProjectsBrowsePage() {
         />
       </form>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" onClick={() => setPanelOpen(true)}>
+        <Button id={filtersId} type="button" variant="outline" onClick={() => setPanelOpen(true)}>
           <ListFilterIcon aria-hidden />
           {filters > 0
             ? t('search:filters.buttonCount', { count: filters })
@@ -137,6 +138,7 @@ export function ProjectsBrowsePage() {
       </div>
       <ProjectFilterChips state={state} update={update} />
       <FilterSheet
+        returnFocusTo={filtersId}
         open={panelOpen}
         onOpenChange={setPanelOpen}
         description={t('search:projects.filtersDescription')}
