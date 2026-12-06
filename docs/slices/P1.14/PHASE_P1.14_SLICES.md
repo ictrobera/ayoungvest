@@ -1918,3 +1918,15 @@ focus is kept), each failing without its rule; `accessibility.spec.ts` now expec
 after opening a listing and after finishing onboarding. Full list in the PR.
 
 **Actual lines:** production 88 (component 82, router 6); tests 178 (unit 131, spec 47).
+
+### R4-F2 — Onboarding steps take focus on their heading
+
+**Branch:** `slice/pp1.14-r4-f2`, from `slice/pp1.14-r4-f1`. Done 2026-12-05 (D-610). Finding A-2.
+
+**Built:** the wizard focuses the step's `<h2 tabIndex={-1}>` when the step changes.
+
+**Checks (Node 26.12.0; CI uses 24):** the wizard's unit test checks the focus after Continue (fails
+without the change); `accessibility.spec.ts` checks it on steps 3 to 7; onboarding, sign-up and l10n
+specs pass. Full list in the PR.
+
+**Actual lines:** production 13 (−2); tests 6.

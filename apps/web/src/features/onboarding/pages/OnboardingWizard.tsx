@@ -1,5 +1,5 @@
 import type { Profile } from '@ayoungvest/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 
@@ -46,6 +46,15 @@ function Wizard({ profile }: { profile: Profile }) {
     Object.fromEntries(STEPS.map((s) => [s.id, s.fromProfile(profile)])),
   );
   const [problem, setProblem] = useState<string | null>(null);
+  // R4-F2 (A-2, D-610): the buttons are disabled while a step saves, so focus fell to <body> and
+  // the next step started again from the top of the page. A new step takes focus on its heading.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const shownRef = useRef(index);
+  useEffect(() => {
+    if (shownRef.current === index) return;
+    shownRef.current = index;
+    headingRef.current?.focus();
+  }, [index]);
   const save = useUpdateMyProfile();
   const complete = useCompleteOnboarding();
   const busy = save.isPending || complete.isPending;
@@ -79,7 +88,9 @@ function Wizard({ profile }: { profile: Profile }) {
       <p aria-live="polite" className="mt-6 text-sm font-medium text-primary">
         {t('onboarding:progress', { current: index + 1, total: STEPS.length })}
       </p>
-      <h2 className="mt-1 text-xl font-semibold">{t(step.titleKey)}</h2>
+      <h2 ref={headingRef} tabIndex={-1} className="mt-1 text-xl font-semibold focus:outline-none">
+        {t(step.titleKey)}
+      </h2>
       <div className="mt-6">
         {step.render(drafts[step.id], (draft) => setDrafts({ ...drafts, [step.id]: draft }))}
       </div>
