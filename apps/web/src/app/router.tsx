@@ -1,5 +1,6 @@
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router';
 
+import { FocusOnNavigate } from './FocusOnNavigate';
 import { RequireAuth } from './guards/RequireAuth';
 import { RequireOnboarding } from './guards/RequireOnboarding';
 import { RequireRole } from './guards/RequireRole';
@@ -53,10 +54,14 @@ const devRoutes: RouteObject[] =
         },
       ];
 
-/** Above every page: the analytics pageview counter (PP1.14-S07; off unless configured). */
+/**
+ * Above every page: focus after navigation (R4-F1) and the analytics pageview counter
+ * (PP1.14-S07; off unless configured).
+ */
 function RootRoute() {
   return (
     <>
+      <FocusOnNavigate />
       <AnalyticsPageviews />
       <Outlet />
     </>

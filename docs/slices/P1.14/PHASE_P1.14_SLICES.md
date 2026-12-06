@@ -1897,3 +1897,24 @@ minor (Filters dialog): each fixed in its own slice (R4-F1 to F3). A-4 and A-5 m
 5 of 5 with `--repeat-each=5`. Full list in the PR.
 
 **Actual lines:** production 0; test 330 (spec 225, helper 105); docs 50.
+
+### R4-F1 — Focus after navigation
+
+**Branch:** `slice/pp1.14-r4-f1`, from `slice/pp1.14-r4`. Done 2026-12-05 (D-609). Finding A-1.
+
+**Built:** `src/app/FocusOnNavigate.tsx` in the root route: after a path change, when the element
+that had focus has gone (removed, or hidden by React while a lazy page loads) and nothing has
+focus, focus moves to `<main>` (looked for 2 s, restored for up to 10 s). CI caught two earlier
+versions: one moved focus merely on `<body>` (a redirect after load skipped the skip link), one
+stopped while the old link was still focused during the router's transition; both have tests now.
+Two more still failed on CI only: the watch now uses a 50 ms timer, and its state (path seen,
+last focused element, timer) lives at module level, so a remount during a slow navigation can't
+reset it (CI showed the page visible, focus on `<body>`). Its `focusin` listener is added once at module load (D-612), which also clears the lint warning an effect's listener raised. The browser test prints the focused
+element, the page's visibility and the last focus events if it fails again.
+
+**Checks (Node 26.12.0; CI uses 24):** unit tests (5: focus moves after a navigation; it waits
+while the old link is still on screen; a blur is left alone; it survives a remount; a page's own
+focus is kept), each failing without its rule; `accessibility.spec.ts` now expects `<main>` focused
+after opening a listing and after finishing onboarding. Full list in the PR.
+
+**Actual lines:** production 88 (component 82, router 6); tests 178 (unit 131, spec 47).
