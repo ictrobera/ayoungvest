@@ -2062,6 +2062,14 @@ the 20-connection limit, and our own encrypted copy of the daily backup; then th
 has no Node.js). Q-2 the Node.js versions in "Setup Node.js App" (we need 24). Q-3 whether our
 server has PostgreSQL 13 with `pg_trgm`: if yes, the MySQL slice could be skipped (Sabona decides).
 
+**Checked online 2026-12-06:** Q-2: Yegara's guides name no Node.js version ("Choose the Node.js
+version"); it depends on the server, so Robera reads the list in the Setup Node.js App dropdown or
+asks support. If 24 isn't there, the API must also run on 22 (a small slice: `engines`, CI on 22).
+Q-3 settled: PostgreSQL there is version 13, "on some Premium servers only", and "Extensions such
+as PostGIS or btree_gist cannot be added" (the plan page: "extra extensions cannot be added"). Our
+search needs `pg_trgm`, an extension, so PostgreSQL on shared hosting is not a path: **MySQL as
+planned.** No MySQL or MariaDB version is named either; Robera asks with Q-2.
+
 ### PP1.14-H1 — Background jobs in the database
 
 **Branch:** `slice/pp1.14-h1`, from `slice/pp1.14-r3`. 2026-12-06 (D-618, D-619).
