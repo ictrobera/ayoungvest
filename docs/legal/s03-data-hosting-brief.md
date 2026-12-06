@@ -7,6 +7,20 @@ prepared_by: Claude (product facts only; contains no legal conclusions)
 
 # Brief for counsel: hosting Ethiopian users' personal data outside Ethiopia
 
+> **Update, 2026-12-05 (P1.14 R2, D-606; the text below is unchanged as sent).** Corrections from
+> the check against the code (`docs/privacy/notice-check.md`):
+> - **§4, gender:** R1 has **no gender field**; it's a later (R2) backlog item. Question 7 still
+>   applies to profile photos.
+> - **§5, web hosting:** chosen and live: **Cloudflare Pages**, with a Cloudflare Function that
+>   relays every API request. Question 4 stands.
+> - **§5, Resend:** its stored data is **in the United States**, whatever the sending region
+>   (Resend's security and regions pages, read 2026-12-05). Question 5 applies.
+> - **§5, backups (missing from the table):** the nightly backup is encrypted by us (AES-256) and
+>   kept 30 days on **GitHub** (Actions artifacts); GitHub doesn't state the location.
+> - **§2, Article 22:** the Gazette text (No. 35, 24 July 2024) reads: "Every data controller or
+>   data processor shall ensure the storage, on a server or data center located in Ethiopia, of
+>   personal data collected or obtained locally." Question 1 is about this sentence.
+
 ## 1. Why we're asking
 
 AyoungVest is a professional network and venture platform for young builders, starting in Ethiopia. Its users will mostly be people in Ethiopia. **Their personal data will be stored in Frankfurt, Germany (EU)**, with a cloud provider. Before we open the platform to the public, we need your written advice on whether this is lawful under **Ethiopia's Personal Data Protection Proclamation No. 1321/2024**, and on what conditions.

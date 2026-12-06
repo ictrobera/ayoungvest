@@ -1836,3 +1836,30 @@ data; with real names 77 → 72 ms p95 at 25 users; a broad word 91 → 27 ms in
 
 **Checks:** see the PR. **Actual lines:** production 6 (the query); load tooling 88 (the names 83, the seed 3, k6 2); tests 9.
 
+
+### R2 — Privacy, encryption and incidents (the parts without counsel)
+
+**Branch:** `slice/pp1.14-r2`, from `main` (`a392500`, #131 merged). Done 2026-12-05 (D-606).
+Counsel reviews the docs afterwards; the drill is run later with Robera.
+
+**Built:**
+
+- `tools/ci/data-purposes.mjs`: every table's purpose and retention, every personal column's
+  purpose (164 of 586), `notPersonal` for wrong name guesses. `data-inventory.mjs` renders the
+  inventory from it and its check fails on anything unsettled or stale.
+- `docs/security/encryption.md`: providers in use, quotes read 2026-12-05, TLS measured per host.
+  Open O-1 (Redis plain on Render's private network) and O-2 (Sentry at rest not stated).
+- `docs/runbooks/breach-response.md`: containment, the 24-hour assessment, Art. 43/44 notification
+  (72 hours to the Authority and to the people affected), contacts (placeholders), drill plan.
+- `docs/privacy/notice-check.md`: 20 rows; fixed the sessions retention (R2-F1) and four brief
+  errors; counsel items C-1 to C-8 (C-7: Art. 22(1), storage in Ethiopia).
+- Smaller: the brief's update note, Minimum TLS 1.2 in `production-services.md` §1, evidence
+  `docs/launch/privacy.md`.
+
+**Checks (Node 26.12.0 locally; CI uses 24):** lint (0 errors; the 10 warnings are on `main`),
+typecheck, depcruise, format:check, `npm test` (121 + 587 + 641), test:tools 123, test:int 749
+(108 files), `data-inventory.mjs --check`.
+
+**Actual lines:** tooling 594 (purposes 528, generator +66/−29); tests +68/−10; docs 397 written
+(encryption 137, breach 158, notice check 70, evidence 15, brief 14, checklist 3) plus the
+regenerated inventory.
