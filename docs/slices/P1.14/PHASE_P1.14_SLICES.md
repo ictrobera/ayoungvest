@@ -2068,7 +2068,11 @@ asks support. If 24 isn't there, the API must also run on 22 (a small slice: `en
 Q-3 settled: PostgreSQL there is version 13, "on some Premium servers only", and "Extensions such
 as PostGIS or btree_gist cannot be added" (the plan page: "extra extensions cannot be added"). Our
 search needs `pg_trgm`, an extension, so PostgreSQL on shared hosting is not a path: **MySQL as
-planned.** No MySQL or MariaDB version is named either; Robera asks with Q-2.
+planned.** No MySQL or MariaDB version is named either.
+
+**Answered (Sabona, D-620):** the Node.js version can be switched as needed in cPanel, so it isn't a
+constraint (we stay on 24); the database on Yegara is MySQL, whatever its version. Q-1 Premium
+follows (Standard has no Node.js). No questions left for H1 and H2.
 
 ### PP1.14-H1 — Background jobs in the database
 
