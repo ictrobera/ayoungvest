@@ -26,13 +26,17 @@ const gone = (el: Element) =>
 const state = {
   path: null as string | null,
   last: null as Element | null,
-  listening: false,
   timer: 0,
 };
 
-const remember = (event: FocusEvent) => {
-  state.last = event.target instanceof Element ? event.target : null;
-};
+// Listened for from the module's load, for the life of the page: a listener added by the
+// component would be removed by a remount, losing the focus seen just before it. (No document
+// when imported by the prerender, which runs in Node.)
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', (event) => {
+    state.last = event.target instanceof Element ? event.target : null;
+  });
+}
 
 /** Forgets the path and focus seen (tests render a fresh router each time). */
 export function resetFocusOnNavigate() {
@@ -45,10 +49,6 @@ export function FocusOnNavigate() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    if (!state.listening) {
-      document.addEventListener('focusin', remember);
-      state.listening = true;
-    }
     const previous = state.path;
     state.path = pathname;
     if (previous === null || previous === pathname) return;
