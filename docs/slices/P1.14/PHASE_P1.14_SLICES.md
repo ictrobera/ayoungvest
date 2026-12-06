@@ -2015,3 +2015,49 @@ test:int 749. A backup run by hand on `main` 2026-12-06 09:26: both jobs green.
 
 **Actual lines:** tooling 234 (`remote-db` +160/−7, `restore-sql` 53, `db-url` +21/−6);
 workflows 65 (+27/−7 and the reminder 38); tests 78; docs: runbook 47, evidence 24, checklist 25.
+
+### Yegara shared hosting: what it offers and the plan (D-618)
+
+**Read 2026-12-06** from Yegara's guides (what each plan can run; SSH, terminal and cron; the
+Node.js app guide; databases; resource limits; backups; deploying; the compare page):
+
+- **Plans:** Standard (DirectAdmin, 3,800 Birr/year) runs PHP and static sites only, **no Node.js**;
+  Premium (cPanel, 6,800 Birr/year) adds Node.js and Python "for lightweight apps" through cPanel's
+  app selectors, cron jobs, Git, SSH without root; VIP (cPanel, 14,500 Birr/year) is Premium with
+  services done for you. Disk and bandwidth unlimited; servers in the UK (and the US), not Ethiopia.
+- **Not on shared hosting:** "always-on background workers", PM2, WebSockets, Docker, **Redis**,
+  MongoDB, remote database connections (VPS only).
+- **Node.js:** cPanel "Setup Node.js App" (startup file, environment variables, Run NPM Install,
+  Restart after each change; the app listens on the port cPanel gives it). No Node.js versions
+  listed; we require Node 24.
+- **Databases:** MySQL, unlimited databases on Premium, `localhost` only. PostgreSQL 13 "on some
+  servers only", own account only, no extra extensions. **20 database connections** at a time.
+- **Limits (can't be raised):** 100 processes (cron runs count), 30 requests at the same moment,
+  2 GB memory, 150 outgoing emails an hour. Over a limit: 503 or "spawn EAGAIN".
+- **Cron:** cPanel → Cron Jobs; "do not schedule a heavy script every minute".
+- **Backups:** JetBackup, daily, files, databases and email, kept about three weeks (30 days on
+  the compare page); restore by yourself in cPanel. "A safety net, not an archive": keep our own copy.
+- **Deploying:** build the web locally and upload `dist` to `public_html` with an `.htaccess`
+  rewrite for the SPA; pull code on the server (cPanel Git Version Control or `git pull`), since
+  SSH from GitHub Actions "often fails".
+
+**Decision (D-618):** remove Redis and the always-on worker now, so the API runs on shared hosting
+(and still on Render until the move). Background work becomes rows in the database, run by a
+short **tick**: after a request that queued work (so emails still go out in seconds), on a timer
+while the host keeps the process up (Render), and by a cPanel cron every 5 minutes on Yegara.
+
+| Slice | What | Est. lines |
+|---|---|---|
+| **H1** | Jobs in the database: `jobs` (name, payload, run at, attempts, de-duplication key, lock) and `job_schedules` (the 16 repeating jobs, next run); `runTick` claims due work with a portable conditional update (no `SKIP LOCKED`), runs it within a time budget and exits; the outbox dispatcher runs inside the tick; triggers: after the response, a timer (`JOB_TICK=timer`), or `node dist/tick.js` from cron (`JOB_TICK=cron`); one tick at a time (a lock row). BullMQ, `worker.ts` and `WORKER_MODE` removed | ~450, split if over 500 |
+| **H2** | The rest of Redis on the database: route rate limits (an `express-rate-limit` store), the `RateLimiter` port, the sign-in attempt counter, daily flags, the email-sent marker, and the cache (`cache_entries`: blocks, settings and counts are invalidated on change, so a per-process memory cache would be wrong when the host runs several processes); expired rows removed by a schedule. The Redis probe, `REDIS_URL`, `ioredis`, `bullmq`, `rate-limit-redis`, the Render Key Value, Docker's and CI's Redis removed | ~350 |
+
+**Later, for the move itself** (sized when they start): MySQL (PORT-01: Prisma provider, the
+`.pg.ts` queries' MySQL forms, search without `pg_trgm`); files on the account's disk (a local
+`Storage` adapter, private files through the API); the web on LiteSpeed (`.htaccess` for the
+security headers, CSP and SPA routing; robots, sitemaps and the landing without Pages Functions;
+the API on the same domain, so no relay); deploy by `git pull`, the cron, a connection pool under
+the 20-connection limit, and our own encrypted copy of the daily backup; then the cut-over.
+
+**Questions (infrastructure, Robera to ask Yegara on Telegram):** Q-1 the plan: Premium (Standard
+has no Node.js). Q-2 the Node.js versions in "Setup Node.js App" (we need 24). Q-3 whether our
+server has PostgreSQL 13 with `pg_trgm`: if yes, the MySQL slice could be skipped (Sabona decides).
