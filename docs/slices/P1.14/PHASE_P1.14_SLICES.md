@@ -1909,7 +1909,7 @@ versions: one moved focus merely on `<body>` (a redirect after load skipped the 
 stopped while the old link was still focused during the router's transition; both have tests now.
 Two more still failed on CI only: the watch now uses a 50 ms timer, and its state (path seen,
 last focused element, timer) lives at module level, so a remount during a slow navigation can't
-reset it (CI showed the page visible, focus on `<body>`). The browser test prints the focused
+reset it (CI showed the page visible, focus on `<body>`). Its `focusin` listener is added once at module load (D-612), which also clears the lint warning an effect's listener raised. The browser test prints the focused
 element, the page's visibility and the last focus events if it fails again.
 
 **Checks (Node 26.12.0; CI uses 24):** unit tests (5: focus moves after a navigation; it waits
