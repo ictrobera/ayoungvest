@@ -6,7 +6,7 @@
 # Secrets (set by the founder in GitHub → Settings → Secrets and variables → Actions):
 #   BACKUP_DATABASE_URL  the owner connection string (Supabase session pooler, port 5432)
 #   BACKUP_PASSPHRASE    a long generated passphrase, also kept in the founder's password manager
-#   BACKUP_HEARTBEAT_URL (optional) the uptime service's heartbeat address, called after a good
+#   BACKUP_HEARTBEAT_URL (optional) the monitor's heartbeat address (ops/monitor), called after a good
 #                        restore check; no call for 24 hours raises an alert (R3, D-615)
 # Twice a day (R3, D-615): GitHub starts scheduled runs hours late, and once a day left 27 hours
 # between backups, over the 24-hour RPO.
@@ -126,7 +126,7 @@ jobs:
           fi
           rm -f "$RUNNER_TEMP/restore.dump"
 
-      # The uptime service alerts when no good backup arrives for 24 hours (R3, D-615).
+      # The monitor (ops/monitor) alerts when no good backup arrives for 24 hours (R3, D-615).
       - name: Tell the heartbeat monitor
         env:
           HEARTBEAT_URL: ${{ secrets.BACKUP_HEARTBEAT_URL }}

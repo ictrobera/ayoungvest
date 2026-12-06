@@ -4,8 +4,8 @@ Decision D-615. Requirements: AVL-01, AVL-02, MNT-02. Gate A needs every row don
 
 | Pass item | Evidence | State (2026-12-06) |
 |---|---|---|
-| Uptime monitors on the API, the web and the relay, alerting | `production-services.md` §9 | **Waiting** on the choice of service, then Robera |
-| A good backup at least every 24 hours, alerting when not | `db-backup.yml` (twice a day, restore-checked, heartbeat) | Built; the heartbeat waits for §9 |
+| Uptime monitors on the API, the web and the relay, alerting | `ops/monitor` (Worker, Telegram) | Built; **Robera** sets it up (`ops/monitor/README.md`) |
+| A good backup at least every 24 hours, alerting when not | `db-backup.yml` (twice a day, restore-checked, heartbeat) | Built; the heartbeat waits for the monitor |
 | Backups kept 30 days | `db-backup.yml` (`retention-days: 30`) | Done |
 | Restore runbook | `docs/runbooks/restore.md` | Done |
 | Timed drill: RPO < 24 h, RTO < 8 h | below | **Planned**, with Robera (scratch Supabase project) |

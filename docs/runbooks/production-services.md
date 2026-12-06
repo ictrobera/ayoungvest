@@ -218,25 +218,15 @@ stays within the free tier: approve that first.
   (`apps/web/src/shared/config/links.ts`).
 - **DMARC `p=quarantine`:** the two-week check from step 3.
 
-## 9. Uptime monitors and the backup heartbeat (R3, D-615)
+## 9. Uptime monitors and the backup heartbeat (R3, D-617)
 
-**Waiting on the choice of service** (Sabona: the free plans of UptimeRobot and Better Stack are for
-personal use only). The monitors check addresses only, so they move with the hosting: after the move
-to Yegara (D-616) only the addresses change, and Yegara's backup cron calls the same heartbeat.
-With the chosen service, create:
+Our own monitor, a free Cloudflare Worker alerting a Telegram group: set up from
+`ops/monitor/README.md`. It checks the API's health, the web and the relay every 5 minutes, and
+alerts when no good backup arrived for 24 hours (`BACKUP_HEARTBEAT_URL`). It checks addresses only,
+so it carries over to Yegara (D-616).
 
-| Monitor | Address | Alert when |
-|---|---|---|
-| API | `https://ayoungvest-api.onrender.com/api/v1/health` | not 200 twice in a row (503 = database or Redis down) |
-| Web | `https://ayoungvest.pages.dev/` | not 200 twice in a row |
-| Relay | `https://ayoungvest.pages.dev/api/v1/health` | not 200 twice in a row (Cloudflare → Render) |
-| Backup heartbeat | the service gives the address | no call for 24 hours (period 12 h, grace 12 h) |
-
-Checks every 5 minutes or faster; alerts by email to Robera and Sabona. Save the heartbeat address
-as the GitHub Actions secret **`BACKUP_HEARTBEAT_URL`** (Settings → Secrets and variables →
-Actions), then run **db-backup** by hand: the heartbeat shows as up.
-
-**Send back:** "monitors created" and the time the heartbeat first showed up.
+**Sentry's emails (free plan, one user):** the Sentry account uses one mailbox whose inbox forwards
+Sentry's emails to the other person (a filter on the sender `sentry.io`).
 
 ## Notes from the D-239 review (2026-12-03)
 

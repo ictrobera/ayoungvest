@@ -28,7 +28,7 @@ Health checks: Render checks `GET /api/v1/health/live` (process alive). `GET /ap
 
 ## 3. Pull-request previews (off since D-421)
 
-**Off** (`previews.generation: off`, D-421): on the free plan every preview is one more free web service drawing on the workspace's 750 free instance hours a month, and the keep-alive (`ops/keepalive/README.md`) needs about 744 of them for the live API. If Render runs out, it suspends every free service until the 1st. Turning them back on needs the founder's decision, normally after the API moves to a paid plan. CI's jobs (unit, integration, e2e) still run on every PR.
+**Off** (`previews.generation: off`, D-421): on the free plan every preview is one more free web service drawing on the workspace's 750 free instance hours a month, and the monitor (`ops/monitor/README.md`, formerly the keep-alive) needs about 744 of them for the live API. If Render runs out, it suspends every free service until the 1st. Turning them back on needs the founder's decision, normally after the API moves to a paid plan. CI's jobs (unit, integration, e2e) still run on every PR.
 
 What follows is how previews behave when they're on. A preview **copies all env vars of the live service**, including the database URL and secrets. Render sets `IS_PULL_REQUEST=true` on previews, and the API then:
 

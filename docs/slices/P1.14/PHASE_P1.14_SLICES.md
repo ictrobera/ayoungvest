@@ -1976,7 +1976,8 @@ drill on a scratch Supabase project; Q-5 the database only (files an accepted ga
 
 **Found after the answers:** UptimeRobot's free plan has no heartbeat monitors and, like Better
 Stack's, is for personal use only; Sentry's free plan has one user. So Q-1 and how both get Sentry's
-email went back to Sabona (open). The backup started 8 to 11 hours late most days: 7 of the 15
+email went back to Sabona: our own monitor alerting a Telegram group, and Sentry's emails forwarded
+from one mailbox (D-617). The backup started 8 to 11 hours late most days: 7 of the 15
 gaps from 2026-11-20 to 2026-12-05 were over 24 hours (worst 31.3 h, 76.5 h while Actions was
 out of minutes).
 
@@ -1995,15 +1996,21 @@ Yegara's backups in the move.
   with tables, restores through the same filter, counts tables and migrations, prints its time and
   the backup's age. `--ref`/`--host` point every task at another project (`loginsFor` in
   `db-url.mjs`); `roles --drill` stops before Render.
+- `ops/monitor/worker.js` (replaces `ops/keepalive`): every 5 minutes the API's health, the web and
+  the relay; Telegram alert after 2 failures in a row and when back; the backup heartbeat
+  (`/heartbeat/backup`, KV) with an alert after 24 hours; a Monday "monitor running" message.
+  Set-up for Robera in `ops/monitor/README.md`.
 - `docs/runbooks/restore.md` (recovery and drill), `restore-reminder.yml` (an issue each quarter),
-  `production-services.md` §5 step 6 (Sentry alert rules) and §9 (monitors and the heartbeat,
-  waiting on the service), `supabase-move.md` §7 updated.
+  `production-services.md` §5 step 6 (Sentry alert rules) and §9 (the monitor, Sentry's
+  forwarded email), `supabase-move.md` §7 updated.
 
-**Checks (Node 26.12.0; CI uses 24):** `restore-sql.test.mjs` (4: the filter, a stream split
+**Checks (Node 26.12.0; CI uses 24):** `monitor.test.mjs` (7: alert after two failures and once
+when back, no alert on one failure, resend when Telegram refused, backup late and back, the
+heartbeat's key, the Monday message, `CHECK_URLS`); `restore-sql.test.mjs` (4: the filter, a stream split
 anywhere, the CLI, the dump time); `loginsFor` unit test; the filter on a real local dump (74
 tables, 19 migrations into a fresh database). `remote-db restore`'s refusals (no `--ref`, our ref, a bad ref, a missing file) in a terminal; the
 restore itself runs first in the drill (it needs a Supabase project). Lint (0 errors, `main`'s 10
-warnings), typecheck, depcruise, format:check, `npm test` (121 + 588 + 649), test:tools 127,
+warnings), typecheck, depcruise, format:check, `npm test` (121 + 588 + 649), test:tools 134,
 test:int 749. A backup run by hand on `main` 2026-12-06 09:26: both jobs green.
 
 **Actual lines:** tooling 234 (`remote-db` +160/−7, `restore-sql` 53, `db-url` +21/−6);
