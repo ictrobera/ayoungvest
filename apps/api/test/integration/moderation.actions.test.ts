@@ -8,6 +8,7 @@ import { OutboxDispatcher, OutboxHandlerRegistry } from '../../src/shared/infras
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S04a: case actions on content and warnings (TRS-04, TRS-06; D-475 to D-477).
 const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
@@ -81,7 +82,7 @@ const hide = { action: 'hide_content', reason: 'Spam links', reasonCode: 'spam' 
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
 });
 afterAll(() => container.lifecycle.shutdown());

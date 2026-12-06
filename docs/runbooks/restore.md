@@ -5,8 +5,8 @@ database is lost" to green health on the restored one).
 
 **What a backup holds:** the `public` schema of the Supabase database, taken twice a day by
 `db-backup.yml` (encrypted, kept 30 days as GitHub artifacts) and checked by a restore every time.
-Files in R2 aren't in it and don't need restoring (D-615 Q-5). Redis holds only queues and limits;
-it rebuilds itself.
+Files in R2 aren't in it and don't need restoring (D-615 Q-5). Jobs, counters and the cache are
+database rows, restored with it (PP1.14-H1, H2).
 
 **Interim (D-616):** this runbook is for the free stand-ins (Supabase, PostgreSQL). After the move to
 Yegara shared hosting with MySQL it is rewritten for Yegara's backups; the targets stay.

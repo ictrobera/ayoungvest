@@ -10,6 +10,7 @@ import { expectAudited } from '../helpers/audit.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries, clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.7-S05 (PRJ-06, PRJ-11, PRJ-12, D-d, D-f, D-h, A-4, A-5, A-6, D-321): invitations, the
 // members list, permission changes, removal and leaving.
@@ -72,8 +73,8 @@ const permissionOf = async (userId: string) =>
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
-  for (const key of await container.redis.keys('rl:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
+  await clearCounters(container.prisma, 'rl:');
   clock.set(new Date());
   owner = await signInAs(
     app,

@@ -13,7 +13,6 @@ import {
   createPrismaClient,
   PrismaTransactionRunner,
 } from '../src/shared/infrastructure/prisma.js';
-import { closeRedis, createRedis } from '../src/shared/infrastructure/redis.js';
 
 import { closeOwnerDb, truncateAll } from './helpers/db.js';
 
@@ -76,7 +75,6 @@ if (config.DATABASE_URL !== process.env.DATABASE_URL_TEST) {
 
 const logger = createLogger(config, { service: 'cli' });
 const prisma = createPrismaClient(config, logger);
-const redis = createRedis(config, logger, { forWorker: false });
 const newId = createIdGenerator();
 try {
   await truncateAll(prisma);
@@ -275,15 +273,17 @@ try {
       });
     }
   }
-  await redis.connect();
-  // `cache:settings:v1:*`: settings cached from before the database was emptied (30 s).
-  for (const pattern of ['login_fail:*', 'login_lock:*', 'rl:*', 'rlc:*', 'cache:settings:v1:*']) {
-    const keys = await redis.keys(pattern);
-    if (keys.length > 0) await redis.del(...keys);
-  }
+  // Counters and cached settings written while seeding (PP1.14-H2: in the database, not Redis).
+  await prisma.counter.deleteMany({
+    where: {
+      OR: ['login_fail:', 'login_lock:', 'rl:', 'rlc:'].map((prefix) => ({
+        key: { startsWith: prefix },
+      })),
+    },
+  });
+  await prisma.cacheEntry.deleteMany({ where: { key: { startsWith: 'settings:v1:' } } });
   console.log(`e2e-seed: ${emails.length} accounts ready`);
 } finally {
   await prisma.$disconnect();
   await closeOwnerDb();
-  await closeRedis(redis);
 }

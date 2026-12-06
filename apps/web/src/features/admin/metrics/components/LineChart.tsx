@@ -46,16 +46,23 @@ export function LineChart({
   title,
   points,
   granularity,
+  asTable: shownAsTable,
+  onAsTableChange,
 }: {
   title: string;
   points: ChartPoint[];
   granularity: 'day' | 'week';
+  /** Held by the parent when given, so the choice survives a remount (new data arriving). */
+  asTable?: boolean;
+  onAsTableChange?: (asTable: boolean) => void;
 }) {
   const { t } = useTranslation('admin');
   const { formatDate, formatNumber } = useFormat();
   const { ref, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
-  const [asTable, setAsTable] = useState(false);
+  const [ownAsTable, setOwnAsTable] = useState(false);
+  const asTable = shownAsTable ?? ownAsTable;
+  const toggleTable = () => (onAsTableChange ?? setOwnAsTable)(!asTable);
 
   const day = (period: string) => formatDate(new Date(`${period}T00:00:00`));
   const when = (period: string) =>
@@ -115,7 +122,7 @@ export function LineChart({
     <figure className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <figcaption className="text-lg font-semibold">{title}</figcaption>
-        <Button variant="outline" size="sm" onClick={() => setAsTable((v) => !v)}>
+        <Button variant="outline" size="sm" onClick={toggleTable}>
           {asTable ? t('metrics.chart.showChart') : t('metrics.chart.showTable')}
         </Button>
       </div>

@@ -36,7 +36,7 @@ the code does, and the result: **match**, **fixed** (a code or doc bug, fixed he
 | 17 | Email provider | Brief §5: Resend, "Check (possibly United States)" | Resend stores data in the United States, whatever the sending region (`docs/security/encryption.md`) | **counsel C-4** (brief Q5) |
 | 18 | Error reports | Brief: cookies, headers, request content, email and IP removed; an internal ID only | As described, API and web (D-172, S09); EU (Frankfurt) | match |
 | 19 | IP addresses | Brief: for security and rate limiting; logs keep a shortened form | Logs shorten them; the database keeps salted hashes only (sessions, search abuse, IP blocks) | match |
-| 20 | Encryption | SEC-06: TLS 1.2+, provider encryption at rest | Measured and sourced per provider (`docs/security/encryption.md`); Redis on Render's private network is unencrypted (O-1); Sentry's at-rest statement missing (O-2) | open items in `encryption.md` |
+| 20 | Encryption | SEC-06: TLS 1.2+, provider encryption at rest | Measured and sourced per provider (`docs/security/encryption.md`); Redis on Render's private network was unencrypted (O-1, closes with H2: Redis removed); Sentry's at-rest statement missing (O-2) | open items in `encryption.md` |
 
 ## Fixed here
 

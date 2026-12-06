@@ -32,6 +32,23 @@ export const PURPOSES = {
     },
     notPersonal: ['name'],
   },
+  Counter: {
+    purpose:
+      'Short-lived counters and flags (PP1.14-H2): rate limits, failed sign-ins and their lock, once-a-day activity flags, the email-sent marker.',
+    kept: 'Until it expires (a minute to a day); expired rows deleted hourly.',
+    personal: {
+      key: 'An HMAC of an IP, email or account (never the raw value), or an account ID in the activity flag.',
+    },
+  },
+  CacheEntry: {
+    purpose:
+      'Cached results (PP1.14-H2): profile and project link previews, blocks, unread counts, settings.',
+    kept: 'Seconds to minutes until it expires; expired rows deleted hourly.',
+    personal: {
+      key: 'Can hold an account or project ID.',
+      value: 'A cached copy of data kept elsewhere (a block list, a profile preview).',
+    },
+  },
   JobSchedule: {
     purpose: 'When each repeating job runs next (PP1.14-H1).',
     kept: 'One row per repeating job; replaced in place.',

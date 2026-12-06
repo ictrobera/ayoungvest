@@ -12,7 +12,7 @@ import {
 } from '../shared/infrastructure/prisma.js';
 
 // Shared setup for operator commands (PP1.2-S02): the database, transactions, names and clock,
-// without Redis, queues or HTTP. Commands print one line and exit non-zero on failure.
+// without jobs or HTTP. Commands print one line and exit non-zero on failure.
 
 export type CliDeps = {
   prisma: PrismaClient;

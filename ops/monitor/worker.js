@@ -4,9 +4,9 @@
 // awake. It checks addresses only, so it keeps working when the hosting moves to Yegara (D-616):
 // only CHECK_URLS changes.
 //
-// - Each address must answer 200 (the API's health answers 503 when the database or Redis is
-//   down). Two failures in a row send one alert to the Telegram group; the first success after
-//   that sends a recovery message.
+// - Each address must answer 200 (the API's health answers 503 when the database is down). Two
+//   failures in a row send one alert to the Telegram group; the first success after that sends a
+//   recovery message.
 // - The backup calls GET /heartbeat/backup?key=… after a good restore check (db-backup.yml's
 //   BACKUP_HEARTBEAT_URL; later Yegara's backup cron). No call for 24 hours sends an alert.
 // - Mondays at 06:00 UTC: a short "monitor running" message, so a silent monitor is noticed.

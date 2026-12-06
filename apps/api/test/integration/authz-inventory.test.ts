@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { defaultRateLimitPolicies } from '../../src/shared/http/rate-limit-policies.js';
@@ -26,7 +25,6 @@ const { app, container } = buildTestApp({
   jobScope: `test-${randomUUID()}`,
   config: { RATE_LIMIT_OVERRIDES: raised },
 });
-const redis = new Redis(container.config.REDIS_URL);
 const routes = listApiRoutes(app);
 let actors: Actor[] = [];
 
@@ -36,10 +34,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await clearRateLimitKeys(redis);
+  await clearRateLimitKeys(container.prisma);
   await truncateAll(container.prisma);
   await container.lifecycle.shutdown();
-  redis.disconnect();
 });
 
 describe('[SEC-01] authorization inventory', () => {

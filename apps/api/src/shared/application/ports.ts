@@ -51,7 +51,7 @@ export type JobOptions = {
   attempts?: number;
   /** First retry delay; doubles on each retry (default 1000 ms). */
   backoffMs?: number;
-  /** Remove the job from Redis as soon as it completes (default: keep the last 1,000). */
+  /** Delete the job as soon as it completes (default: keep it a day). */
   removeOnComplete?: boolean;
   /** Keep a failed job this long, then remove it (default: keep the last 5,000). */
   keepFailedForSeconds?: number;

@@ -9,6 +9,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.8-S06 (PRJ-08, NET-07; D-339 A-4, D-349): owners and admins remove others' updates (audited,
 // the author told); mentions in updates notify with a link to the project.
@@ -49,7 +50,7 @@ const notifications = async (client: Client) =>
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   owner = await signInAs(
     app,

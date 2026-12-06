@@ -8,6 +8,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S06a: making an appeal (TRS-05; D-e, D-491): signed in or with the single-use link token,
 // once per action, within 30 days; the page shows the reviewed version of hidden content.
@@ -52,7 +53,7 @@ async function decided(owner: Client, action: 'hide_content' | 'dismiss') {
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
 });
 afterAll(() => container.lifecycle.shutdown());

@@ -10,6 +10,7 @@ import { expectAudited } from '../helpers/audit.js';
 import { createVerifiedUser, signInAs, type TestUser } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.7-S06 (PRJ-12, D-c, A-5, A-7): ownership offers and the account-deletion handover.
 const DAY = 86_400_000;
@@ -65,7 +66,7 @@ const permissionOf = async (userId: string) =>
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
   clock.set(new Date());
   owner = await signedIn(await createVerifiedUser(container, { displayName: 'Abebe' }));
   admin = await signedIn(await createVerifiedUser(container, { displayName: 'Sara' }));

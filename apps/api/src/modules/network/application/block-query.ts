@@ -4,7 +4,7 @@ import type { BlockRepository } from './ports.js';
 
 // Who is blocked from whom (PP1.5-S01, TRS-02, A-2). Each member's block relationships (both
 // directions) are cached for a minute and dropped for both people on every block and unblock. The
-// cache fails open on errors, so a Redis outage reads the database: blocks never fail open.
+// cache fails open on errors, so a cache failure reads the database: blocks never fail open.
 
 // Short: a read that overlaps a block could re-cache the old list just after it was dropped.
 const TTL_SEC = 60;

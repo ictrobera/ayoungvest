@@ -30,6 +30,7 @@ import {
   purgeRevisionsProcessor,
   unattachedMediaProcessor,
 } from './content-cleanup.js';
+import { COUNTERS_PURGE_SCHEDULE, countersPurgeProcessor } from './counters-purge.js';
 import {
   dataExportProcessor,
   EXPIRE_EXPORTS_SCHEDULE,
@@ -77,7 +78,7 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
       mailer: container.mailer,
       templates: container.emailTemplates,
       recipients: container.emailRecipients,
-      redis: container.redis,
+      counters: container.counters,
       logger: container.logger,
       errorReporter: container.errorReporter,
       clock: container.clock,
@@ -132,6 +133,12 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
     }),
   );
   registry.schedule('opportunities.close-expired', OPPORTUNITIES_CLOSE_SCHEDULE, {});
+  // Expired counters and cache entries, hourly (PP1.14-H2).
+  registry.process(
+    'counters.purge',
+    countersPurgeProcessor({ counters: container.counters, logger: container.logger }),
+  );
+  registry.schedule('counters.purge', COUNTERS_PURGE_SCHEDULE, {});
   // Daily join-request reminders, expiry notices and cleanup (PP1.7-S04, D-e).
   registry.process(
     'teams.join-requests-maintenance',

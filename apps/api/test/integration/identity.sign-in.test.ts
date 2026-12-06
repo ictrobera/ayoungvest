@@ -8,8 +8,9 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 import { captureLogs } from '../helpers/log-capture.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
-// PP1.1-S06: POST /auth/sign-in with the ACC-04 lockout (real database and Redis). D-235: the
+// PP1.1-S06: POST /auth/sign-in with the ACC-04 lockout (real database; counters in it since PP1.14-H2). D-235: the
 // lockout is identical for emails without an account, and an account's state is revealed only
 // after the correct password.
 class FakeReporter implements ErrorReporter {
@@ -23,7 +24,7 @@ class FakeReporter implements ErrorReporter {
 const logs = captureLogs();
 const reporter = new FakeReporter();
 const { app, container, clock } = buildTestApp({ logger: logs.logger, errorReporter: reporter });
-const { prisma, redis } = container;
+const { prisma } = container;
 const t0 = new Date('2026-01-01T00:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
 const COOKIE = container.config.SESSION_COOKIE_NAME;
@@ -46,11 +47,8 @@ const answer = (res: request.Response) => {
   return JSON.stringify({ status: res.status, error });
 };
 
-async function clearCounters() {
-  for (const pattern of ['rl:*', 'rlc:*', 'login_fail:*', 'login_lock:*']) {
-    const keys = await redis.keys(pattern);
-    if (keys.length > 0) await redis.del(...keys);
-  }
+async function resetCounters() {
+  await clearCounters(prisma, 'rl:', 'rlc:', 'login_fail:', 'login_lock:');
 }
 
 beforeAll(async () => {
@@ -58,15 +56,14 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(prisma);
-  await clearCounters();
+  await resetCounters();
   clock.set(t0);
   reporter.reports.length = 0;
   logs.lines.length = 0;
 });
 afterAll(async () => {
-  await clearCounters();
+  await resetCounters();
   await prisma.$disconnect();
-  redis.disconnect();
 });
 
 describe('POST /auth/sign-in (PP1.1-S06)', () => {
@@ -100,8 +97,11 @@ describe('POST /auth/sign-in (PP1.1-S06)', () => {
     expect(retryAfter).toBeGreaterThan(890);
     expect(retryAfter).toBeLessThanOrEqual(900);
 
-    for (const key of await redis.keys('login_*')) await redis.pexpire(key, 1);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The lock and the failures expire (as if 15 minutes had passed).
+    await prisma.counter.updateMany({
+      where: { key: { startsWith: 'login_' } },
+      data: { expiresAt: new Date(Date.now() - 1) },
+    });
     await signIn(EMAIL, PASSWORD).expect(200);
   });
 
@@ -234,13 +234,14 @@ describe('POST /auth/sign-in (PP1.1-S06)', () => {
     expect(await prisma.session.count({ where: { userId: id } })).toBe(1);
   });
 
-  it('[D-235] Redis down → sign-in still works and the outage is reported', async () => {
+  it('[D-235] counter store failing → sign-in still works and the failure is reported', async () => {
     await user();
-    const failure = () => Promise.reject(new Error('redis down'));
+    const failure = () => Promise.reject(new Error('counters down'));
+    const { counters } = container;
     const spies = [
-      vi.spyOn(redis, 'ttl').mockImplementation(failure),
-      vi.spyOn(redis, 'eval').mockImplementation(failure),
-      vi.spyOn(redis, 'del').mockImplementation(failure),
+      vi.spyOn(counters, 'remainingMs').mockImplementation(failure),
+      vi.spyOn(counters, 'hit').mockImplementation(failure),
+      vi.spyOn(counters, 'clear').mockImplementation(failure),
     ];
     await signIn(EMAIL, WRONG).expect(401);
     await signIn(EMAIL, PASSWORD).expect(200);
@@ -273,12 +274,14 @@ describe('POST /auth/sign-in (PP1.1-S06)', () => {
     await signIn(EMAIL, PASSWORD).set('Origin', 'https://evil.example').expect(403);
   });
 
-  it('Redis keys hold no email, and logs hold no password or email', async () => {
+  it('counter keys hold no email, and logs hold no password or email', async () => {
     await user();
     await signIn(EMAIL, WRONG).expect(401);
     await signIn(EMAIL, PASSWORD).expect(200);
     await signIn(EMAIL, WRONG).expect(401);
-    const keys = await redis.keys('login_*');
+    const keys = (await prisma.counter.findMany({ where: { key: { startsWith: 'login_' } } })).map(
+      (row) => row.key,
+    );
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.join()).not.toContain('abebe');
     expect(logs.lines.length).toBeGreaterThan(0);

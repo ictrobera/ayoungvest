@@ -137,7 +137,7 @@ is asked again (three tries). **If a helper stops, paste nothing more into that 
    For each, paste it in Render → `ayoungvest-api` → **Environment**, then type `done` in the
    helper; it clears the clipboard. After both, Render saves and deploys (Claude gives the exact
    click). The start finds no pending migrations and serves from Supabase.
-5. **Verify:** health shows the commit with `db: ok`, `redis: ok`; you sign in; the network pages
+5. **Verify:** health shows the commit with `db: ok`; you sign in; the network pages
    work. Claude reports each check. Run the backup workflow by hand once; both jobs green. (D-412: the restore check drops Supabase's `pg_attver` column options, which standard PostgreSQL rejects.) **Render tip (D-409):** to replace a hidden value, reveal it with the eye first, clear it, paste, save; pasting into the dots doesn't take. Then reload and check the start of the value. Proof that the app reads Supabase: `db-check` shows app_user connections (D-404).
 6. **Rollback:** put Render's old internal URL back into `DATABASE_URL`, remove
    `MIGRATION_DATABASE_URL`, redeploy (the Render database still exists).

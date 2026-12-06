@@ -7,6 +7,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.9-S06 (PRJ-09, PRJ-06; D-b, D-c, D-f, A-5): project search for members and visitors.
 const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
@@ -93,7 +94,7 @@ const titles = (body: { data: Result[] }) => body.data.map((r) => r.title);
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   me = await signInAs(app, container, await createVerifiedUser(container));
   ownerId = (await createVerifiedUser(container, { displayName: 'Hanna Owner' })).id;
 });

@@ -20,6 +20,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.9-S02 (D-e, D-i, A-3): the index follows events; sort keys refresh; search limits come in
 // tiers, log abuse with hashed IPs only, and the log is listed for admins and purged.
@@ -90,7 +91,7 @@ const member = (userId: string): Actor => ({
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
 });
 afterAll(() => container.lifecycle.shutdown());

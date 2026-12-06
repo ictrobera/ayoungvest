@@ -1,5 +1,4 @@
 import type { RequestHandler } from 'express';
-import type { Redis } from 'ioredis';
 
 import { ConfigError, type Config } from './config/env.js';
 import { JobRegistry } from './jobs/registry.js';
@@ -23,7 +22,8 @@ import {
   type PolicyName,
   type RateLimitPolicies,
 } from './shared/http/rate-limit-policies.js';
-import { RedisCache } from './shared/infrastructure/cache.redis.js';
+import { DbCache } from './shared/infrastructure/cache.db.js';
+import { DbCounters } from './shared/infrastructure/counters.js';
 import { EmailTemplateRegistry } from './shared/infrastructure/email/templates.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
 import { DbJobQueue, JobTicker } from './shared/infrastructure/jobs.js';
@@ -36,11 +36,7 @@ import {
   PrismaTransactionRunner,
   type PrismaClient,
 } from './shared/infrastructure/prisma.js';
-import {
-  createRedisRateLimitStore,
-  RedisRateLimiter,
-} from './shared/infrastructure/rate-limiter.redis.js';
-import { closeRedis, createRedis } from './shared/infrastructure/redis.js';
+import { DbRateLimiter, DbRateLimitStore } from './shared/infrastructure/rate-limiter.db.js';
 import { S3Storage } from './shared/infrastructure/storage.s3.js';
 
 // Composition root (plan §1.3): later slices add one adapter field each.
@@ -52,7 +48,8 @@ export type Container = {
   readonly prisma: PrismaClient;
   readonly tx: TransactionRunner;
   readonly clock: Clock;
-  readonly redis: Redis;
+  /** Short-lived counters and flags in the database (PP1.14-H2): rate limits, sign-in locks. */
+  readonly counters: DbCounters;
   /** Implements the JobQueue port; schedule/unschedule are for the job runner only. */
   readonly jobQueue: DbJobQueue;
   readonly jobRegistry: JobRegistry;
@@ -79,7 +76,7 @@ export type Container = {
   readonly emailRecipients: EmailRecipients;
   /** Current display names from profiles, for the audit log (PP1.2-S01, D-251 A-4). */
   readonly displayNames: DisplayNames;
-  /** JSON key-value cache on Redis, failing open (PP1.3-S07). */
+  /** JSON key-value cache in the database, failing open (PP1.3-S07, PP1.14-H2). */
   readonly cache: Cache;
 };
 
@@ -99,9 +96,9 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
   const lifecycle = new Lifecycle();
   const logger = overrides.logger ?? createLogger(config, { service: overrides.service ?? 'api' });
   const errorReporter = overrides.errorReporter ?? createErrorReporter(config);
-  // Prisma and Redis connect lazily on first use, so startup never needs either service.
+  // Prisma connects lazily on first use, so startup never needs the database.
   const prisma = createPrismaClient(config, logger);
-  const redis = createRedis(config, logger, { forWorker: false });
+  const counters = new DbCounters(prisma);
   const clock = overrides.clock ?? systemClock;
   // Ticks run once started (jobs/runner.ts); work queued during a request runs after its response.
   const jobTicker = new JobTicker();
@@ -119,10 +116,9 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     // Names and values only; limits aren't secret (D-188).
     logger.info({ overridden: limits.overridden }, 'rate limit overrides active');
   }
-  // Hooks run in reverse: job ticks (registered by startJobs) → Redis → Prisma → reporter.
+  // Hooks run in reverse: job ticks (registered by startJobs) → Prisma → reporter.
   lifecycle.onShutdown('error-reporter', () => errorReporter.flush(2_000));
   lifecycle.onShutdown('prisma', () => prisma.$disconnect());
-  lifecycle.onShutdown('redis', () => closeRedis(redis));
   return {
     config,
     lifecycle,
@@ -131,7 +127,7 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     prisma,
     tx: new PrismaTransactionRunner(prisma),
     clock,
-    redis,
+    counters,
     jobQueue,
     jobRegistry: new JobRegistry(),
     jobTicker,
@@ -144,14 +140,14 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     rateLimit: createRateLimit({
       policies: limits.policies,
       pepper: config.RATE_LIMIT_PEPPER,
-      createStore: (prefix) => createRedisRateLimitStore(redis, prefix),
+      createStore: (prefix, windowMs) => new DbRateLimitStore(counters, prefix, windowMs),
       logger,
       errorReporter,
     }),
     rateLimitPolicies: limits.policies,
-    rateLimiter: new RedisRateLimiter({ redis, logger, errorReporter }),
+    rateLimiter: new DbRateLimiter({ counters, logger, errorReporter }),
     emailRecipients: overrides.emailRecipients ?? new PrismaEmailRecipients(prisma),
     displayNames: new PrismaDisplayNames(prisma),
-    cache: new RedisCache(redis),
+    cache: new DbCache(prisma),
   };
 }

@@ -9,6 +9,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.10-S04a (OPP-02–05; D-422 A-4): visitors and members search the Hub and open listings; the
 // index follows every change; past its deadline a listing drops out of the default results at once
@@ -75,8 +76,8 @@ const titles = async (query = '') => (await hub(query)).data.map((r) => r.title)
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  // The visitor search limit (20 a minute) lives in Redis, outside the truncated tables.
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  // The visitor search limit (20 a minute): cleared explicitly, as before.
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date('2026-12-01T09:00:00Z'));
   curator = await signInAs(
     app,

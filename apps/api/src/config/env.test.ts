@@ -10,7 +10,6 @@ const valid = (): Record<string, string | undefined> => ({
   NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest',
   DATABASE_URL_TEST: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test',
-  REDIS_URL: 'redis://localhost:6379',
   S3_ENDPOINT: 'http://localhost:9000',
   S3_REGION: 'us-east-1',
   S3_ACCESS_KEY_ID: 'ayoungvest-local',
@@ -41,7 +40,6 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   NODE_ENV: 'production',
   DATABASE_URL: 'postgresql://app:Str0ngDbPassw0rd@db.internal:5432/ayoungvest?sslmode=verify-full',
   DATABASE_URL_TEST: undefined,
-  REDIS_URL: 'rediss://redis.internal:6379',
   S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
   S3_ACCESS_KEY_ID: 'AKIDREALLOOKINGKEY01',
   S3_SECRET_ACCESS_KEY: 'realLookingSecretKeyValue0123456789abcd',
@@ -89,10 +87,10 @@ describe('loadConfig', () => {
   });
 
   it('lists every invalid variable in one message', () => {
-    const source = omit(valid(), 'DATABASE_URL', 'REDIS_URL');
+    const source = omit(valid(), 'DATABASE_URL', 'S3_ENDPOINT');
     const message = errorOf(source).message;
     expect(message).toContain('DATABASE_URL');
-    expect(message).toContain('REDIS_URL');
+    expect(message).toContain('S3_ENDPOINT');
   });
 
   it('includes the expected format for invalid values', () => {
@@ -356,7 +354,7 @@ describe('loadConfig', () => {
       PORT: 'Rb6Nc2', // not an integer
       MAIL_PROVIDER: 'Vf8Gd1', // not an allowed value
       APP_ORIGIN: 'http://Mw2Xs5.example', // not https
-      REDIS_URL: 'Tg9Ya4', // not a URL
+      S3_ENDPOINT: 'Tg9Ya4', // not a URL
     };
     const message = errorOf({ ...hosted('production'), ...leaky }).message;
     for (const name of Object.keys(leaky)) expect(message).toContain(name);

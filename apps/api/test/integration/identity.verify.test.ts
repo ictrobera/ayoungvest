@@ -11,6 +11,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 import { captureLogs } from '../helpers/log-capture.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.1-S05: POST /auth/verify-email (verifies and signs in) and POST /auth/verification/resend,
 // end to end through sign-up, the outbox and the email.send worker (fake mailer).
@@ -19,7 +20,7 @@ const { app, container, clock, mailer } = buildTestApp({
   logger: logs.logger,
   jobScope: `test-${randomUUID()}`,
 });
-const { prisma, redis } = container;
+const { prisma } = container;
 const t0 = new Date('2026-01-01T00:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 const COOKIE = container.config.SESSION_COOKIE_NAME;
@@ -73,10 +74,7 @@ const setCookie = (res: request.Response): string => {
 };
 
 async function clearRateLimits() {
-  for (const pattern of ['rl:*', 'rlc:*']) {
-    const keys = await redis.keys(pattern);
-    if (keys.length > 0) await redis.del(...keys);
-  }
+  await clearCounters(prisma, 'rl:', 'rlc:');
 }
 
 beforeAll(() => void startJobs(container));

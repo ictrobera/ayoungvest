@@ -1,5 +1,3 @@
-import type { Redis } from 'ioredis';
-
 import { PermanentJobError } from '../shared/application/errors.js';
 import type {
   EmailRecipients,
@@ -8,6 +6,7 @@ import type {
   Mailer,
 } from '../shared/application/ports.js';
 import type { Clock } from '../shared/domain/clock.js';
+import type { DbCounters } from '../shared/infrastructure/counters.js';
 import { assertDeliverableAddress } from '../shared/infrastructure/email/address.js';
 import { MailDeliveryError } from '../shared/infrastructure/email/errors.js';
 import { renderEmail } from '../shared/infrastructure/email/render.js';
@@ -45,7 +44,7 @@ const CONFIG_REPORT_MS = 60 * 60_000;
 
 export const sentMarkerKey = (idempotencyKey: string) => `email:sent:${idempotencyKey}`;
 
-/** Enqueues an email: deduplicated by its idempotency key, removed from Redis once sent. */
+/** Enqueues an email: deduplicated by its idempotency key, its job deleted once sent. */
 export async function enqueueEmail(queue: JobQueue, payload: EmailJobPayload): Promise<void> {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(payload.idempotencyKey)) {
     throw new RangeError('Email idempotency key must be 1–128 characters of [A-Za-z0-9_-]');
@@ -67,7 +66,8 @@ export function emailSendProcessor(deps: {
   mailer: Mailer;
   templates: EmailTemplateRegistry;
   recipients: EmailRecipients;
-  redis: Redis;
+  /** The sent marker (PP1.14-H2): a retry after a send that succeeded doesn't send twice. */
+  counters: DbCounters;
   logger: Logger;
   errorReporter: ErrorReporter;
   clock: Clock;
@@ -78,7 +78,7 @@ export function emailSendProcessor(deps: {
     const { templateId } = payload;
     const log = { templateId, jobId: job.id };
     const marker = sentMarkerKey(payload.idempotencyKey);
-    if (await deps.redis.get(marker)) {
+    if ((await deps.counters.remainingMs(marker)) > 0) {
       deps.logger.info(log, 'email already sent; skipping');
       return;
     }
@@ -120,7 +120,7 @@ export function emailSendProcessor(deps: {
       }
       throw new PermanentJobError(error.message);
     }
-    await deps.redis.set(marker, deps.clock.now().toISOString(), 'EX', SENT_MARKER_TTL_SECONDS);
+    await deps.counters.set(marker, SENT_MARKER_TTL_SECONDS * 1000);
   };
 }
 

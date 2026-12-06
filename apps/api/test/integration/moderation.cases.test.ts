@@ -6,6 +6,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S04b: the queues and the case view (TRS-04, D-g, D-480).
 const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
@@ -64,7 +65,7 @@ const act = (c: Client, caseId: string, body: Record<string, unknown>) =>
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
 });
 afterAll(() => container.lifecycle.shutdown());

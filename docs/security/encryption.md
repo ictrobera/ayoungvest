@@ -11,7 +11,7 @@ switched on yet. Provider pages read on **2026-12-05**; quotes are verbatim. TLS
 |---|---|---|---|---|
 | Cloudflare Pages + Functions | The web app; relays `/api` requests | 1.0 and 1.1 refused; 1.2, 1.3 accepted | No personal data stored by us (static files; Functions keep nothing) | OK |
 | Render (API) | Every API request | 1.0 and 1.1 refused; 1.2, 1.3 accepted | No disk: the free web service keeps nothing at rest | OK |
-| Render Key Value (Redis) | Jobs, rate-limit counters, cache | **Plain `redis://` on Render's private network** | Free plan: memory only, no persistence | **Open (O-1)** |
+| Render Key Value (Redis) | Nothing since PP1.14-H2 (jobs, counters and the cache moved to the database) | — | — | **O-1 closed by removal** once H2 is deployed and the instance deleted |
 | Supabase Postgres (Frankfurt) | All the data | 1.0 and 1.1 refused; 1.2, 1.3 accepted; we require `verify-full` | "encrypted at rest with AES-256" | OK |
 | Cloudflare R2 (EU) | Photos, project files, exports | Endpoint accepts 1.0+; our clients use 1.2+ only | "AES-256", GCM | OK (buckets not created yet, S00b) |
 | GitHub Actions (backups) | Nightly database dump | Uploaded over HTTPS by the runner | **We encrypt** (gpg AES-256) before upload; GitHub's own at-rest encryption not stated | OK; location **counsel item** |
@@ -48,15 +48,11 @@ uses it.
   all `HTTP` requests to `HTTPS`".
 - At rest: the free web service has no disk; the API writes nothing locally.
 
-### Render Key Value (Redis, Frankfurt, free plan)
+### Render Key Value (Redis, Frankfurt, free plan): removed
 
-- "Data persistence is not available for free Key Value instances." ([Key Value](https://render.com/docs/key-value)).
-  Nothing at rest.
-- In transit: "External connections are TLS secured." Ours is internal (`fromService`
-  `connectionString`, `ipAllowList: []`), and the page's internal URL is `redis://`, without TLS:
-  "Connections using the internal URL are unauthenticated by default."
-- What passes: BullMQ jobs (IDs; email jobs also carry the template values: a name, a one-time
-  link), rate-limit counters (hashed keys), cache entries. **O-1** below.
+PP1.14-H2 (D-618) moved jobs, rate-limit counters and the cache into the database, so nothing
+passes through Redis once H2 is deployed; the founder then deletes `ayoungvest-redis`. Before, the
+internal connection was plain `redis://` on Render's private network (O-1).
 
 ### Supabase Postgres (Frankfurt)
 
@@ -128,9 +124,9 @@ uses it.
 
 ## Open items
 
-- **O-1 (Sabona decides; infrastructure):** API ↔ Redis is unencrypted on Render's private
-  network. Options: accept it (private network, memory only, mostly IDs; the one-time links in
-  email jobs expire), or ask Render whether internal Key Value connections can use TLS and switch.
+- **O-1 (closing):** API ↔ Redis was unencrypted on Render's private network. Redis is removed in
+  PP1.14-H2 (D-618; Yegara's shared hosting has none), so O-1 closes when H2 is deployed and the
+  founder deletes `ayoungvest-redis`.
 - **O-2 (Claude, by email or Sentry's DPA):** Sentry's at-rest encryption isn't stated publicly;
   ask Sentry for its security documentation or read its DPA.
 - **Re-measure** after the domain and the R2 buckets exist: the domain's zone (Minimum TLS 1.2) and

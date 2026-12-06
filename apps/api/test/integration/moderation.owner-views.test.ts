@@ -6,6 +6,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S02b: what owners and others see of hidden and removed posts, updates and comments
 // (TRS-04; D-456, D-459 to D-463). Moderation actions are seeded directly (the action services
@@ -61,7 +62,7 @@ async function moderate(
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   author = await signInAs(
     app,
     container,

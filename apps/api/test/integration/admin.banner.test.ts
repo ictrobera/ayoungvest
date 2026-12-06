@@ -18,7 +18,7 @@ const KEY = 'site.announcementBanner';
 const HOUR = 3_600_000;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 
-// Settings keys are fixed and Redis is shared with other test files: clear their cache entries.
+// Settings keys are fixed and the cache is shared with other test files: clear their entries.
 const clearCache = async () => {
   for (const key of SETTING_KEYS) await container.cache.del(`settings:v1:${key}`);
 };

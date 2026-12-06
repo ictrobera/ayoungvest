@@ -9,7 +9,7 @@ function setup() {
     warn: (obj: Record<string, unknown>, msg: string) => lines.push({ level: 'warn', obj, msg }),
     info: (obj: Record<string, unknown>, msg: string) => lines.push({ level: 'info', obj, msg }),
   };
-  const log = connectionLog(logger, 'redis', { now: () => now });
+  const log = connectionLog(logger, 'postgres', { now: () => now });
   return { log, lines, at: (ms: number) => (now = ms) };
 }
 
@@ -32,15 +32,15 @@ describe('connectionLog', () => {
     expect(lines).toEqual([
       {
         level: 'warn',
-        obj: { connection: 'redis', reason: 'connect ECONNREFUSED 127.0.0.1:6379' },
-        msg: 'redis connection error',
+        obj: { connection: 'postgres', reason: 'connect ECONNREFUSED 127.0.0.1:6379' },
+        msg: 'postgres connection error',
       },
       {
         level: 'warn',
-        obj: { connection: 'redis', reason: 'still down' },
-        msg: 'redis connection error',
+        obj: { connection: 'postgres', reason: 'still down' },
+        msg: 'postgres connection error',
       },
-      { level: 'info', obj: { connection: 'redis' }, msg: 'redis reconnected' },
+      { level: 'info', obj: { connection: 'postgres' }, msg: 'postgres reconnected' },
     ]);
   });
 
@@ -54,9 +54,9 @@ describe('connectionLog', () => {
     at(1_000);
     log.failed(new Error('b'));
     expect(lines.map((l) => l.msg)).toEqual([
-      'redis connection error',
-      'redis reconnected',
-      'redis connection error',
+      'postgres connection error',
+      'postgres reconnected',
+      'postgres connection error',
     ]);
   });
 });

@@ -9,6 +9,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries } from '../helpers/rate-limit.js';
 
 // PP1.7-S04 (PRJ-10, D-b, D-e, D-g, A-2): the accepting switch, closures on archive and delete,
 // and the daily job (owner reminder, expiry notice, 90-day cleanup).
@@ -68,7 +69,7 @@ async function later(days: number) {
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCacheEntries(container.prisma, 'blocks:');
   clock.set(new Date());
   owner = await signInAs(app, container, await createVerifiedUser(container));
   admin = await signInAs(app, container, await createVerifiedUser(container));

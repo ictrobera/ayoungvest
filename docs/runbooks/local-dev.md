@@ -43,19 +43,17 @@ All ports are bound to `127.0.0.1` only, so other devices on your network can't 
 | Service | Purpose | Address | Credentials |
 |---|---|---|---|
 | `postgres` (17.11) | Databases `ayoungvest` (dev) and `ayoungvest_test` (integration tests) | `localhost:5433` (D-388: 5432 is left to any PostgreSQL installed on the machine) | owner `ayoungvest` / `ayoungvest`; app role `app_user` / `ayoungvest` (created by `db:roles`) |
-| `redis` (7.4.11) | Cache, rate limits, job queues | `localhost:6379` | none |
 | `rustfs` (1.0.1) | S3-compatible object storage (replaces MinIO, D-150) | API `localhost:9000`, console <http://localhost:9001/rustfs/console/> | access key `ayoungvest-local`, secret `ayoungvest-local-secret` |
 | `storage-init` | One-shot: creates buckets `av-public` (anonymous read) and `av-private` (private), then exits 0 | — | — |
 | `mailpit` (v1.31.5) | Captures all outgoing email | SMTP `localhost:1025`, UI <http://localhost:8025> | none |
 
-Port clash with something already running? Override the host port with an environment variable before `docker compose up`, for example `$env:POSTGRES_PORT=5433` (PowerShell) or `POSTGRES_PORT=5433 docker compose up -d --wait` (Git Bash). Available: `POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`, `S3_CONSOLE_PORT`, `MAIL_SMTP_PORT`, `MAILPIT_UI_PORT`. Update the matching URL in `apps/api/.env`.
+Port clash with something already running? Override the host port with an environment variable before `docker compose up`, for example `$env:POSTGRES_PORT=5433` (PowerShell) or `POSTGRES_PORT=5433 docker compose up -d --wait` (Git Bash). Available: `POSTGRES_PORT`, `S3_PORT`, `S3_CONSOLE_PORT`, `MAIL_SMTP_PORT`, `MAILPIT_UI_PORT`. Update the matching URL in `apps/api/.env`.
 
 ## 4. Checking the services
 
 ```powershell
 docker compose ps -a                                         # long-running services "healthy"; storage-init "Exited (0)"
 docker compose exec postgres psql -U ayoungvest -lqt         # lists ayoungvest and ayoungvest_test
-docker compose exec redis redis-cli ping                     # PONG
 curl.exe -s -o NUL -w "%{http_code}" http://localhost:9000/av-public/missing.txt   # 404 (public bucket, no such key)
 curl.exe -s -o NUL -w "%{http_code}" http://localhost:9000/av-private/x            # 403 (private bucket)
 ```

@@ -9,6 +9,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.8-S07 (NET-07, NOT-01, TRS-02; D-339 A-6; D-352): comments on posts and updates, one reply
 // level, placeholders, owners' removal, blocks and the notifications they send.
@@ -53,7 +54,7 @@ const later = () => clock.advance(1000);
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   author = await signInAs(app, container, await createVerifiedUser(container));
   alice = await signInAs(app, container, await createVerifiedUser(container));

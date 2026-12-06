@@ -8,6 +8,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 import { exe, office, pdf } from '../helpers/office.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.6-S07 (PRJ-04, PRJ-06, SI-03, PRIV-01, A-8): project files against PostgreSQL and the
 // local object store: limits, types, re-encoding, order, cover, deletion and 10-minute links.
@@ -59,7 +60,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   owner = await signInAs(app, container, await createVerifiedUser(container));
   member = await signInAs(app, container, await createVerifiedUser(container));
   id = (

@@ -8,6 +8,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.5-S02 (NET-01–03, ACC-03, TRS-02, A-3, A-8): the request lifecycle on a fake clock.
 const clock = new FakeClock(new Date());
@@ -40,7 +41,7 @@ const member = async () => signInAs(app, container, await createVerifiedUser(con
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   a = await member();
   b = await member();

@@ -7,6 +7,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.9-S03 (NET-09, SRS §7.2, TRS-02; D-b, A-5): people search with keyword and filters.
 const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
@@ -62,7 +63,7 @@ const names = async (query: string) =>
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   me = await signInAs(
     app,
     container,

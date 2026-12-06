@@ -8,6 +8,7 @@ import { OutboxDispatcher, OutboxHandlerRegistry } from '../../src/shared/infras
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S03b: the opportunity report rules exactly (P1.10, OPP-07; D-470, D-473), the dormant
 // auto-hide once switched on (D-473), report abuse (D-469), My reports and the reporters' notices.
@@ -95,7 +96,7 @@ async function resolve(caseId: string, outcome: 'action_taken' | 'no_violation',
 beforeAll(() => registerOutboxHandlers(registry, container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
 });
 afterAll(() => container.lifecycle.shutdown());

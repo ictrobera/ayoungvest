@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-import { Redis } from 'ioredis';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -18,7 +17,6 @@ const { app, container } = buildTestApp({
   jobScope: `test-${randomUUID()}`,
   logger: logs.logger,
 });
-const redis = new Redis(container.config.REDIS_URL);
 const URL_ = '/api/v1/csp-reports';
 
 const violationLines = () =>
@@ -31,15 +29,14 @@ const violationLines = () =>
 beforeAll(() => truncateAll(container.prisma));
 
 beforeEach(async () => {
-  await clearRateLimitKeys(redis);
+  await clearRateLimitKeys(container.prisma);
   logs.lines.length = 0;
 });
 
 afterAll(async () => {
-  await clearRateLimitKeys(redis);
+  await clearRateLimitKeys(container.prisma);
   await truncateAll(container.prisma);
   await container.lifecycle.shutdown();
-  redis.disconnect();
 });
 
 describe('[SEC-04] POST /csp-reports', () => {

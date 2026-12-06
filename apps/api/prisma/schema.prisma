@@ -67,6 +67,28 @@ model JobSchedule {
   @@map("job_schedules")
 }
 
+// Short-lived counters and flags (PP1.14-H2, D-618): rate limits, sign-in attempts and locks,
+// once-a-day flags, the email-sent marker. Keys are HMACs or IDs, never an email or IP. An
+// expired row counts as absent; the hourly `counters.purge` job deletes them.
+model Counter {
+  key       String   @id
+  count     Int
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("counters")
+}
+
+// The Cache port (PP1.14-H2): JSON values with an expiry, shared by every process of the API.
+model CacheEntry {
+  key       String   @id
+  value     Json
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("cache_entries")
+}
+
 // ---------------------------------------------------------------------------------------------
 // Identity (PP1.1-S01): accounts, roles, sessions, single-use tokens, legal documents, consents,
 // minimal profiles and daily activity. Enums are closed state sets only (plan §2.2).

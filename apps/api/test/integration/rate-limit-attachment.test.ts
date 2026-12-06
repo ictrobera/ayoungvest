@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
-import { Redis } from 'ioredis';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { loadConfig } from '../../src/config/env.js';
 import {
   defaultRateLimitPolicies,
   type PolicyName,
@@ -108,9 +106,6 @@ const TRIP: Readonly<
   cspReport: { route: 'POST /csp-reports', who: 'visitor' },
 };
 
-const config = loadConfig();
-const redis = new Redis(config.REDIS_URL);
-
 const one = Object.fromEntries(
   Object.entries(defaultRateLimitPolicies).map(([name, rules]) => [
     name,
@@ -131,7 +126,7 @@ const sessions: Record<Who, Session> = {
 };
 
 beforeAll(async () => {
-  await clearRateLimitKeys(redis);
+  await clearRateLimitKeys(container.prisma);
   await truncateAll(container.prisma);
   const old = new Date(clock.now().getTime() - 365 * 86_400_000);
   const make = async (roles: ('member' | 'admin')[], createdAt?: Date) => {
@@ -147,10 +142,9 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await clearRateLimitKeys(redis);
+  await clearRateLimitKeys(container.prisma);
   await truncateAll(container.prisma);
   await container.lifecycle.shutdown();
-  redis.disconnect();
 });
 
 describe('[SEC-05] rate-limit attachment', () => {
@@ -175,7 +169,7 @@ describe('[SEC-05] rate-limit attachment', () => {
   it('answers 429 on the second request with each policy set to 1', async () => {
     const problems: string[] = [];
     for (const [policy, trip] of Object.entries(TRIP)) {
-      await clearRateLimitKeys(redis);
+      await clearRateLimitKeys(container.prisma);
       const [method, path] = trip.route.split(' ') as [string, string];
       const url = `/api/v1${fillPath(path)}`;
       const session = sessions[trip.who];
@@ -192,7 +186,10 @@ describe('[SEC-05] rate-limit attachment', () => {
       const first = await send();
       const second = await send();
       // The 429 came from this policy: its counter exists (the search tiers share one handler).
-      const counted = (await redis.keys(`rl:${policy}:*`)).length > 0;
+      const counted =
+        (await container.prisma.counter.count({
+          where: { key: { startsWith: `rl:${policy}:` } },
+        })) > 0;
       if (first.status === 429 || second.status !== 429 || !counted) {
         problems.push(
           `${policy} on ${trip.route}: ${first.status} ${first.code ?? ''} then ${second.status} ${second.code ?? ''}${counted ? '' : ', no counter'}`,

@@ -7,6 +7,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S06b: reviewing appeals (TRS-05, TRS-06; D-491, D-493): reviewer separation, self-review
 // by an admin only, overturns that reverse the effect, and the outcome told in-app and by email.
@@ -65,7 +66,7 @@ const decide = (c: Client, appealId: string, decision: 'upheld' | 'overturned') 
 beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
   mailer.clear();
 });

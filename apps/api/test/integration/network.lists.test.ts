@@ -6,6 +6,7 @@ import { connectionQuery } from '../../src/modules/network/index.js';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCacheEntries, clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.5-S04 (NET-02, NET-04, TRS-02, A-5–A-7): connections lists, counts, mutual connections,
 // follows, and my following and followers.
@@ -34,8 +35,8 @@ const member = async (displayName: string) =>
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
-  for (const key of await container.redis.keys('cache:blocks:*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
+  await clearCacheEntries(container.prisma, 'blocks:');
   [a, b, c] = await Promise.all([member('Abebe'), member('Bontu'), member('Chaltu')]);
 });
 afterAll(() => container.lifecycle.shutdown());

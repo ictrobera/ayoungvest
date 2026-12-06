@@ -9,6 +9,7 @@ import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 import { captureLogs } from '../helpers/log-capture.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.1-S08: POST /auth/reauthenticate, the requireRecentAuth guard and POST /auth/password/change
 // (SEC-03). Re-authentication failures share the sign-in lockout (A-4, D-243); a change sends the
@@ -18,7 +19,7 @@ const { app, container, clock, mailer } = buildTestApp({
   logger: logs.logger,
   jobScope: `test-${randomUUID()}`,
 });
-const { prisma, redis } = container;
+const { prisma } = container;
 const t0 = new Date('2026-01-01T00:00:00.000Z');
 const MINUTE = 60 * 1000;
 const EMAIL = 'abebe@example.com';
@@ -64,11 +65,8 @@ const signIn = (password: string, email = EMAIL) =>
     .set('X-Forwarded-For', '203.0.113.70')
     .send({ email, password });
 
-async function clearCounters() {
-  for (const pattern of ['rl:*', 'rlc:*', 'login_fail:*', 'login_lock:*']) {
-    const keys = await redis.keys(pattern);
-    if (keys.length > 0) await redis.del(...keys);
-  }
+async function resetCounters() {
+  await clearCounters(prisma, 'rl:', 'rlc:', 'login_fail:', 'login_lock:');
 }
 
 beforeAll(async () => {
@@ -77,13 +75,13 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   await truncateAll(prisma);
-  await clearCounters();
+  await resetCounters();
   clock.set(t0);
   mailer.clear();
   logs.lines.length = 0;
 });
 afterAll(async () => {
-  await clearCounters();
+  await resetCounters();
   await container.lifecycle.shutdown();
 });
 

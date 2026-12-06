@@ -6,6 +6,7 @@ import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S03a: POST /reports (TRS-01, TRS-03; D-469 to D-471): limits, cases in the right queue,
 // urgency, snapshots of each reported version with evidence copies, and the P1.8 freeze.
@@ -57,7 +58,7 @@ const report = (client: Client, body: Record<string, unknown>) =>
 
 beforeEach(async () => {
   await truncateAll(prisma);
-  for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+  await clearCounters(container.prisma, 'rl');
   author = await signInAs(app, container, await createVerifiedUser(container));
   reporter = await signInAs(app, container, await createVerifiedUser(container));
 });
@@ -139,7 +140,7 @@ describe('[TRS-01] reporting', () => {
     expect(own.body.error.code).toBe('CANNOT_REPORT_OWN');
     await report(reporter, { targetType: 'post', targetId: postId, reason: 'spam' }).expect(201);
     // The burst limit (5 a minute, D-470) would answer the sixth request with 429.
-    for (const key of await container.redis.keys('rl*')) await container.redis.del(key);
+    await clearCounters(container.prisma, 'rl');
     const again = await report(reporter, {
       targetType: 'post',
       targetId: postId,

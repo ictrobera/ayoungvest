@@ -12,6 +12,7 @@ import { OutboxHandlerRegistry } from '../../src/shared/infrastructure/outbox.js
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.13-S01a (ADM-02; D-559): activation events are stored once per member and action, with the
 // time of the first one; follows don't count; activity days carry the reporting day, the first
@@ -117,8 +118,7 @@ describe('[ADM-02] activity days in the reporting zone', () => {
     clock.set(new Date('2026-12-01T22:30:00Z')); // already 2 December in Addis Ababa
     const a = await createVerifiedUser(container, {});
     const client = await signInAs(app, container, a);
-    for (const key of await container.redis.keys(`activity:${a.id}:*`))
-      await container.redis.del(key);
+    await clearCounters(container.prisma, `activity:${a.id}:`);
     await client.agent.get('/api/v1/notifications').expect(200);
     // The middleware writes after the response is sent.
     let rows = await prisma.userActivityDay.findMany({ where: { userId: a.id } });

@@ -26,7 +26,7 @@ function main(): void {
   );
 
   if (config.PREVIEW_MODE) {
-    // Render PR preview: live credentials replaced, no database, Redis, storage or email (D-189).
+    // Render PR preview: live credentials replaced, no database, storage or email (D-189).
     logger.info({ previewMode: true }, 'preview mode: data services disabled');
   } else {
     // Audit-logs changed opportunity report settings (PP1.11-S01a, D-447); never stops the start.
