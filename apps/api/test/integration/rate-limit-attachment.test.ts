@@ -118,7 +118,7 @@ const one = Object.fromEntries(
   ]),
 );
 const { app, container, clock } = buildTestApp({
-  queuePrefix: `av:test:${randomUUID()}`,
+  jobScope: `test-${randomUUID()}`,
   config: { RATE_LIMIT_OVERRIDES: one },
 });
 const routes = listApiRoutes(app);

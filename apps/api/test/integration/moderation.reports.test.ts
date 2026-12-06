@@ -9,7 +9,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.11-S03a: POST /reports (TRS-01, TRS-03; D-469 to D-471): limits, cases in the right queue,
 // urgency, snapshots of each reported version with evidence copies, and the P1.8 freeze.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let author: Client;

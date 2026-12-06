@@ -1,6 +1,6 @@
 import type { ListingLifecycleService } from '../modules/opportunities/index.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Closes expired Hub listings every 15 minutes (PP1.10-S04b, OPP-03b): open, non-rolling listings
 // whose deadline (a UTC instant) has passed become closed, so they leave the default results for

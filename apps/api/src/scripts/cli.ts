@@ -37,7 +37,7 @@ export class UsageError extends Error {
 
 export async function runCli(command: string, run: (deps: CliDeps) => Promise<string>) {
   const config = loadConfig();
-  const prisma = createPrismaClient(config, createLogger(config, { service: 'worker' }));
+  const prisma = createPrismaClient(config, createLogger(config, { service: 'cli' }));
   try {
     const message = await run({
       prisma,

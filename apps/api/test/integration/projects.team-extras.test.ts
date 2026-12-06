@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.7-S07 (TRS-02, PRF-03, PRJ-11, D-d, D-h, D-i, A-8): blocks inside teams, the admin team cap,
 // profile projects and the hide switch.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;
@@ -29,8 +29,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

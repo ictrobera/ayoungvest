@@ -17,6 +17,12 @@ export function createApp(container: Container): Express {
   app.set('trust proxy', container.config.TRUST_PROXY);
 
   app.use(requestId());
+  // Work queued during a request (an email, an event) runs in a job tick once the response is
+  // sent, so it never delays the response or runs before the request's transaction commits.
+  app.use((_req, res, next) => {
+    res.on('finish', () => container.jobTicker.flush());
+    next();
+  });
   // The web relay's visitor IP (D-416), before anything reads req.ip or logs the headers.
   app.use(webProxyClientIp(container.config.WEB_PROXY_SECRETS));
   app.use(httpLogger(container.logger));

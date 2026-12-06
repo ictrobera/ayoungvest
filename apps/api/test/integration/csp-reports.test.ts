@@ -15,7 +15,7 @@ import { clearRateLimitKeys } from '../helpers/rate-limit.js';
 
 const logs = captureLogs();
 const { app, container } = buildTestApp({
-  queuePrefix: `av:test:${randomUUID()}`,
+  jobScope: `test-${randomUUID()}`,
   logger: logs.logger,
 });
 const redis = new Redis(container.config.REDIS_URL);

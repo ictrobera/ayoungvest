@@ -29,7 +29,7 @@ export type { Logger };
 
 export function createLogger(
   config: Pick<Config, 'LOG_LEVEL' | 'APP_VERSION'>,
-  options: { service: 'api' | 'worker'; destination?: DestinationStream },
+  options: { service: 'api' | 'tick' | 'cli'; destination?: DestinationStream },
 ): Logger {
   return pino(
     {

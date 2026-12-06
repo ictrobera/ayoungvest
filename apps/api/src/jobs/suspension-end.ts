@@ -1,6 +1,6 @@
 import type { ModerationService } from '../modules/moderation/index.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Lifts ended suspensions every 15 minutes (PP1.11-S05a, D-484): the account is active again, the
 // content the suspension hid returns, and the person gets an in-app notice.

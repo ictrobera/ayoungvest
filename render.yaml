@@ -1,10 +1,9 @@
 # Render Blueprint (PM0.1-S07, D-157; PM0.2-S12, D-189): everything on the free plan, in Frankfurt
-# (EU). The API runs the background jobs in-process (D-178): Render has no free background workers.
+# (EU). The API runs the background jobs itself, as ticks over the database (PP1.14-H1, D-618).
 # The database is on Supabase (Frankfurt) since D-386, reachable from the internet with a strong
 # password and SSL; Render no longer creates one. The old Render database is left alone by this
 # Blueprint (a sync never deletes a resource) until the founder deletes it.
-# Before any real users: durable database with backups, persistent Redis and a paid worker, with a
-# cost estimate first (D-178/D-189 revisit trigger).
+# The final host is Yegara shared cPanel hosting (D-616), where jobs run from cron (JOB_TICK=cron).
 #
 # Production services (PP1.14-S00b, D-592; docs/runbooks/production-services.md): storage, email
 # and error-tracking values are `sync: false`, set by the founder in the dashboard. Render ignores
@@ -50,8 +49,8 @@ services:
         value: production
       - key: LOG_LEVEL
         value: info
-      - key: WORKER_MODE # job workers and the outbox dispatcher run in the API (D-178)
-        value: in-process
+      - key: JOB_TICK # the API ticks every minute and after requests (PP1.14-H1, D-618)
+        value: timer
       - key: TRUST_PROXY # Render's load balancer: one hop (D-190); rechecked after the S03 deploy (D-596)
         value: '1'
       # Supabase (D-386), set by the founder in the dashboard, never in Git: the app as app_user

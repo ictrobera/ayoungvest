@@ -9,7 +9,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.3-S03 (PRF-01, PRF-06, ACC-07): reading profiles, onboarding completion and skill
 // suggestions. Hidden profiles are 404 with no fields; nothing but a public profile is indexable.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 
 let owner: TestUser;

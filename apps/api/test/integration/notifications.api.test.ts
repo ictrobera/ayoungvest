@@ -20,7 +20,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.4-S02 (NOT-01, COM-02, D-c, D-d, A-2–A-4): the notifications API with live lookups, the
 // badge, seen, read, read-all with undo, and [SEC-01] authorization.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let me: Client;

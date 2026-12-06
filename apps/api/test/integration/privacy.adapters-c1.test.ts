@@ -17,7 +17,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.12-S02c1 contract tests (PRF-08, PRF-09; D-529): the person's posts go with their threads,
 // their comments go or (with others' replies) become placeholders, likes go, counters follow,
 // frozen evidence stays, and mentions of them anywhere become the former-member token.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 registerPrivacyHooks(container);
 const now = new Date();

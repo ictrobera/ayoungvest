@@ -17,7 +17,7 @@ import { truncateAll } from '../helpers/db.js';
 // test registers them here); the privacy tables; and the whole-database check of the inherited
 // acceptance "no PII rows remain": after the full purge, the person's account ID is found only in
 // the records kept on purpose (the emptied account, consents, the deletion record, audit events).
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const now = new Date();
 const MODULES = [

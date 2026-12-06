@@ -9,7 +9,7 @@ import { asVisitor, createVerifiedUser, signInAs, type TestUser } from '../helpe
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.2-S01: GET /admin/audit-events and /admin/audit-events/verify (TRS-06: admins only).
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma, tx } = container;
 const audit = auditService(container);
 const LIST = '/api/v1/admin/audit-events';

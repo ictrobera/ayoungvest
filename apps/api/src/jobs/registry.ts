@@ -1,27 +1,19 @@
 import type { JobName, JobPayloads } from '../shared/application/ports.js';
-import type { JobHandler, ScheduleSpec } from '../shared/infrastructure/queue.js';
+import type { JobHandler, ScheduleSpec } from '../shared/infrastructure/jobs.js';
 
 // Job processors and repeatable schedules (PM0.2-S06). Modules register theirs in jobs/index.ts;
-// the worker runtime (jobs/runner.ts) starts them.
+// the job tick (jobs/runner.ts) runs them.
 
-type Processor = {
-  name: JobName;
-  handler: JobHandler<JobName>;
-  options: { concurrency?: number };
-};
+type Processor = { name: JobName; handler: JobHandler<JobName> };
 type Schedule = { name: JobName; spec: ScheduleSpec; payload: JobPayloads[JobName] };
 
 export class JobRegistry {
   private readonly byName = new Map<string, Processor>();
   private readonly scheduled: Schedule[] = [];
 
-  process<N extends JobName>(
-    name: N,
-    handler: JobHandler<N>,
-    options: { concurrency?: number } = {},
-  ): void {
+  process<N extends JobName>(name: N, handler: JobHandler<N>): void {
     if (this.byName.has(name)) throw new Error(`Job "${name}" already has a processor`);
-    this.byName.set(name, { name, handler: handler as JobHandler<JobName>, options });
+    this.byName.set(name, { name, handler: handler as JobHandler<JobName> });
   }
 
   schedule<N extends JobName>(name: N, spec: ScheduleSpec, payload: JobPayloads[N]): void {

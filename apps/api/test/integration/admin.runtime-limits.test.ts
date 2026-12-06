@@ -8,7 +8,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.13-S03b (ADM-01; D-559 A-7, D-574 answer 5, D-576 answer 5): GET /admin/runtime-limits lists
 // the config values and rate-limit rules as running, read-only, for admins.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma, config } = container;
 const LIMITS = '/api/v1/admin/runtime-limits';
 

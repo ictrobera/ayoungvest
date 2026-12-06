@@ -1,7 +1,7 @@
 import type { ErrorReporter } from '../shared/application/ports.js';
 import type { Clock } from '../shared/domain/clock.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Nightly audit-chain verification (PP1.2-S01, TRS-06, D-251 A-10: 02:00 UTC). A broken chain is
 // logged at error level and reported to Sentry with the first broken seq; the job itself succeeds,

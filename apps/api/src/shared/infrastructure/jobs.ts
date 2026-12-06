@@ -1,0 +1,351 @@
+import { CronExpressionParser } from 'cron-parser';
+
+import type { PrismaClient } from '../../generated/prisma/client.js';
+import { PermanentJobError } from '../application/errors.js';
+import type {
+  ErrorReporter,
+  JobName,
+  JobOptions,
+  JobPayloads,
+  JobQueue,
+} from '../application/ports.js';
+import type { Clock } from '../domain/clock.js';
+import { newId } from '../domain/ids.js';
+
+import { describeError } from './connection-log.js';
+import { truncateError } from './outbox.js';
+
+// Background jobs in the database (PP1.14-H1, D-618). Shared hosting has no Redis and no always-on
+// worker, so a job is a row in `jobs` and a repeating job is a row in `job_schedules`. A short
+// tick (runTick) claims what is due with a conditional update, the affected-rows count telling
+// whether this tick won the row (portable to MySQL: no SKIP LOCKED), runs it and stops within a
+// time budget. Several ticks may run at once (several processes, or cron during a request's tick);
+// claims keep each job to one of them.
+
+export type JobContext = { id: string; attempt: number };
+export type JobHandler<N extends JobName> = (
+  payload: JobPayloads[N],
+  job: JobContext,
+) => Promise<void>;
+/** `pattern` is a cron expression; give `tz` so it doesn't depend on the server's time zone. */
+export type ScheduleSpec = { every: number } | { pattern: string; tz?: string };
+
+const DEFAULT_ATTEMPTS = 5;
+const DEFAULT_BACKOFF_MS = 1_000;
+/** A claimed job not finished by then (the tick died) may be claimed again. */
+const LEASE_MS = 10 * 60_000;
+/** Finished rows are kept this long (de-duplication, and a look when something goes wrong). */
+const KEEP_DONE_MS = 24 * 60 * 60_000;
+const KEEP_FAILED_MS = 30 * 24 * 60 * 60_000;
+const BATCH = 20;
+
+type Db = Pick<PrismaClient, 'job' | 'jobSchedule'>;
+type Log = (obj: Record<string, unknown>, msg: string) => void;
+type JobLogger = { debug: Log; info: Log; warn: Log; error: Log };
+
+/** The JobQueue port on the `jobs` table. `onEnqueued` lets the process run a tick soon. */
+export class DbJobQueue implements JobQueue {
+  constructor(
+    private readonly deps: { prisma: Db; clock: Clock; scope: string; onEnqueued?: () => void },
+  ) {}
+
+  async enqueue<N extends JobName>(
+    name: N,
+    payload: JobPayloads[N],
+    options: JobOptions = {},
+  ): Promise<void> {
+    const now = this.deps.clock.now();
+    // A second enqueue with the same key is ignored while the first row exists (as before).
+    await this.deps.prisma.job.createMany({
+      data: [
+        {
+          id: newId(),
+          scope: this.deps.scope,
+          name,
+          payload: payload as object,
+          dedupeKey:
+            options.jobId === undefined ? null : `${this.deps.scope}/${name}/${options.jobId}`,
+          runAt: new Date(now.getTime() + (options.delay ?? 0)),
+          maxAttempts: options.attempts ?? DEFAULT_ATTEMPTS,
+          backoffMs: options.backoffMs ?? DEFAULT_BACKOFF_MS,
+          removeOnComplete: options.removeOnComplete ?? false,
+          keepFailedSec: options.keepFailedForSeconds ?? null,
+          createdAt: now,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    this.deps.onEnqueued?.();
+  }
+}
+
+/** The next run after `after` for a schedule. */
+export function nextRun(spec: ScheduleSpec, after: Date): Date {
+  if ('every' in spec) return new Date(after.getTime() + spec.every);
+  return CronExpressionParser.parse(spec.pattern, {
+    currentDate: after,
+    ...(spec.tz ? { tz: spec.tz } : {}),
+  })
+    .next()
+    .toDate();
+}
+
+type Processor = { name: JobName; handler: JobHandler<JobName> };
+type Schedule = { name: JobName; spec: ScheduleSpec; payload: JobPayloads[JobName] };
+
+export type TickDeps = {
+  prisma: Db;
+  clock: Clock;
+  /** Only this scope's jobs and schedules (D-618; see Job.scope). */
+  scope: string;
+  logger: JobLogger;
+  errorReporter: ErrorReporter;
+  processors: readonly Processor[];
+  schedules: readonly Schedule[];
+  /** Delivers due outbox events; returns how many it handled. */
+  outbox?: () => Promise<number>;
+};
+
+export type TickResult = { scheduled: number; events: number; jobs: number; failed: number };
+
+/**
+ * One tick: queue the due repeating jobs, deliver outbox events, run due jobs; repeat while work
+ * appears and the budget lasts (events queue jobs, jobs publish events). Never throws: a failing
+ * database is logged and the next tick tries again.
+ */
+export async function runTick(deps: TickDeps, budgetMs: number): Promise<TickResult> {
+  const started = deps.clock.now().getTime();
+  const left = () => started + budgetMs - deps.clock.now().getTime();
+  const result: TickResult = { scheduled: 0, events: 0, jobs: 0, failed: 0 };
+  try {
+    result.scheduled = await queueDueSchedules(deps);
+    for (;;) {
+      const events = deps.outbox ? await deps.outbox() : 0;
+      const ran = left() > 0 ? await runDueJobs(deps, left, result) : 0;
+      result.events += events;
+      if ((events === 0 && ran === 0) || left() <= 0) break;
+    }
+    await deps.prisma.job.deleteMany({
+      where: { scope: deps.scope, purgeAt: { lte: deps.clock.now() } },
+    });
+  } catch (error) {
+    deps.logger.warn({ reason: describeError(error) }, 'job tick failed');
+  }
+  return result;
+}
+
+/** Creates missing schedule rows, then queues each due schedule once (claimed by moving it on). */
+async function queueDueSchedules(deps: TickDeps): Promise<number> {
+  const { prisma, clock, scope } = deps;
+  const now = clock.now();
+  if (deps.schedules.length === 0) return 0;
+  await prisma.jobSchedule.createMany({
+    data: deps.schedules.map(({ name, spec }) => ({ scope, name, nextRunAt: nextRun(spec, now) })),
+    skipDuplicates: true,
+  });
+  const due = await prisma.jobSchedule.findMany({
+    where: { scope, name: { in: deps.schedules.map((s) => s.name) }, nextRunAt: { lte: now } },
+  });
+  let queued = 0;
+  for (const row of due) {
+    const schedule = deps.schedules.find((s) => s.name === row.name)!;
+    // Missed runs (the host was down) collapse into one; the next is counted from now.
+    const claimed = await prisma.jobSchedule.updateMany({
+      where: { scope, name: row.name, nextRunAt: row.nextRunAt },
+      data: { nextRunAt: nextRun(schedule.spec, now) },
+    });
+    if (claimed.count !== 1) continue;
+    await prisma.job.createMany({
+      data: [
+        {
+          id: newId(),
+          scope,
+          name: row.name,
+          payload: schedule.payload as object,
+          dedupeKey: `${scope}/${row.name}/schedule-${row.nextRunAt.getTime()}`,
+          runAt: now,
+          maxAttempts: 1,
+          backoffMs: DEFAULT_BACKOFF_MS,
+          createdAt: now,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    queued += 1;
+  }
+  return queued;
+}
+
+const due = (now: Date) => ({
+  doneAt: null,
+  failedAt: null,
+  runAt: { lte: now },
+  OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
+});
+
+async function runDueJobs(deps: TickDeps, left: () => number, result: TickResult): Promise<number> {
+  const { prisma, clock } = deps;
+  const names = deps.processors.map((p) => p.name);
+  const candidates = await prisma.job.findMany({
+    where: { ...due(clock.now()), scope: deps.scope, name: { in: names } },
+    orderBy: [{ runAt: 'asc' }, { id: 'asc' }],
+    take: BATCH,
+    select: { id: true },
+  });
+  let ran = 0;
+  for (const { id } of candidates) {
+    if (left() <= 0) break;
+    const now = clock.now();
+    const claimed = await prisma.job.updateMany({
+      where: { id, ...due(now) },
+      data: { lockedUntil: new Date(now.getTime() + LEASE_MS), attempts: { increment: 1 } },
+    });
+    if (claimed.count !== 1) continue;
+    const row = await prisma.job.findUniqueOrThrow({ where: { id } });
+    await runOne(deps, row, result);
+    ran += 1;
+  }
+  return ran;
+}
+
+type JobRow = {
+  id: string;
+  name: string;
+  payload: unknown;
+  attempts: number;
+  maxAttempts: number;
+  backoffMs: number;
+  removeOnComplete: boolean;
+  keepFailedSec: number | null;
+};
+
+async function runOne(deps: TickDeps, row: JobRow, result: TickResult): Promise<void> {
+  const { prisma, clock, logger, errorReporter } = deps;
+  const processor = deps.processors.find((p) => p.name === row.name)!;
+  // Logs carry the job name and id only, never the payload (it may hold personal data).
+  try {
+    await processor.handler(row.payload as JobPayloads[JobName], {
+      id: row.id,
+      attempt: row.attempts,
+    });
+    const now = clock.now();
+    if (row.removeOnComplete) await prisma.job.delete({ where: { id: row.id } });
+    else {
+      await prisma.job.update({
+        where: { id: row.id },
+        data: { doneAt: now, lockedUntil: null, purgeAt: new Date(now.getTime() + KEEP_DONE_MS) },
+      });
+    }
+    result.jobs += 1;
+    logger.debug({ job: row.name, jobId: row.id }, 'job completed');
+  } catch (error) {
+    const now = clock.now();
+    const last = error instanceof PermanentJobError || row.attempts >= row.maxAttempts;
+    logger.warn({ job: row.name, jobId: row.id, attempt: row.attempts, err: error }, 'job failed');
+    const lastError = truncateError(error);
+    if (last) {
+      result.failed += 1;
+      await prisma.job.update({
+        where: { id: row.id },
+        data: {
+          failedAt: now,
+          lockedUntil: null,
+          lastError,
+          purgeAt: new Date(
+            now.getTime() +
+              (row.keepFailedSec === null ? KEEP_FAILED_MS : row.keepFailedSec * 1000),
+          ),
+        },
+      });
+      errorReporter.captureException(error, {
+        job: row.name,
+        jobId: row.id,
+        attempts: row.attempts,
+      });
+    } else {
+      await prisma.job.update({
+        where: { id: row.id },
+        data: {
+          runAt: new Date(now.getTime() + row.backoffMs * 2 ** (row.attempts - 1)),
+          lockedUntil: null,
+          lastError,
+        },
+      });
+    }
+  }
+}
+
+/**
+ * Runs ticks inside a long-running process (PP1.14-H1): right after a job is queued (its row is
+ * written outside the caller's transaction, so it is visible at once); after a response when an
+ * outbox event was published during it (the event exists only once the request's transaction has
+ * committed); and every `intervalMs` when given (a host that keeps the process up, like Render; on
+ * Yegara a cron runs the rest). Does nothing until started. One tick at a time per process; work
+ * queued during a tick is picked up by that tick's loop or the next one.
+ */
+export class JobTicker {
+  private started = false;
+  private pending = false;
+  private running: Promise<void> | undefined;
+  private again = false;
+  private timer: NodeJS.Timeout | undefined;
+  private soon: NodeJS.Timeout | undefined;
+  private tick: () => Promise<unknown> = async () => {};
+
+  start(tick: () => Promise<unknown>, intervalMs?: number): void {
+    this.tick = tick;
+    this.started = true;
+    this.run();
+    if (intervalMs !== undefined) {
+      this.timer = setInterval(() => this.run(), intervalMs);
+      this.timer.unref();
+    }
+  }
+
+  /** A job was queued: run a tick shortly. */
+  request(): void {
+    if (!this.started || this.soon) return;
+    this.soon = setTimeout(() => {
+      this.soon = undefined;
+      this.run();
+    }, 20);
+    this.soon.unref();
+  }
+
+  /** An event was published inside a transaction: run a tick once the response is sent. */
+  requestAfterResponse(): void {
+    this.pending = true;
+  }
+
+  /** Called when a response has been sent. */
+  flush(): void {
+    if (!this.pending) return;
+    this.pending = false;
+    this.run();
+  }
+
+  run(): void {
+    if (!this.started) return;
+    if (this.running) {
+      this.again = true;
+      return;
+    }
+    this.running = this.tick()
+      .then(() => undefined)
+      .finally(() => {
+        this.running = undefined;
+        if (this.again) {
+          this.again = false;
+          this.run();
+        }
+      });
+  }
+
+  /** Stops ticking; waits for the tick in progress. */
+  async stop(): Promise<void> {
+    this.started = false;
+    clearInterval(this.timer);
+    clearTimeout(this.soon);
+    await this.running;
+  }
+}

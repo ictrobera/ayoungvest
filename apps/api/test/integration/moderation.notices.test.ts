@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
@@ -11,7 +11,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.11-S04c: the owner's notices and essential emails (TRS-05; D-473, D-482), through the
 // outbox and the email.send worker (fake mailer). Auto-hide is on for posts at 3 reporters here.
 process.env.AUTO_HIDE_THRESHOLDS = 'post=3';
-const { app, container, clock, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 delete process.env.AUTO_HIDE_THRESHOLDS;
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
@@ -60,7 +60,7 @@ const notices = async (owner: Client) =>
 let owner: Client;
 let postId: string;
 let caseId: string;
-beforeAll(() => startJobWorkers(container));
+beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
   for (const key of await container.redis.keys('rl*')) await container.redis.del(key);

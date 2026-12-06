@@ -8,13 +8,13 @@ Everything is defined in `render.yaml` (a Render Blueprint) and runs on the **fr
 
 | Resource | Blueprint name | Notes |
 |---|---|---|
-| API web service | `ayoungvest-api` | Express API. Also runs the background job workers and the outbox dispatcher in-process (`WORKER_MODE=in-process`, D-178), because Render has no free background workers. Sleeps after 15 minutes without traffic; jobs only run while it's awake. |
+| API web service | `ayoungvest-api` | Express API. Also runs the background jobs and the outbox as short ticks over the database (`JOB_TICK=timer`: every minute and after requests that queued work; PP1.14-H1, D-618). On Yegara shared hosting `JOB_TICK=cron` and a cPanel cron runs `npm run tick` every 5 minutes. Sleeps after 15 minutes without traffic; jobs only run while it's awake. |
 | PostgreSQL 17 | `ayoungvest-db` | Free: 1 GB, **expires 30 days after creation** (see §5). Internal access only (`ipAllowList: []`). |
 | Key Value (Redis) | `ayoungvest-redis` | Free: 25 MB, in memory only (lost on restart; the outbox can rebuild important jobs, D-178). `maxmemoryPolicy: noeviction` (BullMQ). Internal access only. |
 
 Health checks: Render checks `GET /api/v1/health/live` (process alive). `GET /api/v1/health` reports `db` and `redis` as `ok`/`down` (200/503) for monitoring (D-179).
 
-**Before any real users** (R1 pilot / P1.14): move to a durable database with backups, persistent Redis and a paid worker. Present a cost estimate to the founder first (D-178/D-189 revisit trigger).
+**Before any real users** (R1 pilot / P1.14): the move to Yegara shared cPanel hosting (D-616, D-618). Present a cost estimate to the founder first (D-178/D-189 revisit trigger).
 
 ## 2. Deploys and migrations
 
@@ -52,7 +52,7 @@ If previews ever need real checks, present a shared preview database (about $6/m
 | `SESSION_SECRET`, `RATE_LIMIT_PEPPER`, `IP_HASH_SALT` | `generateValue: true` (Render generates and hides them) | Secrets in prep PRs always use `generateValue` (D-182) |
 | `PSEUDONYM_SECRET`, `WEB_PROXY_SECRETS` | `sync: false`, set by the founder | D-517, D-416 |
 | `APP_ENV` | `preview` | Allows placeholders. Becomes `production` in its own PR after `production-services.md` §1–§6 (D-592); production requires Resend and `SENTRY_DSN` and refuses placeholders. |
-| `NODE_ENV`, `LOG_LEVEL`, `WORKER_MODE`, `TRUST_PROXY`, `S3_FORCE_PATH_STYLE` | values in `render.yaml` | `TRUST_PROXY=1` (Render's load balancer), see §6 |
+| `NODE_ENV`, `LOG_LEVEL`, `JOB_TICK`, `TRUST_PROXY`, `S3_FORCE_PATH_STYLE` | values in `render.yaml` | `TRUST_PROXY=1` (Render's load balancer), see §6 |
 | `S3_*` (the rest) | `sync: false`, set by the founder (`production-services.md` §4) | Placeholders until then: uploads fail with "storage not configured" |
 | `MAIL_PROVIDER`, `RESEND_API_KEY`, `MAIL_FROM` | `sync: false`, set by the founder (`production-services.md` §2) | Placeholders until then: sending fails with "email not configured". `MAIL_SMTP_HOST`/`MAIL_SMTP_PORT` are deleted by hand when switching to Resend |
 | `SENTRY_DSN` | `sync: false`, set by the founder (`production-services.md` §5) | Error reporting off until then; required in production |

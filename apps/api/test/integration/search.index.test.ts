@@ -10,7 +10,7 @@ import { createVerifiedUser } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.9-S01 (NET-09, PRJ-09, SRS §7.2; D-f): the search index in PostgreSQL with pg_trgm.
-const { container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const indexer = searchIndexer(container);
 

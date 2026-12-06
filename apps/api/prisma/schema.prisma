@@ -24,6 +24,49 @@ model OutboxEvent {
   @@map("outbox_events")
 }
 
+// Background jobs in the database (PP1.14-H1, D-618): no Redis on shared hosting. A short tick
+// claims due rows with a conditional update (portable, no SKIP LOCKED) and runs them.
+model Job {
+  id               String    @id
+  /// Separates environments sharing a database (each integration test file has its own).
+  scope            String    @default("default")
+  name             String
+  payload          Json
+  /// De-duplication: a second enqueue with the same key is ignored while the row exists.
+  dedupeKey        String?   @unique @map("dedupe_key")
+  runAt            DateTime  @map("run_at")
+  /// Attempts started so far (counted when claimed).
+  attempts         Int       @default(0)
+  maxAttempts      Int       @map("max_attempts")
+  backoffMs        Int       @map("backoff_ms")
+  lockedUntil      DateTime? @map("locked_until")
+  lastError        String?   @map("last_error")
+  doneAt           DateTime? @map("done_at")
+  failedAt         DateTime? @map("failed_at")
+  /// Deleted as soon as it completes (emails), instead of kept a day.
+  removeOnComplete Boolean   @default(false) @map("remove_on_complete")
+  /// How long a failed row is kept (default 30 days).
+  keepFailedSec    Int?      @map("keep_failed_sec")
+  /// When a finished row is deleted (completed or failed).
+  purgeAt          DateTime? @map("purge_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([scope, doneAt, failedAt, runAt])
+  @@index([purgeAt])
+  @@map("jobs")
+}
+
+// The next run of each repeating job (PP1.14-H1); the pattern itself lives in the code.
+model JobSchedule {
+  scope     String   @default("default")
+  name      String
+  nextRunAt DateTime @map("next_run_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@id([scope, name])
+  @@map("job_schedules")
+}
+
 // ---------------------------------------------------------------------------------------------
 // Identity (PP1.1-S01): accounts, roles, sessions, single-use tokens, legal documents, consents,
 // minimal profiles and daily activity. Enums are closed state sets only (plan §2.2).
@@ -373,13 +416,13 @@ model Publication {
 /// One row per user per UTC day with activity (ADM-02). `day` is "YYYY-MM-DD": a portable string
 /// instead of a native date type (plan §2.2, A-7).
 model UserActivityDay {
-  userId String @map("user_id")
+  userId      String    @map("user_id")
   /// The day in REPORTING_TZ since PP1.13-S01a (UTC before; dev/test rows only).
-  day    String
+  day         String
   /// The first request of that day (UTC) and the zone the day was taken in (PP1.13-S01a).
   firstSeenAt DateTime? @map("first_seen_at")
   reportingTz String?   @map("reporting_tz")
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, day])
   @@map("user_activity_days")

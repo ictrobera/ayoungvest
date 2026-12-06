@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.8-S12 (PRJ-14, NET-06; D-355): admins pin featured projects (audited, owner told, at most
 // 10); owners opt out; featured projects show first in new members' picks.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let admin: Client;
@@ -26,8 +26,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

@@ -11,7 +11,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.11-S02c: what teams, owners, writers and others see of hidden and removed projects, profiles
 // and notes (TRS-04; D-455, D-459, D-461, D-465 to D-467). Actions are seeded directly (S04
 // brings the action services); status changes go through the module targets.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;

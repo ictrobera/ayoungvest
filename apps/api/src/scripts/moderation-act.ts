@@ -38,7 +38,7 @@ export async function moderationAct(container: Container, args: readonly string[
 }
 
 if (isMain(import.meta.url)) {
-  const container = buildContainer(loadConfig(), { service: 'worker' });
+  const container = buildContainer(loadConfig(), { service: 'cli' });
   try {
     console.log(`moderation:act: ${await moderationAct(container, process.argv.slice(2))}`);
   } catch (error) {

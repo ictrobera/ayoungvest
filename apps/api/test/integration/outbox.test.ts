@@ -49,10 +49,7 @@ const clock = new FakeClock();
 const { container } = buildTestApp({ clock });
 const { prisma, tx, events } = container;
 
-function dispatcher(
-  registry: OutboxHandlerRegistry,
-  options: { random?: () => number; instanceId?: string } = {},
-) {
+function dispatcher(registry: OutboxHandlerRegistry, options: { random?: () => number } = {}) {
   const logger = new FakeLogger();
   const errorReporter = new FakeErrorReporter();
   const d = new OutboxDispatcher({
@@ -61,8 +58,6 @@ function dispatcher(
     clock,
     logger,
     errorReporter,
-    instanceId: options.instanceId ?? 'test-1',
-    workerMode: 'separate',
     random: options.random ?? (() => 0.5),
   });
   return { d, logger, errorReporter };
@@ -130,8 +125,8 @@ describe('OutboxDispatcher (real PostgreSQL)', () => {
     });
     for (let n = 0; n < 50; n += 1) await publish(n);
 
-    const a = dispatcher(registry, { instanceId: 'a' }).d;
-    const b = dispatcher(registry, { instanceId: 'b' }).d;
+    const a = dispatcher(registry).d;
+    const b = dispatcher(registry).d;
     const [handledA, handledB] = await Promise.all([a.pollOnce(), b.pollOnce()]);
 
     expect(handledA + handledB).toBe(50);
@@ -266,28 +261,20 @@ describe('OutboxDispatcher (real PostgreSQL)', () => {
     expect(seen).toEqual([...Array(150).keys()]);
   }, 30_000); // 150 one-at-a-time transactions: slow on a busy machine; this tests count and order, not speed
 
-  it('stop() waits for the running batch', async () => {
-    let finished = false;
-    let started!: () => void;
-    const running = new Promise<void>((resolve) => (started = resolve));
+  it('deliverDue() keeps going past one batch (the job tick, PP1.14-H1)', async () => {
+    const seen: number[] = [];
     const registry = new OutboxHandlerRegistry();
-    registry.on('test.happened', async () => {
-      started();
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      finished = true;
+    registry.on('test.happened', async ({ payload }) => {
+      seen.push(payload.n);
     });
-    await publish(1);
-    const { d, logger } = dispatcher(registry, { instanceId: 'host-1-abc' });
+    for (let n = 0; n < 120; n += 1) {
+      await publish(n);
+      clock.advance(1);
+    }
+    const { d } = dispatcher(registry);
 
-    d.start();
-    await running;
-    await d.stop();
-
-    expect(finished).toBe(true);
-    expect(logger.lines).toContainEqual({
-      level: 'info',
-      obj: { instanceId: 'host-1-abc', workerMode: 'separate' },
-      msg: 'outbox dispatcher started',
-    });
-  });
+    expect(await d.deliverDue()).toBe(120);
+    expect(await d.deliverDue()).toBe(0);
+    expect(seen).toHaveLength(120);
+  }, 30_000);
 });

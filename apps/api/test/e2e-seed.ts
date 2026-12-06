@@ -74,7 +74,7 @@ if (config.DATABASE_URL !== process.env.DATABASE_URL_TEST) {
   throw new Error('e2e-seed only runs against DATABASE_URL_TEST (use scripts/with-test-db.mjs)');
 }
 
-const logger = createLogger(config, { service: 'worker' });
+const logger = createLogger(config, { service: 'cli' });
 const prisma = createPrismaClient(config, logger);
 const redis = createRedis(config, logger, { forWorker: false });
 const newId = createIdGenerator();

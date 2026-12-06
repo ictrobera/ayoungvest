@@ -1,5 +1,5 @@
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Search upkeep (PP1.9-S02):
 // - every 5 minutes, changed follower counts and last-activity times are copied into project

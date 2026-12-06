@@ -18,7 +18,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.12-S02a contract tests (PRF-08, PRF-09; D-523): identity, profiles, network, notifications
 // and search erase everything of the person, keep consents and pseudonymized abuse records, take the
 // person out of other people's notices, and export only the person's own data, others by name.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 registerPrivacyHooks(container);
 const MODULES = ['identity', 'profiles', 'network', 'notifications', 'search'];

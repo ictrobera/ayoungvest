@@ -19,7 +19,7 @@ import { truncateAll } from '../helpers/db.js';
 // longest-serving member, published ones without an admin archived; teams left silently; kept
 // records pseudonymized; chosen updates removed with their discussion; safe to run twice. S02b2:
 // the export (D-527): owned projects in full, others by title, the person's own records always.
-const { container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 registerPrivacyHooks(container);
 const now = new Date();

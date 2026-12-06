@@ -8,7 +8,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.14-S04 (plan T21, PRF-06; D-593): the sitemap index and the profiles and projects sitemaps
 // list exactly what a visitor may open, and nothing else.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma, config } = container;
 const ORIGIN = config.APP_ORIGIN;
 

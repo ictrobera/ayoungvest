@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.8-S07 (NET-07, NOT-01, TRS-02; D-339 A-6; D-352): comments on posts and updates, one reply
 // level, placeholders, owners' removal, blocks and the notifications they send.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let author: Client;
@@ -28,8 +28,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

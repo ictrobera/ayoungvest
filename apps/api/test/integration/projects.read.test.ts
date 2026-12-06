@@ -9,7 +9,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.6-S03 (PRJ-01, PRJ-06, PRJ-14, PRJ-15, NET-04, D-b, D-299 A-5): creating drafts, the view
 // each viewer gets, the identical visitor answer, My projects, and following projects.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;

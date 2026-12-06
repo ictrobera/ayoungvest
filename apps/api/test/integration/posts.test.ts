@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 // the local object store. Small mention caps so the limits can be reached.
 process.env.MENTIONS_PER_ITEM = '2';
 process.env.MENTIONS_PER_DAY = '3';
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let author: Client;

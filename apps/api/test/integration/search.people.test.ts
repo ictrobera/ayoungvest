@@ -9,7 +9,7 @@ import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.9-S03 (NET-09, SRS §7.2, TRS-02; D-b, A-5): people search with keyword and filters.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const indexer = searchIndexer(container);
 type Client = Awaited<ReturnType<typeof signInAs>>;

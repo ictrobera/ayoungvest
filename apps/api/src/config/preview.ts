@@ -52,7 +52,7 @@ export function previewSource(
     PSEUDONYM_SECRET: secret(),
     // A preview never trusts the live web relay's visitor-IP header (D-416).
     WEB_PROXY_SECRETS: undefined,
-    // No data services, so no job workers or outbox dispatcher in the preview API.
-    WORKER_MODE: 'separate',
+    // No data services, so no job ticks in the preview API.
+    JOB_TICK: 'off',
   };
 }

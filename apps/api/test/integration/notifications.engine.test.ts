@@ -91,8 +91,6 @@ describe('notify', () => {
       clock,
       logger: quiet,
       errorReporter: reporter,
-      instanceId: 't',
-      workerMode: 'separate',
       random: () => 0.5,
     });
     expect(await dispatcher.pollOnce()).toBe(1);

@@ -8,7 +8,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.3-S04 (PRF-01, PRF-06, LEG-01, L10N-01): editing one's profile, visibility consent, the
 // count caps (D-i) and the preferences in the session.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 
 let owner: TestUser;

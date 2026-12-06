@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.2-S02 (ADM-01, TRS-06, C-1): admin user search and detail, role management with reason,
 // re-authentication, the last-admin guard and the audit entry in the same transaction.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const USERS = '/api/v1/admin/users';
 const roles = (id: string) => `${USERS}/${id}/roles`;

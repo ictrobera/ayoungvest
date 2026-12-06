@@ -13,7 +13,7 @@ import { truncateAll } from '../helpers/db.js';
 // auto-hide once switched on (D-473), report abuse (D-469), My reports and the reporters' notices.
 // This file's app switches auto-hide on for posts (3 reporters); the setting is read at start.
 process.env.AUTO_HIDE_THRESHOLDS = 'post=3';
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 delete process.env.AUTO_HIDE_THRESHOLDS;
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
@@ -25,8 +25,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

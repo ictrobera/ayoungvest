@@ -4,7 +4,7 @@ import { createApp } from './app.js';
 import { exitOnSignals, run } from './bootstrap.js';
 import { loadConfig } from './config/env.js';
 import { buildContainer } from './container.js';
-import { startJobWorkers } from './jobs/runner.js';
+import { startJobs } from './jobs/runner.js';
 import { recordModerationSettings } from './modules/moderation/index.js';
 
 // Bootstrap (PM0.2-S01): validated config → container → HTTP → graceful shutdown.
@@ -36,15 +36,10 @@ function main(): void {
     );
   }
 
-  // D-178: on Render's free plan the API can run the job workers itself.
-  if (config.WORKER_MODE === 'in-process') {
-    startJobWorkers(container).then(
-      (jobs) => logger.info({ workerMode: 'in-process', jobs }, 'job workers running in-process'),
-      (error: unknown) => logger.error({ err: error }, 'job workers failed to start'),
-    );
-  } else {
-    logger.info({ workerMode: 'separate' }, 'job workers run in the separate worker process');
-  }
+  // Background jobs run as ticks over the database (PP1.14-H1, D-618): after requests that queued
+  // work, and every minute with JOB_TICK=timer; with JOB_TICK=cron, cron runs `npm run tick`.
+  const jobs = startJobs(container);
+  logger.info({ jobTick: config.JOB_TICK, jobs }, 'background jobs ready');
 
   exitOnSignals(container);
 }

@@ -23,7 +23,7 @@ const raised = Object.fromEntries(
   ]),
 );
 const { app, container } = buildTestApp({
-  queuePrefix: `av:test:${randomUUID()}`,
+  jobScope: `test-${randomUUID()}`,
   config: { RATE_LIMIT_OVERRIDES: raised },
 });
 const redis = new Redis(container.config.REDIS_URL);

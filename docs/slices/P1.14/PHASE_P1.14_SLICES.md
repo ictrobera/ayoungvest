@@ -2061,3 +2061,35 @@ the 20-connection limit, and our own encrypted copy of the daily backup; then th
 **Questions (infrastructure, Robera to ask Yegara on Telegram):** Q-1 the plan: Premium (Standard
 has no Node.js). Q-2 the Node.js versions in "Setup Node.js App" (we need 24). Q-3 whether our
 server has PostgreSQL 13 with `pg_trgm`: if yes, the MySQL slice could be skipped (Sabona decides).
+
+### PP1.14-H1 — Background jobs in the database
+
+**Branch:** `slice/pp1.14-h1`, from `slice/pp1.14-r3`. 2026-12-06 (D-618, D-619).
+
+**Built:**
+
+- `jobs` and `job_schedules` (migration `0019_p1_14_jobs`). A job row has its run time, attempts,
+  backoff, de-duplication key, lease, and how long it is kept when finished; a schedule row has
+  the next run of one repeating job (its pattern stays in the code; `cron-parser`).
+- `shared/infrastructure/jobs.ts`: `DbJobQueue` (the `JobQueue` port), `runTick` (queue the due
+  schedules, deliver the outbox, run due jobs, repeat while work appears and the budget lasts;
+  claims are conditional updates, so ticks running at once share the work), `JobTicker` (in the
+  API: a tick right after a job is queued, after a response that published an event, and every
+  minute with `JOB_TICK=timer`).
+- `src/tick.ts` (`npm run tick`): one tick of up to 4 minutes, for cron every 5 minutes on Yegara
+  (`JOB_TICK=cron`). `JOB_TICK` (`timer`, `cron`, `off`) replaces `WORKER_MODE`; BullMQ,
+  `queue.ts` and `worker.ts` are gone; the browser tests start the API only.
+- `Job.scope`: each integration test file has its own, so it never runs another file's jobs or
+  schedules (they share the test database, as they shared Redis with a queue prefix).
+
+**Checks (Node 26.12.0; CI uses 24):** `jobs.queue.test.ts` (12: payload and keeping a day,
+backoff, the last attempt and its report, `PermanentJobError`, de-duplication, `removeOnComplete`,
+delay, schedules and missed runs, scopes, two ticks at once, the budget, the in-process ticker and
+shutdown); `outbox.test.ts` (`deliverDue`); `email.test.ts` (an unknown template fails once and is
+kept 24 hours); `main.process.test.ts` (the cron tick exits 0 with the database down). Lint (0
+errors, `main`'s 10 warnings), typecheck, depcruise, format:check, MySQL schema check, data
+inventory, `npm test` (121 + 587 + 649), test:tools 134, test:int 754; the full
+browser suite with `CI=1` (the API alone runs the jobs, emails through Mailpit): 208 passed, 52 skipped.
+
+**Actual lines:** production about 400 net (jobs 351, runner 73, tick 22, schema 33; BullMQ
+adapter and worker removed); tests +322/−316.

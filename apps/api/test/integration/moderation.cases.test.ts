@@ -8,7 +8,7 @@ import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.11-S04b: the queues and the case view (TRS-04, D-g, D-480).
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 type Role = 'member' | 'curator' | 'moderator' | 'admin';

@@ -16,7 +16,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.13-S01a (ADM-02; D-559): activation events are stored once per member and action, with the
 // time of the first one; follows don't count; activity days carry the reporting day, the first
 // request's instant and the zone; account deletion erases the member's activation events.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const registry = new OutboxHandlerRegistry();
 registerActivationHandlers(registry, container);

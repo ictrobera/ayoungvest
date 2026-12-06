@@ -24,7 +24,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.9-S02 (D-e, D-i, A-3): the index follows events; sort keys refresh; search limits come in
 // tiers, log abuse with hashed IPs only, and the log is listed for admins and purged.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 delete process.env.RATE_LIMIT_OVERRIDES; // only for this container
 const { prisma } = container;
 const quiet = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
@@ -35,8 +35,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

@@ -12,7 +12,7 @@ import { truncateAll } from '../helpers/db.js';
 // cutoff and keeps what isn't, or what an open moderation case holds; a deleted comment with
 // others' replies stays as an empty placeholder; expired sessions go (R2-F1); the run is audited
 // with the counts.
-const { container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(clock.now().getTime() - days * DAY);

@@ -1,6 +1,6 @@
 import type { DataExportService } from '../modules/privacy/application/data-export.service.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Builds one data export when asked for (PP1.12-S04a), with its attempt number so only the last
 // failed attempt fails the export (S04b); and every night deletes the files of expired exports.

@@ -12,11 +12,11 @@ import { describeError } from './connection-log.js';
 import { asPrismaTx, type PrismaClient } from './prisma.js';
 
 // Transactional outbox (PM0.2-S08, plan M0.2 T7, D-180). Delivery is at least once with a 30 s
-// lease per event; several dispatchers can run at once and share the work. Failed events retry
+// lease per event; several dispatchers can run at once and share the work. The job tick delivers
+// due events (PP1.14-H1, D-618). Failed events retry
 // after min(2^attempts s, 10 min) ±20 %, and are dead-lettered after 10 attempts.
 
 const BATCH_SIZE = 100;
-const POLL_INTERVAL_MS = 1_000;
 const LEASE_MS = 30_000;
 export const MAX_ATTEMPTS = 10;
 const MAX_ERROR_LENGTH = 2_000;
@@ -27,7 +27,11 @@ type Log = (obj: Record<string, unknown>, msg: string) => void;
 type OutboxLogger = { debug: Log; info: Log; warn: Log; error: Log };
 
 export class PrismaOutboxPublisher implements EventPublisher {
-  constructor(private readonly clock: Clock) {}
+  /** `onPublished` lets the process run a job tick after the request (PP1.14-H1). */
+  constructor(
+    private readonly clock: Clock,
+    private readonly onPublished?: () => void,
+  ) {}
 
   async publish<T extends DomainEventType>(tx: Tx, event: NewDomainEvent<T>): Promise<void> {
     await asPrismaTx(tx).outboxEvent.create({
@@ -38,6 +42,7 @@ export class PrismaOutboxPublisher implements EventPublisher {
         createdAt: this.clock.now(),
       },
     });
+    this.onPublished?.();
   }
 }
 
@@ -112,38 +117,41 @@ type DispatcherDeps = {
   clock: Clock;
   logger: OutboxLogger;
   errorReporter: ErrorReporter;
-  instanceId: string;
-  workerMode: 'separate' | 'in-process';
   random?: () => number;
 };
 
 export class OutboxDispatcher {
-  private timer: NodeJS.Timeout | undefined;
-  private current: Promise<unknown> | undefined;
-  private stopping = false;
   private lastDeadLetterReport = 0;
   private lastPollErrorReport: number | undefined;
 
   constructor(private readonly deps: DispatcherDeps) {}
 
-  /** Polls every second until `stop()`. */
-  start(): void {
-    const { logger, instanceId, workerMode } = this.deps;
-    logger.info({ instanceId, workerMode }, 'outbox dispatcher started');
-    const tick = () => {
-      if (this.stopping) return;
-      this.current = this.pollSafely().finally(() => {
-        if (!this.stopping) this.timer = setTimeout(tick, POLL_INTERVAL_MS);
-      });
-    };
-    tick();
-  }
-
-  /** Stops polling; resolves after the batch in progress. */
-  async stop(): Promise<void> {
-    this.stopping = true;
-    clearTimeout(this.timer);
-    await this.current;
+  /**
+   * Delivers due events in batches until none are left; returns how many it handled. A failing
+   * database is logged (at most once a minute) and counts as nothing handled.
+   */
+  async deliverDue(): Promise<number> {
+    let total = 0;
+    try {
+      for (;;) {
+        const handled = await this.pollOnce();
+        total += handled;
+        if (handled < BATCH_SIZE) break;
+      }
+      this.lastPollErrorReport = undefined;
+      await this.reportDeadLettersHourly();
+    } catch (error) {
+      // Usually the database is unreachable; Prisma's connection log already reports that.
+      const now = this.deps.clock.now().getTime();
+      if (
+        this.lastPollErrorReport === undefined ||
+        now - this.lastPollErrorReport >= POLL_ERROR_REPORT_MS
+      ) {
+        this.lastPollErrorReport = now;
+        this.deps.logger.warn({ reason: describeError(error) }, 'outbox poll failed');
+      }
+    }
+    return total;
   }
 
   /** Claims and delivers up to 100 due events in created order; returns how many it handled. */
@@ -161,25 +169,6 @@ export class OutboxDispatcher {
       if (await this.claimAndDeliver(id)) handled += 1;
     }
     return handled;
-  }
-
-  private async pollSafely(): Promise<void> {
-    try {
-      await this.pollOnce();
-      this.lastPollErrorReport = undefined;
-      await this.reportDeadLettersHourly();
-    } catch (error) {
-      // Usually the database is unreachable; Prisma's connection log already reports that, so
-      // this stays at most once a minute.
-      const now = this.deps.clock.now().getTime();
-      if (
-        this.lastPollErrorReport === undefined ||
-        now - this.lastPollErrorReport >= POLL_ERROR_REPORT_MS
-      ) {
-        this.lastPollErrorReport = now;
-        this.deps.logger.warn({ reason: describeError(error) }, 'outbox poll failed');
-      }
-    }
   }
 
   private async claimAndDeliver(id: string): Promise<boolean> {

@@ -15,7 +15,7 @@ import { truncateAll } from '../helpers/db.js';
 // (OPP-03a); verified rank first, "Under review" lower, hidden never; fields read as stated,
 // unconfirmed or not stated; deadlines are labelled in the viewer's zone.
 const clock = new FakeClock(new Date('2026-12-01T09:00:00Z'));
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let curator: Client;
@@ -28,8 +28,6 @@ const dispatcher = new OutboxDispatcher({
   clock,
   logger: quiet,
   errorReporter: { captureException: () => {}, flush: async () => {} },
-  instanceId: 't',
-  workerMode: 'separate',
   random: () => 0.5,
 });
 const deliver = async () => {

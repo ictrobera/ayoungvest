@@ -11,7 +11,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.11-S06a: making an appeal (TRS-05; D-e, D-491): signed in or with the single-use link token,
 // once per action, within 30 days; the page shows the reviewed version of hidden content.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 const DAY = 86_400_000;

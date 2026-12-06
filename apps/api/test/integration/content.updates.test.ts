@@ -8,7 +8,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.8-S05 (PRJ-08; D-339 A-3, A-7; D-349): project updates against PostgreSQL: who posts,
 // who reads the log, who edits and deletes, and the author's current role.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;

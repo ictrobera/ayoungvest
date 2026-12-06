@@ -14,7 +14,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.5-S01 (TRS-02, ACC-03, A-1, A-2): blocking, its clean-up, the shared block check in
 // profiles and notifications, and [SEC-01] authorization.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let a: Client;

@@ -26,6 +26,7 @@ import {
 import { RedisCache } from './shared/infrastructure/cache.redis.js';
 import { EmailTemplateRegistry } from './shared/infrastructure/email/templates.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
+import { DbJobQueue, JobTicker } from './shared/infrastructure/jobs.js';
 import { Lifecycle } from './shared/infrastructure/lifecycle.js';
 import { createLogger, type Logger } from './shared/infrastructure/logger.js';
 import { createMailer } from './shared/infrastructure/mailer.factory.js';
@@ -35,7 +36,6 @@ import {
   PrismaTransactionRunner,
   type PrismaClient,
 } from './shared/infrastructure/prisma.js';
-import { BullMqJobQueue } from './shared/infrastructure/queue.js';
 import {
   createRedisRateLimitStore,
   RedisRateLimiter,
@@ -54,9 +54,12 @@ export type Container = {
   readonly clock: Clock;
   readonly redis: Redis;
   /** Implements the JobQueue port; schedule/unschedule are for the job runner only. */
-  readonly jobQueue: BullMqJobQueue;
+  readonly jobQueue: DbJobQueue;
   readonly jobRegistry: JobRegistry;
-  readonly queuePrefix: string;
+  /** Runs job ticks in this process once started (PP1.14-H1). */
+  readonly jobTicker: JobTicker;
+  /** Whose jobs and schedules this process runs (PP1.14-H1): `default`, or a test file's own. */
+  readonly jobScope: string;
   /** Domain events, stored in the outbox inside the caller's transaction (PM0.2-S08). */
   readonly events: EventPublisher;
   /** Outbox event handlers; the dispatcher runs where the job workers run (D-180). */
@@ -81,11 +84,11 @@ export type Container = {
 };
 
 export type ContainerOverrides = {
-  service?: 'api' | 'worker';
+  service?: 'api' | 'tick' | 'cli';
   clock?: Clock;
   errorReporter?: ErrorReporter;
-  /** Redis key prefix for queues; defaults to `av:<NODE_ENV>` so tests and dev never collide. */
-  queuePrefix?: string;
+  /** Each integration test file uses its own, so it never runs another file's jobs. */
+  jobScope?: string;
   mailer?: Mailer;
   emailRecipients?: EmailRecipients;
   /** Log capture in tests (PP1.1-S03): a logger writing to a test stream. */
@@ -99,20 +102,27 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
   // Prisma and Redis connect lazily on first use, so startup never needs either service.
   const prisma = createPrismaClient(config, logger);
   const redis = createRedis(config, logger, { forWorker: false });
-  const queuePrefix = overrides.queuePrefix ?? `av:${config.NODE_ENV}`;
-  const jobQueue = new BullMqJobQueue({ redis, prefix: queuePrefix });
   const clock = overrides.clock ?? systemClock;
+  // Ticks run once started (jobs/runner.ts); work queued during a request runs after its response.
+  const jobTicker = new JobTicker();
+  const jobScope = overrides.jobScope ?? 'default';
+  const jobQueue = new DbJobQueue({
+    prisma,
+    clock,
+    scope: jobScope,
+    onEnqueued: () => jobTicker.request(),
+  });
+  const events = new PrismaOutboxPublisher(clock, () => jobTicker.requestAfterResponse());
   const limits = resolveRateLimitPolicies(config.RATE_LIMIT_OVERRIDES);
   if (limits.problems.length > 0) throw new ConfigError(limits.problems);
   if (Object.keys(limits.overridden).length > 0) {
     // Names and values only; limits aren't secret (D-188).
     logger.info({ overridden: limits.overridden }, 'rate limit overrides active');
   }
-  // Hooks run in reverse: job workers (registered later) → queues → Redis → Prisma → reporter.
+  // Hooks run in reverse: job ticks (registered by startJobs) → Redis → Prisma → reporter.
   lifecycle.onShutdown('error-reporter', () => errorReporter.flush(2_000));
   lifecycle.onShutdown('prisma', () => prisma.$disconnect());
   lifecycle.onShutdown('redis', () => closeRedis(redis));
-  lifecycle.onShutdown('job-queue', () => jobQueue.close());
   return {
     config,
     lifecycle,
@@ -124,8 +134,9 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     redis,
     jobQueue,
     jobRegistry: new JobRegistry(),
-    queuePrefix,
-    events: new PrismaOutboxPublisher(clock),
+    jobTicker,
+    jobScope,
+    events,
     outboxHandlers: new OutboxHandlerRegistry(),
     storage: new S3Storage(config),
     mailer: overrides.mailer ?? createMailer(config),

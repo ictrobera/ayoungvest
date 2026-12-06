@@ -9,7 +9,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.6-S05 (PRJ-01, PRJ-06, PRJ-07, D-c, D-d, D-295, D-302 A-4): publishing, the IP notice
 // acceptance, changing visibility and unpublishing.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;

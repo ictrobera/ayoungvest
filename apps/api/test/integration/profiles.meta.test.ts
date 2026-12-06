@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { metaCacheKey } from '../../src/modules/profiles/application/meta.service.js';
 import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs, type TestUser } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 
 // PP1.3-S07 (PRF-06): GET /profiles/:id/meta for link previews, its cache and invalidation.
-const { app, container } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma, redis } = container;
 let owner: TestUser;
 const meta = (id: string) => asVisitor(app).get(`/api/v1/profiles/${id}/meta`).expect(200);
@@ -23,7 +23,7 @@ async function waitFor(check: () => Promise<boolean>, timeoutMs = 8_000) {
 }
 const cached = () => redis.exists(`cache:${metaCacheKey(owner.id)}`).then((n) => n === 1);
 
-beforeAll(() => startJobWorkers(container));
+beforeAll(() => void startJobs(container));
 beforeEach(async () => {
   await truncateAll(prisma);
   const keys = await redis.keys('cache:profile-meta:*');

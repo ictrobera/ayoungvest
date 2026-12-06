@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
@@ -16,7 +16,7 @@ import { captureLogs } from '../helpers/log-capture.js';
 const logs = captureLogs();
 const { app, container, clock, mailer } = buildTestApp({
   logger: logs.logger,
-  queuePrefix: `av:test:${randomUUID()}`,
+  jobScope: `test-${randomUUID()}`,
 });
 const { prisma, redis } = container;
 const t0 = new Date('2026-01-01T00:00:00.000Z');
@@ -73,7 +73,7 @@ async function clearCounters() {
 
 beforeAll(async () => {
   passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
-  startJobWorkers(container);
+  startJobs(container);
 });
 beforeEach(async () => {
   await truncateAll(prisma);

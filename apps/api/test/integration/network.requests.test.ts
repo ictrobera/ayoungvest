@@ -11,7 +11,7 @@ import { truncateAll } from '../helpers/db.js';
 
 // PP1.5-S02 (NET-01–03, ACC-03, TRS-02, A-3, A-8): the request lifecycle on a fake clock.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, queuePrefix: `av:test:${randomUUID()}` });
+const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let a: Client;

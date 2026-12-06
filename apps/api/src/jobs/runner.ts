@@ -1,89 +1,73 @@
-import { randomBytes } from 'node:crypto';
-import { hostname } from 'node:os';
-
 import type { Container } from '../container.js';
-import { describeError } from '../shared/infrastructure/connection-log.js';
+import { runTick, type TickResult } from '../shared/infrastructure/jobs.js';
 import { OutboxDispatcher } from '../shared/infrastructure/outbox.js';
-import { JobWorkers } from '../shared/infrastructure/queue.js';
-import { closeRedis, createRedis } from '../shared/infrastructure/redis.js';
 
 import { registerJobs, registerOutboxHandlers } from './index.js';
 
-// Starts the registered job workers, repeatable schedules and the outbox dispatcher (PM0.2-S06,
-// S08). Used by the worker process (worker.ts) and, with WORKER_MODE=in-process, by the API
-// process (D-178, D-180).
+// Runs background work (PP1.14-H1, D-618): the registered jobs, the repeating schedules and the
+// outbox, as short ticks over the database. The API process ticks after requests that queued work
+// and, with JOB_TICK=timer, every minute; `npm run tick` (src/tick.ts) runs one from cron.
 
-const SCHEDULE_RETRY_MS = 5_000;
-const SCHEDULE_ERROR_REPORT_MS = 60_000;
+/** The API's own ticks stay short, so a shutdown never waits long. */
+export const IN_PROCESS_TICK_BUDGET_MS = 30_000;
+/** A cron tick every 5 minutes may run for up to 4. */
+export const CRON_TICK_BUDGET_MS = 4 * 60_000;
+const TICK_INTERVAL_MS = 60_000;
 
-export async function startJobWorkers(container: Container): Promise<string[]> {
-  const { config, logger, lifecycle, jobRegistry, jobQueue } = container;
-  registerJobs(jobRegistry, container);
-  registerOutboxHandlers(container.outboxHandlers, container);
+const prepared = new WeakMap<Container, OutboxDispatcher>();
 
-  const redis = createRedis(config, logger, { forWorker: true });
-  const workers = new JobWorkers({
-    redis,
-    prefix: container.queuePrefix,
-    logger,
-    errorReporter: container.errorReporter,
-  });
-  const names = jobRegistry.processors().map(({ name, handler, options }) => {
-    workers.start(name, handler, options);
-    return name;
-  });
-  const schedules = jobRegistry.schedules();
-  let stopping = false;
+/** Registers the jobs and outbox handlers once per container. */
+function prepare(container: Container): OutboxDispatcher {
+  let dispatcher = prepared.get(container);
+  if (!dispatcher) {
+    registerJobs(container.jobRegistry, container);
+    registerOutboxHandlers(container.outboxHandlers, container);
+    dispatcher = new OutboxDispatcher({
+      prisma: container.prisma,
+      registry: container.outboxHandlers,
+      clock: container.clock,
+      logger: container.logger,
+      errorReporter: container.errorReporter,
+    });
+    prepared.set(container, dispatcher);
+  }
+  return dispatcher;
+}
 
-  // Several dispatchers may run at once; per-event leases keep delivery single (D-180).
-  const dispatcher = new OutboxDispatcher({
-    prisma: container.prisma,
-    registry: container.outboxHandlers,
-    clock: container.clock,
-    logger,
-    errorReporter: container.errorReporter,
-    instanceId: `${hostname()}-${process.pid}-${randomBytes(3).toString('hex')}`,
-    workerMode: config.WORKER_MODE,
-  });
-  dispatcher.start();
+/** One tick; never throws. */
+export async function tickOnce(container: Container, budgetMs: number): Promise<TickResult> {
+  const dispatcher = prepare(container);
+  const { jobRegistry, logger } = container;
+  const result = await runTick(
+    {
+      prisma: container.prisma,
+      clock: container.clock,
+      scope: container.jobScope,
+      logger,
+      errorReporter: container.errorReporter,
+      processors: jobRegistry.processors(),
+      schedules: jobRegistry.schedules(),
+      outbox: () => dispatcher.deliverDue(),
+    },
+    budgetMs,
+  );
+  if (result.scheduled + result.events + result.jobs + result.failed > 0) {
+    logger.info({ ...result }, 'job tick');
+  }
+  return result;
+}
 
-  // Runs before the queue and Redis hooks registered by the container (hooks run in reverse).
-  lifecycle.onShutdown('job-workers', async () => {
-    stopping = true;
-    await dispatcher.stop();
-    await workers.closeAll();
-    for (const { name } of schedules) await jobQueue.unschedule(name);
-    await closeRedis(redis);
-  });
-
-  // If Redis is down at start, keep retrying instead of exiting, so the process doesn't
-  // crash-loop. Warn on the first failure, then at most once a minute (message only). In the
-  // background: the workers are already started and must not wait for Redis (PR #64; the nightly
-  // audit check from PP1.2-S01 was the first schedule).
-  let lastScheduleError: number | undefined;
-  const createSchedules = async () => {
-    for (const { name, spec, payload } of schedules) {
-      while (!stopping) {
-        try {
-          await jobQueue.schedule(name, spec, payload);
-          break;
-        } catch (error) {
-          const now = Date.now();
-          if (
-            lastScheduleError === undefined ||
-            now - lastScheduleError >= SCHEDULE_ERROR_REPORT_MS
-          ) {
-            lastScheduleError = now;
-            logger.warn(
-              { job: name, reason: describeError(error) },
-              'could not create job schedule; retrying every 5 s',
-            );
-          }
-          await new Promise((resolve) => setTimeout(resolve, SCHEDULE_RETRY_MS));
-        }
-      }
-    }
-  };
-  void createSchedules();
-  return names;
+/** Starts this process's ticks; returns the job names. */
+export function startJobs(container: Container): string[] {
+  prepare(container);
+  const { config, jobTicker, lifecycle } = container;
+  if (config.JOB_TICK !== 'off') {
+    jobTicker.start(
+      () => tickOnce(container, IN_PROCESS_TICK_BUDGET_MS),
+      config.JOB_TICK === 'timer' ? TICK_INTERVAL_MS : undefined,
+    );
+    // Runs before Prisma's hook registered by the container (hooks run in reverse).
+    lifecycle.onShutdown('job-ticker', () => jobTicker.stop());
+  }
+  return container.jobRegistry.processors().map(({ name }) => name);
 }

@@ -10,7 +10,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.13-S02b (ADM-02, TRS-06; D-559 A-4, A-8; D-570): GET /admin/metrics and its CSV. Admins only;
 // weeks start Monday and add up (WAU takes the week's last day); today is live and partial;
 // breakdown cells under 5 read "<5"; the CSV download is audited.
-const { app, container, clock } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const TZ = 'Africa/Addis_Ababa';
 

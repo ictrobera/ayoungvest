@@ -1,7 +1,7 @@
 import type { Storage } from '../shared/application/ports.js';
 import type { Clock } from '../shared/domain/clock.js';
+import type { JobHandler } from '../shared/infrastructure/jobs.js';
 import type { Logger } from '../shared/infrastructure/logger.js';
-import type { JobHandler } from '../shared/infrastructure/queue.js';
 
 // Daily content cleanup (PP1.8-S04, D-339, D-345):
 // - images uploaded for a post or an update that was never published are removed after 24 hours

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { startJobWorkers } from '../../src/jobs/runner.js';
+import { startJobs } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { dataExportService, registerExporter } from '../../src/modules/privacy/index.js';
 import { newId } from '../../src/shared/domain/ids.js';
@@ -14,7 +14,7 @@ import { truncateAll } from '../helpers/db.js';
 // PP1.12-S04a (PRF-09; SRS §5.3; D-540): asking for a data export after re-authentication (one at a
 // time, one a day), the job building the ZIP (data.json with every section, CSV tables, README),
 // the ready email, the owner-only download through a short-lived link, the audit and the log.
-const { app, container, clock, mailer } = buildTestApp({ queuePrefix: `av:test:${randomUUID()}` });
+const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 const PASSWORD = 'correct horse battery';
@@ -47,7 +47,7 @@ async function ready(exportId: string) {
 
 beforeAll(async () => {
   passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
-  await startJobWorkers(container);
+  startJobs(container);
 });
 beforeEach(async () => {
   await truncateAll(prisma);
