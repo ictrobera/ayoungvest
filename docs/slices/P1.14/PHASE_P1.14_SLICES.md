@@ -2141,3 +2141,20 @@ passed, 52 skipped, none flaky.
 
 **Actual lines:** production +88/−280 in existing files plus 279 new (counters 112, cache 49,
 rate limiter 87, daily flags 16, purge job 25): about 90 net; tests +243/−228 and 98 new.
+
+### R4-F4 — The focus watch stops once the page is gone
+
+**Branch:** `slice/pp1.14-r4-f4`, from `docs/p114-stack-merge` (#142). 2026-12-10 (D-624). Seen
+once in a web unit run during the D-622 checks.
+
+**Built:** each tick of `FocusOnNavigate`'s watch first checks that the document still exists and
+stops if not. A test that ended mid-watch left the timer running (Vitest keeps Node's timers while
+it removes jsdom's globals), and the next tick threw "document is not defined". No change in a
+browser.
+
+**Checks (Node 26.12.0; CI uses 24):** a unit test removes the document mid-watch and expects no
+error and no timer left (fails without the change). Lint (0 errors, `main`'s 10 warnings),
+typecheck, depcruise, format:check, MySQL schema check, data inventory, `npm test` (121 + 586 +
+651), test:tools 134, build and its bundle checks, test:int 760, the browser suite with `CI=1`: 207 passed, 52 skipped, 1 flaky on retry (`layouts.spec.ts`, tab labels at 360 px, unrelated).
+
+**Actual lines:** production +4/−1; tests +26/−1.
