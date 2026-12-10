@@ -2237,3 +2237,23 @@ weekly workflow can't run until Actions billing is fixed.
 
 **Actual lines:** docs only: the runbook (36), the brief's rows, the decision, these notes and the
 handoff line.
+
+### MNT-01 — The maintainability check
+
+**Branch:** `slice/pp1.14-mnt01`, from `slice/pp1.14-sec07` (#151). 2026-12-10 (D-630). Written:
+`docs/launch/mnt-01-check.md`.
+
+**Result:** met except preview deployments, which are off (D-414, D-421). Sabona chose to record
+them as a known gap for Robera's sign-off. Found and fixed: 7 of the 36 exported shared components
+and hooks in D-209's scope had `//` file headers, not doc comments; each header moved to a `/** */`
+block above its component (comments only, the text unchanged). Every commit on `main` since
+2026-10-21 is a PR merge; GitHub can't enforce that on a free private repository. W6 updated.
+
+**Checks (Node 26.12.0; CI uses 24):** lint (0 errors, 10 warnings), typecheck, depcruise,
+format:check, MySQL schema check, data inventory, `npm test` (121 + 586 + 651), test:tools 135,
+build with `AV_BUILD_CANARY` and its three bundle checks, size (205.78 of 250 kB), test:int 761,
+the browser suite with `CI=1`: 207 passed, 52 skipped, 1 flaky on retry (`layouts.spec.ts`, as
+before).
+
+**Actual lines:** production 0 (comments: +34/−26 in 7 files); docs: the check (20), the brief's
+rows, the decision, these notes and the handoff line.

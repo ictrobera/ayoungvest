@@ -45,7 +45,7 @@ These block most rows below. They aren't gate items themselves.
 | W3 | Availability (S08, R3) | Monitors alerting; backups at 30 days; drill within RPO < 24 h, RTO < 8 h, timed; Sentry alert received | **Partly** | [`availability.md`](availability.md). Missing: the monitor (`ops/monitor/README.md`); backups running (billing); the drill; Sentry alert rules and the forwarded mailbox (`production-services.md` §5, §9), which need the Sentry account | Robera; Sabona |
 | W4 | Accessibility (S09, R4) | No blocker open; majors fixed or scheduled | **Partly** | As A10 | A tester |
 | W5 | Usability (S10, R5) | ≥ 4 of 5 publish a project in < 10 min without help | **Open** | As A4 | Robera; Sabona |
-| W6 | Legal and copy (S11, R6) | Four documents non-v0 and live; copy review signed; StartupET URL; SEC-07 SLA documented; MNT-01 checklist | **Open** | LEG-03 copy review done and texts approved (D-593); `security.yml` and `dependabot.yml` run the audit; the patch SLA is written in [`security-patches.md`](../runbooks/security-patches.md) (D-629). Missing: legal v1 (A3); Robera's sign-off on the copy review; the StartupET URL (Q-29); the MNT-01 check (no components index; no web previews on Pages, D-414) | Robera; counsel; Sabona (SLA, MNT-01) |
+| W6 | Legal and copy (S11, R6) | Four documents non-v0 and live; copy review signed; StartupET URL; SEC-07 SLA documented; MNT-01 checklist | **Open** | LEG-03 copy review done and texts approved (D-593); `security.yml` and `dependabot.yml` run the audit; the patch SLA is written in [`security-patches.md`](../runbooks/security-patches.md) (D-629). Missing: legal v1 (A3); Robera's sign-off on the copy review; the StartupET URL (Q-29). The [MNT-01 check](mnt-01-check.md) (D-630) is met except previews (off, D-414, D-421): a known gap for Robera to accept at sign-off | Robera; counsel; Sabona (SLA, MNT-01) |
 
 Dependabot: no open alert. #24 (glob) and #6 (minimatch), both medium, were dismissed as not used
 on 2026-12-10 (D-626): build, lint and test tools only, on our own patterns, and the parents can't
@@ -60,7 +60,7 @@ take the patched majors (as D-565, D-588).
 3. **Robera:** S00b (domain, Resend, R2, Sentry). **Sabona:** the `APP_ENV=production` PR, the
    smoke check, one export and one deletion in production (A8).
 4. **Sabona:** the ZAP findings; the review of S10 to H2 is done (R1b, D-627), its
-   three fixes to merge (A2); the §11 matrix (A1, 46 of 54, D-628); the patch SLA (done, D-629) and MNT-01 (W6).
+   three fixes to merge (A2); the §11 matrix (A1, 46 of 54, D-628); the patch SLA and the MNT-01 check (W6, done: D-629, D-630).
 5. **Robera with Sabona:** the 3 days of CSP reports, then the enforce PR (A6).
 6. **Robera:** the monitor, the Sentry rules and mailbox, the timed restore drill (W3); the breach
    contacts and drill (W2).

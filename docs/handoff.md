@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **MNT-01 check, 2026-12-10 (D-630):** `docs/launch/mnt-01-check.md` (`slice/pp1.14-mnt01`, stacked on #151). Met except previews (off, D-414, D-421): Sabona recorded them as a known gap for Robera to accept at sign-off. 7 shared components' `//` headers became doc comments. W6's SLA and MNT-01 parts done; W6 still needs legal v1, the copy review sign-off and the StartupET URL. Last decision **D-630**.
+>
 > **SEC-07 patch SLA, 2026-12-10 (D-629):** `docs/runbooks/security-patches.md` (`slice/pp1.14-sec07`, stacked on #150). Critical live within 7 days of the alert, high 30, medium and low in the monthly Dependabot run or dismissed. Sabona finds and fixes (a critical's PR within 3 days, the Monday audit by hand while Actions is blocked); Robera merges and checks the deploy. W6 updated. Next: the MNT-01 check (W6). Last decision **D-629**.
 >
 > **A1, the §11 R1 rows, 2026-12-10 (D-628):** `slice/pp1.14-a1`, stacked on #149. Rechecked first: Actions still refused on billing (CI 14:10 UTC), API still on `8355eb7`. 46 of 54 R1 rows ☑ with their real tests; 8 ☐ wait only for S00b email or file storage (ACC-01, ACC-02, ACC-05, PRF-07, PRF-08, PRF-09, PRJ-04, NET-05). A1 in `r1-gate.md` updated. Next (ask Sabona which first): the SEC-07 patch SLA, the MNT-01 check (W6). Last decision **D-628**.
