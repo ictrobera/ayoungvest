@@ -40,6 +40,17 @@ describe('restore-sql', () => {
     assert.equal(await text(Readable.from(chunks).pipe(cleanStream())), CLEAN);
   });
 
+  // R1b-F1 (D-627): a letter split between two chunks came back as two replacement characters.
+  it('keeps a multi-byte letter split between chunks', async () => {
+    const bytes = Buffer.from("INSERT INTO t VALUES ('ሰላም');\n");
+    const at = bytes.indexOf(Buffer.from('ሰ')) + 1; // inside the 3-byte letter
+    const chunks = [bytes.subarray(0, at), bytes.subarray(at)];
+    assert.equal(
+      await text(Readable.from(chunks).pipe(cleanStream())),
+      "INSERT INTO t VALUES ('ሰላም');\n",
+    );
+  });
+
   it('runs as a filter from stdin to stdout (the nightly check)', () => {
     const script = fileURLToPath(
       new URL('../../apps/api/scripts/restore-sql.mjs', import.meta.url),

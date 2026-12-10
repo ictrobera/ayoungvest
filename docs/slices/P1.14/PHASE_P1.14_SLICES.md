@@ -2184,6 +2184,12 @@ found no high or medium. The hand review with R1's checklist, hardest on H2's co
 H1's jobs, R3's restore and monitor and R2-F1's purge, found one medium and two low, each fixed in
 its own stacked slice (R1b-F1 to F3). Three risks accepted in the write-up.
 
+- **F1 (`slice/pp1.14-r1b-f1`):** `restore-sql.mjs` decodes with a `StringDecoder`, so a letter
+  split between chunks stays whole (the nightly check and `remote-db restore` share it). 4
+  production lines; a test splits `ሰ` between two chunks (fails without the change). Checks: lint,
+  format, typecheck, depcruise, MySQL schema, data inventory, `npm test` (121 + 586 + 651),
+  test:tools 135, build. Integration and browser tests don't load the script.
+
 **Checks:** format:check, test:tools, gitleaks.
 
 **Actual lines:** docs 52 (review) plus the brief's rows, these notes, the decision and the handoff
