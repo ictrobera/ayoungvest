@@ -2193,6 +2193,14 @@ its own stacked slice (R1b-F1 to F3). Three risks accepted in the write-up.
   so random ids add no `cache_entries` rows, and private and unknown ids take the same path. 2
   production lines; both meta integration tests count the cache rows (they fail without the
   change). Checks: as F1, plus test:int 760.
+- **F3 (`slice/pp1.14-r1b-f3`):** a job claimed again after its last attempt (its process ended
+  mid-job) is marked failed and reported instead of run; the failure path moved into
+  `markFailed`. Production +7 net (`jobs.ts`); a jobs integration test leaves a claimed job with
+  its lease run out and expects no run (fails without the change). Checks: as F2, test:int 761,
+  and the browser suite with `CI=1` on the whole stack: 207 passed, 52 skipped, 1 flaky on retry
+  (`opportunity-save.spec.ts`, the saved button after a click; uses no cache, job or meta route).
+
+**PRs:** #146 (the review), #147 (F1), #148 (F2), #149 (F3), stacked in that order.
 
 **Checks:** format:check, test:tools, gitleaks.
 

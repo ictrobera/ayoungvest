@@ -220,7 +220,13 @@ type JobRow = {
 };
 
 async function runOne(deps: TickDeps, row: JobRow, result: TickResult): Promise<void> {
-  const { prisma, clock, logger, errorReporter } = deps;
+  const { prisma, clock, logger } = deps;
+  if (row.attempts > row.maxAttempts) {
+    // Claimed again after its last attempt: the process running it ended mid-job (its lease ran
+    // out). Running it again could end the next process too, every lease, for good (R1b-F3, D-627).
+    await markFailed(deps, row, new Error('the process ended during the last attempt'), result);
+    return;
+  }
   const processor = deps.processors.find((p) => p.name === row.name)!;
   // Logs carry the job name and id only, never the payload (it may hold personal data).
   try {
@@ -239,40 +245,48 @@ async function runOne(deps: TickDeps, row: JobRow, result: TickResult): Promise<
     result.jobs += 1;
     logger.debug({ job: row.name, jobId: row.id }, 'job completed');
   } catch (error) {
-    const now = clock.now();
-    const last = error instanceof PermanentJobError || row.attempts >= row.maxAttempts;
     logger.warn({ job: row.name, jobId: row.id, attempt: row.attempts, err: error }, 'job failed');
-    const lastError = truncateError(error);
-    if (last) {
-      result.failed += 1;
-      await prisma.job.update({
-        where: { id: row.id },
-        data: {
-          failedAt: now,
-          lockedUntil: null,
-          lastError,
-          purgeAt: new Date(
-            now.getTime() +
-              (row.keepFailedSec === null ? KEEP_FAILED_MS : row.keepFailedSec * 1000),
-          ),
-        },
-      });
-      errorReporter.captureException(error, {
-        job: row.name,
-        jobId: row.id,
-        attempts: row.attempts,
-      });
+    if (error instanceof PermanentJobError || row.attempts >= row.maxAttempts) {
+      await markFailed(deps, row, error, result);
     } else {
+      const now = clock.now();
       await prisma.job.update({
         where: { id: row.id },
         data: {
           runAt: new Date(now.getTime() + row.backoffMs * 2 ** (row.attempts - 1)),
           lockedUntil: null,
-          lastError,
+          lastError: truncateError(error),
         },
       });
     }
   }
+}
+
+/** The job's last attempt failed: kept with its error for a while, and reported. */
+async function markFailed(
+  deps: TickDeps,
+  row: JobRow,
+  error: unknown,
+  result: TickResult,
+): Promise<void> {
+  const now = deps.clock.now();
+  result.failed += 1;
+  await deps.prisma.job.update({
+    where: { id: row.id },
+    data: {
+      failedAt: now,
+      lockedUntil: null,
+      lastError: truncateError(error),
+      purgeAt: new Date(
+        now.getTime() + (row.keepFailedSec === null ? KEEP_FAILED_MS : row.keepFailedSec * 1000),
+      ),
+    },
+  });
+  deps.errorReporter.captureException(error, {
+    job: row.name,
+    jobId: row.id,
+    attempts: row.attempts,
+  });
 }
 
 /**
