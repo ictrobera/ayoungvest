@@ -2221,3 +2221,19 @@ smoke check. No requirement text or "Verified by" cell changed. A1 in `r1-gate.m
 
 **Actual lines:** docs only: 52 status cells, the legend line, the decision, the brief's row, these
 notes and the handoff line.
+
+### SEC-07 — The written patch SLA
+
+**Branch:** `slice/pp1.14-sec07`, from `slice/pp1.14-a1` (#150). 2026-12-10 (D-629). Written:
+`docs/runbooks/security-patches.md`.
+
+**Built:** the deadlines by severity (critical live within 7 days of the alert, high 30, medium and
+low in the monthly Dependabot run or dismissed), who does each step (Sabona finds and fixes, Robera
+merges and checks the deploy; Sabona's choice), and the steps from alert to live, including the
+manual Render deploy while checks can't run. W6 in `r1-gate.md` updated. T10 stays open: the
+weekly workflow can't run until Actions billing is fixed.
+
+**Checks:** format:check, test:tools, gitleaks.
+
+**Actual lines:** docs only: the runbook (36), the brief's rows, the decision, these notes and the
+handoff line.
