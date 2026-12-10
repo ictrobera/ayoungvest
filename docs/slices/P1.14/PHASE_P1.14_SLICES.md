@@ -2174,3 +2174,17 @@ partly, 6 open). Blockers first: Actions billing, the API deploy of `86ae8bb`, p
 
 **Actual lines:** docs 87 (brief) plus these notes, the decision and the handoff line.
 
+### R1b — Security review of the slices merged after R1
+
+**Branch:** `slice/pp1.14-r1b`, from `slice/pp1.14-r7` (#145). 2026-12-10 (D-627). Written:
+`docs/security/r1-review.md` (R1b).
+
+**Result:** `/security-review` over `dd1898b...86ae8bb` (S10, R2-F1, R4-F1 to F3, S11, R3, H1, H2)
+found no high or medium. The hand review with R1's checklist, hardest on H2's counters and cache,
+H1's jobs, R3's restore and monitor and R2-F1's purge, found one medium and two low, each fixed in
+its own stacked slice (R1b-F1 to F3). Three risks accepted in the write-up.
+
+**Checks:** format:check, test:tools, gitleaks.
+
+**Actual lines:** docs 52 (review) plus the brief's rows, these notes, the decision and the handoff
+line.

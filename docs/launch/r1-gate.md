@@ -26,7 +26,7 @@ These block most rows below. They aren't gate items themselves.
 | # | Item | Status | Evidence, or what's missing | Owner |
 |---|---|---|---|---|
 | A1 | All P0 acceptance tests green; §11 R1 rows marked done | **Partly** | Green locally on `86ae8bb`'s tree (D-622, D-624: unit 121 + 586 + 651, integration 760, browser 207 passed, 1 flaky on retry). Missing: a green CI run on `main` (billing); the API live on the tested commit; `IMPLEMENTATION_PLAN.md` §11 has 2 of 54 R1 rows ☑ (never kept up) | Sabona (matrix); Robera (billing, deploy) |
-| A2 | Internal security review, no open critical/high | **Partly** | [`r1-review.md`](../security/r1-review.md) (D-604): no high or medium, F1–F3 fixed. Missing: the slices merged after it (S10, R2-F1, R4-F1–F4, S11, R3, H1, H2) haven't had `/security-review`; H2 moved the rate-limit and lockout counters into the database | Sabona |
+| A2 | Internal security review, no open critical/high | **Partly** | [`r1-review.md`](../security/r1-review.md): R1 (D-604), no high or medium, F1–F3 fixed; R1b (D-627) over S10 to H2, `/security-review` and the hand review: no high, one medium (R1b-F1, the restore corrupted letters split between chunks) and two low, each in its own slice (R1b-F1 to F3). Missing: those three merged; the ZAP run (A7) | Sabona |
 | A3 | Legal documents published, non-v0 | **Open** | `GET /api/v1/legal/current` serves version `0` of all four. Waits for counsel: C-1 to C-8 in [`notice-check.md`](../privacy/notice-check.md), C-7 (storage in Ethiopia) first | Robera; counsel |
 | A4 | USE-01 met (S10) | **Open** | No sessions held; no `docs/launch/usability.md`. Needs A3 and production email first (D-590 Q-5) | Robera (recruiting); Sabona; exception possible (usability) |
 | A5 | Backups configured and restore drill passed (S08) | **Partly** | [`availability.md`](availability.md): `db-backup.yml` twice a day, restore-checked, 30 days. Missing: **no backup since 2026-12-06** (billing); the timed drill ([`restore.md`](../runbooks/restore.md) §2) not held | Robera with Sabona |
@@ -40,7 +40,7 @@ These block most rows below. They aren't gate items themselves.
 
 | # | Workstream | Pass line | Status | Evidence, or what's missing | Owner |
 |---|---|---|---|---|---|
-| W1 | Security review (S06, R1) | Internal review complete, no open critical/high, mediums fixed or accepted | **Partly** | As A2 | Sabona; Robera accepts mediums |
+| W1 | Security review (S06, R1) | Internal review complete, no open critical/high, mediums fixed or accepted | **Partly** | As A2: the review is complete for everything on `main`; R1b-F1 (medium) waits for its merge | Sabona; Robera accepts mediums |
 | W2 | Privacy (S07, R2) | Inventory with a purpose for every personal field; encryption doc; drill held; notice matches behavior | **Partly** | [`privacy.md`](privacy.md), [`data-inventory.md`](../privacy/data-inventory.md) (done, CI-checked), [`encryption.md`](../security/encryption.md) (O-1 closes when Redis is deleted; O-2 Sentry at rest open). Missing: breach-runbook contacts and the drill (`breach-response.md` §8); the notice v1 (counsel) | Robera; counsel; Sabona (docs) |
 | W3 | Availability (S08, R3) | Monitors alerting; backups at 30 days; drill within RPO < 24 h, RTO < 8 h, timed; Sentry alert received | **Partly** | [`availability.md`](availability.md). Missing: the monitor (`ops/monitor/README.md`); backups running (billing); the drill; Sentry alert rules and the forwarded mailbox (`production-services.md` §5, §9), which need the Sentry account | Robera; Sabona |
 | W4 | Accessibility (S09, R4) | No blocker open; majors fixed or scheduled | **Partly** | As A10 | A tester |
@@ -59,8 +59,8 @@ take the patched majors (as D-565, D-588).
    Sabona.
 3. **Robera:** S00b (domain, Resend, R2, Sentry). **Sabona:** the `APP_ENV=production` PR, the
    smoke check, one export and one deletion in production (A8).
-4. **Sabona:** the ZAP findings; a security review of S10 to H2 (A2); the §11 matrix (A1); the
-   patch SLA and MNT-01 (W6).
+4. **Sabona:** the ZAP findings; the review of S10 to H2 is done (R1b, D-627), its
+   three fixes to merge (A2); the §11 matrix (A1); the patch SLA and MNT-01 (W6).
 5. **Robera with Sabona:** the 3 days of CSP reports, then the enforce PR (A6).
 6. **Robera:** the monitor, the Sentry rules and mailbox, the timed restore drill (W3); the breach
    contacts and drill (W2).
