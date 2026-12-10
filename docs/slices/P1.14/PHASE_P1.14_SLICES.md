@@ -2274,3 +2274,18 @@ A7 and A9 stay partly met until Sabona agrees to count a hand run.
 **Actual lines:** tools +30/−8 (the gate and its tests), workflows +5/−2; docs: the two evidence
 sections, the brief's rows, the decision, these notes and the handoff line.
 
+### A7-F1 — No `Access-Control-Allow-Origin: *` on the web
+
+**Branch:** `slice/pp1.14-a7-f1`, from `slice/pp1.14-a7-a9`. 2026-12-10 (D-632).
+
+**Built:** Cloudflare Pages' default `Access-Control-Allow-Origin: *` is detached in `_headers` and
+deleted by the Functions middleware (`DETACHED_HEADERS`). The smoke check's web header lines fail
+while the live web sends it. Not on `/api`: the relay keeps the API's own CORS.
+
+**Checks (Node 26.12.0; CI uses 24):** lint (0 errors, 10 warnings), typecheck, depcruise,
+format:check, MySQL schema check, data inventory, `npm test`, test:tools 139, build with
+`AV_BUILD_CANARY` and its three bundle checks, size (205.78 of 250 kB), test:int 761, the browser
+suite with `CI=1`: 208 passed, 52 skipped.
+
+**After the deploy:** the smoke check's web header lines pass, and the next ZAP run has no `10098`.
+

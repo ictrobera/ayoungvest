@@ -47,7 +47,8 @@ export async function runChecks(opts, fetchImpl = fetch) {
   await add('API health (db, version)', health(opts.api));
   if (opts.web) await add('Web relay to the API', health(opts.web));
   // The web's security headers (PP1.14-S02, D-595): on a static page (`_headers`) and on a
-  // Function response (the middleware); and the public files domain in the policy's img-src.
+  // Function response (the middleware), without Pages' `Access-Control-Allow-Origin: *` (A7-F1,
+  // D-632); and the public files domain in the policy's img-src.
   const policyOf = (res) =>
     res.headers.get('content-security-policy') ??
     res.headers.get('content-security-policy-report-only') ??
@@ -63,8 +64,10 @@ export async function runChecks(opts, fetchImpl = fetch) {
         const ok =
           csp.includes("frame-ancestors 'none'") &&
           res.headers.get('x-content-type-options') === 'nosniff';
+        const anyOrigin = res.headers.get('access-control-allow-origin') === '*';
         const mode = res.headers.has('content-security-policy') ? 'enforced' : 'report-only';
-        return [ok, ok ? `CSP ${mode}` : 'CSP or nosniff missing'];
+        if (!ok) return [false, 'CSP or nosniff missing'];
+        return anyOrigin ? [false, 'Access-Control-Allow-Origin: *'] : [true, `CSP ${mode}`];
       });
     }
     if (opts.files) {

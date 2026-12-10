@@ -6,6 +6,7 @@ import {
   contentSecurityPolicy,
   dsnOrigin,
   ERROR_REPORTING_SOURCES,
+  DETACHED_HEADERS,
   headersFile,
   INLINE_SCRIPT_HASHES,
   securityHeaders,
@@ -100,16 +101,27 @@ describe('security headers', () => {
     const start = lines.indexOf('/*');
     expect(start).toBeGreaterThan(-1);
     const rules = lines.slice(start + 1).filter(Boolean);
-    expect(rules).toHaveLength(Object.keys(securityHeaders()).length);
-    expect(rules.every((line) => /^ {2}[A-Za-z-]+: \S/.test(line))).toBe(true);
+    const set = rules.filter((line) => !line.startsWith('  ! '));
+    expect(set).toHaveLength(Object.keys(securityHeaders()).length);
+    expect(set.every((line) => /^ {2}[A-Za-z-]+: \S/.test(line))).toBe(true);
   });
 
-  it('adds the headers to a response, replacing any of the same name and keeping the rest', async () => {
+  it('detaches Cloudflare Pages’ Access-Control-Allow-Origin: * (A7-F1, D-632)', () => {
+    expect(DETACHED_HEADERS).toEqual(['Access-Control-Allow-Origin']);
+    expect(headersFile().split('\n')).toContain('  ! Access-Control-Allow-Origin');
+  });
+
+  it('adds the headers to a response, replacing any of the same name, removing the detached ones and keeping the rest', async () => {
     const original = new Response('<html></html>', {
       status: 404,
-      headers: { 'Content-Type': 'text/html', 'X-Frame-Options': 'SAMEORIGIN' },
+      headers: {
+        'Content-Type': 'text/html',
+        'X-Frame-Options': 'SAMEORIGIN',
+        'Access-Control-Allow-Origin': '*',
+      },
     });
     const response = withSecurityHeaders(original);
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
     expect(response.status).toBe(404);
     expect(response.headers.get('Content-Type')).toBe('text/html');
     expect(response.headers.get('X-Frame-Options')).toBe('DENY');

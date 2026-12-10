@@ -130,4 +130,23 @@ describe('smoke-production', () => {
     assert.equal(ok, false);
     assert.match(detail, /img-src 'self'/);
   });
+
+  it('fails when the web sends Access-Control-Allow-Origin: * (A7-F1, D-632)', async () => {
+    const open = () => {
+      const res = page();
+      res.headers.set('access-control-allow-origin', '*');
+      return res;
+    };
+    const anyOrigin = fakeFetch([
+      ['web.test/api/v1/health', () => healthy()],
+      ['web.test/robots.txt', () => page()],
+      ['https://web.test/', open],
+    ]);
+    const checks = await runChecks({ api: 'https://api.test', web: 'https://web.test' }, anyOrigin);
+    const web = checks.filter(([name]) => name.startsWith('Web security headers'));
+    assert.deepEqual(web, [
+      ['Web security headers (static page)', false, 'Access-Control-Allow-Origin: *'],
+      ['Web security headers (Function)', true, 'CSP report-only'],
+    ]);
+  });
 });

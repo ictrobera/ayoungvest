@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **A7-F1, 2026-12-10 (D-632):** `slice/pp1.14-a7-f1`, stacked on `slice/pp1.14-a7-a9`. The web no longer sends Cloudflare Pages' `Access-Control-Allow-Origin: *` (ZAP medium `10098`): detached in `_headers`, deleted by the Functions middleware. The smoke check's web header lines now fail on the live web until this is deployed. Last decision **D-632**.
+>
 > **A7 and A9 by hand, 2026-12-10 (D-631):** `slice/pp1.14-a7-a9`, stacked on #152. Rechecked first: Actions still refused on billing (CI 14:54 UTC), API still on `8355eb7`. ZAP (same image by digest, from Docker Hub): no high on the local build, the live web or the live API; mediums: `style-src 'unsafe-inline'` for Robera to accept (the `rules.tsv` line is in `security-automation.md`), CSP report-only (closes with A6), `Access-Control-Allow-Origin: *` from Cloudflare Pages (A7-F1, D-632). Lighthouse: PERF-01 met on `/`, `/home`, `/opportunities` (LCP 0.76 s, CLS 0). Fixed: `lighthouse.yml` never checked `/`; the ZAP gate accepts one alert (`10055-6`), not only a whole plugin. A7 and A9 stay partly met until Sabona agrees to count a hand run. Last decision **D-631**.
 >
 > **MNT-01 check, 2026-12-10 (D-630):** `docs/launch/mnt-01-check.md` (`slice/pp1.14-mnt01`, stacked on #151). Met except previews (off, D-414, D-421): Sabona recorded them as a known gap for Robera to accept at sign-off. 7 shared components' `//` headers became doc comments. W6's SLA and MNT-01 parts done; W6 still needs legal v1, the copy review sign-off and the StartupET URL. Last decision **D-630**.
