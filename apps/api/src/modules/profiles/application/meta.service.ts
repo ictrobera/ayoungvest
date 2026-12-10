@@ -8,7 +8,8 @@ import type { ProfileRepository } from './ports.js';
 
 // Share previews (PP1.3-S07, PRF-06): what a link preview may show of a profile. Only a profile a
 // visitor could open is indexable; every other case (members-only, hidden, unknown, malformed id)
-// gets the same generic answer, so it reveals nothing. Cached 5 minutes, cleared on changes.
+// gets the same generic answer, so it reveals nothing. Indexable answers are cached 5 minutes and
+// cleared on changes; the generic one isn't, so random ids add no cache rows (R1b-F2, D-627).
 
 export const META_TTL_SEC = 300;
 export const metaCacheKey = (userId: string) => `profile-meta:${userId}`;
@@ -39,7 +40,7 @@ export class ProfileMetaService {
             avatarUrl: record.avatarKey ? this.deps.publicUrl(record.avatarKey) : null,
           }
         : GENERIC;
-    await this.deps.cache.set(metaCacheKey(id), meta, META_TTL_SEC);
+    if (meta.indexable) await this.deps.cache.set(metaCacheKey(id), meta, META_TTL_SEC);
     return meta;
   }
 

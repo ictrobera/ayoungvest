@@ -2189,6 +2189,10 @@ its own stacked slice (R1b-F1 to F3). Three risks accepted in the write-up.
   production lines; a test splits `ሰ` between two chunks (fails without the change). Checks: lint,
   format, typecheck, depcruise, MySQL schema, data inventory, `npm test` (121 + 586 + 651),
   test:tools 135, build. Integration and browser tests don't load the script.
+- **F2 (`slice/pp1.14-r1b-f2`):** the project and profile meta routes cache only indexable answers,
+  so random ids add no `cache_entries` rows, and private and unknown ids take the same path. 2
+  production lines; both meta integration tests count the cache rows (they fail without the
+  change). Checks: as F1, plus test:int 760.
 
 **Checks:** format:check, test:tools, gitleaks.
 
