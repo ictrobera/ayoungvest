@@ -16,7 +16,7 @@ These block most rows below. They aren't gate items themselves.
 
 | Blocker | State | Owner |
 |---|---|---|
-| GitHub Actions billing | Every job refused since 2026-12-06 (last checked 2026-12-10: the 14:10 UTC run): no CI, no backups, no ZAP or Lighthouse runs (D-622, D-623) | Robera |
+| GitHub Actions billing | Every job refused since 2026-12-06 (last checked 2026-12-10: the 14:54 UTC run): no CI, no backups; ZAP and Lighthouse run by hand instead (D-622, D-623, D-631) | Robera |
 | API on `main` | Live on `8355eb7` (H1, still on Redis); `86ae8bb` (H2) waits for a manual Render deploy, then Redis is deleted (O-1) | Robera |
 | Production services (S00b) | `APP_ENV=preview`; no domain, no R2, no Resend, no Sentry: uploads, email and the files and mail smoke checks fail (`production-services.md`) | Robera; Sabona (the `APP_ENV=production` PR, smoke check) |
 | `TRUST_PROXY` check | Waiting since S03 (`deploy.md` §6, D-196: before any real users) | Robera with Sabona |
@@ -31,9 +31,9 @@ These block most rows below. They aren't gate items themselves.
 | A4 | USE-01 met (S10) | **Open** | No sessions held; no `docs/launch/usability.md`. Needs A3 and production email first (D-590 Q-5) | Robera (recruiting); Sabona; exception possible (usability) |
 | A5 | Backups configured and restore drill passed (S08) | **Partly** | [`availability.md`](availability.md): `db-backup.yml` twice a day, restore-checked, 30 days. Missing: **no backup since 2026-12-06** (billing); the timed drill ([`restore.md`](../runbooks/restore.md) §2) not held | Robera with Sabona |
 | A6 | CSP enforced; no unexplained violation in the last 3 report-only days | **Open** | [`security-automation.md`](security-automation.md): report-only live since 2026-12-04, `CSP_MODE = 'report-only'`. Missing: the 3 days of `csp violation` log lines (`production-services.md` §8), the files domain in `img-src`, the one-line enforce PR | Robera (logs); Sabona (PR) |
-| A7 | ZAP baseline, no open high alert | **Open** | `zap-baseline.yml`, `tools/ci/zap-gate.mjs`. Missing: any run. The only one (2026-12-07) was refused on billing | Sabona |
+| A7 | ZAP baseline, no open high alert | **Partly** | By hand on 2026-12-10 (D-631), as in `zap-baseline.yml` with the same image: **no high** on the local build, the live web or the live API ([`security-automation.md`](security-automation.md)). Mediums: `style-src 'unsafe-inline'` for Robera to accept (D-595; the `rules.tsv` line is written there); CSP report-only on the live web (closes with A6); `Access-Control-Allow-Origin: *` from Cloudflare Pages (fixed in A7-F1, D-632). Missing: Sabona's OK to count a hand run; the first weekly run after billing | Sabona; Robera accepts the medium |
 | A8 | Data export and account deletion working end to end | **Partly** | Tests: `apps/web/e2e/privacy.spec.ts`, `apps/web/e2e/delete-account.spec.ts`, `apps/api/test/integration/privacy.export.test.ts` (green locally). Missing in production: the export is stored in R2 and announced by email, and deletion is confirmed by email, so both need S00b; then one real run each | Robera (S00b); Sabona (the run) |
-| A9 | Performance thresholds passed or excepted | **Partly** | [`performance.md`](performance.md): PERF-01 met locally after S05b (LCP 0.75 s on `/`, `/home`, `/opportunities`); first load 203.6 of 250 kB. Missing: a `lighthouse.yml` run (billing). Load test is Gate B | Sabona; exception possible (performance) |
+| A9 | Performance thresholds passed or excepted | **Partly** | [`performance.md`](performance.md): `lighthouse.yml`'s steps by hand on 2026-12-10 (D-631), median of 3: LCP 0.76 s and CLS 0 on `/`, `/home` and `/opportunities`; PERF-01 met. Found and fixed: the workflow dropped `/` (no `--additive`). First load 203.6 of 250 kB. Missing: Sabona's OK to count a hand run; the first weekly run after billing. Load test is Gate B | Sabona; exception possible (performance) |
 | A10 | Accessibility audit passed or excepted (S09) | **Partly** | [`r1.md`](../a11y/r1.md): keyboard, reflow and 200% runs, no blocker; A-1 to A-3 fixed (R4-F1 to F3), A-4 and A-5 minor and logged. Missing: NVDA, TalkBack, an Android phone, an iPhone | A tester; exception possible (usability) |
 
 ## Workstream pass/fail lines required for Gate A
@@ -54,7 +54,8 @@ take the patched majors (as D-565, D-588).
 ## Proposed order of the follow-ups
 
 1. **Robera:** Actions billing. Then Sabona: CI on `main`, a `db-backup` run by hand with its
-   restore check, ZAP and Lighthouse by hand (A1, A5, A7, A9).
+   restore check, the first weekly ZAP and Lighthouse runs (A1, A5, A7, A9; both ran by hand on
+   2026-12-10, D-631).
 2. **Robera:** Render deploy of `86ae8bb`, then delete Redis (O-1); the `TRUST_PROXY` check with
    Sabona.
 3. **Robera:** S00b (domain, Resend, R2, Sentry). **Sabona:** the `APP_ENV=production` PR, the

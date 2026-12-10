@@ -2257,3 +2257,20 @@ before).
 
 **Actual lines:** production 0 (comments: +34/−26 in 7 files); docs: the check (20), the brief's
 rows, the decision, these notes and the handoff line.
+
+### A7 and A9 — ZAP and Lighthouse by hand
+
+**Branch:** `slice/pp1.14-a7-a9`, from `slice/pp1.14-mnt01` (#152). 2026-12-10 (D-631). Rechecked
+first: Actions still refused on billing (CI 14:54 UTC), API still on `8355eb7`.
+
+**Result:** both workflows' steps by hand on the development machine. ZAP: no high on the local
+build, the live web or the live API; three mediums (one for Robera to accept, one closing with A6,
+one fixed in A7-F1). Lighthouse: PERF-01 met on all three pages (LCP 0.76 s, CLS 0, medians of 3).
+Found and fixed: `lighthouse.yml` never asserted `/`; the ZAP gate could only accept a whole plugin.
+A7 and A9 stay partly met until Sabona agrees to count a hand run.
+
+**Checks (Node 26.12.0; CI uses 24):** format:check, test:tools, gitleaks.
+
+**Actual lines:** tools +30/−8 (the gate and its tests), workflows +5/−2; docs: the two evidence
+sections, the brief's rows, the decision, these notes and the handoff line.
+
