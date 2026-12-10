@@ -17,7 +17,7 @@ services:
   - type: web
     name: ayoungvest-api
     runtime: node
-    plan: free
+    plan: starter # about $7/month, never sleeps (D-421); then delete the keep-alive Worker
     region: frankfurt
     # --include=dev: NODE_ENV=production below would otherwise skip the TypeScript build tools.
     buildCommand: npm ci --include=dev && npm run build -w @ayoungvest/shared -w @ayoungvest/api
