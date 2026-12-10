@@ -2206,3 +2206,18 @@ its own stacked slice (R1b-F1 to F3). Three risks accepted in the write-up.
 
 **Actual lines:** docs 52 (review) plus the brief's rows, these notes, the decision and the handoff
 line.
+
+### A1 — The §11 R1 rows
+
+**Branch:** `slice/pp1.14-a1`, from `slice/pp1.14-r1b-f3` (#149). 2026-12-10 (D-628).
+
+**Result:** each of the 54 R1 rows in `IMPLEMENTATION_PLAN.md` §11.1 checked against the SRS text
+and the tests (requirement IDs in test names, then the assertions): 46 ☑, each with its real test
+files after the mark; 8 ☐ that need production email or file storage (S00b): ACC-01, ACC-02,
+ACC-05, PRF-07, PRF-08, PRF-09, PRJ-04, NET-05. Their code and tests are done; they close with the
+smoke check. No requirement text or "Verified by" cell changed. A1 in `r1-gate.md` updated.
+
+**Checks:** every cited file exists; format:check, test:tools, gitleaks.
+
+**Actual lines:** docs only: 52 status cells, the legend line, the decision, the brief's row, these
+notes and the handoff line.

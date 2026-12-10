@@ -3414,63 +3414,65 @@ All routes are under `/api/v1`. "V" = requires a verified email (ACC-03). "F:x" 
 
 Every requirement ID in the edited SRS is listed. "Phase/Tasks" points to where the requirement is implemented; "Verified by" points to the tests. **Status** is updated in each PR: ☐ not started · ◐ in progress · ☑ done (acceptance tests green).
 
+R1 rows checked on 2026-12-10 (D-628) against the tree of `main` plus the R1b fixes: ☑ means built and its tests green in the local runs (CI is blocked); the files after the mark are the real tests (many "Verified by" names are the plan's and were never used). ☐ on an R1 row says what is still missing.
+
 ### 11.1 Functional requirements
 
 | ID | Rel. | Phase / Tasks | Verified by | Status |
 |---|---|---|---|---|
-| ACC-01 | R1 | P1.1 T1, T4, T10, T11 | `identity.signup.test.ts`, `auth.spec.ts` | ☐ |
-| ACC-02 | R1 | P1.1 T2, T5, T10 | `identity.verify.test.ts`, `auth.spec.ts` | ☐ |
-| ACC-03 | R1 | P1.1 (`requireVerified`); applied in P1.5 T4, P1.6 T4/T7, P1.8 T4–T6, P2.3 T4 | `[ACC-03]` tests in network, projects, content, messaging; `unverified-publish.spec.ts` | ☐ |
-| ACC-04 | R1 | P1.1 T2, T5, T6 | `identity.signin.test.ts` | ☐ |
-| ACC-05 | R1 | P1.1 T8 | `identity.reset.test.ts` | ☐ |
+| ACC-01 | R1 | P1.1 T1, T4, T10, T11 | `identity.signup.test.ts`, `auth.spec.ts` | ☐ `identity.sign-up.test.ts`, `sign-up.spec.ts`; missing: the verification email (Resend) in production (S00b) |
+| ACC-02 | R1 | P1.1 T2, T5, T10 | `identity.verify.test.ts`, `auth.spec.ts` | ☐ `identity.verify.test.ts`; missing: the email with the link (Resend) in production (S00b) |
+| ACC-03 | R1 | P1.1 (`requireVerified`); applied in P1.5 T4, P1.6 T4/T7, P1.8 T4–T6, P2.3 T4 | `[ACC-03]` tests in network, projects, content, messaging; `unverified-publish.spec.ts` | ☑ `require-auth.test.ts`, `network.requests.test.ts`, `ProjectPages.test.tsx` |
+| ACC-04 | R1 | P1.1 T2, T5, T6 | `identity.signin.test.ts` | ☑ `identity.sign-in.test.ts`, `lockout.test.ts`, `sign-in.spec.ts` |
+| ACC-05 | R1 | P1.1 T8 | `identity.reset.test.ts` | ☐ `identity.password-reset.test.ts`, `password-reset.spec.ts`; missing: the email (Resend) in production (S00b) |
 | ACC-06 | R2 | P2.5 T1–T6 | `identity.oauth.test.ts` | ☐ |
-| ACC-07 | R1 | P1.3 T1, T4, T8, T9 | `onboarding.spec.ts`, `profiles.onboarding.test.ts` | ☐ |
-| PRF-01 | R1 | P1.3 T1–T4, T7, T8 | `profiles.update.test.ts` | ☐ |
-| PRF-02 | R1 | P1.3 T5, T8 | `profiles.entries.test.ts` | ☐ |
-| PRF-03 | R1 | P1.7 T5, T6 | `projects.team.test.ts` | ☐ |
+| ACC-07 | R1 | P1.3 T1, T4, T8, T9 | `onboarding.spec.ts`, `profiles.onboarding.test.ts` | ☑ `profiles.read.test.ts`, `onboarding.spec.ts` |
+| PRF-01 | R1 | P1.3 T1–T4, T7, T8 | `profiles.update.test.ts` | ☑ `profiles.update.test.ts`, `profile-edit.spec.ts` |
+| PRF-02 | R1 | P1.3 T5, T8 | `profiles.entries.test.ts` | ☑ `profiles.entries.test.ts`, `profile-edit.spec.ts` |
+| PRF-03 | R1 | P1.7 T5, T6 | `projects.team.test.ts` | ☑ `projects.teams.test.ts`, `join-project.spec.ts` |
 | PRF-04 | R2 | P2.6 T1, T2, T5 | `profiles.highlights.test.ts` | ☐ |
-| PRF-05 | R1 | P1.8 T8, T10 | `content.activity.test.ts` | ☐ |
-| PRF-06 | R1 | P1.3 T3, T7; P1.14 T21 | `profiles.visibility.test.ts`, `onboarding.spec.ts` | ☐ |
-| PRF-07 | R1 | P1.3 T6 | `profiles.avatar.test.ts` | ☐ |
-| PRF-08 | R1 | P1.12 T2, T3, T7 | `privacy.deletion.test.ts`, `delete-account.spec.ts` | ☐ |
-| PRF-09 | R1 | P1.12 T2, T4, T7 | `privacy.export.test.ts` | ☐ |
+| PRF-05 | R1 | P1.8 T8, T10 | `content.activity.test.ts` | ☑ `content.activity.test.ts`, `ActivityTab.test.tsx` |
+| PRF-06 | R1 | P1.3 T3, T7; P1.14 T21 | `profiles.visibility.test.ts`, `onboarding.spec.ts` | ☑ `profiles.read.test.ts`, `profiles.meta.test.ts`, `seo.sitemaps.test.ts` |
+| PRF-07 | R1 | P1.3 T6 | `profiles.avatar.test.ts` | ☐ `profiles.avatar.test.ts`, `sharp-image.processor.test.ts`; missing: file storage (R2) in production (S00b) |
+| PRF-08 | R1 | P1.12 T2, T3, T7 | `privacy.deletion.test.ts`, `delete-account.spec.ts` | ☐ `privacy.deletion.test.ts`, `privacy.purge.test.ts`, `delete-account.spec.ts`; missing: the confirming email (Resend) in production (S00b), and one deletion there (A8) |
+| PRF-09 | R1 | P1.12 T2, T4, T7 | `privacy.export.test.ts` | ☐ `privacy.export.test.ts`, `privacy.spec.ts`; missing: the file (R2) and its email (Resend) in production (S00b), and one export there (A8) |
 | PRF-10 | R3 | P3.6 T1, T2, T5 | `verification.test.ts` | ☐ |
-| NET-01 | R1 | P1.5 T2, T4, T6, T8 | `network.connections.test.ts`, `network.spec.ts` | ☐ |
-| NET-02 | R1 | P1.5 T2, T4 | `network.connections.test.ts` | ☐ |
-| NET-03 | R1 | P1.5 T2, T4 | `network.limits.test.ts` | ☐ |
-| NET-04 | R1 (orgs R2) | P1.5 T5; P2.8 T7 | `network.follows.test.ts`, `organizations.test.ts` | ☐ |
-| NET-05 | R1 | P1.8 T4, T10 | `content.posts.test.ts` | ☐ |
-| NET-06 | R1 (+R3 ranking) | P1.8 T7; P3.8 T1 | `content.feed.test.ts`, `feed-ranker.test.ts` | ☐ |
-| NET-07 | R1 | P1.8 T6, T10 | `content.comments-likes.test.ts` | ☐ |
+| NET-01 | R1 | P1.5 T2, T4, T6, T8 | `network.connections.test.ts`, `network.spec.ts` | ☑ `network.requests.test.ts`, `network.spec.ts` |
+| NET-02 | R1 | P1.5 T2, T4 | `network.connections.test.ts` | ☑ `network.requests.test.ts`, `network.lists.test.ts` |
+| NET-03 | R1 | P1.5 T2, T4 | `network.limits.test.ts` | ☑ `network.requests.test.ts`, `connection.test.ts` |
+| NET-04 | R1 (orgs R2) | P1.5 T5; P2.8 T7 | `network.follows.test.ts`, `organizations.test.ts` | ☑ `network.lists.test.ts` (people, projects; orgs R2) |
+| NET-05 | R1 | P1.8 T4, T10 | `content.posts.test.ts` | ☐ `posts.test.ts`, `content.feed.test.ts`, `feed.spec.ts`; missing: image storage (R2) in production (S00b) |
+| NET-06 | R1 (+R3 ranking) | P1.8 T7; P3.8 T1 | `content.feed.test.ts`, `feed-ranker.test.ts` | ☑ `content.feed.test.ts`, `feed-merge.test.ts`, `feed.spec.ts` |
+| NET-07 | R1 | P1.8 T6, T10 | `content.comments-likes.test.ts` | ☑ `content.comments.test.ts`, `content.likes.test.ts` |
 | NET-08 | R2 | P2.6 T3, T5 | `content.share.test.ts` | ☐ |
-| NET-09 | R1 | P1.9 T1–T3, T6 | `search.people.test.ts`, `find-cofounder.spec.ts` | ☐ |
+| NET-09 | R1 | P1.9 T1–T3, T6 | `search.people.test.ts`, `find-cofounder.spec.ts` | ☑ `search.people.test.ts`, `find-cofounder.spec.ts`; time in `docs/perf/r1-load-test.md` |
 | NET-10 | R2 | P2.3 T1–T7 | `messaging.requests.test.ts`, `messaging.spec.ts` | ☐ |
 | NET-11 | R2 | P2.4 T1–T3, T6 | `messaging.attachments.test.ts` | ☐ |
 | NET-12 | R2 | P2.3 T2, T4 | `messaging.limits.test.ts` | ☐ |
 | NET-13 | R3 | P3.8 T2–T4 | `suggestions.test.ts` | ☐ |
-| NET-14 | R1 | P1.8 T1, T10 (categories, guidelines); P1.11 (moderation); M0.4 T1 (Code of Conduct) | `content.posts.test.ts` (category required) | ☐ |
-| PRJ-01 | R1 | P1.6 T2, T4, T7 | `projects.create.test.ts` | ☐ |
-| PRJ-02 | R1 | P1.6 T1 | `projects.create.test.ts` | ☐ |
-| PRJ-03 | R1 | P1.6 T1, T7 | `projects.create.test.ts`, UI label check in `project-publish.spec.ts` | ☐ |
-| PRJ-04 | R1 | P1.6 T4, T5, T7 | `projects.media.test.ts` | ☐ |
-| PRJ-05 | R1 | P1.6 T1, T4 | `projects.update.test.ts` | ☐ |
-| PRJ-06 | R1 | P1.6 T3, T6; P1.7 T4 | `projects.visibility.test.ts`, `private-project.spec.ts` | ☐ |
-| PRJ-07 | R1 | P1.6 T4, T7 | `projects.publish.test.ts` | ☐ |
-| PRJ-08 | R1 | P1.8 T5, T10 | `content.project-updates.test.ts` | ☐ |
-| PRJ-09 | R1 | P1.9 T4, T6 | `search.projects.test.ts` | ☐ |
-| PRJ-10 | R1 | P1.7 T3, T6 | `projects.team.test.ts` | ☐ |
-| PRJ-11 | R1 | P1.7 T3, T5 | `projects.team.test.ts`, `join-project.spec.ts` | ☐ |
-| PRJ-12 | R1 | P1.7 T3, T6 | `projects.team.test.ts` | ☐ |
+| NET-14 | R1 | P1.8 T1, T10 (categories, guidelines); P1.11 (moderation); M0.4 T1 (Code of Conduct) | `content.posts.test.ts` (category required) | ☑ `posts.test.ts`, `content.policy.test.ts`; Code of Conduct text v0 until counsel (A3) |
+| PRJ-01 | R1 | P1.6 T2, T4, T7 | `projects.create.test.ts` | ☑ `projects.lifecycle.test.ts`, `projects.spec.ts` |
+| PRJ-02 | R1 | P1.6 T1 | `projects.create.test.ts` | ☑ `vocab.test.ts`, `ProjectPages.test.tsx` |
+| PRJ-03 | R1 | P1.6 T1, T7 | `projects.create.test.ts`, UI label check in `project-publish.spec.ts` | ☑ `vocab.test.ts`, `ProjectPages.test.tsx` |
+| PRJ-04 | R1 | P1.6 T4, T5, T7 | `projects.media.test.ts` | ☐ `projects.sections.test.ts`, `projects.media.test.ts`; missing: file storage (R2) in production (S00b) |
+| PRJ-05 | R1 | P1.6 T1, T4 | `projects.update.test.ts` | ☑ `vocab.test.ts`, `projects.sections.test.ts`, `ProjectPages.test.tsx` |
+| PRJ-06 | R1 | P1.6 T3, T6; P1.7 T4 | `projects.visibility.test.ts`, `private-project.spec.ts` | ☑ `projects.read.test.ts`, `projects.spec.ts` |
+| PRJ-07 | R1 | P1.6 T4, T7 | `projects.publish.test.ts` | ☑ `projects.publish.test.ts`, `projects.spec.ts` |
+| PRJ-08 | R1 | P1.8 T5, T10 | `content.project-updates.test.ts` | ☑ `content.updates.test.ts`, `ProgressLog.test.tsx` |
+| PRJ-09 | R1 | P1.9 T4, T6 | `search.projects.test.ts` | ☑ `search.projects.test.ts`, `marketplace.spec.ts` |
+| PRJ-10 | R1 | P1.7 T3, T6 | `projects.team.test.ts` | ☑ `projects.join.test.ts`, `join-project.spec.ts` |
+| PRJ-11 | R1 | P1.7 T3, T5 | `projects.team.test.ts`, `join-project.spec.ts` | ☑ `projects.join.test.ts`, `projects.team.test.ts` |
+| PRJ-12 | R1 | P1.7 T3, T6 | `projects.team.test.ts` | ☑ `projects.team.test.ts`, `projects.ownership.test.ts` |
 | PRJ-13 | R2 | P2.6 T4, T5 | `projects.versions.test.ts` | ☐ |
-| PRJ-14 | R1 | P1.6 T6 (DTO allow-list); P3.6 (badges kept off projects) | `project.mapper.test.ts` | ☐ |
-| PRJ-15 | R1 | P1.6 T6; P2.4 T5 (text flags); P3.7 (no project payments) | `project.mapper.test.ts`, `billing.test.ts` | ☐ |
-| OPP-01 | R1 | P1.10 T1–T4, T10 | `opportunities.curation.test.ts` | ☐ |
-| OPP-02 | R1 | P1.10 T4, T10 | `opportunities.curation.test.ts` | ☐ |
-| OPP-03 | R1 | P1.10 T5, T7 | `opportunities.expiry.test.ts` | ☐ |
-| OPP-04 | R1 | P1.10 T3, T10 | `opportunities.mapper.test.ts` | ☐ |
-| OPP-05 | R1 | P1.10 T5, T10 | `opportunities.search.test.ts` | ☐ |
-| OPP-06 | R1 | P1.10 T6, T10 | `opportunities.saved.test.ts`, `opportunity-save.spec.ts` | ☐ |
-| OPP-07 | R1 | P1.11 T4 | `moderation.reports.test.ts` | ☐ |
+| PRJ-14 | R1 | P1.6 T6 (DTO allow-list); P3.6 (badges kept off projects) | `project.mapper.test.ts` | ☑ `project.test.ts`, `projects.read.test.ts` |
+| PRJ-15 | R1 | P1.6 T6; P2.4 T5 (text flags); P3.7 (no project payments) | `project.mapper.test.ts`, `billing.test.ts` | ☑ `project.test.ts`, `projects.read.test.ts` |
+| OPP-01 | R1 | P1.10 T1–T4, T10 | `opportunities.curation.test.ts` | ☑ `opportunities.curation.test.ts`, `curation.spec.ts` |
+| OPP-02 | R1 | P1.10 T4, T10 | `opportunities.curation.test.ts` | ☑ `opportunities.curation.test.ts`, `opportunities.public.test.ts` |
+| OPP-03 | R1 | P1.10 T5, T7 | `opportunities.expiry.test.ts` | ☑ `opportunities.lifecycle.test.ts`, `deadline.test.ts` |
+| OPP-04 | R1 | P1.10 T3, T10 | `opportunities.mapper.test.ts` | ☑ `rules.test.ts`, `opportunities.public.test.ts` |
+| OPP-05 | R1 | P1.10 T5, T10 | `opportunities.search.test.ts` | ☑ `opportunities.public.test.ts`, `opportunity-save.spec.ts` |
+| OPP-06 | R1 | P1.10 T6, T10 | `opportunities.saved.test.ts`, `opportunity-save.spec.ts` | ☑ `opportunities.saved.test.ts`, `opportunity-save.spec.ts` |
+| OPP-07 | R1 | P1.11 T4 | `moderation.reports.test.ts` | ☑ `moderation.report-rules.test.ts`, `opportunities.lifecycle.test.ts` |
 | OPP-08 | R2 | P2.7 T5 | `opportunities.stale.test.ts` | ☐ |
 | OPP-09 | R2 | P2.7 T2, T3 | `opportunities.personalization.test.ts` | ☐ |
 | OPP-10 | R2 | P2.7 T4, T6 | `opportunities.reminders.test.ts` | ☐ |
@@ -3511,21 +3513,21 @@ Every requirement ID in the edited SRS is listed. "Phase/Tasks" points to where 
 | SUP-04 | R3 | P3.2 T1–T10 | `lab.*.test.ts` | ☐ |
 | SUP-05 | R3 | P3.3 T1–T8 | `challenges.test.ts` | ☐ |
 | SUP-06 | R4 | P2.1 (locked flag now); P4.4 (after legal approval) | `flags.test.ts` (locked), P4.4 tests | ☐ |
-| NOT-01 | R1 (+R2 msgs, deadlines) | P1.4 T1–T5 + handlers in P1.5, P1.7, P1.8; P2.3 T5; P2.7 T4 | `notifications.test.ts` + per-module notification tests | ☐ |
+| NOT-01 | R1 (+R2 msgs, deadlines) | P1.4 T1–T5 + handlers in P1.5, P1.7, P1.8; P2.3 T5; P2.7 T4 | `notifications.test.ts` + per-module notification tests | ☑ `notifications.engine.test.ts`, `notifications.api.test.ts`, `notifications.spec.ts` (R1 events) |
 | NOT-02 | R2 | P2.2 T1, T2, T6; P3.1 T3 (push) | `notifications.preferences.test.ts` | ☐ |
 | NOT-03 | R2 | P2.2 T3, T4 | `notifications.digest.test.ts` | ☐ |
 | ORG-01 | R2 | P2.8 T2, T8 | `organizations.test.ts` | ☐ |
 | ORG-02 | R2 | P2.8 T3, T8; P3.3 (challenges section) | `organizations.page.test.ts` | ☐ |
 | ORG-03 | R3 | P3.6 T3, T4 | `organizations.reports.test.ts` | ☐ |
 | ORG-04 | R3 | P3.7 T1–T9 | `billing.test.ts` | ☐ |
-| TRS-01 | R1 (+msg, org R2) | P1.11 T1, T3, T8; P2.3 T6; P2.8 T7 | `moderation.reports.test.ts` | ☐ |
-| TRS-02 | R1 | P1.5 T3, T7; applied in P1.8, P1.9, P2.3, P3.11 | `network.blocks.test.ts` + per-module block tests | ☐ |
-| TRS-03 | R1 | P1.11 T2, T4 | `moderation.queue.test.ts`, `scam-report.spec.ts` | ☐ |
-| TRS-04 | R1 | P1.11 T5 | `moderation.actions.test.ts` | ☐ |
-| TRS-05 | R1 | P1.11 T5, T6, T8 | `moderation.notify-appeal.test.ts` | ☐ |
-| TRS-06 | R1 | P1.2 T1, T2, T5 | `audit.chain.test.ts` | ☐ |
+| TRS-01 | R1 (+msg, org R2) | P1.11 T1, T3, T8; P2.3 T6; P2.8 T7 | `moderation.reports.test.ts` | ☑ `moderation.reports.test.ts`, `report.spec.ts` (R1 targets) |
+| TRS-02 | R1 | P1.5 T3, T7; applied in P1.8, P1.9, P2.3, P3.11 | `network.blocks.test.ts` + per-module block tests | ☑ `network.blocks.test.ts`, `search.people.test.ts`, `content.comments.test.ts` |
+| TRS-03 | R1 | P1.11 T2, T4 | `moderation.queue.test.ts`, `scam-report.spec.ts` | ☑ `moderation.reports.test.ts`, `moderation-queue.spec.ts` |
+| TRS-04 | R1 | P1.11 T5 | `moderation.actions.test.ts` | ☑ `moderation.actions.test.ts`, `moderation.accounts.test.ts` |
+| TRS-05 | R1 | P1.11 T5, T6, T8 | `moderation.notify-appeal.test.ts` | ☑ `moderation.notices.test.ts`, `moderation.appeals-create.test.ts` |
+| TRS-06 | R1 | P1.2 T1, T2, T5 | `audit.chain.test.ts` | ☑ `audit-chain.test.ts`, `audit.routes.test.ts` |
 | TRS-07 | R2 | P2.4 T4–T6 | `scam-signals.test.ts` | ☐ |
-| TRS-08 | R1 | P1.1 T1, T4, T10; P2.5 T3 (Google) | `identity.signup.test.ts` | ☐ |
+| TRS-08 | R1 | P1.1 T1, T4, T10; P2.5 T3 (Google) | `identity.signup.test.ts` | ☑ `identity.sign-up.test.ts`, `sign-up.spec.ts`; the texts v0 until counsel (A3) |
 | TRS-09 | R2 (+R3 auto) | P2.8 T6; P3.7 T5 | `sponsored-label.spec.ts`, `billing.test.ts` | ☐ |
 | ADM-01 | R1 | P1.2 T3–T7; P1.10 T10; P1.11 T8; P1.13 T2, T4 | `admin.*.test.ts`; P1.13: `admin.settings.test.ts`, `admin.banner.test.ts`, `admin.runtime-limits.test.ts`, `e2e/admin/settings.spec.ts` | ☑ |
 | ADM-02 | R1 | P1.13 T3, T4 | `admin.metrics-materialize.test.ts`, `admin.metrics-api.test.ts`, `moderation.metrics.test.ts`, `e2e/admin/metrics.spec.ts` | ☑ |
@@ -4359,6 +4361,7 @@ Founder decisions that change or add to this plan, recorded during the per-phase
 | D-625 | 2026-12-10 | P1.14 | **R7: the Gate A readiness brief (Claude).** `docs/launch/r1-gate.md` lists the ten S12 Gate A items and the six workstream pass lines required for Gate A, each with its status, evidence and owner, checked on 2026-12-10. None is met: 10 partly, 6 open. Four blockers come first: Actions billing, the API deploy of `86ae8bb`, production services (S00b) and the `TRUST_PROXY` check. Two gaps the plan didn't list: the slices merged after R1 (S10 to H2) haven't had a security review, and §11 has 2 of 54 R1 rows marked. Follow-ups in a proposed order, counsel started now as the longest wait; no gap fixed in this slice. Gate B kept as four lines. | Robera signs when every row is met or excepted (usability and performance only) | Sabona | D-589; D-604; D-622; D-623 | Opening the brief only when the gate is near (the gaps would surface late) |
 | D-626 | 2026-12-10 | P1.14 | **Dependabot alerts #24 (glob) and #6 (minimatch) dismissed as not used (Sabona).** #24 (GHSA-c6wh-w8c3-cv3g, glob ≤ 14.0.5: an absolute `ignore` pattern bypassed when the root path has braces) and #6 (GHSA-g3hv-75wg-m249, minimatch 7 to 11.0.0: denial of service through pattern expansion), both medium. Neither is imported by our code; they come in through build, lint and test tools only (workbox-build, Sentry's bundler plugins, Lighthouse CI's rimraf; eslint, typescript-eslint, ts-morph, jake), which run on our own patterns and paths. The patched majors conflict with those parents (glob 11 and 13; minimatch 10). The reason is in each dismissal. | No open Dependabot alert; revisit when the parents allow glob 14 and minimatch 11 | Sabona | D-565; D-588; D-625 | Keeping them open (no fix possible; they would hide new alerts) |
 | D-627 | 2026-12-10 | P1.14 | **R1b: security review of the slices merged after R1 (Sabona).** `/security-review` over `dd1898b...86ae8bb` (S10, R2-F1, R4-F1 to F3, S11, R3, H1, H2) found no high or medium; the hand review with R1's checklist found one medium and two low: R1b-F1 the restore filter corrupted multi-byte letters split between stream chunks (fixed with a `StringDecoder`); R1b-F2 the public meta routes wrote a cache row for any random UUID (only indexable answers cached); R1b-F3 a job whose process died ran again after each lease without limit (marked failed after its last attempt). Accepted: a job past its 10-minute lease may run twice (none that long; emails keep their sent marker); the heartbeat key in the query string (it can only silence the backup alert); the lockout failing open (unchanged, D-187). Each fix in its own stacked slice. Written in `docs/security/r1-review.md` (R1b). | A2 and W1 wait only for the three fixes to merge | Sabona | D-604; D-615; D-618; D-625 | A rate limit on the meta routes (the web edge and scrapers call them; not caching misses is enough); renewing job leases (no long jobs yet) |
+| D-628 | 2026-12-10 | P1.14 | **A1: the §11 R1 rows checked (Claude).** Each of the 54 R1 rows in §11.1 was checked against the SRS text and the tests on `main`'s tree plus the R1b fixes (requirement IDs in test names, then the assertions). 46 ☑ with the real test files after the mark (many planned "Verified by" names were never used; those cells are left as written). 8 ☐ whose behaviour needs a production service that isn't there yet (S00b): the emails in ACC-01, ACC-02, ACC-05 and PRF-08 (Resend), the stored files in PRF-07, PRJ-04 and NET-05's images (R2), and PRF-09 (both); the code and its tests are done. NET-14 and TRS-08 are ☑ with their legal texts still v0 (that is A3). ☑ means green in the local runs (D-622, D-624, D-627), not CI. | A1 shows 46 of 54; the 8 close with S00b and the smoke check, the whole item with a green CI run on `main` | Sabona | D-622; D-625; D-627 | Marking the 8 ☑ now (a requirement that can't happen in production isn't met); ◐ (kept for rows being built) |
 
 #### Revisit triggers (check regularly, e.g. at each phase start)
 

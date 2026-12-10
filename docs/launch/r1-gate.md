@@ -16,7 +16,7 @@ These block most rows below. They aren't gate items themselves.
 
 | Blocker | State | Owner |
 |---|---|---|
-| GitHub Actions billing | Every job refused since 2026-12-06 (last checked 2026-12-10 07:45 UTC): no CI, no backups, no ZAP or Lighthouse runs (D-622, D-623) | Robera |
+| GitHub Actions billing | Every job refused since 2026-12-06 (last checked 2026-12-10: the 14:10 UTC run): no CI, no backups, no ZAP or Lighthouse runs (D-622, D-623) | Robera |
 | API on `main` | Live on `8355eb7` (H1, still on Redis); `86ae8bb` (H2) waits for a manual Render deploy, then Redis is deleted (O-1) | Robera |
 | Production services (S00b) | `APP_ENV=preview`; no domain, no R2, no Resend, no Sentry: uploads, email and the files and mail smoke checks fail (`production-services.md`) | Robera; Sabona (the `APP_ENV=production` PR, smoke check) |
 | `TRUST_PROXY` check | Waiting since S03 (`deploy.md` §6, D-196: before any real users) | Robera with Sabona |
@@ -25,7 +25,7 @@ These block most rows below. They aren't gate items themselves.
 
 | # | Item | Status | Evidence, or what's missing | Owner |
 |---|---|---|---|---|
-| A1 | All P0 acceptance tests green; §11 R1 rows marked done | **Partly** | Green locally on `86ae8bb`'s tree (D-622, D-624: unit 121 + 586 + 651, integration 760, browser 207 passed, 1 flaky on retry). Missing: a green CI run on `main` (billing); the API live on the tested commit; `IMPLEMENTATION_PLAN.md` §11 has 2 of 54 R1 rows ☑ (never kept up) | Sabona (matrix); Robera (billing, deploy) |
+| A1 | All P0 acceptance tests green; §11 R1 rows marked done | **Partly** | Green locally on `86ae8bb`'s tree (D-622, D-624: unit 121 + 586 + 651, integration 760, browser 207 passed, 1 flaky on retry). `IMPLEMENTATION_PLAN.md` §11: 46 of 54 R1 rows ☑ with their tests (D-628). Missing: a green CI run on `main` (billing); the API live on the tested commit; the other 8 rows wait for S00b (email: ACC-01, ACC-02, ACC-05, PRF-08; files: PRF-07, PRJ-04, NET-05; both: PRF-09), then the smoke check and A8 | Sabona (matrix); Robera (billing, deploy) |
 | A2 | Internal security review, no open critical/high | **Partly** | [`r1-review.md`](../security/r1-review.md): R1 (D-604), no high or medium, F1–F3 fixed; R1b (D-627) over S10 to H2, `/security-review` and the hand review: no high, one medium (R1b-F1, the restore corrupted letters split between chunks) and two low, each in its own slice (R1b-F1 to F3). Missing: those three merged; the ZAP run (A7) | Sabona |
 | A3 | Legal documents published, non-v0 | **Open** | `GET /api/v1/legal/current` serves version `0` of all four. Waits for counsel: C-1 to C-8 in [`notice-check.md`](../privacy/notice-check.md), C-7 (storage in Ethiopia) first | Robera; counsel |
 | A4 | USE-01 met (S10) | **Open** | No sessions held; no `docs/launch/usability.md`. Needs A3 and production email first (D-590 Q-5) | Robera (recruiting); Sabona; exception possible (usability) |
@@ -60,7 +60,7 @@ take the patched majors (as D-565, D-588).
 3. **Robera:** S00b (domain, Resend, R2, Sentry). **Sabona:** the `APP_ENV=production` PR, the
    smoke check, one export and one deletion in production (A8).
 4. **Sabona:** the ZAP findings; the review of S10 to H2 is done (R1b, D-627), its
-   three fixes to merge (A2); the §11 matrix (A1); the patch SLA and MNT-01 (W6).
+   three fixes to merge (A2); the §11 matrix (A1, 46 of 54, D-628); the patch SLA and MNT-01 (W6).
 5. **Robera with Sabona:** the 3 days of CSP reports, then the enforce PR (A6).
 6. **Robera:** the monitor, the Sentry rules and mailbox, the timed restore drill (W3); the breach
    contacts and drill (W2).
