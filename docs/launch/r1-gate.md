@@ -47,9 +47,9 @@ These block most rows below. They aren't gate items themselves.
 | W5 | Usability (S10, R5) | ≥ 4 of 5 publish a project in < 10 min without help | **Open** | As A4 | Robera; Sabona |
 | W6 | Legal and copy (S11, R6) | Four documents non-v0 and live; copy review signed; StartupET URL; SEC-07 SLA documented; MNT-01 checklist | **Open** | LEG-03 copy review done and texts approved (D-593); `security.yml` and `dependabot.yml` run the audit. Missing: legal v1 (A3); Robera's sign-off on the copy review; the StartupET URL (Q-29); a written patch SLA (critical within 7 days); the MNT-01 check (no components index; no web previews on Pages, D-414) | Robera; counsel; Sabona (SLA, MNT-01) |
 
-Also open: Dependabot alerts #24 (glob) and #6 (minimatch), both medium, both on the parents'
-versions we can't update (D-565, D-588). A security item, so no exception: Sabona decides whether to dismiss them as
-not used, with the reason, or keeps them open.
+Dependabot: no open alert. #24 (glob) and #6 (minimatch), both medium, were dismissed as not used
+on 2026-12-10 (D-626): build, lint and test tools only, on our own patterns, and the parents can't
+take the patched majors (as D-565, D-588).
 
 ## Proposed order of the follow-ups
 
