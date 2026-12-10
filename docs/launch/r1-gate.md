@@ -1,0 +1,87 @@
+# R1 launch gates: Gate A readiness (P1.14 R7)
+
+Decision D-625. Slice plan §0.3 (R7) and §5 (S12). A status brief, checked on **2026-12-10**
+against `main` at `86ae8bb`, the live API on `8355eb7` and the live web on `86ae8bb`. Nothing was
+fixed for it; the gaps are the follow-ups below.
+
+**Gate A (invite-only pilot) passes only when every item is met, or has a permitted exception, and
+Robera has signed.** Exceptions: only usability or performance items, each with a written reason
+and a fix date; never security, privacy or legal (S12).
+
+**Today: not ready.** None of the 16 items is met: 10 partly, 6 open. No exception is needed yet.
+
+## Before any item can close
+
+These block most rows below. They aren't gate items themselves.
+
+| Blocker | State | Owner |
+|---|---|---|
+| GitHub Actions billing | Every job refused since 2026-12-06 (last checked 2026-12-10 07:45 UTC): no CI, no backups, no ZAP or Lighthouse runs (D-622, D-623) | Robera |
+| API on `main` | Live on `8355eb7` (H1, still on Redis); `86ae8bb` (H2) waits for a manual Render deploy, then Redis is deleted (O-1) | Robera |
+| Production services (S00b) | `APP_ENV=preview`; no domain, no R2, no Resend, no Sentry: uploads, email and the files and mail smoke checks fail (`production-services.md`) | Robera; Sabona (the `APP_ENV=production` PR, smoke check) |
+| `TRUST_PROXY` check | Waiting since S03 (`deploy.md` §6, D-196: before any real users) | Robera with Sabona |
+
+## Gate A items (S12)
+
+| # | Item | Status | Evidence, or what's missing | Owner |
+|---|---|---|---|---|
+| A1 | All P0 acceptance tests green; §11 R1 rows marked done | **Partly** | Green locally on `86ae8bb`'s tree (D-622, D-624: unit 121 + 586 + 651, integration 760, browser 207 passed, 1 flaky on retry). Missing: a green CI run on `main` (billing); the API live on the tested commit; `IMPLEMENTATION_PLAN.md` §11 has 2 of 54 R1 rows ☑ (never kept up) | Sabona (matrix); Robera (billing, deploy) |
+| A2 | Internal security review, no open critical/high | **Partly** | [`r1-review.md`](../security/r1-review.md) (D-604): no high or medium, F1–F3 fixed. Missing: the slices merged after it (S10, R2-F1, R4-F1–F4, S11, R3, H1, H2) haven't had `/security-review`; H2 moved the rate-limit and lockout counters into the database | Sabona |
+| A3 | Legal documents published, non-v0 | **Open** | `GET /api/v1/legal/current` serves version `0` of all four. Waits for counsel: C-1 to C-8 in [`notice-check.md`](../privacy/notice-check.md), C-7 (storage in Ethiopia) first | Robera; counsel |
+| A4 | USE-01 met (S10) | **Open** | No sessions held; no `docs/launch/usability.md`. Needs A3 and production email first (D-590 Q-5) | Robera (recruiting); Sabona; exception possible (usability) |
+| A5 | Backups configured and restore drill passed (S08) | **Partly** | [`availability.md`](availability.md): `db-backup.yml` twice a day, restore-checked, 30 days. Missing: **no backup since 2026-12-06** (billing); the timed drill ([`restore.md`](../runbooks/restore.md) §2) not held | Robera with Sabona |
+| A6 | CSP enforced; no unexplained violation in the last 3 report-only days | **Open** | [`security-automation.md`](security-automation.md): report-only live since 2026-12-04, `CSP_MODE = 'report-only'`. Missing: the 3 days of `csp violation` log lines (`production-services.md` §8), the files domain in `img-src`, the one-line enforce PR | Robera (logs); Sabona (PR) |
+| A7 | ZAP baseline, no open high alert | **Open** | `zap-baseline.yml`, `tools/ci/zap-gate.mjs`. Missing: any run. The only one (2026-12-07) was refused on billing | Sabona |
+| A8 | Data export and account deletion working end to end | **Partly** | Tests: `apps/web/e2e/privacy.spec.ts`, `apps/web/e2e/delete-account.spec.ts`, `apps/api/test/integration/privacy.export.test.ts` (green locally). Missing in production: the export is stored in R2 and announced by email, and deletion is confirmed by email, so both need S00b; then one real run each | Robera (S00b); Sabona (the run) |
+| A9 | Performance thresholds passed or excepted | **Partly** | [`performance.md`](performance.md): PERF-01 met locally after S05b (LCP 0.75 s on `/`, `/home`, `/opportunities`); first load 203.6 of 250 kB. Missing: a `lighthouse.yml` run (billing). Load test is Gate B | Sabona; exception possible (performance) |
+| A10 | Accessibility audit passed or excepted (S09) | **Partly** | [`r1.md`](../a11y/r1.md): keyboard, reflow and 200% runs, no blocker; A-1 to A-3 fixed (R4-F1 to F3), A-4 and A-5 minor and logged. Missing: NVDA, TalkBack, an Android phone, an iPhone | A tester; exception possible (usability) |
+
+## Workstream pass/fail lines required for Gate A
+
+| # | Workstream | Pass line | Status | Evidence, or what's missing | Owner |
+|---|---|---|---|---|---|
+| W1 | Security review (S06, R1) | Internal review complete, no open critical/high, mediums fixed or accepted | **Partly** | As A2 | Sabona; Robera accepts mediums |
+| W2 | Privacy (S07, R2) | Inventory with a purpose for every personal field; encryption doc; drill held; notice matches behavior | **Partly** | [`privacy.md`](privacy.md), [`data-inventory.md`](../privacy/data-inventory.md) (done, CI-checked), [`encryption.md`](../security/encryption.md) (O-1 closes when Redis is deleted; O-2 Sentry at rest open). Missing: breach-runbook contacts and the drill (`breach-response.md` §8); the notice v1 (counsel) | Robera; counsel; Sabona (docs) |
+| W3 | Availability (S08, R3) | Monitors alerting; backups at 30 days; drill within RPO < 24 h, RTO < 8 h, timed; Sentry alert received | **Partly** | [`availability.md`](availability.md). Missing: the monitor (`ops/monitor/README.md`); backups running (billing); the drill; Sentry alert rules and the forwarded mailbox (`production-services.md` §5, §9), which need the Sentry account | Robera; Sabona |
+| W4 | Accessibility (S09, R4) | No blocker open; majors fixed or scheduled | **Partly** | As A10 | A tester |
+| W5 | Usability (S10, R5) | ≥ 4 of 5 publish a project in < 10 min without help | **Open** | As A4 | Robera; Sabona |
+| W6 | Legal and copy (S11, R6) | Four documents non-v0 and live; copy review signed; StartupET URL; SEC-07 SLA documented; MNT-01 checklist | **Open** | LEG-03 copy review done and texts approved (D-593); `security.yml` and `dependabot.yml` run the audit. Missing: legal v1 (A3); Robera's sign-off on the copy review; the StartupET URL (Q-29); a written patch SLA (critical within 7 days); the MNT-01 check (no components index; no web previews on Pages, D-414) | Robera; counsel; Sabona (SLA, MNT-01) |
+
+Also open: Dependabot alerts #24 (glob) and #6 (minimatch), both medium, both on the parents'
+versions we can't update (D-565, D-588). A security item, so no exception: Sabona decides whether to dismiss them as
+not used, with the reason, or keeps them open.
+
+## Proposed order of the follow-ups
+
+1. **Robera:** Actions billing. Then Sabona: CI on `main`, a `db-backup` run by hand with its
+   restore check, ZAP and Lighthouse by hand (A1, A5, A7, A9).
+2. **Robera:** Render deploy of `86ae8bb`, then delete Redis (O-1); the `TRUST_PROXY` check with
+   Sabona.
+3. **Robera:** S00b (domain, Resend, R2, Sentry). **Sabona:** the `APP_ENV=production` PR, the
+   smoke check, one export and one deletion in production (A8).
+4. **Sabona:** the ZAP findings; a security review of S10 to H2 (A2); the §11 matrix (A1); the
+   patch SLA and MNT-01 (W6).
+5. **Robera with Sabona:** the 3 days of CSP reports, then the enforce PR (A6).
+6. **Robera:** the monitor, the Sentry rules and mailbox, the timed restore drill (W3); the breach
+   contacts and drill (W2).
+7. **Robera with counsel:** C-1 to C-8 (C-7 first), legal v1 published, the StartupET URL (A3, W6).
+8. **A tester:** NVDA, TalkBack, the two phones (A10).
+9. **Robera with Sabona:** the usability sessions, last, on production with legal v1 (A4).
+10. This brief rechecked, then Robera signs.
+
+Steps 1 to 3 unblock most rows, and 7 is the longest wait, so start counsel now.
+
+## Gate B (public launch): still to do
+
+Gate A, plus:
+
+- external penetration test, no open critical/high (S06);
+- authenticated active ZAP scan, no open high, mediums fixed or accepted (S03);
+- D-1 counsel confirmation of the hosting basis (LEG-01);
+- load test passed on paid staging (S02; the local run is in [`r1-load-test.md`](../perf/r1-load-test.md)).
+
+## Sign-off
+
+Gate A: ☐ passed · Exceptions recorded (item, reason, fix date): ______________________
+
+Signed (founder): ______________________ Date: ____________

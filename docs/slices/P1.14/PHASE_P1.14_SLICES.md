@@ -2158,3 +2158,19 @@ typecheck, depcruise, format:check, MySQL schema check, data inventory, `npm tes
 651), test:tools 134, build and its bundle checks, test:int 760, the browser suite with `CI=1`: 207 passed, 52 skipped, 1 flaky on retry (`layouts.spec.ts`, tab labels at 360 px, unrelated).
 
 **Actual lines:** production +4/−1; tests +26/−1.
+
+### R7 — Gate A readiness brief
+
+**Branch:** `slice/pp1.14-r7`, from `slice/pp1.14-r4-f4` (#144). 2026-12-10 (D-625). Written:
+`docs/launch/r1-gate.md`.
+
+**Result:** not ready. Of the ten S12 items and the six workstream pass lines, none is met (10
+partly, 6 open). Blockers first: Actions billing, the API deploy of `86ae8bb`, production services
+(S00b), the `TRUST_PROXY` check. Found while writing it: no security review of S10 to H2 yet, and
+§11 has 2 of 54 R1 rows marked. Follow-ups listed in order; none fixed here.
+
+**Checks:** each status read on 2026-12-10 (live health and `/legal/current`, the Actions runs,
+`CSP_MODE`, the open Dependabot alerts); format:check, test:tools, gitleaks.
+
+**Actual lines:** docs 87 (brief) plus these notes, the decision and the handoff line.
+
