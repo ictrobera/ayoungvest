@@ -2302,3 +2302,20 @@ weekly runs after billing confirm them.
 
 **Actual lines:** docs only: the brief's rows, the decision, these notes and the handoff line.
 
+### jsdom 31 — the crop test reads numbers
+
+**Branch:** `slice/pp1.14-jsdom31`, from `slice/pp1.14-a7-a9-met` (#155). 2026-12-11 (D-634).
+
+**Built:** `PhotoSection.test.tsx` reads the crop offsets from the image's `transform` as numbers,
+so it passes whether jsdom writes `+ -10px` (30) or `- 10px` (31, as browsers do), and checks the
+clamp exactly (−12.8 px). Test only. Checked on `main` with #79 merged: web tests 650/650.
+
+**Dependabot (D-634):** #79 merges after this; #78 after CI is back; #130 recreated, then full CI.
+
+**Checks (Node 26.12.0; CI uses 24):** lint (0 errors, 10 warnings), typecheck, depcruise,
+format:check, MySQL schema check, data inventory, `npm test` (web 652), test:tools 139, build with
+`AV_BUILD_CANARY` and its three bundle checks, size (205.78 of 250 kB), test:int 761, the browser
+suite with `CI=1`: 207 passed, 52 skipped, 1 flaky on retry (`opportunity-save.spec.ts`).
+
+**Actual lines:** test +16/−3; docs: the decision, these notes and the handoff line.
+
