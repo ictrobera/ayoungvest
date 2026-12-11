@@ -2310,7 +2310,8 @@ weekly runs after billing confirm them.
 so it passes whether jsdom writes `+ -10px` (30) or `- 10px` (31, as browsers do), and checks the
 clamp exactly (−12.8 px). Test only. Checked on `main` with #79 merged: web tests 650/650.
 
-**Dependabot (D-634):** #79 merges after this; #78 after CI is back; #130 recreated, then full CI.
+**Dependabot (D-634):** #79 merges after this; #78 after CI is back; #130 closed by Dependabot as
+replaced by #143 (mergeable, without the packages H2 removed), which needs full CI.
 
 **Checks (Node 26.12.0; CI uses 24):** lint (0 errors, 10 warnings), typecheck, depcruise,
 format:check, MySQL schema check, data inventory, `npm test` (web 652), test:tools 139, build with

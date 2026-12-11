@@ -1,6 +1,6 @@
 # Handoff — 2026-11-07
 
-> **jsdom 31 and the Dependabot PRs, 2026-12-11 (D-634):** `slice/pp1.14-jsdom31`, stacked on #155. The crop test reads numbers, so #79 (jsdom 31) passes once this merges (650/650 checked). #78 waits for CI; `@dependabot recreate` posted on #130, which then needs full CI. #87 waits for the founder; #83 untouched. Last decision **D-634**.
+> **jsdom 31 and the Dependabot PRs, 2026-12-11 (D-634):** `slice/pp1.14-jsdom31`, stacked on #155. The crop test reads numbers, so #79 (jsdom 31) passes once this merges (650/650 checked). #78 waits for CI. Asked to recreate #130, Dependabot closed it: #143 (open since 2026-12-06, mergeable, none of the packages H2 removed) replaces it and needs full CI. #87 waits for the founder; #83 untouched. Last decision **D-634**.
 >
 > **A7 and A9 met, 2026-12-11 (D-633):** `slice/pp1.14-a7-a9-met`, stacked on #154. Rechecked first: Actions still refused on billing (the scheduled `db-backup` at 07:02 UTC), API still on `8355eb7`. Sabona counts the hand runs of D-631, so A7 and A9 are met: Gate A has 2 of 16 met, 8 partly, 6 open. The first weekly runs after billing confirm them. Last decision **D-633**.
 >
