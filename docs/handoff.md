@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **A7 and A9 met, 2026-12-11 (D-633):** `slice/pp1.14-a7-a9-met`, stacked on #154. Rechecked first: Actions still refused on billing (the scheduled `db-backup` at 07:02 UTC), API still on `8355eb7`. Sabona counts the hand runs of D-631, so A7 and A9 are met: Gate A has 2 of 16 met, 8 partly, 6 open. The first weekly runs after billing confirm them. Last decision **D-633**.
+>
 > **A7-F1, 2026-12-10 (D-632):** `slice/pp1.14-a7-f1`, stacked on `slice/pp1.14-a7-a9`. The web no longer sends Cloudflare Pages' `Access-Control-Allow-Origin: *` (ZAP medium `10098`): detached in `_headers`, deleted by the Functions middleware. The smoke check's web header lines now fail on the live web until this is deployed. Last decision **D-632**.
 >
 > **A7 and A9 by hand, 2026-12-10 (D-631):** `slice/pp1.14-a7-a9`, stacked on #152. Rechecked first: Actions still refused on billing (CI 14:54 UTC), API still on `8355eb7`. ZAP (same image by digest, from Docker Hub): no high on the local build, the live web or the live API; mediums: `style-src 'unsafe-inline'` for Robera to accept (the `rules.tsv` line is in `security-automation.md`), CSP report-only (closes with A6), `Access-Control-Allow-Origin: *` from Cloudflare Pages (A7-F1, D-632). Lighthouse: PERF-01 met on `/`, `/home`, `/opportunities` (LCP 0.76 s, CLS 0). Fixed: `lighthouse.yml` never checked `/`; the ZAP gate accepts one alert (`10055-6`), not only a whole plugin. A7 and A9 stay partly met until Sabona agrees to count a hand run. Last decision **D-631**.

@@ -2289,3 +2289,16 @@ suite with `CI=1`: 208 passed, 52 skipped.
 
 **After the deploy:** the smoke check's web header lines pass, and the next ZAP run has no `10098`.
 
+### A7 and A9 met — the hand runs counted
+
+**Branch:** `slice/pp1.14-a7-a9-met`, from `slice/pp1.14-a7-f1` (#154). 2026-12-11 (D-633).
+Rechecked first: Actions still refused on billing (the scheduled `db-backup` at 07:02 UTC), API
+still on `8355eb7`.
+
+**Result:** Sabona counts the 2026-12-10 hand runs (D-631), so A7 and A9 are met (2 of 16). The first
+weekly runs after billing confirm them.
+
+**Checks (Node 26.12.0; CI uses 24):** format:check, test:tools, gitleaks.
+
+**Actual lines:** docs only: the brief's rows, the decision, these notes and the handoff line.
+
