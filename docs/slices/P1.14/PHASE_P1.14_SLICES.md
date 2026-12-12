@@ -2419,3 +2419,19 @@ F3, each its own slice on this one; P-5 is watched in the sessions.
 
 **Actual lines:** docs only: the pre-check section, the kit's prerequisite row, the brief's A3 and A4
 rows, the decision, these notes and the handoff line.
+
+### UX-F1 — a new page starts at the top (D-641)
+
+**Branch:** `slice/pp1.14-ux-f1`, from `slice/pp1.14-usability-precheck`. 2026-12-12.
+
+**Built:** `apps/web/src/app/ScrollOnNavigate.tsx` in `RootRoute`: on a new path by push or replace,
+`window.scrollTo(0, 0)`; query-only changes, back, forward and the first load are left alone. Four
+unit tests (three fail without the call). Walked again on the throttled phone: after "Save draft"
+the editor opens at the top.
+
+**Checks (Node 26.12.0; CI uses 24):** the CI fast job: gitleaks allow markers, vite-env, lint (0
+errors, 10 warnings), format:check, typecheck, depcruise, MySQL schema check, data inventory,
+`npm test`, test:tools, build with `AV_BUILD_CANARY` and its three bundle checks, size (205.86 of
+250 kB); gitleaks over the new commit. test:int and the browser suite run on UX-F3, which holds this.
+
+**Actual lines:** production 37 (the component 34, the router 3); tests 87.

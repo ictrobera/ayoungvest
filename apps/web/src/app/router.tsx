@@ -10,6 +10,7 @@ import { AppLayout } from './layouts/AppLayout';
 import { PublicLayout } from './layouts/PublicLayout';
 import { RouteError } from './RouteError';
 import { ROUTES } from './routes';
+import { ScrollOnNavigate } from './ScrollOnNavigate';
 
 import {
   ADMIN_ONLY,
@@ -55,13 +56,14 @@ const devRoutes: RouteObject[] =
       ];
 
 /**
- * Above every page: focus after navigation (R4-F1) and the analytics pageview counter
- * (PP1.14-S07; off unless configured).
+ * Above every page: focus after navigation (R4-F1), the scroll reset on a new path (UX-F1) and the
+ * analytics pageview counter (PP1.14-S07; off unless configured).
  */
 function RootRoute() {
   return (
     <>
       <FocusOnNavigate />
+      <ScrollOnNavigate />
       <AnalyticsPageviews />
       <Outlet />
     </>
