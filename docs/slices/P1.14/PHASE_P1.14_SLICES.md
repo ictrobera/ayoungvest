@@ -2359,3 +2359,21 @@ size, gitleaks over the new commit. test:int and the browser suite run on the ne
 holds this one.
 
 **Actual lines:** test +5/−3; docs: the decision, these notes and the handoff line.
+
+### Playwright 1.65.1 and its CI image (D-637)
+
+**Branch:** `slice/pp1.14-playwright-165`, from `slice/pp1.14-wizard-focus` (#158). 2026-12-12.
+
+**Built:** `@playwright/test` 1.65.1 (lockfile: `playwright` and `playwright-core` only); the CI
+`e2e` and `browsers.yml` containers at v1.65.1-noble (`sha256:1507cbfc…5579`, built 2026-11-13).
+#143 merges cleanly on top and its browser jobs get the browsers they need.
+
+**Checks (Node 26.12.0; CI uses 24):** lint (0 errors, 10 warnings), format:check, typecheck,
+depcruise, MySQL schema check, data inventory, `npm test` (web 652), test:tools 139, build with
+`AV_BUILD_CANARY` and its three bundle checks, size (205.78 of 250 kB), test:int 761, the browser
+suite with `CI=1` on Playwright's Chromium 1255: 207 passed, 52 skipped, 1 flaky on retry
+(`layouts.spec.ts:53`, the 360 px tab labels; 0 of 15 failed on repeat). Firefox and WebKit wait
+for the first weekly `browsers.yml` run.
+
+**Actual lines:** workflows +4/−4, package +1/−1, lockfile +12/−12; docs: the decision, these notes
+and the handoff line.
