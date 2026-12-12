@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **UX-F2, 2026-12-12 (D-642):** `slice/pp1.14-ux-f2`, stacked on UX-F1. The floating "+" is left out on onboarding, the new-project page and the editor. **Next:** UX-F3 (a labelled "Post a project" in the own profile's empty Projects section, D-643), then test:int and the browser suite on top of the stack, then the progress page. Last decision **D-642**.
+>
 > **UX-F1, 2026-12-12 (D-641):** `slice/pp1.14-ux-f1`, stacked on the pre-check. A new path starts at the top (`ScrollOnNavigate`); the editor no longer opens at its bottom after "Save draft". Last decision **D-641**.
 >
 > **Usability pre-check, 2026-12-12 (D-640):** `slice/pp1.14-usability-precheck`, stacked on #161. The task walked on a throttled 360 px phone: sign-up is closed in production until a switch slice after legal v1 (P-1, now a session prerequisite); three majors on the path (the editor opens at its bottom after "Save draft"; the "+" covers Continue in onboarding; no labelled "Post a project" on a phone), fixed in UX-F1 to F3 (D-641 to D-643), stacked on this. Last decision **D-640**.

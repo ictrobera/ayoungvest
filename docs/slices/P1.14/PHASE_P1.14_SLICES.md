@@ -2435,3 +2435,13 @@ errors, 10 warnings), format:check, typecheck, depcruise, MySQL schema check, da
 250 kB); gitleaks over the new commit. test:int and the browser suite run on UX-F3, which holds this.
 
 **Actual lines:** production 37 (the component 34, the router 3); tests 87.
+
+### UX-F2 — no floating "+" where it covers the task (D-642)
+
+**Branch:** `slice/pp1.14-ux-f2`, from `slice/pp1.14-ux-f1`. 2026-12-12.
+
+**Built:** `PostProjectButton`'s floating variant returns nothing on onboarding, the new-project page
+and the project editor. Four unit tests in `nav.test.tsx`.
+
+**Checks (Node 26.12.0; CI uses 24):** the CI fast job as UX-F1 (size 205.91 of 250 kB); gitleaks
+over the new commit. test:int and the browser suite: not run yet (with UX-F3).
