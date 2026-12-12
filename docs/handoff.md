@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **Usability pre-check, 2026-12-12 (D-640):** `slice/pp1.14-usability-precheck`, stacked on #161. The task walked on a throttled 360 px phone: sign-up is closed in production until a switch slice after legal v1 (P-1, now a session prerequisite); three majors on the path (the editor opens at its bottom after "Save draft"; the "+" covers Continue in onboarding; no labelled "Post a project" on a phone), fixed in UX-F1 to F3 (D-641 to D-643), stacked on this. Last decision **D-640**.
+>
 > **Usability kit, 2026-12-12 (D-639):** `slice/pp1.14-usability-kit`, stacked on #160. Rechecked first: Actions still refused on billing (scheduled `db-backup` 16:24 UTC, CI 18:50 UTC), API still on `8355eb7`. `docs/launch/usability.md` ready for A4/W5: recruitment, consent text and script (approved), help rule, timing sheet, results. No incentive; Sabona moderates, Robera notes; in person, own phone; English, Amharic, Afaan Oromo. **Robera:** the contact line, the two translations, the venue, 7 invitations from the survey volunteers. Sessions wait for legal v1, production email and `APP_ENV=production`. Last decision **D-639**.
 >
 > **Gate A count, 2026-12-12 (D-638):** `slice/pp1.14-gate-count`, stacked on #159. Gate A is 2 met, 9 partly, 5 open, as the rows say (the summary line said 8 and 6 since D-625). Progress page for Robera published as a private artifact. Last decision **D-638**.

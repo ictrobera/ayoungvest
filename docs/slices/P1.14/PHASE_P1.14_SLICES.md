@@ -2401,3 +2401,21 @@ stay open until the sessions.
 **Checks (Node 26.12.0; CI uses 24):** format:check, test:tools, gitleaks over the new commit.
 
 **Actual lines:** docs only: the kit, the brief's rows, the decision, these notes and the handoff line.
+
+### The usability pre-check (D-640)
+
+**Branch:** `slice/pp1.14-usability-precheck`, from `slice/pp1.14-usability-kit` (#161). 2026-12-12.
+Docs only.
+
+**How:** a temporary Playwright script (not committed) walked the task card as a new member on the
+browser suite's stack (test build, local API, Mailpit), Chromium at 360 × 740 with touch, network
+150 ms and 1.6 Mbit/s, CPU × 4, with screenshots of each screen. Scripted path 19 s, email 0.8 s.
+
+**Found:** P-1 to P-5 in `usability.md` § Pre-check. P-1 (no way in until the sign-up switch after
+legal v1) joins the kit's "Before the first session" and A3's row. P-2 to P-4 are fixed in UX-F1 to
+F3, each its own slice on this one; P-5 is watched in the sessions.
+
+**Checks (Node 26.12.0; CI uses 24):** format:check, test:tools, gitleaks over the new commit.
+
+**Actual lines:** docs only: the pre-check section, the kit's prerequisite row, the brief's A3 and A4
+rows, the decision, these notes and the handoff line.
