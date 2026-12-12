@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **Wizard focus test, 2026-12-12 (D-636):** `slice/pp1.14-wizard-focus`, stacked on #157. The R4-F2 check waits for the focus (flaky under load on `main`; 0 of 60 now). #111, #96 and #89 closed with a note each. Next: the Playwright 1.65.1 slice for #143. Last decision **D-636**.
+>
 > **Dependabot PRs tested, 2026-12-12 (D-635):** `slice/pp1.14-dependabot-check`, stacked on #156. Rechecked first: Actions still refused on billing (scheduled `db-backup` 2026-12-12 06:59 UTC), API still on `8355eb7`. #111, #96 and #89 are already on `main` from S00a (D-591): to close, with Sabona's yes. #143 passes the fast checks but needs two slices on #156 before it merges: the Playwright container at v1.65.1 with `@playwright/test` 1.65.1, and the flaky wizard focus test (flaky on `main` too). Last decision **D-635**.
 >
 > **jsdom 31 and the Dependabot PRs, 2026-12-11 (D-634):** `slice/pp1.14-jsdom31`, stacked on #155. The crop test reads numbers, so #79 (jsdom 31) passes once this merges (650/650 checked). #78 waits for CI. Asked to recreate #130, Dependabot closed it: #143 (open since 2026-12-06, mergeable, none of the packages H2 removed) replaces it and needs full CI. #87 waits for the founder; #83 untouched. Last decision **D-634**.

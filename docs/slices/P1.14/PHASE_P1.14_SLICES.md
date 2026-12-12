@@ -2342,3 +2342,20 @@ built 2026-11-13) with `@playwright/test` 1.65.1, checked with the browser suite
 failed, on `main` and on #143).
 
 **Checks:** format:check, test:tools, gitleaks over the new commit.
+
+### The wizard focus test waits for the focus (D-636)
+
+**Branch:** `slice/pp1.14-wizard-focus`, from `slice/pp1.14-dependabot-check` (#157). 2026-12-12.
+
+**Built:** `OnboardingWizard.test.tsx` waits for the focus on the step 2 heading instead of reading
+`document.activeElement` once. Test only. Under load (6 runs at a time): 0 of 60 failed, against 1
+of 30 on `main`; with the wizard's `focus()` call removed it still fails.
+
+**Dependabot:** #111, #96 and #89 closed by Sabona (already on `main`, D-635).
+
+**Checks (Node 26.12.0; CI uses 24):** lint, format:check, typecheck, depcruise, MySQL schema check,
+data inventory, `npm test`, test:tools, build with `AV_BUILD_CANARY` and its three bundle checks,
+size, gitleaks over the new commit. test:int and the browser suite run on the next slice, which
+holds this one.
+
+**Actual lines:** test +5/−3; docs: the decision, these notes and the handoff line.
