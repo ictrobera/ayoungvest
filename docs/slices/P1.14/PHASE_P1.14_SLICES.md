@@ -2320,3 +2320,25 @@ suite with `CI=1`: 207 passed, 52 skipped, 1 flaky on retry (`opportunity-save.s
 
 **Actual lines:** test +16/−3; docs: the decision, these notes and the handoff line.
 
+
+### Dependabot PRs tested (D-635)
+
+**Branch:** `slice/pp1.14-dependabot-check`, from `slice/pp1.14-jsdom31` (#156). 2026-12-12. Docs only.
+
+**How:** each PR fetched to `refs/scratch/pr<n>`, merged onto `origin/main` in a detached scratch
+worktree, then `npm ci` and the CI fast job (Node 26.12.0). Nothing posted on the PRs.
+
+| PR | Conflicts (`main`, stack) | Result |
+| --- | --- | --- |
+| #143 (32 minor and patch) | none, none | All fast checks pass; size 191.47 of 250 kB. Needs the Playwright container at 1.65.1 (slice 1). |
+| #111 (terser 5.51.4) | none, none | Merges to `main`'s exact tree: already in S00a. Close. |
+| #96 (cross-spawn 7.1.2) | none, none | Merges to `main`'s exact tree: already in S00a. Close. |
+| #89 (react-router 8.5.1) | `apps/web/package.json`, both | `main` has 8.5.3 (S00a); #143 doesn't hold react-router. Close. |
+
+**Proposed slices, stacked on #156 (Sabona to choose):** (1) the CI `e2e` and `browsers.yml` image
+at `mcr.microsoft.com/playwright` v1.65.1-noble (`sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579`,
+built 2026-11-13) with `@playwright/test` 1.65.1, checked with the browser suite; (2)
+`OnboardingWizard.test.tsx` waits for the focus on the step heading (1 of 30 runs under load
+failed, on `main` and on #143).
+
+**Checks:** format:check, test:tools, gitleaks over the new commit.
