@@ -2384,3 +2384,20 @@ and the handoff line.
 
 **Changed:** `r1-gate.md`'s summary line says 9 partly and 5 open, as the rows do (it said 8 and 6).
 No item changed.
+
+### The usability kit (D-639)
+
+**Branch:** `slice/pp1.14-usability-kit`, from `slice/pp1.14-gate-count` (#160). 2026-12-12. Docs only.
+Rechecked first: Actions still refused on billing (the scheduled `db-backup` at 16:24 UTC, CI at
+18:50 UTC), API still on `8355eb7`.
+
+**Built:** `docs/launch/usability.md` (A4, W5): what's needed before the first session, recruitment
+criteria, roles and setting, the consent text and the moderator script (both approved by Sabona),
+the help rule, the timing sheet and the results tables. Sabona's answers: no incentive; Sabona
+moderates, Robera takes notes; in person on the participant's own phone; English, Amharic and
+Afaan Oromo for the consent and the spoken script. `r1-gate.md`: A4 and W5 point to the kit; both
+stay open until the sessions.
+
+**Checks (Node 26.12.0; CI uses 24):** format:check, test:tools, gitleaks over the new commit.
+
+**Actual lines:** docs only: the kit, the brief's rows, the decision, these notes and the handoff line.
