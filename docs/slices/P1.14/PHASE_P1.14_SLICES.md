@@ -2377,3 +2377,10 @@ for the first weekly `browsers.yml` run.
 
 **Actual lines:** workflows +4/−4, package +1/−1, lockfile +12/−12; docs: the decision, these notes
 and the handoff line.
+
+### Gate A count corrected (D-638)
+
+**Branch:** `slice/pp1.14-gate-count`, from `slice/pp1.14-playwright-165` (#159). 2026-12-12. Docs only.
+
+**Changed:** `r1-gate.md`'s summary line says 9 partly and 5 open, as the rows do (it said 8 and 6).
+No item changed.

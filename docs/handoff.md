@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **Gate A count, 2026-12-12 (D-638):** `slice/pp1.14-gate-count`, stacked on #159. Gate A is 2 met, 9 partly, 5 open, as the rows say (the summary line said 8 and 6 since D-625). Progress page for Robera published as a private artifact. Last decision **D-638**.
+>
 > **Playwright 1.65.1, 2026-12-12 (D-637):** `slice/pp1.14-playwright-165`, stacked on #158. `@playwright/test` 1.65.1 and the CI browser containers at v1.65.1-noble, so #143 can pass CI (it merges cleanly on top). Browser suite on Chromium 1255: 207 passed, 1 flaky on retry. #143 still waits for CI and Sabona. Last decision **D-637**.
 >
 > **Wizard focus test, 2026-12-12 (D-636):** `slice/pp1.14-wizard-focus`, stacked on #157. The R4-F2 check waits for the focus (flaky under load on `main`; 0 of 60 now). #111, #96 and #89 closed with a note each. Next: the Playwright 1.65.1 slice for #143. Last decision **D-636**.

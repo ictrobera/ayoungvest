@@ -8,7 +8,7 @@ fixed for it; the gaps are the follow-ups below.
 Robera has signed.** Exceptions: only usability or performance items, each with a written reason
 and a fix date; never security, privacy or legal (S12).
 
-**Today: not ready.** 2 of the 16 items are met (A7, A9, by hand: D-633): 8 partly, 6 open. No exception is needed yet.
+**Today: not ready.** 2 of the 16 items are met (A7, A9, by hand: D-633): 9 partly, 5 open (counted row by row, D-638). No exception is needed yet.
 
 ## Before any item can close
 
