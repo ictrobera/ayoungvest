@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path';
+
 import { AUTO_HIDE_TARGET_TYPES, type ReportTargetType } from '@ayoungvest/shared';
 import { z } from 'zod';
 
@@ -74,15 +76,28 @@ const schema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: urlWith('postgresql:', 'postgres:'),
   DATABASE_URL_TEST: urlWith('postgresql:', 'postgres:').optional(),
-  S3_ENDPOINT: urlWith('http:', 'https:'),
-  S3_REGION: text,
-  S3_ACCESS_KEY_ID: text,
-  S3_SECRET_ACCESS_KEY: text,
-  S3_BUCKET_PUBLIC: text,
-  S3_BUCKET_PRIVATE: text,
-  S3_FORCE_PATH_STYLE: boolFromString,
+  // Where uploaded files live (PP1.14-Y1, D-646): `s3` an S3-compatible bucket (RustFS locally,
+  // R2 when hosted); `disk` a folder on the server's disk (Yegara shared hosting), served by the API.
+  STORAGE_DRIVER: z.enum(['s3', 'disk']).default('s3'),
+  // Required for STORAGE_DRIVER=disk: an absolute folder outside the web root, and the secret that
+  // signs the expiring links to private files.
+  STORAGE_DIR: z
+    .string()
+    .refine((value) => isAbsolute(value))
+    .optional(),
+  STORAGE_URL_SECRET: text.optional(),
+  // Required for STORAGE_DRIVER=s3 (checked in loadConfig).
+  S3_ENDPOINT: urlWith('http:', 'https:').optional(),
+  S3_REGION: text.optional(),
+  S3_ACCESS_KEY_ID: text.optional(),
+  S3_SECRET_ACCESS_KEY: text.optional(),
+  S3_BUCKET_PUBLIC: text.optional(),
+  S3_BUCKET_PRIVATE: text.optional(),
+  S3_FORCE_PATH_STYLE: boolFromString.optional(),
   // Base URL of the public bucket (PM0.2-S09): R2's public domain differs from its API endpoint.
-  S3_PUBLIC_BASE_URL: urlWith('http:', 'https:').transform((url) => url.replace(/\/+$/, '')),
+  S3_PUBLIC_BASE_URL: urlWith('http:', 'https:')
+    .transform((url) => url.replace(/\/+$/, ''))
+    .optional(),
   MAIL_PROVIDER: z.enum(['smtp', 'resend']),
   // Required only for MAIL_PROVIDER=smtp (PP1.14-S00b, D-592): Resend doesn't use them.
   MAIL_SMTP_HOST: text.optional(),
@@ -236,20 +251,37 @@ const schema = z.object({
 
 type Name = keyof typeof schema.shape;
 
+const S3_STORAGE_VARS = [
+  'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_BUCKET_PUBLIC',
+  'S3_BUCKET_PRIVATE',
+  'S3_FORCE_PATH_STYLE',
+  'S3_PUBLIC_BASE_URL',
+] as const satisfies readonly Name[];
+const DISK_STORAGE_VARS = ['STORAGE_DIR', 'STORAGE_URL_SECRET'] as const satisfies readonly Name[];
+
 const EXPECTED: Record<Name, string> = {
   APP_ENV: 'one of development, test, preview, staging, production',
   NODE_ENV: 'one of development, test, production',
   LOG_LEVEL: 'one of fatal, error, warn, info, debug, trace, silent',
   DATABASE_URL: 'a postgresql:// URL (with sslmode=verify-full in hosted environments)',
   DATABASE_URL_TEST: 'a postgresql:// URL (required in test)',
-  S3_ENDPOINT: 'an http(s):// URL',
-  S3_REGION: 'a non-empty region name',
-  S3_ACCESS_KEY_ID: 'a non-empty access key id',
-  S3_SECRET_ACCESS_KEY: 'a non-empty secret',
-  S3_BUCKET_PUBLIC: 'a non-empty bucket name',
-  S3_BUCKET_PRIVATE: 'a non-empty bucket name',
-  S3_FORCE_PATH_STYLE: 'true, false, 1 or 0',
-  S3_PUBLIC_BASE_URL: 'an http(s):// URL of the public bucket (https:// in hosted environments)',
+  STORAGE_DRIVER: 's3 or disk',
+  STORAGE_DIR: 'an absolute folder path (required when STORAGE_DRIVER=disk)',
+  STORAGE_URL_SECRET:
+    'a non-empty secret (required when STORAGE_DRIVER=disk; at least 32 characters in hosted environments)',
+  S3_ENDPOINT: 'an http(s):// URL (required when STORAGE_DRIVER=s3)',
+  S3_REGION: 'a non-empty region name (required when STORAGE_DRIVER=s3)',
+  S3_ACCESS_KEY_ID: 'a non-empty access key id (required when STORAGE_DRIVER=s3)',
+  S3_SECRET_ACCESS_KEY: 'a non-empty secret (required when STORAGE_DRIVER=s3)',
+  S3_BUCKET_PUBLIC: 'a non-empty bucket name (required when STORAGE_DRIVER=s3)',
+  S3_BUCKET_PRIVATE: 'a non-empty bucket name (required when STORAGE_DRIVER=s3)',
+  S3_FORCE_PATH_STYLE: 'true, false, 1 or 0 (required when STORAGE_DRIVER=s3)',
+  S3_PUBLIC_BASE_URL:
+    'an http(s):// URL of the public bucket (required when STORAGE_DRIVER=s3; https:// in hosted environments)',
   MAIL_PROVIDER: 'smtp or resend',
   MAIL_SMTP_HOST: 'a non-empty host name (required when MAIL_PROVIDER=smtp)',
   MAIL_SMTP_PORT: 'an integer port 1-65535 (required when MAIL_PROVIDER=smtp)',
@@ -375,6 +407,14 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
       problems.push(`DATABASE_URL_TEST — missing (expected ${EXPECTED.DATABASE_URL_TEST})`);
     }
   }
+  const required = (names: readonly Name[]) => {
+    for (const name of names) {
+      if (!raw[name] && !problems.some((p) => p.startsWith(`${name} `))) {
+        problems.push(`${name} — missing (expected ${EXPECTED[name]})`);
+      }
+    }
+  };
+  required(raw.STORAGE_DRIVER === 'disk' ? DISK_STORAGE_VARS : S3_STORAGE_VARS);
   if (raw.MAIL_PROVIDER === 'resend' && !raw.RESEND_API_KEY) {
     problems.push(`RESEND_API_KEY — missing (expected ${EXPECTED.RESEND_API_KEY})`);
   }
@@ -417,6 +457,9 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     }
     if (raw.IP_HASH_SALT && raw.IP_HASH_SALT.length < 32) {
       problems.push(`IP_HASH_SALT — invalid (expected at least 32 characters in ${appEnv})`);
+    }
+    if (raw.STORAGE_URL_SECRET && raw.STORAGE_URL_SECRET.length < 32) {
+      problems.push(`STORAGE_URL_SECRET — invalid (expected at least 32 characters in ${appEnv})`);
     }
     if (raw.PSEUDONYM_SECRET && raw.PSEUDONYM_SECRET.length < 32) {
       problems.push(`PSEUDONYM_SECRET — invalid (expected at least 32 characters in ${appEnv})`);

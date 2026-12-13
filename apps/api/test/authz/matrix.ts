@@ -27,6 +27,10 @@ const verified = (...flags: Flag[]): Entry => ({ access: 'verified', flags });
 const roles = (list: readonly Role[], ...flags: Flag[]): Entry => ({ access: list, flags });
 
 export const authzMatrix: Readonly<Record<string, Entry>> = {
+  // files on disk (PP1.14-Y1): public files, and private ones behind a signed link (not a session)
+  'GET /files/public/:prefix/:name': pub(),
+  'GET /files/private/:prefix/:name': pub(),
+
   // identity
   'GET /auth/session': pub(),
   'POST /auth/sign-out': pub('session'),

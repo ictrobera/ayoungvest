@@ -18,7 +18,7 @@ These block most rows below. They aren't gate items themselves.
 |---|---|---|
 | GitHub Actions minutes | The private repo's free 2,000 minutes a month ran out on 2026-12-06 (2,040 used from 1 to 6 December, by CI on every PR push); the $0 limit then refuses every job: no CI, no backups; ZAP and Lighthouse run by hand instead (D-622, D-623, D-631). Nothing is paid: since D-644 CI runs only on merges to `main` (about 1,000 minutes a month with the scheduled runs), PRs are checked locally, and the jobs start again when the minutes reset | Waits for the reset; nobody pays |
 | API on `main` | Live on `8355eb7` (H1, still on Redis); `86ae8bb` (H2) waits for a manual Render deploy, then Redis is deleted (O-1) | Robera |
-| Production services (S00b) | `APP_ENV=preview`; no domain, no R2, no Resend, no Sentry: uploads, email and the files and mail smoke checks fail (`production-services.md`) | Robera; Sabona (the `APP_ENV=production` PR, smoke check) |
+| Production services (S00b) | `APP_ENV=preview`; no domain, no file storage, no production email, no Sentry: uploads, email and the files and mail smoke checks fail (`production-services.md`). The pilot runs on Yegara (D-647): files on the account's disk (Y1, built) and email through its mail server (Y4) replace R2 and Resend; Sentry and the domain we already have stay | Robera (Sentry, the domain's name); Sabona (the Yegara move Y2–Y7, the `APP_ENV=production` PR, smoke check) |
 | `TRUST_PROXY` check | Waiting since S03 (`deploy.md` §6, D-196: before any real users) | Robera with Sabona |
 
 ## Gate A items (S12)
@@ -58,7 +58,8 @@ take the patched majors (as D-565, D-588).
    and the weekly runs confirm them).
 2. **Robera:** Render deploy of `86ae8bb`, then delete Redis (O-1); the `TRUST_PROXY` check with
    Sabona.
-3. **Robera:** S00b (domain, Resend, R2, Sentry). **Sabona:** the `APP_ENV=production` PR, the
+3. **Sabona:** the Yegara move, Y2 to Y7 (`docs/slices/Y/PHASE_Y_SLICES.md`; the pilot runs there,
+   D-647). **Robera:** Sentry; the domain's name. **Sabona:** the `APP_ENV=production` PR, the
    smoke check, one export and one deletion in production (A8).
 4. **Sabona:** the ZAP findings; the review of S10 to H2 is done (R1b, D-627), its
    three fixes to merge (A2); the §11 matrix (A1, 46 of 54, D-628); the patch SLA and the MNT-01 check (W6, done: D-629, D-630).

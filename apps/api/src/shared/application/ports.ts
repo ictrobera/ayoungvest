@@ -109,6 +109,23 @@ export interface Storage {
   publicUrl(key: string): string;
 }
 
+/** A file on the server's disk with the headers to serve it (PP1.14-Y1, D-646). */
+export type LocalFile = {
+  /** Read it to the end (or destroy it): it holds an open file. */
+  stream: AsyncIterable<Uint8Array>;
+  size: number;
+  contentType: string;
+  cacheControl: string;
+};
+
+/** What the /files routes need beyond Storage; only the disk adapter has it (PP1.14-Y1). */
+export interface LocalFiles {
+  /** A file's bytes and headers; null when it doesn't exist or the key is invalid. */
+  open(bucket: BucketKind, key: string): Promise<LocalFile | null>;
+  /** True when the link's signature matches and it hasn't expired. */
+  verify(link: { key: string; exp: string; dl?: string; sig: string }): boolean;
+}
+
 /** A rendered email ready to send (PM0.2-S10). `to` is a bare address (D-185). */
 export type EmailMessage = {
   to: string;

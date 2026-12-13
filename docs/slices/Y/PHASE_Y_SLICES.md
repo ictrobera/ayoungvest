@@ -1,0 +1,94 @@
+# Phase Y — the move to Yegara shared hosting: slices
+
+**Decision:** D-645 (2026-12-13). Built on D-616 (Yegara is the final host), D-618 (no Redis, no
+always-on worker: done in H1, H2), D-620 (MySQL; Node.js version not a constraint).
+**Target:** Yegara Premium shared cPanel hosting, no VPS. Node.js through Setup Node.js App
+(Passenger behind LiteSpeed), MySQL on `localhost` only, cPanel cron, 20 database connections,
+100 processes, 30 requests at once, 2 GB memory, 150 outgoing emails an hour, no Redis, no
+WebSockets, no always-on workers, no remote database access, daily JetBackup (about three weeks).
+**Slice IDs:** `Y1` to `Y7`, branches `slice/pp1.14-y<n>-…`. Sizes are production lines (tests,
+generated migrations and docs excluded), as in P1.14.
+
+## 1. What has to change, counted (2026-12-13, on `slice/pp1.14-ci-budget`)
+
+| Area | Where | Count |
+|---|---|---|
+| Files | `storage.s3.ts`, the only `Storage` adapter; R2 for public and private files | 1 adapter, 8 port methods, 44 call sites (unchanged by the move) |
+| Prisma | `provider = "postgresql"`, `@prisma/adapter-pg` in `prisma.ts`, `DATABASE_URL` must be `postgresql://` with `sslmode=verify-full` when hosted | 3 spots |
+| Migrations | 22 PostgreSQL migrations | `CREATE EXTENSION pg_trgm` 1; GIN and trigram indexes 4 and `tsvector` columns 2 (all in `0010_p1_9_search`); `TEXT[]` 1 (`purged_modules`); `JSONB` 15 columns in 12 files, 4 with a `'[]'` default; enum types 48 lines in 11 files; a `DO` block on `pg_roles` and 22 `GRANT`/`REVOKE` lines in 6 files (the two roles) |
+| Raw SQL | 6 `*.pg.ts` files, 405 lines, 25 raw queries (already isolated, PORT-01; `check-raw-sql.mjs` keeps it so) | `search-documents.pg.ts` (`ON CONFLICT`, `to_tsvector`), `people-search.pg.ts` and `project-search.pg.ts` (`plainto_tsquery`, `%` trigram, `similarity`, `date_trunc`, `NULLS LAST`), `opportunity-search.pg.ts`, `db.probe.pg.ts`, `db-smoke.pg.ts` (`pg_stat_ssl`); 45 `::` casts in the four search files |
+| Prisma queries | `mode: 'insensitive'` (PostgreSQL only in Prisma) | 6, in 5 files (admin users, sources, listings ×2, mention search, opportunities index) |
+| Scripts | `pg` in `db-roles.mjs`, `load-db.mjs`, `db-activity.mjs`; `with-test-db.mjs`, `remote-db.mjs` | 5 |
+| Backups | `db-backup.yml` (`pg_dump`, restore check), `docs/runbooks/restore.md` | 1 workflow, 1 runbook |
+| Email | `mailer.smtp.ts` exists; production refuses `MAIL_PROVIDER=smtp` (D-592) | 1 rule |
+| Web | Cloudflare Pages: `_headers` (security headers, CSP), `functions/` (the `/api` relay, `_middleware.ts`, link previews for projects, opportunities and profiles, `robots.txt`, 4 sitemaps) | 11 functions, 1 headers file |
+| Already done | Redis, BullMQ and the worker gone (H1, H2); jobs run by a tick (`npm run tick` from cron, `JOB_TICK=cron`) | — |
+
+Already written: the MySQL forms of the search queries (`search-documents.mysql.md`,
+`people-search.mysql.md`, `project-search.mysql.md`), `db-smoke.mysql.md`, and
+`prisma/mysql-allow.json` with the 5 schema lines that differ.
+
+## 2. Slices
+
+| Slice | What | Size | Depends on |
+|---|---|---|---|
+| **Y1** | **Files on disk.** A `DiskStorage` adapter behind the `Storage` port, chosen by `STORAGE_DRIVER=disk` (D-646): files under `STORAGE_DIR` outside the web root, public ones at a stable API URL, private ones through HMAC-signed links that expire; served by `/api/v1/files/...` without a session or a database connection; the same contract tests on both adapters | ~450 (built) | — |
+| **Y2** | **MySQL schema and migrations.** Prisma `provider = "mysql"` with the MariaDB/MySQL driver adapter; one new baseline migration for MySQL (the 22 PostgreSQL ones can't be replayed); `String[]` → JSON; `JSONB` defaults as expressions; the search columns without `tsvector` and the `FULLTEXT` indexes; `mode: 'insensitive'` removed (MySQL's `_ci` collation already ignores case); `DATABASE_URL` as `mysql://` (no TLS on `localhost`); MySQL in Docker and CI instead of PostgreSQL; the two DB users (owner for migrations, `app_user` that can't change or delete audit rows) as `GRANT`s locally and as cPanel privileges on Yegara | ~400 | Q-2 |
+| **Y3** | **Search and the other raw SQL on MySQL.** The 6 `*.pg.ts` files get `*.mysql.ts` forms (from the `.mysql.md` notes): `INSERT … ON DUPLICATE KEY UPDATE`, `MATCH … AGAINST` with the `ngram` parser instead of `tsvector` and `pg_trgm`, `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; the search relevance and Ethiopic tests run on MySQL | ~350 | Y2, Q-2 |
+| **Y4** | **Email through cPanel SMTP.** Production accepts `MAIL_PROVIDER=smtp` when it uses TLS and a login; the job tick sends at most 120 emails an hour (under Yegara's 150) and leaves the rest queued; SPF, DKIM and DMARC from cPanel's Email Deliverability; the smoke check sends one | ~150 | Q-3 |
+| **Y5** | **The web on LiteSpeed.** `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 | Q-3 |
+| **Y6** | **Deploy, cron and backups.** A release script: build on the developer's machine (Yegara's process and memory limits), upload the API bundle and `dist`, `prisma migrate deploy`, restart Passenger; the Prisma pool sized so all processes stay under 20 connections; cPanel cron: the job tick every 5 minutes, a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4); the monitor's URLs | ~300 | Y2, Q-4 |
+| **Y7** | **Restore runbook and the cut-over.** `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
+
+**Total ~2,300 lines in 7 slices.** Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6 → Y7.
+Each slice keeps the free stand-ins working (both adapters, both databases until Y7), so `main`
+stays deployable on Render the whole time. Gate A's evidence (backups, the drill, ZAP, Lighthouse,
+the smoke check) is taken on whichever host the pilot runs on (Q-1).
+
+## 3. Questions for Sabona (business and infrastructure)
+
+**Answered 2026-12-13 (D-647):** Q-1 move first, the pilot runs on Yegara; Q-2 MySQL 8 (the
+`ngram` parser as planned, no trigram table); Q-3 a domain we already have (its name before Y5);
+Q-4 Robera downloads the encrypted backup once a week (Y6 makes it one link and a reminder).
+The asked questions, with the recommendations given:
+
+- **Q-1 Where the R1 pilot runs.** Recommended: **move first, pilot on Yegara.** S00b (domain,
+  email, files) and Gate A's evidence would otherwise be set up twice, and real members' data
+  would have to be copied from PostgreSQL to MySQL (Y7's riskiest part); counsel's hosting wording
+  (C-7) should describe the host the members actually use. The move takes about 7 slices, while
+  legal v1 is the longest wait anyway.
+- **Q-2 Which database engine the Yegara account runs** (cPanel → phpMyAdmin or "MySQL Databases"
+  shows it): MySQL 8 or MariaDB. The planned search uses MySQL's `ngram` full-text parser, which
+  MariaDB doesn't have; on MariaDB Y3 needs a trigram table of our own (+~150 lines).
+- **Q-3 The domain.** The site and the API on one domain served by the Yegara account (the API
+  under `/api`). Which domain is it, and does it come with the hosting?
+- **Q-4 Our own backup copy off the server.** JetBackup is "a safety net, not an archive". Free
+  options: the nightly encrypted dump uploaded by the cron script to a Google Drive folder of a
+  project account (15 GB free) (recommended); or a weekly download to Robera's computer.
+
+## 4. Slice notes
+
+### Y1 — Files on disk (D-646)
+
+Built on `slice/pp1.14-y1-disk-files`, stacked on CI-B (#166).
+
+- **Config:** `STORAGE_DRIVER` (`s3` default, or `disk`); with `disk`, `STORAGE_DIR` (absolute)
+  and `STORAGE_URL_SECRET` (32+ characters when hosted) are required and the `S3_*` variables
+  aren't; with `s3` every `S3_*` variable is required as before. A preview always gets placeholder
+  S3, never the live disk.
+- **Adapter:** `storage.disk.ts`; shared key, TTL and cache rules moved to `storage.common.ts`.
+  Writes go to `.tmp/` and are renamed into place; the content type lives in `.meta/`.
+- **Serving:** `GET /api/v1/files/public/:prefix/:name` and `GET /api/v1/files/private/:prefix/:name`
+  (module `files`, registered before identity). Private links carry `exp`, an optional `dl` (the
+  download's `Content-Disposition`) and `sig`, an HMAC-SHA256 of bucket, key, expiry and `dl`;
+  a wrong or expired link answers 403 and a missing file 404, as S3 does. Headers: the stored type,
+  `Cache-Control` (public: a year, immutable; private: `private, no-store`), the API's CSP
+  (`default-src 'none'`) and `nosniff`, `Cross-Origin-Resource-Policy: cross-origin` so the web on
+  another origin (Pages, until Y5) can show them. With S3 both routes answer 404.
+- **Size and type limits** are checked by the upload services before storage, so they hold for both
+  adapters (tested on disk: 413, 415).
+- **Tests:** `storage.disk.test.ts` (unit: keys, links, tampering, expiry, layout);
+  `storage.contract.test.ts` (the same 8 checks on RustFS and on disk through HTTP);
+  `files.disk.test.ts` (the whole API on disk: the routes, an avatar upload with its limits and the
+  old file deleted, the data export built from files on disk and downloaded through a signed link).
+- **Docs:** `production-services.md` §4a. The data inventory is unchanged: keys and columns stay.

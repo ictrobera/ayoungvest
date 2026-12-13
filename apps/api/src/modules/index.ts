@@ -7,6 +7,7 @@ import * as audit from './audit/index.js';
 import * as content from './content/index.js';
 import { registerContentNotifications } from './content/notifications.js';
 import * as cspReports from './csp-reports/index.js';
+import * as files from './files/index.js';
 import * as health from './health/index.js';
 import * as identity from './identity/index.js';
 import { registerMetricsHooks } from './metrics-hooks.js';
@@ -33,6 +34,8 @@ import * as seo from './seo/index.js';
 export type Module = { register(container: Container, router: Router): void };
 
 export const modules: readonly Module[] = [
+  // Disk files (PP1.14-Y1) before identity: no session or database work per file.
+  files,
   identity,
   audit,
   admin,

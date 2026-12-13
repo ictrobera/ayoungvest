@@ -123,6 +123,41 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid(), JOB_TICK: 'worker' })).toThrow('JOB_TICK');
   });
 
+  it('STORAGE_DRIVER=disk needs an absolute STORAGE_DIR and a link secret, not the S3 settings (PP1.14-Y1)', () => {
+    expect(loadConfig(valid()).STORAGE_DRIVER).toBe('s3');
+    const s3Vars = Object.keys(valid()).filter((name) => name.startsWith('S3_'));
+    const disk = {
+      ...omit(valid(), ...s3Vars),
+      STORAGE_DRIVER: 'disk',
+      STORAGE_DIR: '/home/acct/ayoungvest-files',
+      STORAGE_URL_SECRET: 'local-link-secret',
+    };
+    expect(loadConfig(disk)).toMatchObject({
+      STORAGE_DRIVER: 'disk',
+      STORAGE_DIR: '/home/acct/ayoungvest-files',
+    });
+    expect(() => loadConfig(omit(disk, 'STORAGE_DIR', 'STORAGE_URL_SECRET'))).toThrow(
+      /STORAGE_DIR — missing[\s\S]*STORAGE_URL_SECRET — missing/,
+    );
+    expect(() => loadConfig({ ...disk, STORAGE_DIR: 'files' })).toThrow('STORAGE_DIR — invalid');
+    expect(() => loadConfig({ ...disk, STORAGE_DRIVER: 'ftp' })).toThrow('STORAGE_DRIVER');
+    // With S3 (the default) the disk settings aren't needed, and each S3 one is.
+    expect(() => loadConfig(omit(valid(), 'S3_BUCKET_PRIVATE'))).toThrow(
+      'S3_BUCKET_PRIVATE — missing',
+    );
+    const hostedDisk = {
+      ...omit(hosted('production'), ...s3Vars),
+      STORAGE_DRIVER: 'disk',
+      STORAGE_DIR: '/home/acct/ayoungvest-files',
+    };
+    expect(() => loadConfig({ ...hostedDisk, STORAGE_URL_SECRET: 'too-short' })).toThrow(
+      'STORAGE_URL_SECRET — invalid (expected at least 32 characters in production)',
+    );
+    expect(
+      loadConfig({ ...hostedDisk, STORAGE_URL_SECRET: `${SECRET}-files` }).STORAGE_DRIVER,
+    ).toBe('disk');
+  });
+
   it('requires S3_PUBLIC_BASE_URL, strips a trailing slash and needs https in hosted environments', () => {
     expect(() => loadConfig(omit(valid(), 'S3_PUBLIC_BASE_URL'))).toThrow('S3_PUBLIC_BASE_URL');
     expect(

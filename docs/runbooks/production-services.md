@@ -125,6 +125,27 @@ stays within the free tier: approve that first.
 
 **Send back:** the public files domain, and "R2 values saved".
 
+### 4a. Files on the server's disk instead (Yegara, PP1.14-Y1, D-646)
+
+On Yegara shared hosting there is no R2: the API keeps files in a folder on the account's disk and
+serves them itself (`STORAGE_DRIVER=disk`). Public files (photos) are at
+`<API_ORIGIN>/api/v1/files/public/<prefix>/<name>`, cached for a year; private files (post and
+project images, evidence, exports) only through a link signed with `STORAGE_URL_SECRET` that expires
+after at most an hour (an export link after 5 minutes), as R2's signed links did. Serving a file reads
+no session and uses no database connection. Same size and type limits as with R2 (they are checked
+before storage).
+
+| Variable | Value |
+|---|---|
+| `STORAGE_DRIVER` | `disk` |
+| `STORAGE_DIR` | an absolute folder **outside** `public_html`, e.g. `/home/<cpanel-user>/ayoungvest-files` |
+| `STORAGE_URL_SECRET` | a new random secret of at least 32 characters (secret; changing it ends the open links) |
+
+The `S3_*` variables are then not needed. Layout: `public/` and `private/` hold the files,
+`.meta/` their content types, `.tmp/` writes in progress; back up `public/`, `private/` and `.meta/`
+together (the backup slice, Y6). The files are not encrypted at rest on shared hosting:
+`encryption.md` changes with the move (Y7).
+
 ## 5. Sentry (error tracking)
 
 1. Create an account at sentry.io. **Choose the EU data region** when asked. It can't be changed
