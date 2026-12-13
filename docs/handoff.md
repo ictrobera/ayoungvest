@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **UX-F3, 2026-12-13 (D-643):** `slice/pp1.14-ux-f3`, stacked on UX-F2 (#164). Your own empty profile offers a labelled "Post a project". Rechecked first: Actions still refused on billing (CI on #161 to #164, 2026-12-12 20:16 UTC), API still on `8355eb7`. The full local CI on top of the stack: fast job, test:int 761, browser suite 208 passed, 52 skipped, none flaky. **Next:** Robera's steps (Actions billing first); the sign-up switch after legal v1. Last decision **D-643**.
+>
 > **UX-F2, 2026-12-12 (D-642):** `slice/pp1.14-ux-f2`, stacked on UX-F1. The floating "+" is left out on onboarding, the new-project page and the editor. **Next:** UX-F3 (a labelled "Post a project" in the own profile's empty Projects section, D-643), then test:int and the browser suite on top of the stack, then the progress page. Last decision **D-642**.
 >
 > **UX-F1, 2026-12-12 (D-641):** `slice/pp1.14-ux-f1`, stacked on the pre-check. A new path starts at the top (`ScrollOnNavigate`); the editor no longer opens at its bottom after "Save draft". Last decision **D-641**.

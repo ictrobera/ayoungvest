@@ -2432,7 +2432,8 @@ the editor opens at the top.
 **Checks (Node 26.12.0; CI uses 24):** the CI fast job: gitleaks allow markers, vite-env, lint (0
 errors, 10 warnings), format:check, typecheck, depcruise, MySQL schema check, data inventory,
 `npm test`, test:tools, build with `AV_BUILD_CANARY` and its three bundle checks, size (205.86 of
-250 kB); gitleaks over the new commit. test:int and the browser suite run on UX-F3, which holds this.
+250 kB); gitleaks over the new commit. test:int and the browser suite ran on UX-F3, which holds this:
+all passed, none flaky (see UX-F3).
 
 **Actual lines:** production 37 (the component 34, the router 3); tests 87.
 
@@ -2444,4 +2445,25 @@ errors, 10 warnings), format:check, typecheck, depcruise, MySQL schema check, da
 and the project editor. Four unit tests in `nav.test.tsx`.
 
 **Checks (Node 26.12.0; CI uses 24):** the CI fast job as UX-F1 (size 205.91 of 250 kB); gitleaks
-over the new commit. test:int and the browser suite: not run yet (with UX-F3).
+over the new commit. test:int and the browser suite ran on UX-F3, which holds this: all passed, none
+flaky (see UX-F3).
+
+### UX-F3 — a labelled "Post a project" on your own empty profile (D-643)
+
+**Branch:** `slice/pp1.14-ux-f3`, from `slice/pp1.14-ux-f2`. 2026-12-13.
+
+**Built:** `ProfileProjects` on your own profile with no projects: under "Projects you create or join
+appear here." a "Post a project" button-link to `/projects/new` (`common:nav.postProject`, no new
+text). Other members' profiles unchanged. One unit test in `ProfilePage.test.tsx` (fails without it).
+Walked again on the 360 px phone after "Finish setup": the labelled link at y = 618, above the fold,
+beside the floating "+".
+
+**Checks (Node 26.12.0; CI uses 24), on top of the stack:** the CI fast job: gitleaks self-tests and
+allow markers, vite-env, lint (0 errors, 10 warnings), format:check, typecheck, depcruise, MySQL
+schema check, data inventory, `npm test` (web 661), test:tools 139, build with `AV_BUILD_CANARY` and
+its three bundle checks, size (205.92 of 250 kB); test:int 761; the browser suite with `CI=1` on
+Playwright 1.65.1's Chromium 1255: 208 passed, 52 skipped, none flaky (`layouts.spec.ts` and
+`accessibility.spec.ts` unchanged by UX-F1's scroll reset and UX-F2's floating button); gitleaks over
+the new commit.
+
+**Actual lines:** production +17/−4; tests +12.

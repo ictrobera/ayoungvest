@@ -198,6 +198,18 @@ describe('profile page', () => {
     projects.items = [];
   });
 
+  it("[UX-F3, D-643] your own empty Projects offers a labelled Post a project; others' do not", async () => {
+    projects.items = [];
+    open(`/u/${ME}`, 'member', () => json(200, { data: { ...PROFILE, userId: ME } }));
+    const own = await screen.findByText('Projects you create or join appear here.', {}, SLOW);
+    const link = within(own.parentElement!).getByRole('link', { name: 'Post a project' });
+    expect(link.getAttribute('href')).toBe('/projects/new');
+    cleanup();
+    open(`/u/${ID}`, 'member', () => json(200, { data: PROFILE }));
+    const other = await screen.findByText('No projects to show yet.', {}, SLOW);
+    expect(within(other.parentElement!).queryByRole('link')).toBeNull();
+  });
+
   it('/profile opens your own profile', async () => {
     const { router } = open('/profile', 'member', () =>
       json(200, { data: { ...PROFILE, userId: ME } }),
