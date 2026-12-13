@@ -1,14 +1,15 @@
-# CI quality gates (PM0.1-S05, MNT-01). Runs on every pull request and every push to main.
-# Actions are pinned to exact commit SHAs (version rules: stable, older than 7 days).
+# CI quality gates (PM0.1-S05, MNT-01). Runs on every push to main (each merge) and by hand; pull
+# requests are checked locally with the same steps before they're opened (D-644: the private repo has
+# GitHub Free's 2,000 minutes and a $0 limit, and CI on every pull request push used them up by the
+# 6th of the month). Actions are pinned to exact commit SHAs (version rules: stable, older than 7 days).
 # Minutes (D-519): GitHub bills every job by the started minute, so the fast checks share one job;
-# integration and browser tests run only when what they test changed, and a push to main whose
-# files are exactly what the merged pull request passed CI with runs the fast checks only.
+# integration and browser tests run only when what they test changed.
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -23,18 +24,20 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: read # to find the merged pull request of a push to main
-      actions: read # to read that pull request's CI result
+      actions: read # to find the last commit on main that passed CI
     outputs:
+      base: ${{ steps.changes.outputs.base }}
       code: ${{ steps.changes.outputs.code }}
       web: ${{ steps.changes.outputs.web }}
-      integration: ${{ steps.tested.outputs.done != 'true' && steps.changes.outputs.integration || 'false' }}
-      e2e: ${{ steps.tested.outputs.done != 'true' && steps.changes.outputs.e2e || 'false' }}
-      tested: ${{ steps.tested.outputs.done == 'true' }}
+      integration: ${{ steps.changes.outputs.integration }}
+      e2e: ${{ steps.changes.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      # Compared with the last commit on main that passed CI (D-644), not the previous push: a quick
+      # second merge cancels the first run, and its changes must still be tested. No such commit
+      # (or a fetch error) runs everything.
       # Docs-only changes (docs/** and *.md, except docs/i18n, which a unit test reads) run only
       # gitleaks, lint and prettier.
       # Integration tests run when the API or shared code changes; browser tests (full stack since
@@ -42,12 +45,16 @@ jobs:
       - name: Detect changes
         id: changes
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           all() { for k in code web integration e2e; do echo "$k=true" >> "$GITHUB_OUTPUT"; done; }
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            all; echo "No usable base commit: running all jobs."; exit 0
+          BASE=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null) || BASE=""
+          if [ -z "$BASE" ] || ! git merge-base --is-ancestor "$BASE" HEAD 2>/dev/null; then
+            all; echo "No commit on main has passed CI before this one: running all jobs."; exit 0
           fi
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"; echo "Last commit that passed CI: $BASE"
           files=$(git diff --name-only "$BASE" HEAD)
           echo "Changed files:"; echo "$files"
           has() { echo "$files" | grep -qE "$1"; }
@@ -58,36 +65,11 @@ jobs:
           if [ "$code" = true ] && { has '^apps/api/' || has "$common"; }; then integration=true; fi
           if [ "$web" = true ] || [ "$integration" = true ]; then e2e=true; fi
           for k in code web integration e2e; do echo "$k=${!k}" >> "$GITHUB_OUTPUT"; echo "$k: ${!k}"; done
-      # A push to main runs the checks again only if main now differs from what the merged pull
-      # request last passed CI with (it wasn't up to date with main); otherwise only this job runs,
-      # and Render sees the skipped jobs as passed. Anything
-      # unclear (no pull request, CI not green, a fetch error) keeps the full run.
-      - name: Already tested in the pull request?
-        id: tested
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // empty' 2>/dev/null) || pr=""
-          case "$pr" in '' | *[!0-9]*) echo "No merged pull request found: full run."; exit 0 ;; esac
-          head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha 2>/dev/null) || head=""
-          green=$(gh api "repos/$REPO/actions/runs?head_sha=$head&event=pull_request" \
-            --jq '[.workflow_runs[] | select(.name == "CI")] | first | .conclusion // empty' 2>/dev/null) || green=""
-          git fetch --quiet origin "refs/pull/$pr/head" || { echo "Couldn't fetch PR #$pr: full run."; exit 0; }
-          if [ "$green" = success ] && [ "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse HEAD^{tree})" ]; then
-            echo "Main is exactly what PR #$pr passed CI with: nothing to run again."
-            echo "done=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "PR #$pr: CI result '$green' or different files: full run."
-          fi
 
   # The fast checks in one job (D-519): one checkout and one npm install instead of nine. Each step
   # is named after the check it runs, so a failure says which check failed.
   checks:
     needs: changes
-    if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,9 +82,9 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks && sudo mv gitleaks /usr/local/bin/ && rm gitleaks.tar.gz
       - name: 'gitleaks: scan new commits for secrets'
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ needs.changes.outputs.base }}
         run: |
-          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
+          if [ -n "$BASE" ]; then
             gitleaks git --redact --no-banner --config .gitleaks.toml --log-opts="$BASE..HEAD"
           else
             gitleaks git --redact --no-banner --config .gitleaks.toml
