@@ -11,6 +11,16 @@ import { isPreviewInstance, previewSource } from './preview.js';
 const APP_ENVS = ['development', 'test', 'preview', 'staging', 'production'] as const;
 const HOSTED = new Set(['preview', 'staging', 'production']);
 
+/** True for a mysql:// URL whose host is this machine (null when it doesn't parse). */
+function isLocalMysql(url: string): boolean | null {
+  try {
+    const u = new URL(url);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  } catch {
+    return null;
+  }
+}
+
 /** The `sslmode` of a database URL, or null (also for a URL that doesn't parse). */
 function sslModeOf(url: string): string | null {
   try {
@@ -74,8 +84,9 @@ const schema = z.object({
   APP_ENV: z.enum(APP_ENVS).default('development'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATABASE_URL: urlWith('postgresql:', 'postgres:'),
-  DATABASE_URL_TEST: urlWith('postgresql:', 'postgres:').optional(),
+  // PostgreSQL, or MySQL for Yegara (PP1.14-Y2, D-648), side by side until Y7.
+  DATABASE_URL: urlWith('postgresql:', 'postgres:', 'mysql:'),
+  DATABASE_URL_TEST: urlWith('postgresql:', 'postgres:', 'mysql:').optional(),
   // Where uploaded files live (PP1.14-Y1, D-646): `s3` an S3-compatible bucket (RustFS locally,
   // R2 when hosted); `disk` a folder on the server's disk (Yegara shared hosting), served by the API.
   STORAGE_DRIVER: z.enum(['s3', 'disk']).default('s3'),
@@ -267,8 +278,9 @@ const EXPECTED: Record<Name, string> = {
   APP_ENV: 'one of development, test, preview, staging, production',
   NODE_ENV: 'one of development, test, production',
   LOG_LEVEL: 'one of fatal, error, warn, info, debug, trace, silent',
-  DATABASE_URL: 'a postgresql:// URL (with sslmode=verify-full in hosted environments)',
-  DATABASE_URL_TEST: 'a postgresql:// URL (required in test)',
+  DATABASE_URL:
+    'a postgresql:// URL (with sslmode=verify-full in hosted environments) or a mysql:// URL (on localhost in hosted environments)',
+  DATABASE_URL_TEST: 'a postgresql:// or mysql:// URL (required in test)',
   STORAGE_DRIVER: 's3 or disk',
   STORAGE_DIR: 'an absolute folder path (required when STORAGE_DRIVER=disk)',
   STORAGE_URL_SECRET:
@@ -444,9 +456,14 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     if (raw.S3_PUBLIC_BASE_URL && !raw.S3_PUBLIC_BASE_URL.startsWith('https://')) {
       problems.push(`S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in ${appEnv})`);
     }
-    // The database over TLS with its certificate checked (PP1.14-S03, D-596; D-400). Never echoes
-    // the URL, which holds the password.
-    if (raw.DATABASE_URL && sslModeOf(raw.DATABASE_URL) !== 'verify-full') {
+    // PostgreSQL over TLS with its certificate checked (PP1.14-S03, D-596; D-400). MySQL only on
+    // the same machine (Yegara: no remote database access, no TLS on localhost; D-653). Never
+    // echoes the URL, which holds the password.
+    if (raw.DATABASE_URL?.startsWith('mysql:')) {
+      if (isLocalMysql(raw.DATABASE_URL) !== true) {
+        problems.push(`DATABASE_URL — invalid (expected a mysql:// URL on localhost in ${appEnv})`);
+      }
+    } else if (raw.DATABASE_URL && sslModeOf(raw.DATABASE_URL) !== 'verify-full') {
       problems.push(`DATABASE_URL — invalid (expected sslmode=verify-full in ${appEnv})`);
     }
     if (raw.RATE_LIMIT_PEPPER && raw.RATE_LIMIT_PEPPER.length < 32) {

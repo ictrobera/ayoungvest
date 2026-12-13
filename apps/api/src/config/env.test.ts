@@ -195,6 +195,37 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...hosted('development'), DATABASE_URL: url })).not.toThrow();
   });
 
+  it('accepts MySQL on localhost when hosted, and nowhere else, without echoing it (Y2, D-653)', () => {
+    const local = 'mysql://cp_app:Str0ngDbPassw0rd@localhost:3306/cp_ayoungvest';
+    expect(loadConfig({ ...hosted('production'), DATABASE_URL: local }).DATABASE_URL).toBe(local);
+    expect(() =>
+      loadConfig({
+        ...hosted('production'),
+        DATABASE_URL: local.replace('localhost', '127.0.0.1'),
+      }),
+    ).not.toThrow();
+    let message = '';
+    try {
+      loadConfig({
+        ...hosted('production'),
+        DATABASE_URL: local.replace('localhost', 'db.example.com'),
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain(
+      'DATABASE_URL — invalid (expected a mysql:// URL on localhost in production)',
+    );
+    expect(message).not.toContain('Str0ngDbPassw0rd');
+    // Local runs may use the Docker MySQL on any host name.
+    expect(() =>
+      loadConfig({ ...valid(), DATABASE_URL: 'mysql://app_user:x@mysql:3306/ayoungvest' }),
+    ).not.toThrow();
+    expect(() =>
+      loadConfig({ ...valid(), DATABASE_URL: 'mariadb://app_user:x@localhost/a' }),
+    ).toThrow('DATABASE_URL — invalid');
+  });
+
   it('requires RESEND_API_KEY only when MAIL_PROVIDER=resend, without echoing values', () => {
     expect(loadConfig(valid()).RESEND_API_KEY).toBeUndefined();
     expect(() => loadConfig({ ...valid(), MAIL_PROVIDER: 'resend' })).toThrow(

@@ -33,16 +33,16 @@ Already written: the MySQL forms of the search queries (`search-documents.mysql.
 | Slice | What | Size | Depends on |
 |---|---|---|---|
 | **Y1** | **Files on disk.** A `DiskStorage` adapter behind the `Storage` port, chosen by `STORAGE_DRIVER=disk` (D-646): files under `STORAGE_DIR` outside the web root, public ones at a stable API URL, private ones through HMAC-signed links that expire; served by `/api/v1/files/...` without a session or a database connection; the same contract tests on both adapters | ~450 (built) | — |
-| **Y2** | **MySQL schema and migrations.** Prisma `provider = "mysql"` with the MariaDB/MySQL driver adapter; one new baseline migration for MySQL (the 22 PostgreSQL ones can't be replayed); `String[]` → JSON; `JSONB` defaults as expressions; the search columns without `tsvector` and the `FULLTEXT` indexes; `mode: 'insensitive'` removed (MySQL's `_ci` collation already ignores case); `DATABASE_URL` as `mysql://` (no TLS on `localhost`); MySQL in Docker and CI instead of PostgreSQL; the two DB users (owner for migrations, `app_user` that can't change or delete audit rows) as `GRANT`s locally and as cPanel privileges on Yegara | ~400 | Q-2 |
-| **Y3** | **Search and the other raw SQL on MySQL.** The 6 `*.pg.ts` files get `*.mysql.ts` forms (from the `.mysql.md` notes): `INSERT … ON DUPLICATE KEY UPDATE`, `MATCH … AGAINST` with the `ngram` parser instead of `tsvector` and `pg_trgm`, `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; the search relevance and Ethiopic tests run on MySQL | ~350 | Y2, Q-2 |
+| **Y2** | **MySQL schema and migrations** (built, D-648 to D-655). Side by side with PostgreSQL until Y7: a generated MySQL schema (`prisma/mysql/schema.prisma`) with its own client and one baseline migration, picked by a `mysql://` `DATABASE_URL`; `FULLTEXT` `ngram` indexes; `String[]` → JSON; JSON defaults as expressions; `insensitive()` for the 6 case-insensitive filters; `READ COMMITTED` on MySQL; MySQL 8.0 in Docker and in CI's integration matrix; the two DB users (owner, `app_user` that can't change or delete audit rows: triggers) as grants locally and as cPanel privileges on Yegara | ~440 (built) | Q-2 |
+| **Y3** | **Search and the other raw SQL on MySQL.** The 6 `*.pg.ts` files get `*.mysql.ts` forms (from the `.mysql.md` notes): `INSERT … ON DUPLICATE KEY UPDATE`, `MATCH … AGAINST` with the `ngram` parser instead of `tsvector` and `pg_trgm`, `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; the search relevance and Ethiopic tests run on MySQL; `test/mysql-pending.json` emptied (the 21 files run on MySQL) | ~350 | Y2, Q-2 |
 | **Y4** | **Email through cPanel SMTP.** Production accepts `MAIL_PROVIDER=smtp` when it uses TLS and a login; the job tick sends at most 120 emails an hour (under Yegara's 150) and leaves the rest queued; SPF, DKIM and DMARC from cPanel's Email Deliverability; the smoke check sends one | ~150 | Q-3 |
 | **Y5** | **The web on LiteSpeed.** `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 | Q-3 |
 | **Y6** | **Deploy, cron and backups.** A release script: build on the developer's machine (Yegara's process and memory limits), upload the API bundle and `dist`, `prisma migrate deploy`, restart Passenger; the Prisma pool sized so all processes stay under 20 connections; cPanel cron: the job tick every 5 minutes, a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4); the monitor's URLs | ~300 | Y2, Q-4 |
 | **Y7** | **Restore runbook and the cut-over.** `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
 
 **Total ~2,300 lines in 7 slices.** Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6 → Y7.
-Each slice keeps the free stand-ins working (both adapters, both databases until Y7), so `main`
-stays deployable on Render the whole time. Gate A's evidence (backups, the drill, ZAP, Lighthouse,
+Each slice keeps the free stand-ins working (both adapters, both databases until Y7, D-648), so
+`main` stays deployable on Render the whole time. Gate A's evidence (backups, the drill, ZAP, Lighthouse,
 the smoke check) is taken on whichever host the pilot runs on (Q-1).
 
 ## 3. Questions for Sabona (business and infrastructure)
@@ -92,3 +92,31 @@ Built on `slice/pp1.14-y1-disk-files`, stacked on CI-B (#166).
   `files.disk.test.ts` (the whole API on disk: the routes, an avatar upload with its limits and the
   old file deleted, the data export built from files on disk and downloaded through a signed link).
 - **Docs:** `production-services.md` §4a. The data inventory is unchanged: keys and columns stay.
+
+### Y2 — MySQL schema and migrations (D-648 to D-655)
+
+Built on `slice/pp1.14-y2-mysql`, stacked on Y1 (#167). PostgreSQL stays the default (Sabona, D-648).
+
+- **Schema:** `prisma/mysql/schema.prisma` is generated by `node tools/ci/check-mysql-schema.mjs
+  --write` from `schema.prisma`, `mysql-allow.json` (each item's MySQL line) and `mysql-lines.json`
+  (lines valid on both but different on MySQL). Indexed or defaulted strings are `VARCHAR(191)`,
+  the rest `TEXT`. The fast job fails when the committed copy is out of date (D-649).
+- **Migration:** one baseline, `prisma/mysql/migrations/0000_baseline`, edited after
+  `migrate diff --from-empty`: `utf8mb4_0900_ai_ci`, the 9 JSON defaults, `WITH PARSER ngram`, the
+  audit genesis row and 4 triggers. `db:drift` is clean on MySQL (D-650).
+- **Users:** `db:roles` on a `mysql://` URL creates `app_user` with SELECT, INSERT, UPDATE, DELETE
+  on the database; the triggers keep audit rows unchanged for everyone. The triggers need the binary
+  log off or `log_bin_trust_function_creators` on: Docker and CI run `--skip-log-bin`, and Robera
+  checks Yegara's settings (`production-services.md` §4b) before Y6 (D-651).
+- **Client:** `createPrismaClient` picks the MySQL client and the MariaDB adapter for `mysql://`;
+  every MySQL session runs `READ COMMITTED`; `insensitive()` and `jsonPath()` cover the two
+  query differences; MySQL's foreign-key error 1216 is recognised (D-652, D-655).
+- **Config:** `mysql://` accepted; hosted only on `localhost` (D-653).
+- **Tests:** `npm run db:deploy:test:mysql`, `db:roles:test:mysql`, `test:int:mysql` (the
+  `MYSQL_*_URL_TEST` lines of `.env.example`). 90 of 111 integration files run on MySQL; the 21 in
+  `test/mysql-pending.json` all go through the PostgreSQL search SQL (directly, or through the
+  outbox handlers that reindex) and come back in Y3. CI's `integration` job runs both databases.
+  New checks: the audit triggers, mixed-case queries at the 6 filters, the generator's rules.
+- **Unchanged until Y6/Y7:** `load-db.mjs`, `db-activity.mjs`, `remote-db.mjs`, `db-backup.yml`
+  (PostgreSQL tools); the data inventory (it lists the PostgreSQL columns; on MySQL only the two
+  `tsv_*` columns are missing).

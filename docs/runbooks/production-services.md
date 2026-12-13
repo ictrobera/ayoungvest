@@ -146,6 +146,36 @@ The `S3_*` variables are then not needed. Layout: `public/` and `private/` hold 
 together (the backup slice, Y6). The files are not encrypted at rest on shared hosting:
 `encryption.md` changes with the move (Y7).
 
+### 4b. The MySQL database on Yegara (PP1.14-Y2, D-648 to D-653)
+
+On Yegara the database is the account's MySQL, reachable only from the same server (`localhost`,
+no TLS needed). Two users, as with PostgreSQL (D-251): the **owner** runs the migrations; the
+**app** user, which the API uses, may read and write rows but has no right to change tables. Audit
+rows are protected by triggers that come with the migrations (D-651): nobody can change or delete
+them, not even the owner.
+
+1. **Check first (needed before Y6), in phpMyAdmin → SQL**, and send Sabona the three values:
+   `SHOW VARIABLES WHERE Variable_name IN ('version', 'log_bin', 'log_bin_trust_function_creators');`
+   The audit triggers can be created when `log_bin` is `OFF` or `log_bin_trust_function_creators`
+   is `ON`. If neither, we keep the audit log's hash chain check instead (it shows any change).
+2. cPanel → **MySQL® Databases** → *Create New Database*: `ayoungvest` (cPanel adds your account
+   name in front, e.g. `<cpanel-user>_ayoungvest`).
+3. *Add New User*: `owner`, with a password from the generator made of **letters and digits only**,
+   32 characters (symbols would have to be encoded in the URL). *Add User To Database*: owner →
+   the database, **ALL PRIVILEGES**.
+4. *Add New User*: `app`, another letters-and-digits password. *Add User To Database*: app → the
+   database, tick **only SELECT, INSERT, UPDATE, DELETE**.
+5. The API's settings (Setup Node.js App, Y6), both secret:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `mysql://<cpanel-user>_app:<app password>@localhost:3306/<cpanel-user>_ayoungvest` |
+| `MIGRATION_DATABASE_URL` | `mysql://<cpanel-user>_owner:<owner password>@localhost:3306/<cpanel-user>_ayoungvest` |
+
+In a hosted environment a `mysql://` URL must point at `localhost` (the API refuses any other host,
+D-653). The tables are created by the release script's `prisma migrate deploy` (Y6), run as the
+owner.
+
 ## 5. Sentry (error tracking)
 
 1. Create an account at sentry.io. **Choose the EU data region** when asked. It can't be changed

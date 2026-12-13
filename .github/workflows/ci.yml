@@ -170,6 +170,19 @@ jobs:
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
+    # PostgreSQL and MySQL side by side until the move to Yegara is finished (PP1.14-Y2, D-648,
+    # D-654). On MySQL the files in apps/api/test/mysql-pending.json are left out until Y3.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - db: postgresql
+            app: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+            owner: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+          - db: mysql
+            app: mysql://app_user:ayoungvest@127.0.0.1:3306/ayoungvest_test
+            owner: mysql://ayoungvest:ayoungvest@127.0.0.1:3306/ayoungvest_test
+    name: integration (${{ matrix.db }})
     # Mirrors docker-compose.yml (PM0.1-S03): local-only CI credentials, never real secrets.
     services:
       postgres:
@@ -189,10 +202,10 @@ jobs:
     env:
       NODE_ENV: test
       # Two roles (PP1.2-S01, D-251): the app and tests as the restricted app_user, migrations as the owner.
-      DATABASE_URL: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
-      DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
-      MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
-      MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      DATABASE_URL: ${{ matrix.app }}
+      DATABASE_URL_TEST: ${{ matrix.app }}
+      MIGRATION_DATABASE_URL: ${{ matrix.owner }}
+      MIGRATION_DATABASE_URL_TEST: ${{ matrix.owner }}
       S3_ENDPOINT: http://localhost:9000
       S3_REGION: us-east-1
       S3_ACCESS_KEY_ID: ayoungvest-local
@@ -221,6 +234,22 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
+      # As docker-compose.yml: no binary log, so the owner (no SUPER, like a cPanel user) may
+      # create the audit triggers (D-651); the init script makes the owner's rights.
+      - name: Start MySQL
+        if: matrix.db == 'mysql'
+        run: |
+          docker run -d --name mysql -p 3306:3306 \
+            -e MYSQL_ROOT_PASSWORD=ayoungvest-root -e MYSQL_DATABASE=ayoungvest \
+            -e MYSQL_USER=ayoungvest -e MYSQL_PASSWORD=ayoungvest \
+            -v "$PWD/docker/mysql/init:/docker-entrypoint-initdb.d:ro" mysql:8.0.46 \
+            --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci --skip-log-bin
+          for i in $(seq 1 90); do
+            docker exec mysql mysql -uayoungvest -payoungvest -h127.0.0.1 ayoungvest_test \
+              -e 'SELECT 1' >/dev/null 2>&1 && echo "MySQL ready" && exit 0
+            sleep 2
+          done
+          docker logs mysql; exit 1
       # RustFS replaces MinIO (D-150); started with docker run because service containers
       # can't set the server command and environment the same way as compose.
       - name: Start RustFS (S3)

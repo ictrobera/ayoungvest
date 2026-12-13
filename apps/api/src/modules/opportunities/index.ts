@@ -3,6 +3,7 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
+import { insensitive } from '../../shared/infrastructure/prisma.js';
 import { auditService } from '../audit/index.js';
 import { listingCases } from '../moderation/index.js';
 import { englishLabels, searchLimit, searchStore } from '../search/index.js';
@@ -178,7 +179,7 @@ export function opportunityImport(deps: CoreDeps) {
     sourceIdByName: async (name: string) =>
       (
         await deps.prisma.opportunitySource.findFirst({
-          where: { name: { equals: name, mode: 'insensitive' } },
+          where: { name: { equals: name, ...insensitive() } },
           select: { id: true },
         })
       )?.id ?? null,
