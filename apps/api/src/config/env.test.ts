@@ -251,7 +251,7 @@ describe('loadConfig', () => {
     expect(config.MAIL_SMTP_PORT).toBeUndefined();
   });
 
-  describe('production requirements (PP1.14-S00b, D-592)', () => {
+  describe('production requirements (PP1.14-S00b, D-592; D-661)', () => {
     it('accepts Resend without SMTP settings', () => {
       expect(loadConfig(hosted('production')).MAIL_PROVIDER).toBe('resend');
     });
@@ -263,16 +263,64 @@ describe('loadConfig', () => {
       expect(loadConfig(omit(hosted('staging'), 'SENTRY_DSN')).SENTRY_DSN).toBeUndefined();
     });
 
-    it('refuses MAIL_PROVIDER=smtp in production only', () => {
+    describe('SMTP in production: TLS and a login (PP1.14-Y4, D-661)', () => {
+      const PASS = 'Mailb0xPassw0rdFromCpanel';
       const smtp = {
         MAIL_PROVIDER: 'smtp',
-        MAIL_SMTP_HOST: 'smtp.example.com',
-        MAIL_SMTP_PORT: '587',
+        MAIL_SMTP_HOST: 'mail.example.com',
+        MAIL_SMTP_PORT: '465',
+        MAIL_SMTP_USER: 'no-reply@example.com',
+        MAIL_SMTP_PASS: PASS,
       };
-      expect(errorOf({ ...hosted('production'), ...smtp }).message).toContain(
-        'MAIL_PROVIDER — invalid (expected resend in production)',
-      );
-      expect(loadConfig({ ...hosted('staging'), ...smtp }).MAIL_PROVIDER).toBe('smtp');
+
+      it('accepts implicit TLS on 465 (set or by default) and STARTTLS, with a login', () => {
+        expect(loadConfig({ ...hosted('production'), ...smtp }).MAIL_PROVIDER).toBe('smtp');
+        expect(
+          loadConfig({ ...hosted('production'), ...smtp, MAIL_SMTP_TLS: 'implicit' }).MAIL_SMTP_TLS,
+        ).toBe('implicit');
+        const starttls = { ...smtp, MAIL_SMTP_PORT: '587', MAIL_SMTP_TLS: 'starttls' };
+        expect(loadConfig({ ...hosted('production'), ...starttls }).MAIL_SMTP_TLS).toBe('starttls');
+      });
+
+      it('refuses SMTP without TLS, naming the variable and never the values', () => {
+        const plain = errorOf({ ...hosted('production'), ...smtp, MAIL_SMTP_TLS: 'off' });
+        expect(plain.message).toContain(
+          'MAIL_SMTP_TLS — invalid (expected implicit or starttls in production)',
+        );
+        // Port 587 without a setting would send in the clear: refused as missing.
+        const unset = errorOf({ ...hosted('production'), ...smtp, MAIL_SMTP_PORT: '587' });
+        expect(unset.message).toContain('MAIL_SMTP_TLS — missing');
+        expect(plain.message + unset.message).not.toContain(PASS);
+        expect(plain.message + unset.message).not.toContain('mail.example.com');
+      });
+
+      it('refuses SMTP without the mailbox login', () => {
+        const message = errorOf({
+          ...hosted('production'),
+          ...omit(smtp, 'MAIL_SMTP_USER', 'MAIL_SMTP_PASS'),
+        }).message;
+        expect(message).toContain('MAIL_SMTP_USER — missing (expected the mailbox login');
+        expect(message).toContain('MAIL_SMTP_PASS — missing (expected the mailbox login');
+      });
+
+      it('keeps the TLS and login rules to production', () => {
+        const local = { ...smtp, MAIL_SMTP_TLS: 'off', MAIL_SMTP_USER: undefined };
+        expect(loadConfig({ ...hosted('staging'), ...local }).MAIL_PROVIDER).toBe('smtp');
+        expect(loadConfig(valid()).MAIL_SMTP_TLS).toBeUndefined();
+      });
+
+      it('caps the hourly limit at 150 in production; 120 hosted and 10,000 locally by default', () => {
+        expect(
+          errorOf({ ...hosted('production'), ...smtp, MAIL_HOURLY_LIMIT: '151' }).message,
+        ).toContain('MAIL_HOURLY_LIMIT — invalid (expected at most 150 in production)');
+        expect(loadConfig({ ...hosted('production'), ...smtp }).MAIL_HOURLY_LIMIT).toBe(120);
+        expect(loadConfig(hosted('preview')).MAIL_HOURLY_LIMIT).toBe(120);
+        expect(loadConfig(valid()).MAIL_HOURLY_LIMIT).toBe(10_000);
+        expect(loadConfig({ ...valid(), MAIL_HOURLY_LIMIT: '30' }).MAIL_HOURLY_LIMIT).toBe(30);
+        expect(errorOf({ ...valid(), MAIL_HOURLY_LIMIT: '0' }).message).toContain(
+          'MAIL_HOURLY_LIMIT — invalid',
+        );
+      });
     });
 
     it('refuses the placeholder SMTP host left over from preview mode', () => {

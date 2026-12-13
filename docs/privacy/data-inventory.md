@@ -4,7 +4,7 @@
      tools/ci/data-purposes.mjs (PP1.14-S06 and R2; D-597, D-606). Do not edit: change the
      purposes in data-purposes.mjs and run the script. CI fails when this file is out of date. -->
 
-77 tables, 613 columns, 171 of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).
+77 tables, 614 columns, 171 of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).
 
 ### OutboxEvent
 
@@ -40,6 +40,7 @@ Kept: A completed job a day (an email at once); a failed one 30 days (an email 2
 | `attempts` | `attempts` | Int |  | Attempts started so far (counted when claimed). |  |
 | `maxAttempts` | `max_attempts` | Int |  |  |  |
 | `backoffMs` | `backoff_ms` | Int |  |  |  |
+| `priority` | `priority` | Int |  | Lower runs first among due jobs (PP1.14-Y4: account-security emails before the others). |  |
 | `lockedUntil` | `locked_until` | DateTime? |  |  |  |
 | `lastError` | `last_error` | String? | yes |  | The error text, which may name the record that failed. |
 | `doneAt` | `done_at` | DateTime? |  |  |  |

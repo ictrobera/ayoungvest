@@ -176,6 +176,59 @@ In a hosted environment a `mysql://` URL must point at `localhost` (the API refu
 D-653). The tables are created by the release script's `prisma migrate deploy` (Y6), run as the
 owner.
 
+### 4c. Email through the Yegara mailbox (cPanel SMTP, PP1.14-Y4, D-661 to D-665)
+
+On Yegara the API sends through the account's own mail server instead of Resend: nothing to buy,
+the hosting includes it. The server sends at most 150 emails an hour for the account; the API
+stays at **120 in any 60 minutes**, counted for all its processes together (D-662). Emails over
+that wait in the queue and go out in the next window, oldest first, none dropped; verification,
+password reset and deletion emails go before the others and always have 20 of the 120 kept for
+them (D-663). Production refuses SMTP without TLS or without the login (D-661).
+
+The domain is the one we already have (its name before Y5); `<domain>` below.
+
+1. cPanel → **Email Accounts → Create**: `no-reply@<domain>`, a password from the generator
+   (store it in Bitwarden; Sabona never needs it). It is the sender; a member who answers an
+   email lands in this mailbox.
+2. On that account: **Connect Devices**. Under *Secure SSL/TLS Settings* note the **outgoing
+   server** and the **SMTP port** (usually `mail.<domain>` and `465`). Send these two to Sabona.
+3. cPanel → **Email Deliverability**: the domain must show **SPF** and **DKIM** as *Valid*. If it
+   says *Problems exist*, press **Manage** and then **Install the suggested record** for each.
+   This works when the domain's DNS is on Yegara (cPanel's Zone Editor). If the DNS is somewhere
+   else, copy the suggested SPF and DKIM records shown there into that DNS exactly, then check
+   again here.
+4. **DMARC** (watching only, as §3; reports to a free forwarder): cPanel → **Forwarders → Add
+   Forwarder**: `dmarc@<domain>` to your own address. Then add a TXT record (Zone Editor, or the
+   DNS host) named `_dmarc.<domain>` with
+   `v=DMARC1; p=none; rua=mailto:dmarc@<domain>`. In two weeks, if the reports show only our own
+   mail passing, change `p=none` to `p=quarantine` (§3.3).
+5. The API's settings (Setup Node.js App, Y6), the password secret:
+
+   | Variable | Value |
+   |---|---|
+   | `MAIL_PROVIDER` | `smtp` |
+   | `MAIL_SMTP_HOST` | the outgoing server from step 2, e.g. `mail.<domain>` |
+   | `MAIL_SMTP_PORT` | `465` |
+   | `MAIL_SMTP_TLS` | `implicit` (or `starttls` with port `587`) |
+   | `MAIL_SMTP_USER` | `no-reply@<domain>` |
+   | `MAIL_SMTP_PASS` | the mailbox password (secret) |
+   | `MAIL_FROM` | `AyoungVest <no-reply@<domain>>` |
+
+   Leave `MAIL_HOURLY_LIMIT` unset (120) and `RESEND_API_KEY` out. The server's certificate is
+   always checked: if the test below says `TLS failed`, the host doesn't match the certificate;
+   use exactly the host that Connect Devices shows under *Secure* settings.
+6. **Check** after the deploy (Y6), on the server in the app folder (cPanel → Terminal, or the
+   release script, Y6), with your own address
+   (never a member's; the command refuses members' addresses):
+   `npm run mail:test -- --to <your address>`. It prints `mail:test: sent (smtp, TLS, signed in);
+   1 of 120 emails this hour.` and never the host, the login or the password. In Gmail:
+   **⋮ → Show original**: SPF, DKIM and DMARC must each say **PASS**. Claude checks the public
+   records: `node tools/ops/smoke-production.mjs … --mail-domain <domain> --spf-name <domain>
+   --dkim-name default._domainkey.<domain>`.
+
+**Send back:** the outgoing server and port (step 2), "SPF and DKIM valid", "DMARC added" with the
+date for the two-week check, and the `mail:test` line.
+
 ## 5. Sentry (error tracking)
 
 1. Create an account at sentry.io. **Choose the EU data region** when asked. It can't be changed
@@ -231,7 +284,8 @@ owner.
 
 1. Claude opens a one-line PR: `APP_ENV: production` (and `APP_ORIGIN` = `https://<domain>`) in
    `render.yaml`. The founder approves the merge.
-2. Production refuses placeholders and requires Resend and `SENTRY_DSN`. **If anything is missing,
+2. Production refuses placeholders and requires `SENTRY_DSN` and Resend, or SMTP with TLS and
+   the login (§4c, D-661). **If anything is missing,
    the new deploy fails at start with the variable's name in the log, and Render keeps the previous
    version serving.** Fix the value, then deploy again.
 3. After **Live**: the smoke check again, and step 6.3.4 again (now `environment` = `production`).

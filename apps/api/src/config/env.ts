@@ -116,6 +116,13 @@ const schema = z.object({
   MAIL_FROM: text,
   MAIL_SMTP_USER: text.optional(),
   MAIL_SMTP_PASS: text.optional(),
+  // How the SMTP connection is encrypted (PP1.14-Y4, D-661): `implicit` TLS (465), `starttls`
+  // (587, refused if the server doesn't offer it), or `off` (Mailpit). Unset: implicit on 465.
+  // The certificate is always checked when TLS is used.
+  MAIL_SMTP_TLS: z.enum(['implicit', 'starttls', 'off']).optional(),
+  // Emails sent in any 60 minutes, by all processes together (D-662); Yegara allows 150. Unset:
+  // 120 in hosted environments, 10,000 locally and in tests (the suites send hundreds an hour).
+  MAIL_HOURLY_LIMIT: bounded(1, 10_000).optional(),
   // Server-side only (C-2, SEC-02); required when MAIL_PROVIDER=resend (PM0.2-S10).
   RESEND_API_KEY: text.optional(),
   // A trailing slash would never match a browser Origin header (PM0.2-S04).
@@ -300,6 +307,8 @@ const EXPECTED: Record<Name, string> = {
   MAIL_FROM: 'a non-empty sender, e.g. "Name <address>"',
   MAIL_SMTP_USER: 'a non-empty SMTP user name, or empty for no authentication',
   MAIL_SMTP_PASS: 'a non-empty SMTP password, or empty',
+  MAIL_SMTP_TLS: 'implicit, starttls or off',
+  MAIL_HOURLY_LIMIT: 'a whole number of emails from 1 to 10000 (at most 150 in production)',
   RESEND_API_KEY: 'a Resend API key (required when MAIL_PROVIDER=resend)',
   APP_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   API_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
@@ -371,12 +380,20 @@ const EXPECTED: Record<Name, string> = {
 };
 
 export type Config = Readonly<
-  z.output<typeof schema> & {
+  Omit<z.output<typeof schema>, 'MAIL_HOURLY_LIMIT'> & {
+    MAIL_HOURLY_LIMIT: number;
     APP_VERSION: string;
     /** A Render PR preview: live credentials replaced (D-189). */
     PREVIEW_MODE: boolean;
   }
 >;
+
+export type SmtpTls = 'implicit' | 'starttls' | 'off';
+
+/** The SMTP encryption in effect: as set, or implicit TLS on port 465 and none elsewhere. */
+export function smtpTls(setting: SmtpTls | undefined, port: number | undefined): SmtpTls {
+  return setting ?? (port === 465 ? 'implicit' : 'off');
+}
 
 export class ConfigError extends Error {
   constructor(readonly problems: string[]) {
@@ -437,13 +454,27 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
       }
     }
   }
-  // Production can't run without error tracking or with a mail server nobody set up (D-592).
+  // Production can't run without error tracking (D-592), nor send mail through SMTP without
+  // TLS and a login (D-661, replacing D-592's refusal of SMTP). Values are never echoed.
   if (appEnv === 'production') {
     if (!raw.SENTRY_DSN) {
       problems.push(`SENTRY_DSN — missing (expected an https:// DSN in production)`);
     }
     if (raw.MAIL_PROVIDER === 'smtp') {
-      problems.push(`MAIL_PROVIDER — invalid (expected resend in production)`);
+      const port = Number(raw.MAIL_SMTP_PORT);
+      if (smtpTls(raw.MAIL_SMTP_TLS as SmtpTls | undefined, port) === 'off') {
+        problems.push(
+          `MAIL_SMTP_TLS — ${raw.MAIL_SMTP_TLS ? 'invalid' : 'missing'} (expected implicit or starttls in production)`,
+        );
+      }
+      if (Number(raw.MAIL_HOURLY_LIMIT ?? 0) > 150) {
+        problems.push(`MAIL_HOURLY_LIMIT — invalid (expected at most 150 in production)`);
+      }
+      for (const name of ['MAIL_SMTP_USER', 'MAIL_SMTP_PASS'] as const) {
+        if (!raw[name]) {
+          problems.push(`${name} — missing (expected the mailbox login in production)`);
+        }
+      }
     }
   }
   if (HOSTED.has(appEnv)) {
@@ -496,5 +527,6 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
 
   const parsed = schema.parse(raw);
   const APP_VERSION = source.APP_VERSION || source.RENDER_GIT_COMMIT || 'dev';
-  return Object.freeze({ ...parsed, APP_VERSION, PREVIEW_MODE: preview });
+  const MAIL_HOURLY_LIMIT = parsed.MAIL_HOURLY_LIMIT ?? (HOSTED.has(appEnv) ? 120 : 10_000);
+  return Object.freeze({ ...parsed, MAIL_HOURLY_LIMIT, APP_VERSION, PREVIEW_MODE: preview });
 }

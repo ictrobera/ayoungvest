@@ -47,6 +47,7 @@ export function previewSource(
     MAIL_SMTP_PORT: '1025',
     MAIL_SMTP_USER: undefined,
     MAIL_SMTP_PASS: undefined,
+    MAIL_SMTP_TLS: undefined,
     RESEND_API_KEY: undefined,
     MAIL_FROM: `AyoungVest Preview <no-reply@${P}.invalid>`,
     SENTRY_DSN: undefined,

@@ -20,7 +20,7 @@ generated migrations and docs excluded), as in P1.14.
 | Prisma queries | `mode: 'insensitive'` (PostgreSQL only in Prisma) | 6, in 5 files (admin users, sources, listings ×2, mention search, opportunities index) |
 | Scripts | `pg` in `db-roles.mjs`, `load-db.mjs`, `db-activity.mjs`; `with-test-db.mjs`, `remote-db.mjs` | 5 |
 | Backups | `db-backup.yml` (`pg_dump`, restore check), `docs/runbooks/restore.md` | 1 workflow, 1 runbook |
-| Email | `mailer.smtp.ts` exists; production refuses `MAIL_PROVIDER=smtp` (D-592) | 1 rule |
+| Email | `mailer.smtp.ts` exists; production refuses `MAIL_PROVIDER=smtp` (D-592; accepted with TLS and a login since Y4, D-661) | 1 rule |
 | Web | Cloudflare Pages: `_headers` (security headers, CSP), `functions/` (the `/api` relay, `_middleware.ts`, link previews for projects, opportunities and profiles, `robots.txt`, 4 sitemaps) | 11 functions, 1 headers file |
 | Already done | Redis, BullMQ and the worker gone (H1, H2); jobs run by a tick (`npm run tick` from cron, `JOB_TICK=cron`) | — |
 
@@ -34,7 +34,7 @@ Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 | **Y1** | **Files on disk.** A `DiskStorage` adapter behind the `Storage` port, chosen by `STORAGE_DRIVER=disk` (D-646): files under `STORAGE_DIR` outside the web root, public ones at a stable API URL, private ones through HMAC-signed links that expire; served by `/api/v1/files/...` without a session or a database connection; the same contract tests on both adapters | ~450 (built) | — |
 | **Y2** | **MySQL schema and migrations** (built, D-648 to D-655). Side by side with PostgreSQL until Y7: a generated MySQL schema (`prisma/mysql/schema.prisma`) with its own client and one baseline migration, picked by a `mysql://` `DATABASE_URL`; `FULLTEXT` `ngram` indexes; `String[]` → JSON; JSON defaults as expressions; `insensitive()` for the 6 case-insensitive filters; `READ COMMITTED` on MySQL; MySQL 8.0 in Docker and in CI's integration matrix; the two DB users (owner, `app_user` that can't change or delete audit rows: triggers) as grants locally and as cPanel privileges on Yegara | ~440 (built) | Q-2 |
 | **Y3** | **Search and the other raw SQL on MySQL** (built, D-656 to D-660). The 6 `*.pg.ts` files get `*.mysql.ts` forms, picked by the database at composition: `INSERT … ON DUPLICATE KEY UPDATE`; word and typo matching that behaves as `'word':*` and `pg_trgm` do, ranked by `MATCH … AGAINST` on the `ngram` index; `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; search text as `TEXT` and the full-text indexes without stopwords; `test/mysql-pending.json` emptied (all 112 files run on MySQL) | ~540 (410 without comments; built) | Y2, Q-2 |
-| **Y4** | **Email through cPanel SMTP.** Production accepts `MAIL_PROVIDER=smtp` when it uses TLS and a login; the job tick sends at most 120 emails an hour (under Yegara's 150) and leaves the rest queued; SPF, DKIM and DMARC from cPanel's Email Deliverability; the smoke check sends one | ~150 | Q-3 |
+| **Y4** | **Email through cPanel SMTP** (built, D-661 to D-665). Production accepts `MAIL_PROVIDER=smtp` with TLS (`MAIL_SMTP_TLS` implicit or STARTTLS, certificate checked) and the login; at most 120 emails in any 60 minutes for all processes (`MAIL_HOURLY_LIMIT`, slots in `counters`), the rest queued; security emails first (`jobs.priority`); SPF, DKIM and DMARC from cPanel's Email Deliverability (`production-services.md` §4c); `npm run mail:test` sends one | ~350 (built) | Q-3 |
 | **Y5** | **The web on LiteSpeed.** `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 | Q-3 |
 | **Y6** | **Deploy, cron and backups.** A release script: build on the developer's machine (Yegara's process and memory limits), upload the API bundle and `dist`, `prisma migrate deploy`, restart Passenger; the Prisma pool sized so all processes stay under 20 connections; cPanel cron: the job tick every 5 minutes, a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4); the monitor's URLs | ~300 | Y2, Q-4 |
 | **Y7** | **Restore runbook and the cut-over.** `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
@@ -143,3 +143,29 @@ only with all of it, and a split would leave a 90-line smoke-check slice.
   databases), the smoke facts, the MySQL matcher and the local-connection check (unit). 112 files,
   781 tests on each database; the browser suite 208 on each, MySQL locally only (D-660).
 
+
+### Y4 — Email through cPanel SMTP (D-661 to D-665)
+
+Built on `slice/pp1.14-y4-smtp-mail`, stacked on Y3 (#169). Not split: about 350 production lines.
+
+- **Config** (D-661): `MAIL_SMTP_TLS` (`implicit`, `starttls`, `off`; unset: implicit on 465). In
+  production, SMTP needs TLS and `MAIL_SMTP_USER` and `MAIL_SMTP_PASS`, and `MAIL_HOURLY_LIMIT` at
+  most 150; Resend stays accepted. The certificate is always checked, TLS 1.2 or newer; short
+  connection timeouts.
+- **Limit** (D-662): `MailSendLimit` (`shared/infrastructure/email/send-limit.ts`): `limit` slots
+  as `counters` rows, each taken for an hour by one conditional statement; a sliding hour. Without
+  a slot the email job throws `JobDeferredError` and the tick gives it back untouched.
+- **Order** (D-663): templates marked `security` (verification, sign-up with an existing address,
+  password reset and change, deletion confirm, scheduled, cancelled, final); `jobs.priority`
+  (migrations `0021_p1_14_job_priority`, MySQL `0002_job_priority`), 0 first, then oldest first;
+  20 of the 120 kept for security emails.
+- **Failures** (D-664): 10 attempts, doubling from 2 s; 5xx fails at once except cPanel's hourly
+  cap; login, certificate and STARTTLS failures are configuration errors.
+- **Smoke** (D-665): `npm run mail:test -- --to <address>` (`src/scripts/mail-test.ts`); not to a
+  member's address; prints no host, login or password. The text waits for Sabona's approval.
+- **Docs:** `production-services.md` §4c: the mailbox, Connect Devices, Email Deliverability
+  (SPF, DKIM), DMARC with a forwarder, the settings, the check.
+- **Tests:** config rules (unit); the TLS options and error classes (unit); `email.limit.test.ts`
+  on both databases: two processes take exactly the limit, the queue order under a limit of 6
+  (security first, the rest next hour oldest first, none dropped, other jobs still run), the test
+  command, and sign-up, verification, password reset and sign-in through Mailpit.

@@ -51,6 +51,8 @@ export type JobOptions = {
   attempts?: number;
   /** First retry delay; doubles on each retry (default 1000 ms). */
   backoffMs?: number;
+  /** Lower runs first among due jobs (default 0; emails other than account security: 1, D-663). */
+  priority?: number;
   /** Delete the job as soon as it completes (default: keep it a day). */
   removeOnComplete?: boolean;
   /** Keep a failed job this long, then remove it (default: keep the last 5,000). */
