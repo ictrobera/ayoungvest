@@ -3,7 +3,7 @@ import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { HubFilters, HubSearchStore } from '../application/hub.service.js';
 
 // Hub search in PostgreSQL (PP1.10-S04a; OPP-03, OPP-05; D-422). Raw SQL for the text operators
-// (rule 4; MySQL form in opportunity-search.mysql.md); every value is a bound parameter. Only open
+// (rule 4; MySQL form in opportunity-search.mysql.ts); every value is a bound parameter. Only open
 // and closed listings that aren't hidden have a document (the index handlers). "Open" is decided
 // by the clock here, so a listing past its deadline drops out before the close job runs (OPP-03a).
 // Order: keyword relevance, verified before unverified, normal before "Under review", soonest

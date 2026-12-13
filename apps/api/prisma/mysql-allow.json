@@ -3,28 +3,28 @@
     "model": "SearchDocument",
     "line": "@@index([tsvPublic], type: Gin)",
     "reason": "Full-text search uses PostgreSQL tsvector in its own adapter (PP1.9); MySQL uses FULLTEXT ngram indexes instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
+    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.ts",
     "mysql": ""
   },
   {
     "model": "SearchDocument",
     "line": "@@index([tsvMember], type: Gin)",
     "reason": "Full-text search uses PostgreSQL tsvector in its own adapter (PP1.9); MySQL uses FULLTEXT ngram indexes instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
+    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.ts",
     "mysql": ""
   },
   {
     "model": "SearchDocument",
     "line": "@@index([publicText(ops: raw(\"gin_trgm_ops\"))], type: Gin)",
     "reason": "Fuzzy name matching uses pg_trgm in the search adapter (PP1.9); MySQL uses the ngram parser instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
+    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.ts",
     "mysql": "@@fulltext([publicText])"
   },
   {
     "model": "SearchDocument",
     "line": "@@index([memberText(ops: raw(\"gin_trgm_ops\"))], type: Gin)",
     "reason": "Fuzzy name matching uses pg_trgm in the search adapter (PP1.9); MySQL uses the ngram parser instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
+    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.ts",
     "mysql": "@@fulltext([memberText])"
   },
   {

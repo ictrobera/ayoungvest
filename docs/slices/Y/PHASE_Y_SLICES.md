@@ -24,8 +24,7 @@ generated migrations and docs excluded), as in P1.14.
 | Web | Cloudflare Pages: `_headers` (security headers, CSP), `functions/` (the `/api` relay, `_middleware.ts`, link previews for projects, opportunities and profiles, `robots.txt`, 4 sitemaps) | 11 functions, 1 headers file |
 | Already done | Redis, BullMQ and the worker gone (H1, H2); jobs run by a tick (`npm run tick` from cron, `JOB_TICK=cron`) | — |
 
-Already written: the MySQL forms of the search queries (`search-documents.mysql.md`,
-`people-search.mysql.md`, `project-search.mysql.md`), `db-smoke.mysql.md`, and
+Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 `prisma/mysql-allow.json` with the 5 schema lines that differ.
 
 ## 2. Slices
@@ -34,7 +33,7 @@ Already written: the MySQL forms of the search queries (`search-documents.mysql.
 |---|---|---|---|
 | **Y1** | **Files on disk.** A `DiskStorage` adapter behind the `Storage` port, chosen by `STORAGE_DRIVER=disk` (D-646): files under `STORAGE_DIR` outside the web root, public ones at a stable API URL, private ones through HMAC-signed links that expire; served by `/api/v1/files/...` without a session or a database connection; the same contract tests on both adapters | ~450 (built) | — |
 | **Y2** | **MySQL schema and migrations** (built, D-648 to D-655). Side by side with PostgreSQL until Y7: a generated MySQL schema (`prisma/mysql/schema.prisma`) with its own client and one baseline migration, picked by a `mysql://` `DATABASE_URL`; `FULLTEXT` `ngram` indexes; `String[]` → JSON; JSON defaults as expressions; `insensitive()` for the 6 case-insensitive filters; `READ COMMITTED` on MySQL; MySQL 8.0 in Docker and in CI's integration matrix; the two DB users (owner, `app_user` that can't change or delete audit rows: triggers) as grants locally and as cPanel privileges on Yegara | ~440 (built) | Q-2 |
-| **Y3** | **Search and the other raw SQL on MySQL.** The 6 `*.pg.ts` files get `*.mysql.ts` forms (from the `.mysql.md` notes): `INSERT … ON DUPLICATE KEY UPDATE`, `MATCH … AGAINST` with the `ngram` parser instead of `tsvector` and `pg_trgm`, `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; the search relevance and Ethiopic tests run on MySQL; `test/mysql-pending.json` emptied (the 21 files run on MySQL) | ~350 | Y2, Q-2 |
+| **Y3** | **Search and the other raw SQL on MySQL** (built, D-656 to D-660). The 6 `*.pg.ts` files get `*.mysql.ts` forms, picked by the database at composition: `INSERT … ON DUPLICATE KEY UPDATE`; word and typo matching that behaves as `'word':*` and `pg_trgm` do, ranked by `MATCH … AGAINST` on the `ngram` index; `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; search text as `TEXT` and the full-text indexes without stopwords; `test/mysql-pending.json` emptied (all 112 files run on MySQL) | ~540 (410 without comments; built) | Y2, Q-2 |
 | **Y4** | **Email through cPanel SMTP.** Production accepts `MAIL_PROVIDER=smtp` when it uses TLS and a login; the job tick sends at most 120 emails an hour (under Yegara's 150) and leaves the rest queued; SPF, DKIM and DMARC from cPanel's Email Deliverability; the smoke check sends one | ~150 | Q-3 |
 | **Y5** | **The web on LiteSpeed.** `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 | Q-3 |
 | **Y6** | **Deploy, cron and backups.** A release script: build on the developer's machine (Yegara's process and memory limits), upload the API bundle and `dist`, `prisma migrate deploy`, restart Passenger; the Prisma pool sized so all processes stay under 20 connections; cPanel cron: the job tick every 5 minutes, a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4); the monitor's URLs | ~300 | Y2, Q-4 |
@@ -120,3 +119,27 @@ Built on `slice/pp1.14-y2-mysql`, stacked on Y1 (#167). PostgreSQL stays the def
 - **Unchanged until Y6/Y7:** `load-db.mjs`, `db-activity.mjs`, `remote-db.mjs`, `db-backup.yml`
   (PostgreSQL tools); the data inventory (it lists the PostgreSQL columns; on MySQL only the two
   `tsv_*` columns are missing).
+
+### Y3 — Search and the other raw SQL on MySQL (D-656 to D-660)
+
+Built on `slice/pp1.14-y3-mysql-sql`, stacked on Y2 (#168). Not split: the pending list empties
+only with all of it, and a split would leave a 90-line smoke-check slice.
+
+- **Adapters:** `search-documents`, `people-search`, `project-search`, `opportunity-search`,
+  `db.probe` and `db-smoke` each have a `*.mysql.ts` form; the module picks one with
+  `databaseOf(prisma)` (set by `createPrismaClient` from `providerOf`). `check-raw-sql` allows raw
+  SQL in `infrastructure/*.pg.ts` and `*.mysql.ts`; a `*.pg.ts` needs its `*.mysql.ts` (or a
+  `*.mysql.md` note). The six notes are replaced by the code.
+- **Matching** (`search/infrastructure/keyword.mysql.ts`, D-656): the text is stored normalized,
+  split at joiners and padded; a word match needs every query word at a word start; a typo match
+  needs 60% of the query's `pg_trgm` trigrams; `MATCH … AGAINST` ranks. Binary comparison, so
+  accents count as with `simple`. What differs from PostgreSQL is in D-656.
+- **Schema** (`0001_search_text`, D-657): `public_text` and `member_text` are `TEXT` (they were
+  `VARCHAR(191)`); the two full-text indexes rebuilt without stopwords.
+- **Also:** finished purge steps appended without `push` (D-658); the smoke check on MySQL wants a
+  local connection and tries the audit triggers on a scratch row it rolls back (D-659); Hub text
+  normalized before it is stored on MySQL.
+- **Tests:** all integration files on both databases; new: long text and hyphenated words (both
+  databases), the smoke facts, the MySQL matcher and the local-connection check (unit). 112 files,
+  781 tests on each database; the browser suite 208 on each, MySQL locally only (D-660).
+

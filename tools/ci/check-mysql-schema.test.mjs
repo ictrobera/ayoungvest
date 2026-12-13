@@ -11,7 +11,7 @@ import { asMysql, compare, parseErrors, toMysql } from './check-mysql-schema.mjs
 const SCRIPT = join(import.meta.dirname, 'check-mysql-schema.mjs');
 const SCHEMA = join(import.meta.dirname, '../../apps/api/prisma/schema.prisma');
 const ALLOW = join(import.meta.dirname, '../../apps/api/prisma/mysql-allow.json');
-const NOTE = 'apps/api/src/modules/search/infrastructure/search-documents.mysql.md';
+const NOTE = 'apps/api/src/modules/search/infrastructure/search-documents.mysql.ts';
 
 describe('asMysql', () => {
   it('switches only the datasource provider', () => {

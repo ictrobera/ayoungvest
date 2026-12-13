@@ -7,7 +7,7 @@ import type {
 } from '../application/project-search.service.js';
 
 // Project search in PostgreSQL (PP1.9-S06, PRJ-09, PRJ-06; D-f). Raw SQL for the text operators
-// (rule 4; MySQL form in project-search.mysql.md); every value is a bound parameter.
+// (rule 4; MySQL form in project-search.mysql.ts); every value is a bound parameter.
 // - Visitors: Public summary documents only, matched on the public text (summary fields).
 // - Members: Public summary and Members documents, matched on the member text; never a project
 //   whose owner is in a block with them.

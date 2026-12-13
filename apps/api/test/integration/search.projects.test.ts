@@ -175,6 +175,15 @@ describe('[PRJ-09] filters and sorts', () => {
     }
   });
 
+  it('long text is indexed whole; a hyphenated word is found by each part (PP1.14-Y3)', async () => {
+    await project({ title: 'E-commerce hub', problem: `${'Farmers sell late. '.repeat(20)}zebra` });
+    await project({ title: 'Cattle market' });
+    expect(titles((await asMember('q=zebra')).data)).toEqual(['E-commerce hub']);
+    for (const q of ['commerce', 'e-commerce']) {
+      expect(titles((await asMember(`q=${q}`)).data)).toEqual(['E-commerce hub']);
+    }
+  });
+
   it('newest, most active and most followed page by cursor; relevance by page', async () => {
     for (let i = 0; i < 22; i++) await project({ title: `P${i}`, followers: i, daysAgo: i });
     const first = (await asMember('sort=followed')).data;

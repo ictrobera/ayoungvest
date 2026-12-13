@@ -43,6 +43,14 @@ export const providerOf = (url: string): DatabaseProvider =>
 
 // The provider of the client this process created (one database per process).
 let provider: DatabaseProvider = 'postgresql';
+const providers = new WeakMap<object, DatabaseProvider>();
+
+/**
+ * The database a client created here talks to, for choosing a module's raw-SQL adapter
+ * (`*.pg.ts` or `*.mysql.ts`) at composition (PP1.14-Y3, D-656).
+ */
+export const databaseOf = (prisma: object): DatabaseProvider =>
+  providers.get(prisma) ?? 'postgresql';
 
 /**
  * A case-insensitive text filter (D-652): `mode: 'insensitive'` on PostgreSQL; on MySQL nothing,
@@ -116,6 +124,7 @@ export function createPrismaClient(
     pool.on('error', (err) => log.failed(err));
     prisma = pgClient(new PrismaPg(pool, { disposeExternalPool: true }));
   }
+  providers.set(prisma, provider);
   prisma.$on('warn', (event) => logger.warn({ prisma: event }, 'prisma warning'));
   prisma.$on('error', (event) => {
     // Unreachable database: every query fails, so log it throttled (PM0.2-S07). Queries cut off

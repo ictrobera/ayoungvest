@@ -1,7 +1,7 @@
 // PORT-01 portability check (PP1.14-S06, D-597): the Prisma schema must stay portable to MySQL.
 // It validates a copy with `provider = "mysql"` and fails on any error the allow-list doesn't name.
-// Each allowed item names its model and schema line, a reason, the `*.mysql.md` note that
-// describes the MySQL alternative, and its MySQL line (`mysql`, empty to drop it). An allowed item
+// Each allowed item names its model and schema line, a reason, the `*.mysql.ts` code or
+// `*.mysql.md` note with the MySQL alternative, and its MySQL line (`mysql`, empty to drop it). An allowed item
 // that no longer fails also fails the check, so the list stays exact. No database is needed.
 // Y2 (D-649): it also generates the MySQL schema (`prisma/mysql/schema.prisma`) from the
 // PostgreSQL one, and fails when the committed copy is out of date or doesn't validate.
@@ -68,10 +68,10 @@ export function compare(errors, allowList, exists = existsSync) {
     }
     if (
       !a.alternative ||
-      !a.alternative.endsWith('.mysql.md') ||
+      !/\.mysql\.(?:md|ts)$/.test(a.alternative) ||
       !exists(join(ROOT, a.alternative))
     ) {
-      problems.push(`${key(a)}: needs "alternative", an existing *.mysql.md note`);
+      problems.push(`${key(a)}: needs "alternative", an existing *.mysql.ts or *.mysql.md file`);
     }
     if (typeof a.mysql !== 'string') {
       problems.push(`${key(a)}: needs "mysql", its MySQL line (empty to drop it)`);

@@ -3,7 +3,7 @@ import type { SearchDocument } from '../application/documents.js';
 import type { EntityType, SearchStore, SortKeyRefresh } from '../application/search-indexer.js';
 
 // The search index in PostgreSQL (PP1.9-S01). Raw SQL because Prisma can't write tsvector columns;
-// it follows rule 4 (MySQL form in search-documents.mysql.md). Values are bound parameters
+// it follows rule 4 (MySQL form in search-documents.mysql.ts). Values are bound parameters
 // (tagged templates), never concatenated. The `simple` configuration keeps every word as it is
 // (no stemming), so Ethiopic and names match exactly; trigram indexes on the text columns serve
 // partial matches. Enum values are cast to their PostgreSQL types.
