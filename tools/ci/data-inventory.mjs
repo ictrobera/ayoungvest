@@ -108,6 +108,17 @@ export function problems(blocks, purposes = PURPOSES) {
 
 const cell = (text) => text.replaceAll('|', '\\|').replace(/\s+/g, ' ').trim();
 
+/** Where every table is held, and its copies (PP1.14-Y7, D-676; encryption.md for each). */
+export const HOSTING = [
+  '## Where the data is held',
+  '',
+  '- **Until the cut-over to Yegara:** the database on Supabase (Frankfurt), the API on Render (Frankfurt, nothing kept on disk), files on Cloudflare R2 (EU, not set up); encrypted backups as GitHub Actions artifacts, 30 days.',
+  "- **From the cut-over (Y7):** every table below and the uploaded files on one Yegara shared hosting server (MySQL and a folder outside the web root; location to confirm, C-7). Copies: our nightly backup on the same server, encrypted, kept 30 days (D-672, D-673); Robera's weekly download of it, encrypted, kept five weeks; Yegara's own JetBackup copies (the host's retention).",
+  '- **So deleted rows live on in backups** for up to 30 days on the server and five weeks in the downloaded copies. A restore brings back what changed after the backup, accounts deleted since included; `restore.md` §A4 says how those deletions are found and done again.',
+  "- Outside the database: error reports in Sentry (EU, scrubbed), emails through the mail provider (Resend until the cut-over, then Yegara's mail server).",
+  '',
+];
+
 export function render(blocks, purposes = PURPOSES) {
   const fieldCount = blocks.reduce((n, b) => n + b.fields.length, 0);
   const personalCount = blocks.reduce(
@@ -123,6 +134,7 @@ export function render(blocks, purposes = PURPOSES) {
     '',
     `${blocks.length} tables, ${fieldCount} columns, ${personalCount} of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).`,
     '',
+    ...HOSTING,
   ];
   for (const block of blocks) {
     const entry = purposes[block.model] ?? {};

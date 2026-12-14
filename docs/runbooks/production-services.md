@@ -338,9 +338,29 @@ way back; ours are for when JetBackup can't help.
 **Every Monday** the Telegram group gets `Monitor running …` with `Weekly copy (Robera): download
 both files of ayoungvest-<date> …`. Open the link, sign in, **File Manager → ayoungvest-backups**,
 select the two files with that date, **Download**, and keep them on your computer (or an external
-drive); delete copies older than three months. Opening one is in `restore.md` (Y7).
+drive); delete copies older than five weeks (the server keeps 30 days). Opening one is in `restore.md` (Y7).
 
 **Send back:** the `tail` line of step 4 and the time of the first Monday message.
+
+### 4g. The cut-over: Yegara live, the stand-ins off (PP1.14-Y7)
+
+No data is copied: the pilot starts on Yegara (D-647), and the stand-ins hold test data only.
+In this order, each step only after the one before it works:
+
+1. §4a to §4f done; the first release live at `https://<domain>`; Claude's smoke check (§4d
+   step 5) passed; the backup ran one night and `restore.md` A5 (the drill) was held once.
+2. The monitor already checks Yegara (§4f step 5). Watch a day with no alert.
+3. **Render** → `ayoungvest-api` → Settings → **Suspend Web Service**. After two quiet weeks,
+   **Delete Web Service**.
+4. **Supabase** → the project → Settings → **Pause project**; after two weeks, **Delete
+   project**. The backup secrets in GitHub (`BACKUP_DATABASE_URL`, `BACKUP_PASSPHRASE`) go too,
+   and Actions → **db-backup** → ⋯ → **Disable workflow**.
+5. **Cloudflare** → Workers & Pages → the Pages project `ayoungvest` → Settings → **Delete
+   project** (any custom domain on it first: Custom domains → Remove). The monitor Worker stays.
+6. Tell Sabona the dates: Claude then removes the stand-ins' code (Pages Functions and the relay,
+   the PostgreSQL client and `db-backup.yml`) in its own PR.
+
+**Send back:** the date of each step.
 
 ## 5. Sentry (error tracking)
 

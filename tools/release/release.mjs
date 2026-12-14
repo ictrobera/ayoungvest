@@ -43,6 +43,7 @@ export const SERVER_SCRIPTS = [
   'db-activity.mjs',
   'backup.mjs',
   'backup-crypt.mjs',
+  'backup-restore.mjs',
 ];
 
 function run(command, args, cwd, env = {}) {
@@ -81,6 +82,7 @@ export function serverPackageJson(api, sha, overrides = {}) {
       'db:migrate': `node ${node} scripts/start-release.mjs --migrate-only`,
       'db:audit-triggers': `node ${node} scripts/db-audit-triggers.mjs`,
       backup: `node ${node} scripts/backup.mjs`,
+      restore: `node ${node} scripts/backup-restore.mjs`,
       'admin:create': `node ${node} dist/scripts/create-admin.js`,
       'outbox:status': `node ${node} dist/scripts/outbox-status.js`,
     },

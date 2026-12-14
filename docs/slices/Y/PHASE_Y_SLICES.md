@@ -38,7 +38,7 @@ Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 | **Y5** | **The web on LiteSpeed** (built, D-666 to D-668). `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 (~460 built, ~590 with the checks) | Q-3 |
 | **Y6a** | **Deploy and cron** (built, D-669 to D-671). A release script: build on the developer's machine (Yegara's process and memory limits) from one commit, one archive uploaded (FTPS or File Manager), one command in cPanel → Terminal: packages when the lockfile changed, `prisma migrate deploy`, the audit triggers behind `MYSQL_AUDIT_TRIGGERS`, the code swapped, the site into `public_html`, Passenger restarted and checked; the pool sized so all processes stay under 20 connections; the cron tick; the MySQL form of `db:activity`; a local rehearsal | ~660 (~430 without the rehearsal) | Y2, Y5 |
 | **Y6b** | **Backups** (built, D-672, D-673). cPanel cron: a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4: one link and a weekly reminder); the monitor's URLs | ~250 | Y6a, Q-4 |
-| **Y7** | **Restore runbook and the cut-over.** `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
+| **Y7** | **Restore runbook and the cut-over** (local part built, D-674 to D-676). `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
 
 **Total ~2,300 lines in 7 slices** (Y6 built as Y6a and Y6b). Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6a → Y6b → Y7.
 Each slice keeps the free stand-ins working (both adapters, both databases until Y7, D-648), so
@@ -256,3 +256,25 @@ Built on `slice/pp1.14-y6b-backups`, stacked on Y6a. About 440 production lines 
   Yegara:** that cPanel's `mysqldump` is on cron's path, the disk quota with 30 nights of files.
 - **Robera:** `production-services.md` §4f (the key pair, two settings, the cron line, the check,
   the monitor's settings, the Monday download).
+
+### Y7 — Restore, the drill and the documents (D-674 to D-676)
+
+Built on `slice/pp1.14-y7-restore`, stacked on Y6b (#173): the local part. The cut-over itself
+(the stand-ins switched off) and the drill on Yegara are Robera's steps; no data copy (D-647).
+About 500 production lines without comments (270 of them the drill tool), not split.
+
+- **Restore** (D-674): `npm run restore` on the server (`scripts/backup-restore.mjs`): a new,
+  empty database only; the dump through `mysql` (option file), its triggers left out and made
+  again; newer migrations; files unpacked, folders there before moved aside. `restore.md` A:
+  JetBackup first (A2), ours (A3), what a restore undoes (A4), the drill (A5, `.env.drill`); B
+  keeps Supabase until the cut-over.
+- **Drill** (D-675): `tools/release/restore-drill.mjs` at load-test size: 0.9 minutes from the
+  opened backup to a healthy API, every table and file identical (`availability.md`).
+  `docker-mysql.mjs` gives the drill and the rehearsal the same Docker clients.
+- **Documents** (D-676): the data inventory's "Where the data is held" (generated); `encryption.md`
+  Yegara rows and O-3; Robera's copies kept five weeks; the reminder, `availability.md` and
+  r1-gate A5 point at `restore.md` A5.
+- **Tests:** `backup-restore.test.ts` (trigger blocks dropped in any chunking, the backup's time,
+  the arguments); the drill; the rehearsal (12 checks).
+- **Robera:** `production-services.md` §4g (the cut-over), `restore.md` A5 each quarter, O-3 (ask
+  Yegara about disk encryption and the server's location).
