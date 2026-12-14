@@ -9,7 +9,7 @@
 // 2. `release-<sha>/`: `app/` (the API's dist, the scripts it runs on the server, the Prisma
 //    schemas and migrations, a package.json of its runtime packages and a lockfile whose every
 //    version is the repo's, the shared package as vendor/shared, app.cjs for Passenger), `web/`
-//    (public_html), `deploy/` (activate.sh, cron-tick.sh) and RELEASE;
+//    (public_html), `deploy/` (activate.sh, cron-tick.sh, backup.sh) and RELEASE;
 // 3. `ayoungvest-<sha>.tar.gz` and its `.sha256`;
 // 4. with --ftp-host: both uploaded over FTPS (TLS required, certificate checked); the FTP
 //    password is asked without echo and handed to curl in a file only this user can read;
@@ -37,7 +37,13 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const SERVER = join(import.meta.dirname, 'server');
 
 /** The API scripts the server runs (the rest of apps/api/scripts is for development). */
-export const SERVER_SCRIPTS = ['start-release.mjs', 'db-audit-triggers.mjs', 'db-activity.mjs'];
+export const SERVER_SCRIPTS = [
+  'start-release.mjs',
+  'db-audit-triggers.mjs',
+  'db-activity.mjs',
+  'backup.mjs',
+  'backup-crypt.mjs',
+];
 
 function run(command, args, cwd, env = {}) {
   const result = spawnSync(command, args, {
@@ -74,6 +80,7 @@ export function serverPackageJson(api, sha, overrides = {}) {
       'db:seed': `node ${node} dist/scripts/db-seed.js`,
       'db:migrate': `node ${node} scripts/start-release.mjs --migrate-only`,
       'db:audit-triggers': `node ${node} scripts/db-audit-triggers.mjs`,
+      backup: `node ${node} scripts/backup.mjs`,
       'admin:create': `node ${node} dist/scripts/create-admin.js`,
       'outbox:status': `node ${node} dist/scripts/outbox-status.js`,
     },
@@ -152,7 +159,7 @@ export function stage(checkout, out, sha) {
   }
   cpSync(join(checkout, 'apps/web/dist'), join(dir, 'web'), { recursive: true });
   mkdirSync(join(dir, 'deploy'));
-  for (const name of ['activate.sh', 'cron-tick.sh']) {
+  for (const name of ['activate.sh', 'cron-tick.sh', 'backup.sh']) {
     copyFileSync(join(SERVER, name), join(dir, 'deploy', name));
     chmodSync(join(dir, 'deploy', name), 0o755);
   }

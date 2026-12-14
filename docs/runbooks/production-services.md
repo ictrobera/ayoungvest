@@ -143,7 +143,7 @@ before storage).
 
 The `S3_*` variables are then not needed. Layout: `public/` and `private/` hold the files,
 `.meta/` their content types, `.tmp/` writes in progress; back up `public/`, `private/` and `.meta/`
-together (the backup slice, Y6b). The files are not encrypted at rest on shared hosting:
+together (§4f). The files are not encrypted at rest on shared hosting:
 `encryption.md` changes with the move (Y7).
 
 ### 4b. The MySQL database on Yegara (PP1.14-Y2, D-648 to D-653)
@@ -295,7 +295,8 @@ command into cPanel → Terminal. Nothing is built on the server. Once, before t
    `Done in … s: <commit> is live`. If it stops, the previous release keeps running; send Sabona
    the last 20 lines.
 6. **First release only:** cPanel → **Cron Jobs → Add New Cron Job**, *Every 5 minutes*, the
-   command the release printed: `bash /home/<cpanel-user>/ayoungvest-api/deploy/cron-tick.sh`.
+   first command the release printed: `bash /home/<cpanel-user>/ayoungvest-api/deploy/cron-tick.sh`
+   (the second, the backup, is §4f).
    If cPanel refuses every 5 minutes, choose the shortest it allows and set `CRON_TICK_MINUTES` to
    that number in `.env`. The tick writes to `~/logs/ayoungvest-tick.log`.
 7. **Check**, in Terminal: `cd ~/ayoungvest-api && npm run db:smoke` must print
@@ -309,6 +310,37 @@ three newest releases are kept. A database change is never undone this way: ask 
 **Send back:** the Node.js version Setup Node.js App shows, the `Done in …` line of the first
 release, the `db:smoke` line, whether cron accepted every 5 minutes, and anything the release said
 about the audit triggers.
+
+### 4f. Nightly backups and our weekly copy (Yegara, PP1.14-Y6b, D-672, D-673)
+
+Every night the server writes two encrypted files into `~/ayoungvest-backups`: the database and
+the uploaded files, kept 30 days. They are encrypted to a key whose private half never goes to the
+server: only that key and its passphrase open them. Yegara's own JetBackup copies stay the first
+way back; ours are for when JetBackup can't help.
+
+1. **The key pair, once, on your own computer** (Terminal, in the repository's `apps/api`):
+   `node scripts/backup-keys.mjs new ~/Desktop`. Choose a passphrase of at least 16 characters
+   (Bitwarden's generator). It writes `ayoungvest-backup-private.pem` and prints a line
+   `BACKUP_PUBLIC_KEY=…`. In Bitwarden, a new secure note **AyoungVest backup key** with the
+   passphrase and the `.pem` file attached; then delete the `.pem` from the Desktop.
+2. In `~/ayoungvest-api/.env` (§4e step 3), add the `BACKUP_PUBLIC_KEY=…` line and
+   `BACKUP_HEARTBEAT_URL=` the monitor's heartbeat address (`ops/monitor/README.md` step 5).
+3. cPanel → **Cron Jobs → Add New Cron Job**: *Once Per Day*, minute `15`, hour `3`, the second
+   command the first release printed: `bash /home/<cpanel-user>/ayoungvest-api/deploy/backup.sh`.
+4. **Check** the next morning, in Terminal: `tail -1 ~/logs/ayoungvest-backup.log` shows
+   `backup: ayoungvest-<date> in … s: database … MB, files … MB; … heartbeat sent.` (To try it
+   at once: `bash ~/ayoungvest-api/deploy/backup.sh`, then the same `tail`.)
+5. The monitor (Cloudflare → the Worker → **Settings → Variables and Secrets**, type Text):
+   `CHECK_URLS` = `api=https://<domain>/api/v1/health,web=https://<domain>/`, and
+   `BACKUP_DOWNLOAD_URL` = `https://<domain>:2083`. Then **Edit code**: replace everything with
+   the new `ops/monitor/worker.js`, Deploy.
+
+**Every Monday** the Telegram group gets `Monitor running …` with `Weekly copy (Robera): download
+both files of ayoungvest-<date> …`. Open the link, sign in, **File Manager → ayoungvest-backups**,
+select the two files with that date, **Download**, and keep them on your computer (or an external
+drive); delete copies older than three months. Opening one is in `restore.md` (Y7).
+
+**Send back:** the `tail` line of step 4 and the time of the first Monday message.
 
 ## 5. Sentry (error tracking)
 
