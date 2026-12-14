@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 
-import { loadConfig } from '../config/env.js';
+import { loadConfig, type Config } from '../config/env.js';
 import { PrismaDisplayNames } from '../modules/identity/infrastructure/prisma-display-names.js';
 import { DomainError } from '../shared/application/errors.js';
 import { systemClock } from '../shared/domain/clock.js';
@@ -16,6 +16,8 @@ import {
 
 export type CliDeps = {
   prisma: PrismaClient;
+  /** Settings a command reads (the smoke check: MYSQL_AUDIT_TRIGGERS). */
+  config?: Pick<Config, 'MYSQL_AUDIT_TRIGGERS'>;
   tx: PrismaTransactionRunner;
   displayNames: PrismaDisplayNames;
   clock: typeof systemClock;
@@ -41,6 +43,7 @@ export async function runCli(command: string, run: (deps: CliDeps) => Promise<st
   try {
     const message = await run({
       prisma,
+      config,
       tx: new PrismaTransactionRunner(prisma),
       displayNames: new PrismaDisplayNames(prisma),
       clock: systemClock,

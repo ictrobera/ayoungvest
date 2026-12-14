@@ -273,6 +273,17 @@ const schema = z.object({
   // requests only, with `npm run tick` from cron every 5 minutes (Yegara shared hosting); `off` =
   // never (a preview with no data services).
   JOB_TICK: z.enum(['timer', 'cron', 'off']).default('timer'),
+  // Minutes between the cron ticks (PP1.14-Y6, D-670): 5 by default; if Yegara's cron allows
+  // less often, set the same number as the cron line. A tick runs for up to a minute less.
+  CRON_TICK_MINUTES: bounded(1, 60).default(5),
+  // Database connections this process may open on MySQL (PP1.14-Y6, D-670); Yegara allows 20
+  // for the account. Unset: 3 in hosted environments (2 for a cron tick), else the URL's
+  // connection_limit or the driver's 10.
+  DATABASE_POOL_SIZE: bounded(1, 20).optional(),
+  // The MySQL audit triggers (D-651, D-669): `on` when Yegara's binary log allows them (the
+  // release creates them after the migrations), `off` when it doesn't (the hash chain check then
+  // shows any change).
+  MYSQL_AUDIT_TRIGGERS: z.enum(['on', 'off']).default('on'),
 });
 
 type Name = keyof typeof schema.shape;
@@ -386,6 +397,9 @@ const EXPECTED: Record<Name, string> = {
   RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
   SENTRY_DSN: 'an https:// DSN, or empty to disable (required in production)',
   JOB_TICK: 'timer, cron or off',
+  CRON_TICK_MINUTES: 'a whole number of minutes from 1 to 60',
+  DATABASE_POOL_SIZE: 'a whole number from 1 to 20',
+  MYSQL_AUDIT_TRIGGERS: 'on or off',
 };
 
 export type Config = Readonly<
@@ -537,5 +551,12 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
   const parsed = schema.parse(raw);
   const APP_VERSION = source.APP_VERSION || source.RENDER_GIT_COMMIT || 'dev';
   const MAIL_HOURLY_LIMIT = parsed.MAIL_HOURLY_LIMIT ?? (HOSTED.has(appEnv) ? 120 : 10_000);
-  return Object.freeze({ ...parsed, MAIL_HOURLY_LIMIT, APP_VERSION, PREVIEW_MODE: preview });
+  const DATABASE_POOL_SIZE = parsed.DATABASE_POOL_SIZE ?? (HOSTED.has(appEnv) ? 3 : undefined);
+  return Object.freeze({
+    ...parsed,
+    MAIL_HOURLY_LIMIT,
+    DATABASE_POOL_SIZE,
+    APP_VERSION,
+    PREVIEW_MODE: preview,
+  });
 }

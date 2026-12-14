@@ -42,3 +42,6 @@ apps/web/assert.txt
 
 # Local load-test results (PP1.14-S08)
 load/results/
+
+# Yegara releases built by tools/release/release.mjs (PP1.14-Y6)
+/.release/

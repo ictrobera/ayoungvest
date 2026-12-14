@@ -1,8 +1,11 @@
 // The MySQL form of db:roles (PP1.14-Y2, D-651), called by db-roles.mjs for mysql:// URLs.
 // As on Yegara, where cPanel grants privileges per database: the app user may read and write
-// every table of the database (no DROP, so no TRUNCATE), and the audit triggers of the baseline
-// migration refuse changes to audit rows for everyone. Idempotent; local and CI only.
+// every table of the database (no DROP, so no TRUNCATE), and the audit triggers (created here
+// locally and in CI, by the release on Yegara, D-669) refuse changes to audit rows for everyone.
+// Idempotent; local and CI only.
 import * as mariadb from 'mariadb';
+
+import { ensureAuditTriggers } from './db-audit-triggers.mjs';
 
 /** Creates or updates the app user and its grants, connected as the owner. */
 export async function setUpMysql(owner, app, appRole) {
@@ -25,6 +28,7 @@ export async function setUpMysql(owner, app, appRole) {
       `GRANT SELECT, INSERT, UPDATE, DELETE ON ${conn.escapeId(database)}.* TO ?@'%'`,
       [appRole],
     );
+    await ensureAuditTriggers(conn);
     const triggers = await conn.query(
       `SELECT COUNT(*) AS n FROM information_schema.triggers
         WHERE trigger_schema = ? AND event_object_table IN ('audit_events', 'audit_chain_head')`,
