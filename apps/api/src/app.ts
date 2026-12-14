@@ -2,6 +2,7 @@ import express, { Router, type Express } from 'express';
 
 import type { Container } from './container.js';
 import { modules } from './modules/index.js';
+import { siteAliases } from './modules/web/index.js';
 import { errorHandler } from './shared/http/middleware/error-handler.js';
 import { httpLogger } from './shared/http/middleware/http-logger.js';
 import { notFound } from './shared/http/middleware/not-found.js';
@@ -17,6 +18,8 @@ export function createApp(container: Container): Express {
   app.set('trust proxy', container.config.TRUST_PROXY);
 
   app.use(requestId());
+  // On Yegara the web's own paths (robots.txt, sitemaps, link previews) come to the API (D-666).
+  if (container.config.WEB_DIST_DIR) app.use(siteAliases());
   // Work queued during a request (an email, an event) runs in a job tick once the response is
   // sent, so it never delays the response or runs before the request's transaction commits.
   app.use((_req, res, next) => {

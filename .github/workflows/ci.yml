@@ -157,6 +157,10 @@ jobs:
       - name: 'build: CSP hashes'
         if: needs.changes.outputs.code == 'true'
         run: node tools/ci/check-csp-hash.mjs apps/web/dist
+      # Yegara's .htaccess and web-headers.json match the sources (PP1.14-Y5, D-666).
+      - name: 'build: .htaccess'
+        if: needs.changes.outputs.code == 'true'
+        run: node tools/ci/check-htaccess.mjs apps/web/dist
       # The dev session override and pseudo-locale must never ship (PM0.3-S06, D-199).
       - name: 'build: production bundle check'
         if: needs.changes.outputs.code == 'true'

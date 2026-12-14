@@ -35,7 +35,7 @@ Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 | **Y2** | **MySQL schema and migrations** (built, D-648 to D-655). Side by side with PostgreSQL until Y7: a generated MySQL schema (`prisma/mysql/schema.prisma`) with its own client and one baseline migration, picked by a `mysql://` `DATABASE_URL`; `FULLTEXT` `ngram` indexes; `String[]` → JSON; JSON defaults as expressions; `insensitive()` for the 6 case-insensitive filters; `READ COMMITTED` on MySQL; MySQL 8.0 in Docker and in CI's integration matrix; the two DB users (owner, `app_user` that can't change or delete audit rows: triggers) as grants locally and as cPanel privileges on Yegara | ~440 (built) | Q-2 |
 | **Y3** | **Search and the other raw SQL on MySQL** (built, D-656 to D-660). The 6 `*.pg.ts` files get `*.mysql.ts` forms, picked by the database at composition: `INSERT … ON DUPLICATE KEY UPDATE`; word and typo matching that behaves as `'word':*` and `pg_trgm` do, ranked by `MATCH … AGAINST` on the `ngram` index; `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; search text as `TEXT` and the full-text indexes without stopwords; `test/mysql-pending.json` emptied (all 112 files run on MySQL) | ~540 (410 without comments; built) | Y2, Q-2 |
 | **Y4** | **Email through cPanel SMTP** (built, D-661 to D-665). Production accepts `MAIL_PROVIDER=smtp` with TLS (`MAIL_SMTP_TLS` implicit or STARTTLS, certificate checked) and the login; at most 120 emails in any 60 minutes for all processes (`MAIL_HOURLY_LIMIT`, slots in `counters`), the rest queued; security emails first (`jobs.priority`); SPF, DKIM and DMARC from cPanel's Email Deliverability (`production-services.md` §4c); `npm run mail:test` sends one | ~350 (built) | Q-3 |
-| **Y5** | **The web on LiteSpeed.** `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 | Q-3 |
+| **Y5** | **The web on LiteSpeed** (built, D-666 to D-668). `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 (~460 built, ~590 with the checks) | Q-3 |
 | **Y6** | **Deploy, cron and backups.** A release script: build on the developer's machine (Yegara's process and memory limits), upload the API bundle and `dist`, `prisma migrate deploy`, restart Passenger; the Prisma pool sized so all processes stay under 20 connections; cPanel cron: the job tick every 5 minutes, a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4); the monitor's URLs | ~300 | Y2, Q-4 |
 | **Y7** | **Restore runbook and the cut-over.** `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
 
@@ -162,10 +162,44 @@ Built on `slice/pp1.14-y4-smtp-mail`, stacked on Y3 (#169). Not split: about 350
 - **Failures** (D-664): 10 attempts, doubling from 2 s; 5xx fails at once except cPanel's hourly
   cap; login, certificate and STARTTLS failures are configuration errors.
 - **Smoke** (D-665): `npm run mail:test -- --to <address>` (`src/scripts/mail-test.ts`); not to a
-  member's address; prints no host, login or password. The text waits for Sabona's approval.
+  member's address; prints no host, login or password. Its text approved by Sabona (2026-12-14).
 - **Docs:** `production-services.md` §4c: the mailbox, Connect Devices, Email Deliverability
   (SPF, DKIM), DMARC with a forwarder, the settings, the check.
 - **Tests:** config rules (unit); the TLS options and error classes (unit); `email.limit.test.ts`
   on both databases: two processes take exactly the limit, the queue order under a limit of 6
   (security first, the rest next hour oldest first, none dropped, other jobs still run), the test
   command, and sign-up, verification, password reset and sign-in through Mailpit.
+
+### Y5 — The web on LiteSpeed (D-666 to D-668)
+
+Built on `slice/pp1.14-y5-litespeed`, stacked on Y4 (#170). Not split: about 460 production lines (590 with the check tools), most of it the preview module.
+The domain stays `<domain>` everywhere; nothing in the build depends on its name.
+
+- **Build** (D-666): `vite build` writes `dist/.htaccess` (`apps/web/edge/htaccess.ts`) and
+  `dist/web-headers.json` from `security-headers.ts`; `prerender-landing.ts` also writes
+  `dist/landing.html` (the shell with the landing inside). `_headers` and `functions/` stay for
+  Pages until Y7.
+- **Rules:** `/api` untouched; robots, sitemaps and previews rewritten into the API; `/` for
+  visitors (no `av_sid`) is `landing.html`, for members `index.html`; `/assets/*` a year immutable,
+  a missing one a 404; app paths fall back to `index.html`; build files a 404. The web's headers on
+  everything outside `/api` (`SetEnvIf` → `AV_API`).
+- **API:** module `web`: `GET /api/v1/web/robots.txt` (sitemap on `APP_ORIGIN`); with
+  `WEB_DIST_DIR`, `GET /api/v1/web/pages/:kind/:id` (`u`, `projects`, `opportunities`) renders
+  `index.html` with the preview tags under the web's headers (`web-headers.json`), `noindex` unless
+  indexable, and `siteAliases` maps the site's own paths (`site-paths.ts`, the same list as the
+  `.htaccess` rewrites) in case Passenger passes them unchanged.
+- **Proxy** (D-667): `TRUST_PROXY=1`, no `WEB_PROXY_SECRETS` on Yegara; the relay stays for Pages
+  until Y7. **CSP** (D-668): `img-src 'self' data: blob:`, `connect-src 'self'`.
+- **Checks:** `tools/ci/check-htaccess.mjs` in CI's build job (headers, JSON and API rewrites match
+  their sources); `check-csp-hash` covers `landing.html`; the smoke check adds the preview page,
+  hashed-asset caching (one origin only) and `'self'` for files on the site's origin.
+- **Tested locally:** `tools/ops/htaccess-test.mjs` runs the built site on Apache httpd 2.4.66 in
+  Docker, the `api/` folder relaying to a local API as Passenger would: 36 checks, with the API
+  seeing either the rewritten or the original address. **Not testable off Yegara:** LiteSpeed's
+  own reading of `SetEnvIf`, `Header … env=` and `R=404`; what address Passenger passes; how many
+  hops add `X-Forwarded-For` (the `TRUST_PROXY` check, `production-services.md` §4d); AutoSSL.
+- **Tests:** `web.pages.test.ts` (both databases): previews, escaping, headers, aliases, no pages
+  without `WEB_DIST_DIR`, a 500 without `web-headers.json`; unit tests for the tags, the
+  `.htaccess` and the check.
+- **Robera:** `production-services.md` §4d (Force HTTPS, AutoSSL, the settings, the check after
+  the first deploy).

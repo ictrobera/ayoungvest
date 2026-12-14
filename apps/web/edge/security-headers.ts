@@ -1,5 +1,6 @@
-// The web app's security headers (PP1.14-S02, SEC-04, D-595), defined once and sent three ways:
-// - the Vite build writes them into `dist/_headers` for the static files;
+// The web app's security headers (PP1.14-S02, SEC-04, D-595), defined once and sent four ways:
+// - the Vite build writes them into `dist/_headers` for the static files on Cloudflare Pages, and
+//   into `dist/.htaccess` and `dist/web-headers.json` for LiteSpeed and the API on Yegara (Y5);
 // - `functions/_middleware.ts` adds them to Function responses (Cloudflare doesn't apply `_headers`
 //   to those, e.g. the link-preview pages), except the `/api/*` relay, which carries the API's own;
 // - `vite preview` sends them with the policy enforced, so every browser test runs under it.
@@ -21,14 +22,15 @@ export const INLINE_SCRIPT_HASHES: readonly string[] = [
   'sha256-Ef3Ez9dYL14bcZpcgju2M2vR1NUA2/jqyY0InUJHlS8=',
 ];
 
-/** Where browsers send violation reports: the API, through the same-origin relay (D-595 Q-4). */
+/** Where browsers send violation reports: the API on the same origin (D-595 Q-4). */
 export const CSP_REPORT_PATH = '/api/v1/csp-reports';
 
 /**
- * Image hosts besides the site itself: R2's signed links for private media (D-595 Q-3). The public
- * bucket's custom domain (`https://files.<domain>`) is added with the domain.
+ * Image hosts besides the site itself. None: on Yegara the API serves every file under the site's
+ * own `/api/v1/files/` (PP1.14-Y1, Y5; D-668), and R2 was never set up (D-647), so `'self'`
+ * covers photos and signed links alike.
  */
-export const STORAGE_IMG_SOURCES: readonly string[] = ['https://*.eu.r2.cloudflarestorage.com'];
+export const STORAGE_IMG_SOURCES: readonly string[] = [];
 
 /**
  * Where the browser sends error reports (PP1.14-S09, D-602 Q-4): the web Sentry project's ingest

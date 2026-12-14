@@ -97,6 +97,13 @@ const schema = z.object({
     .refine((value) => isAbsolute(value))
     .optional(),
   STORAGE_URL_SECRET: text.optional(),
+  // The web app's built files when the API shares its domain (Yegara, PP1.14-Y5, D-666): the
+  // folder served as the site (public_html). Set: the API serves the link-preview pages from its
+  // index.html, and answers the site's own paths (robots.txt, sitemaps, previews) too.
+  WEB_DIST_DIR: z
+    .string()
+    .refine((value) => isAbsolute(value))
+    .optional(),
   // Required for STORAGE_DRIVER=s3 (checked in loadConfig).
   S3_ENDPOINT: urlWith('http:', 'https:').optional(),
   S3_REGION: text.optional(),
@@ -129,7 +136,8 @@ const schema = z.object({
   APP_ORIGIN: urlWith('http:', 'https:').transform((origin) => origin.replace(/\/+$/, '')),
   API_ORIGIN: urlWith('http:', 'https:'),
   PORT: port,
-  // Number of proxies in front of the API (Render; the web relay is handled by WEB_PROXY_SECRETS); 0 locally (PM0.2-S04).
+  // Number of proxies in front of the API, 0 locally (PM0.2-S04): Render's load balancer (1; the
+  // Pages relay is handled by WEB_PROXY_SECRETS), or LiteSpeed on Yegara (1, D-667).
   TRUST_PROXY: z.string().regex(/^\d+$/).transform(Number).default(0),
   // The web app's /api relay (Cloudflare Pages Function, D-196, D-416): it sends one of these
   // secrets with the visitor's IP. Comma-separated, so a new one can be added before the old one
@@ -290,6 +298,7 @@ const EXPECTED: Record<Name, string> = {
   DATABASE_URL_TEST: 'a postgresql:// or mysql:// URL (required in test)',
   STORAGE_DRIVER: 's3 or disk',
   STORAGE_DIR: 'an absolute folder path (required when STORAGE_DRIVER=disk)',
+  WEB_DIST_DIR: "an absolute folder path (the web app's built files)",
   STORAGE_URL_SECRET:
     'a non-empty secret (required when STORAGE_DRIVER=disk; at least 32 characters in hosted environments)',
   S3_ENDPOINT: 'an http(s):// URL (required when STORAGE_DRIVER=s3)',

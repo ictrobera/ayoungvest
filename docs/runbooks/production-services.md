@@ -229,6 +229,36 @@ The domain is the one we already have (its name before Y5); `<domain>` below.
 **Send back:** the outgoing server and port (step 2), "SPF and DKIM valid", "DMARC added" with the
 date for the two-week check, and the `mail:test` line.
 
+### 4d. The site on Yegara (LiteSpeed, PP1.14-Y5, D-666, D-667)
+
+On Yegara the site and the API share the domain: the site is the `public_html` folder, the API
+the Node.js app at `https://<domain>/api`. The release (Y6) copies the built site into
+`public_html`, including its `.htaccess` (security headers, page rules, caching); nothing in it is
+edited by hand. There is no relay and no relay secret.
+
+1. cPanel → **Domains**: for `<domain>`, turn **Force HTTPS Redirect** on.
+2. cPanel → **SSL/TLS Status**: `<domain>` and `www.<domain>` show a valid certificate
+   (AutoSSL, free). If not, press **Run AutoSSL** and check again later.
+3. The API's settings (Setup Node.js App, Y6):
+
+   | Variable | Value |
+   |---|---|
+   | `APP_ORIGIN` | `https://<domain>` |
+   | `API_ORIGIN` | `https://<domain>` |
+   | `WEB_DIST_DIR` | `/home/<cpanel-user>/public_html` |
+   | `TRUST_PROXY` | `1` |
+
+   Leave `WEB_PROXY_SECRETS` out.
+4. **After the first deploy:** the `TRUST_PROXY` check (`deploy.md` §6) with `https://<domain>`
+   instead of the Render address; the two `request completed` lines are in the API's log file
+   (cPanel → File Manager → the app folder → `stderr.log`, or Terminal:
+   `grep <request id> ~/<app folder>/stderr.log`). Send Sabona `clientIp` and `xffCount` of each.
+5. Claude runs the smoke check with `--api`, `--web` and `--files` all `https://<domain>`. It
+   covers what can't be tried before Yegara: that LiteSpeed sends the web's headers on pages
+   but not on `/api`, the link-preview pages, the landing page and the caching.
+
+**Send back:** "HTTPS forced, certificate valid", and the two log lines' `clientIp` and `xffCount`.
+
 ## 5. Sentry (error tracking)
 
 1. Create an account at sentry.io. **Choose the EU data region** when asked. It can't be changed
@@ -260,10 +290,9 @@ date for the two-week check, and the `mail:test` line.
    ```
 
    If Resend used other DNS names, add `--spf-name` and `--dkim-name`. It also checks the web's
-   security headers on a page and on a Function response (S02, D-595), and that the files domain
-   is in the CSP's `img-src`. That last check fails until Claude's one-line PR adds
-   `https://<files domain>` to `STORAGE_IMG_SOURCES` in `apps/web/edge/security-headers.ts`, which
-   must be merged before the policy is enforced, or profile photos would be blocked.
+   security headers on a page and on `robots.txt` (S02, D-595), a link-preview page, and that the
+   files are allowed by the CSP's `img-src` (on Yegara the files are on the site's own origin,
+   covered by `'self'`, D-668).
 3. **The founder, in the browser** at `https://<domain>`, signed in as the admin account:
    1. **Upload:** change your profile photo. It shows, and the image address starts with the files
       domain. Then run the script again with `--file-url <that image address>`.
