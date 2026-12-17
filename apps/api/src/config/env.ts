@@ -21,6 +21,24 @@ function isLocalMysql(url: string): boolean | null {
   }
 }
 
+/**
+ * True for a postgresql:// URL that reaches a server on this machine: a Unix socket (`?host=/…`,
+ * or an encoded `/…` host) or localhost (PP1.14-Y8, D-678: Yegara's Web Apps give
+ * the container the socket folder). Null when it doesn't parse.
+ */
+export function isLocalPostgres(url: string): boolean | null {
+  try {
+    const u = new URL(url);
+    if (u.searchParams.get('host')?.startsWith('/')) return true;
+    const host = decodeURIComponent(u.hostname);
+    return (
+      host === '' || host.startsWith('/') || ['localhost', '127.0.0.1', '[::1]'].includes(host)
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** The `sslmode` of a database URL, or null (also for a URL that doesn't parse). */
 function sslModeOf(url: string): string | null {
   try {
@@ -517,15 +535,22 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     if (raw.S3_PUBLIC_BASE_URL && !raw.S3_PUBLIC_BASE_URL.startsWith('https://')) {
       problems.push(`S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in ${appEnv})`);
     }
-    // PostgreSQL over TLS with its certificate checked (PP1.14-S03, D-596; D-400). MySQL only on
-    // the same machine (Yegara: no remote database access, no TLS on localhost; D-653). Never
+    // PostgreSQL over TLS with its certificate checked (PP1.14-S03, D-596; D-400), unless it is on
+    // this machine (Yegara, D-678). MySQL only on the same machine (Yegara: no remote database access, no TLS on localhost; D-653). Never
     // echoes the URL, which holds the password.
     if (raw.DATABASE_URL?.startsWith('mysql:')) {
       if (isLocalMysql(raw.DATABASE_URL) !== true) {
         problems.push(`DATABASE_URL — invalid (expected a mysql:// URL on localhost in ${appEnv})`);
       }
-    } else if (raw.DATABASE_URL && sslModeOf(raw.DATABASE_URL) !== 'verify-full') {
-      problems.push(`DATABASE_URL — invalid (expected sslmode=verify-full in ${appEnv})`);
+    } else if (
+      raw.DATABASE_URL &&
+      isLocalPostgres(raw.DATABASE_URL) !== true &&
+      sslModeOf(raw.DATABASE_URL) !== 'verify-full'
+    ) {
+      // A local socket or localhost never leaves the machine, so it needs no TLS (D-678).
+      problems.push(
+        `DATABASE_URL — invalid (expected sslmode=verify-full, or a server on this machine, in ${appEnv})`,
+      );
     }
     if (raw.RATE_LIMIT_PEPPER && raw.RATE_LIMIT_PEPPER.length < 32) {
       problems.push(`RATE_LIMIT_PEPPER — invalid (expected at least 32 characters in ${appEnv})`);

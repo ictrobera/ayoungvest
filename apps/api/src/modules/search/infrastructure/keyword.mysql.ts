@@ -2,6 +2,8 @@ import { normalizeSearchText } from '@ayoungvest/shared';
 
 import { Prisma } from '../../../generated/prisma/client.js';
 
+import { JOINER, queryPieces, TYPO_THRESHOLD, wordsOf } from './keyword-terms.js';
+
 // Keyword matching on MySQL (PP1.14-Y3, D-656), shared by people, project and Hub search. Every
 // value is a bound parameter. It matches what PostgreSQL does with `'word':*` and pg_trgm:
 // - The text is stored as its words split at joiners (- . ' ’), one space apart, with a space at
@@ -15,30 +17,10 @@ import { Prisma } from '../../../generated/prisma/client.js';
 // the Hub's text isn't normalized before), so they are exact (accents count, as with
 // PostgreSQL's `simple`) and need no collation work.
 
-const JOINER = /[-.'’]/gu;
-const TYPO_THRESHOLD = 0.6;
-
 /** The form `search_documents` keeps on MySQL; empty stays empty. */
 export function storedText(text: string): string {
   const words = normalizeSearchText(text).replace(JOINER, ' ').split(' ').filter(Boolean);
   return words.length > 0 ? ` ${words.join(' ')} ` : '';
-}
-
-/** Query words: letters, marks and digits only, split at joiners as the text is. */
-const wordsOf = (q: string) =>
-  normalizeSearchText(q)
-    .replace(JOINER, ' ')
-    .split(' ')
-    .map((word) => word.replace(/[^\p{L}\p{M}\p{N}]/gu, ''))
-    .filter(Boolean);
-
-/** pg_trgm's trigrams of a word padded with two spaces before and one after, as text pieces. */
-function trigramPieces(word: string): string[] {
-  const chars = [...word];
-  const pieces = [` ${chars[0]}`];
-  const padded = [' ', ...chars, ' '];
-  for (let i = 0; i + 3 <= padded.length; i++) pieces.push(padded.slice(i, i + 3).join(''));
-  return pieces;
 }
 
 export type KeywordSql = {
@@ -67,7 +49,7 @@ export function keywordSql(q: string, column: Prisma.Sql): KeywordSql | null {
     words.map((w) => has(` ${w}`)),
     ' AND ',
   );
-  const pieces = [...new Set(words.flatMap(trigramPieces))];
+  const pieces = queryPieces(words);
   const similarity = Prisma.sql`((${Prisma.join(pieces.map(has), ' + ')}) / ${pieces.length})`;
   // Two-letter ngrams: a one-letter word is a prefix search, longer words are phrases.
   const against = words.map((w) => ([...w].length === 1 ? `+${w}*` : `+"${w}"`)).join(' ');

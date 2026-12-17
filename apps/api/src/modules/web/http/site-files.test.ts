@@ -98,6 +98,10 @@ describe('start-webapp settings', () => {
     expect(url).toBe('mysql://acct_app:p%40ss%3Aw%2Frd%23%25@localhost:3306/acct_app');
     expect(new URL(url).password).toBe('p%40ss%3Aw%2Frd%23%25');
     expect(mysqlUrlFromParts({})).toBeNull();
+    // cPanel's PostgreSQL: a socket folder, and its own DATABASE_URL.
+    expect(
+      mysqlUrlFromParts({ DB_HOST: '/var/run/postgresql', DB_NAME: 'd', DB_USER: 'u' }),
+    ).toBeNull();
   });
 
   it('fills only what .env left unset', () => {

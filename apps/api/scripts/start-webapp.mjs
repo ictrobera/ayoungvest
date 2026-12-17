@@ -1,7 +1,8 @@
 // Start command of the cPanel Web App (PP1.14-Y8, D-677): the API and the site in one container.
 // The same steps as the Yegara release's activate.sh, in the container at each start:
-//   1. the database URL from the DB_* values cPanel injects for the app's MySQL database;
-//   2. the migrations, then the MySQL audit triggers, then the reference data (db-seed);
+//   1. the database URL: cPanel injects DATABASE_URL for a PostgreSQL database (D-678, the
+//      socket in /var/run/postgresql), and only DB_* values for a MySQL one, built into a URL here;
+//   2. the migrations, then (MySQL only) the audit triggers, then the reference data (db-seed);
 //   3. the API, serving the site's files from apps/web/dist (WEB_SERVE_FILES).
 // A failing step exits 1 before the server listens, so the platform keeps reporting the app as
 // errored instead of serving on a half-migrated database. Nothing here prints a URL or password.
@@ -16,7 +17,8 @@ const api = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** mysql:// URL from cPanel's DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD; null without them. */
 export function mysqlUrlFromParts(env) {
   const { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = env;
-  if (!DB_HOST || !DB_NAME || !DB_USER) return null;
+  // A socket folder is PostgreSQL's, which comes with its own DATABASE_URL.
+  if (!DB_HOST || !DB_NAME || !DB_USER || DB_HOST.startsWith('/')) return null;
   const url = new URL('mysql://placeholder');
   url.hostname = DB_HOST;
   if (DB_PORT) url.port = DB_PORT;
@@ -64,7 +66,10 @@ function step(label, args) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   Object.assign(process.env, webAppEnv(process.env));
   step('migrations', ['scripts/start-release.mjs', '--migrate-only']);
-  step('audit triggers', ['scripts/db-audit-triggers.mjs']);
+  // PostgreSQL's audit protection is in its migrations; the triggers script is MySQL's (D-651).
+  if (process.env.DATABASE_URL?.startsWith('mysql:')) {
+    step('audit triggers', ['scripts/db-audit-triggers.mjs']);
+  }
   step('reference data', ['dist/scripts/db-seed.js']);
   process.chdir(api);
   await import(pathToFileURL(join(api, 'dist', 'main.js')).href);
