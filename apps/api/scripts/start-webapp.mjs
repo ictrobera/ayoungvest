@@ -34,6 +34,12 @@ export function webAppEnv(env, apiDir = api) {
   out.MIGRATION_DATABASE_URL ||= out.DATABASE_URL;
   out.WEB_DIST_DIR ||= join(apiDir, '..', 'web', 'dist');
   out.WEB_SERVE_FILES ||= 'true';
+  // Uploaded files on the container's disk, outside the site's folder (D-677: whether a redeploy
+  // keeps them is checked before real members upload anything).
+  if (!out.STORAGE_DRIVER) {
+    out.STORAGE_DRIVER = 'disk';
+    out.STORAGE_DIR ||= join(apiDir, '..', '..', '.storage');
+  }
   if (!out.DATABASE_URL) delete out.DATABASE_URL;
   if (!out.MIGRATION_DATABASE_URL) delete out.MIGRATION_DATABASE_URL;
   return out;

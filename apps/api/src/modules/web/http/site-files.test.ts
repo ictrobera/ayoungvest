@@ -109,6 +109,8 @@ describe('start-webapp settings', () => {
     expect(env.MIGRATION_DATABASE_URL).toBe(env.DATABASE_URL);
     expect(env.WEB_DIST_DIR).toBe('/srv/app/apps/web/dist');
     expect(env.WEB_SERVE_FILES).toBe('true');
+    expect(env.STORAGE_DRIVER).toBe('disk');
+    expect(env.STORAGE_DIR).toBe('/srv/app/.storage');
     const own = webAppEnv({ DATABASE_URL: 'mysql://a@localhost/x', WEB_SERVE_FILES: 'false' });
     expect(own.DATABASE_URL).toBe('mysql://a@localhost/x');
     expect(own.WEB_SERVE_FILES).toBe('false');
