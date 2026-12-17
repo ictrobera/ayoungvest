@@ -362,46 +362,62 @@ In this order, each step only after the one before it works:
 
 **Send back:** the date of each step.
 
-### 4h. Moving from the Web App to Setup Node.js App (Yegara, PP1.14-Y8, D-677, D-678)
+### 4h. The API on Yegara without a container (PP1.14-Y8, D-679)
 
-**When:** the app runs today as a cPanel **Web App** (a container). If it keeps going down with
-`WebApp::diagnose` saying `cause: wedged`, `three_way: port` (the app is fine inside, the host
-can't reach the container's port; four times in its first hour, 2026-12-17), and Yegara can't fix
-it, move the API to **Setup Node.js App** (Passenger, no container), the way §4e describes. The
-release and `activate.sh` work on PostgreSQL unchanged: rehearsed on PostgreSQL 13 without pg_trgm
-(166 s the first time, 2 s again; health ok with the commit as version, project search, the cron
-tick, `outbox:status`). The data on the Web App is staging only, so it starts from an empty database.
+**Why:** cPanel's Web Apps (a container per app, D-677) kept going down on Yegara: `WebApp::diagnose`
+said `cause: wedged`, `three_way: port`; the app was healthy inside, but the server stopped reaching
+the container's port until a restart (9 times in 2 hours, 2026-12-17). Yegara ships **no Node.js**
+(no Setup Node.js App, nothing in `/opt/cpanel/ea-nodejs*`), but its LiteSpeed has its own Node.js
+runner (`lsnode`). So we keep our own Node.js 24 in `~/node24`, and LiteSpeed runs the API with it
+from the same `.htaccess` lines Setup Node.js App would write. Live since 2026-12-17 (release
+`48b63b6`, health `db: ok`, no container).
 
-1. cPanel → **Web Apps** → `ayoungvest` → **Delete**, with its database. The subdomain
-   `ayoungvest.youngvest.net` stays (cPanel → **Domains** shows its document root, here called
-   `<docroot>`, a folder in your home folder).
-2. cPanel → **PostgreSQL Databases**: create the database `ayoungvest` (cPanel names it
-   `youngvng_ayoungvest`), a user `api` (`youngvng_api`) with a generated password, and add the user
-   to the database with **All privileges**. This one login runs the migrations and the app, as on
-   the Web App (a second, restricted login is an open question: whether cPanel's "all privileges"
-   lets the owner restrict another login is to be tested; until then the audit log's hash chain is
-   the guard).
-3. cPanel → **Setup Node.js App → Create Application** as in §4e step 1, with Application URL
-   `ayoungvest.youngvest.net/api`.
-4. `ayoungvest-api/.env` as in §4e step 3, with the Web App's settings (cPanel → Web Apps showed
-   them; generate new secrets for production) and:
+**What is where** (account `youngvng`, home `/home/youngvng`):
 
-   | Variable | Value |
-   |---|---|
-   | `DATABASE_URL`, `MIGRATION_DATABASE_URL` | `postgresql://youngvng_api:<password>@localhost:5432/youngvng_ayoungvest` (if a connection on `localhost` is refused, add `?host=/var/run/postgresql`) |
-   | `JOB_TICK` | `cron` |
-   | `WEB_DIST_DIR` | `/home/youngvng/<docroot>` |
-   | `STORAGE_DRIVER`, `STORAGE_DIR` | `disk`, `/home/youngvng/ayoungvest-files` |
+| | |
+|---|---|
+| `~/node24` | Node.js 24 from nodejs.org (`deploy/install-node.sh`) |
+| `~/nodevenv/ayoungvest-api/24/bin/activate` | puts `~/node24/bin` on the PATH; `activate.sh`, `cron-tick.sh` and `backup.sh` look here |
+| `~/ayoungvest-api` | the API: release code, `.env` (600), `tmp/restart.txt` |
+| `~/ayoungvest` | the site (the subdomain's document root), filled by each release |
+| `~/ayoungvest/api/.htaccess` | `deploy/api.htaccess`: LiteSpeed runs `app.cjs` under `/api` with `~/node24` |
+| `~/ayoungvest-files` | uploaded files (`STORAGE_DIR`, 700) |
+| crontab | `*/5 * * * * bash /home/youngvng/ayoungvest-api/deploy/cron-tick.sh` |
+| PostgreSQL | database `youngvng_ayoungvest`, login `youngvng_api` (cPanel → PostgreSQL Databases) |
 
-   Leave `MYSQL_AUDIT_TRIGGERS` and `WEB_SERVE_FILES` out (LiteSpeed serves the site here).
-5. The release as in §4e steps 4 and 5, with the site's folder named in front of the command:
-   `cd ~/ayoungvest-releases && sha256sum -c … && tar -xzf … && AV_WEB_DIR=~/<docroot> bash
-   release-<commit>/deploy/activate.sh`.
-6. The tick's cron job as in §4e step 6. **Not** the backup's (§4f): `backup.mjs` dumps MySQL only;
-   PostgreSQL backups (`pg_dump`) are still to build (D-678).
-7. **Check:** `https://ayoungvest.youngvest.net/api/v1/health` shows `db: ok` and the release
-   commit; the site opens; Yegara's DNS manager (my.yegara.com → the domain → Manage DNS) keeps
-   `ayoungvest` at `91.204.209.13` with the proxy **off**.
+**Access:** SSH with a key (cPanel → Security → SSH Access → Import Key, then **Authorize**); the
+cPanel interface on this server has no Terminal page. Connections to the server drop now and then
+(about 1 in 6): run long commands with `nohup … &` and a log file, and retry a dropped connection.
+
+**Set up from nothing** (what was done on 2026-12-17):
+
+1. The subdomain `ayoungvest.youngvest.net` with document root `ayoungvest` (cPanel → Domains). If
+   a Web App had it, deleting the Web App **deletes the subdomain too**: create it again. AutoSSL
+   covers it; Yegara's DNS manager keeps `ayoungvest` at `91.204.209.13` with the proxy **off**.
+2. The database and login (cPanel → PostgreSQL Databases), the login added with All privileges.
+3. Over SSH: unpack the release in `~/ayoungvest-releases`, then
+   `bash release-<commit>/deploy/install-node.sh`, `mkdir -p ~/ayoungvest-api ~/ayoungvest/api`, and
+   `cp release-<commit>/deploy/api.htaccess ~/ayoungvest/api/.htaccess`.
+4. `~/ayoungvest-api/.env` (600) as in §4e step 3, with `DATABASE_URL` and `MIGRATION_DATABASE_URL`
+   `postgresql://youngvng_api:<password>@localhost:5432/youngvng_ayoungvest`, `JOB_TICK=cron`,
+   `TRUST_PROXY=1`, `WEB_DIST_DIR=/home/youngvng/ayoungvest`, `STORAGE_DRIVER=disk`,
+   `STORAGE_DIR=/home/youngvng/ayoungvest-files`. No `PORT`, `WEB_SERVE_FILES` or
+   `MYSQL_AUDIT_TRIGGERS`.
+5. The release: `cd ~/ayoungvest-releases && sha256sum -c … && tar -xzf … && AV_WEB_DIR=$HOME/ayoungvest
+   nohup bash release-<commit>/deploy/activate.sh > ~/logs/ayoungvest-release-<commit>.log 2>&1 &`.
+   It ends with `Done in … s: <commit> is live`.
+6. The crontab line above (`crontab -e`). **Not** the backup's: `backup.mjs` dumps MySQL only;
+   PostgreSQL backups (`pg_dump`, which the server has) are still to build (D-678).
+
+**Each release:** step 5 (with `AV_WEB_DIR`). **Rollback:** as §4e, with `AV_WEB_DIR=$HOME/ayoungvest`.
+
+**Node.js updates:** when a Node.js 24 security release comes out, over SSH:
+`bash ~/ayoungvest-releases/release-<commit>/deploy/install-node.sh` (the previous Node stays in
+`~/node24.prev`), then `touch ~/ayoungvest-api/tmp/restart.txt` and check
+`/api/v1/health`. Back: `rm -rf ~/node24 && mv ~/node24.prev ~/node24`, restart again.
+
+**Open:** one database login for migrations and the app (whether cPanel lets the owner restrict a
+second login, D-251, is to be tested); `db:smoke` reports it.
 
 ## 5. Sentry (error tracking)
 

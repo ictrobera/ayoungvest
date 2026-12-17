@@ -165,10 +165,12 @@ export function stage(checkout, out, sha) {
   }
   cpSync(join(checkout, 'apps/web/dist'), join(dir, 'web'), { recursive: true });
   mkdirSync(join(dir, 'deploy'));
-  for (const name of ['activate.sh', 'cron-tick.sh', 'backup.sh']) {
+  // install-node.sh and api.htaccess: our own Node.js 24 behind LiteSpeed (D-679).
+  for (const name of ['activate.sh', 'cron-tick.sh', 'backup.sh', 'install-node.sh']) {
     copyFileSync(join(SERVER, name), join(dir, 'deploy', name));
     chmodSync(join(dir, 'deploy', name), 0o755);
   }
+  copyFileSync(join(SERVER, 'api.htaccess'), join(dir, 'deploy', 'api.htaccess'));
   writeFileSync(
     join(dir, 'RELEASE'),
     `commit=${sha}\nbuilt=${new Date().toISOString()}\nnode=${process.versions.node}\n`,
