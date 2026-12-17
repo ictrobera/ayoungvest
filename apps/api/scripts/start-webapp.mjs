@@ -1,0 +1,61 @@
+// Start command of the cPanel Web App (PP1.14-Y8, D-677): the API and the site in one container.
+// The same steps as the Yegara release's activate.sh, in the container at each start:
+//   1. the database URL from the DB_* values cPanel injects for the app's MySQL database;
+//   2. the migrations, then the MySQL audit triggers, then the reference data (db-seed);
+//   3. the API, serving the site's files from apps/web/dist (WEB_SERVE_FILES).
+// A failing step exits 1 before the server listens, so the platform keeps reporting the app as
+// errored instead of serving on a half-migrated database. Nothing here prints a URL or password.
+//   node apps/api/scripts/start-webapp.mjs     (from the repository root; .env is already loaded)
+import { spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const api = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** mysql:// URL from cPanel's DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD; null without them. */
+export function mysqlUrlFromParts(env) {
+  const { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = env;
+  if (!DB_HOST || !DB_NAME || !DB_USER) return null;
+  const url = new URL('mysql://placeholder');
+  url.hostname = DB_HOST;
+  if (DB_PORT) url.port = DB_PORT;
+  // Encoded here: the setters leave `%` as it is, which would break a password with `%` in it.
+  url.username = encodeURIComponent(DB_USER);
+  url.password = encodeURIComponent(DB_PASSWORD ?? '');
+  url.pathname = `/${encodeURIComponent(DB_NAME)}`;
+  return url.href;
+}
+
+/** The settings the steps share, filled in only where .env left them unset. */
+export function webAppEnv(env, apiDir = api) {
+  const out = { ...env };
+  out.DATABASE_URL ||= mysqlUrlFromParts(env) ?? '';
+  // One login owns the app's database here: cPanel creates a single user with every privilege.
+  out.MIGRATION_DATABASE_URL ||= out.DATABASE_URL;
+  out.WEB_DIST_DIR ||= join(apiDir, '..', 'web', 'dist');
+  out.WEB_SERVE_FILES ||= 'true';
+  if (!out.DATABASE_URL) delete out.DATABASE_URL;
+  if (!out.MIGRATION_DATABASE_URL) delete out.MIGRATION_DATABASE_URL;
+  return out;
+}
+
+function step(label, args) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: api,
+    stdio: 'inherit',
+    env: process.env,
+  });
+  if (result.status !== 0) {
+    console.error(`start-webapp: ${label} failed (exit ${result.status ?? result.signal})`);
+    process.exit(1);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  Object.assign(process.env, webAppEnv(process.env));
+  step('migrations', ['scripts/start-release.mjs', '--migrate-only']);
+  step('audit triggers', ['scripts/db-audit-triggers.mjs']);
+  step('reference data', ['dist/scripts/db-seed.js']);
+  process.chdir(api);
+  await import(pathToFileURL(join(api, 'dist', 'main.js')).href);
+}

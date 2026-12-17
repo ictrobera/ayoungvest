@@ -104,6 +104,9 @@ const schema = z.object({
     .string()
     .refine((value) => isAbsolute(value))
     .optional(),
+  // The API also serves the site's files from WEB_DIST_DIR (PP1.14-Y8, D-677): cPanel's Web Apps
+  // run it in a container with nothing in front that reads public_html/.htaccess. Off on LiteSpeed.
+  WEB_SERVE_FILES: boolFromString.default(false),
   // Required for STORAGE_DRIVER=s3 (checked in loadConfig).
   S3_ENDPOINT: urlWith('http:', 'https:').optional(),
   S3_REGION: text.optional(),
@@ -310,6 +313,7 @@ const EXPECTED: Record<Name, string> = {
   STORAGE_DRIVER: 's3 or disk',
   STORAGE_DIR: 'an absolute folder path (required when STORAGE_DRIVER=disk)',
   WEB_DIST_DIR: "an absolute folder path (the web app's built files)",
+  WEB_SERVE_FILES: 'true or false (set WEB_DIST_DIR with it)',
   STORAGE_URL_SECRET:
     'a non-empty secret (required when STORAGE_DRIVER=disk; at least 32 characters in hosted environments)',
   S3_ENDPOINT: 'an http(s):// URL (required when STORAGE_DRIVER=s3)',
@@ -467,6 +471,9 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     }
   };
   required(raw.STORAGE_DRIVER === 'disk' ? DISK_STORAGE_VARS : S3_STORAGE_VARS);
+  if ((raw.WEB_SERVE_FILES === 'true' || raw.WEB_SERVE_FILES === '1') && !raw.WEB_DIST_DIR) {
+    required(['WEB_DIST_DIR']);
+  }
   if (raw.MAIL_PROVIDER === 'resend' && !raw.RESEND_API_KEY) {
     problems.push(`RESEND_API_KEY — missing (expected ${EXPECTED.RESEND_API_KEY})`);
   }
