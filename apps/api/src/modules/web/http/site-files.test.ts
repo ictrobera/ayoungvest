@@ -116,4 +116,17 @@ describe('start-webapp settings', () => {
     expect(own.WEB_SERVE_FILES).toBe('false');
     expect('DATABASE_URL' in webAppEnv({})).toBe(false);
   });
+
+  it('in a release archive: the site in web/ and the files in .storage next to dist/', () => {
+    const release = mkdtempSync(join(tmpdir(), 'av-webapp-'));
+    mkdirSync(join(release, 'web'));
+    writeFileSync(join(release, 'web', 'index.html'), '<p>app</p>');
+    try {
+      const env = webAppEnv({}, release);
+      expect(env.WEB_DIST_DIR).toBe(join(release, 'web'));
+      expect(env.STORAGE_DIR).toBe(join(release, '.storage'));
+    } finally {
+      rmSync(release, { recursive: true, force: true });
+    }
+  });
 });

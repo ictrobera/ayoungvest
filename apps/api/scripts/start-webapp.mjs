@@ -5,8 +5,9 @@
 //   3. the API, serving the site's files from apps/web/dist (WEB_SERVE_FILES).
 // A failing step exits 1 before the server listens, so the platform keeps reporting the app as
 // errored instead of serving on a half-migrated database. Nothing here prints a URL or password.
-//   node apps/api/scripts/start-webapp.mjs     (from the repository root; .env is already loaded)
+//   node apps/api/scripts/start-webapp.mjs   (repository; or scripts/start-webapp.mjs in a release)
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -32,13 +33,16 @@ export function webAppEnv(env, apiDir = api) {
   out.DATABASE_URL ||= mysqlUrlFromParts(env) ?? '';
   // One login owns the app's database here: cPanel creates a single user with every privilege.
   out.MIGRATION_DATABASE_URL ||= out.DATABASE_URL;
-  out.WEB_DIST_DIR ||= join(apiDir, '..', 'web', 'dist');
+  // A release archive (tools/release/release.mjs) has the site in web/ next to dist/; the
+  // repository has it in apps/web/dist.
+  const release = existsSync(join(apiDir, 'web', 'index.html'));
+  out.WEB_DIST_DIR ||= release ? join(apiDir, 'web') : join(apiDir, '..', 'web', 'dist');
   out.WEB_SERVE_FILES ||= 'true';
   // Uploaded files on the container's disk, outside the site's folder (D-677: whether a redeploy
   // keeps them is checked before real members upload anything).
   if (!out.STORAGE_DRIVER) {
     out.STORAGE_DRIVER = 'disk';
-    out.STORAGE_DIR ||= join(apiDir, '..', '..', '.storage');
+    out.STORAGE_DIR ||= release ? join(apiDir, '.storage') : join(apiDir, '..', '..', '.storage');
   }
   if (!out.DATABASE_URL) delete out.DATABASE_URL;
   if (!out.MIGRATION_DATABASE_URL) delete out.MIGRATION_DATABASE_URL;
