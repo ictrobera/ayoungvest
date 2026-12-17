@@ -362,6 +362,47 @@ In this order, each step only after the one before it works:
 
 **Send back:** the date of each step.
 
+### 4h. Moving from the Web App to Setup Node.js App (Yegara, PP1.14-Y8, D-677, D-678)
+
+**When:** the app runs today as a cPanel **Web App** (a container). If it keeps going down with
+`WebApp::diagnose` saying `cause: wedged`, `three_way: port` (the app is fine inside, the host
+can't reach the container's port; four times in its first hour, 2026-12-17), and Yegara can't fix
+it, move the API to **Setup Node.js App** (Passenger, no container), the way §4e describes. The
+release and `activate.sh` work on PostgreSQL unchanged: rehearsed on PostgreSQL 13 without pg_trgm
+(166 s the first time, 2 s again; health ok with the commit as version, project search, the cron
+tick, `outbox:status`). The data on the Web App is staging only, so it starts from an empty database.
+
+1. cPanel → **Web Apps** → `ayoungvest` → **Delete**, with its database. The subdomain
+   `ayoungvest.youngvest.net` stays (cPanel → **Domains** shows its document root, here called
+   `<docroot>`, a folder in your home folder).
+2. cPanel → **PostgreSQL Databases**: create the database `ayoungvest` (cPanel names it
+   `youngvng_ayoungvest`), a user `api` (`youngvng_api`) with a generated password, and add the user
+   to the database with **All privileges**. This one login runs the migrations and the app, as on
+   the Web App (a second, restricted login is an open question: whether cPanel's "all privileges"
+   lets the owner restrict another login is to be tested; until then the audit log's hash chain is
+   the guard).
+3. cPanel → **Setup Node.js App → Create Application** as in §4e step 1, with Application URL
+   `ayoungvest.youngvest.net/api`.
+4. `ayoungvest-api/.env` as in §4e step 3, with the Web App's settings (cPanel → Web Apps showed
+   them; generate new secrets for production) and:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL`, `MIGRATION_DATABASE_URL` | `postgresql://youngvng_api:<password>@localhost:5432/youngvng_ayoungvest` (if a connection on `localhost` is refused, add `?host=/var/run/postgresql`) |
+   | `JOB_TICK` | `cron` |
+   | `WEB_DIST_DIR` | `/home/youngvng/<docroot>` |
+   | `STORAGE_DRIVER`, `STORAGE_DIR` | `disk`, `/home/youngvng/ayoungvest-files` |
+
+   Leave `MYSQL_AUDIT_TRIGGERS` and `WEB_SERVE_FILES` out (LiteSpeed serves the site here).
+5. The release as in §4e steps 4 and 5, with the site's folder named in front of the command:
+   `cd ~/ayoungvest-releases && sha256sum -c … && tar -xzf … && AV_WEB_DIR=~/<docroot> bash
+   release-<commit>/deploy/activate.sh`.
+6. The tick's cron job as in §4e step 6. **Not** the backup's (§4f): `backup.mjs` dumps MySQL only;
+   PostgreSQL backups (`pg_dump`) are still to build (D-678).
+7. **Check:** `https://ayoungvest.youngvest.net/api/v1/health` shows `db: ok` and the release
+   commit; the site opens; Yegara's DNS manager (my.yegara.com → the domain → Manage DNS) keeps
+   `ayoungvest` at `91.204.209.13` with the proxy **off**.
+
 ## 5. Sentry (error tracking)
 
 1. Create an account at sentry.io. **Choose the EU data region** when asked. It can't be changed
