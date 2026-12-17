@@ -8,7 +8,7 @@
 // errored instead of serving on a half-migrated database. Nothing here prints a URL or password.
 //   node apps/api/scripts/start-webapp.mjs   (repository; or scripts/start-webapp.mjs in a release)
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -48,6 +48,15 @@ export function webAppEnv(env, apiDir = api) {
   }
   if (!out.DATABASE_URL) delete out.DATABASE_URL;
   if (!out.MIGRATION_DATABASE_URL) delete out.MIGRATION_DATABASE_URL;
+  // The release's commit, which /api/v1/health reports (as app.cjs does on Passenger).
+  if (!out.APP_VERSION) {
+    try {
+      const commit = /^commit=(\w+)$/m.exec(readFileSync(join(apiDir, 'RELEASE'), 'utf8'));
+      if (commit) out.APP_VERSION = commit[1];
+    } catch {
+      // No RELEASE (the repository): the version stays "dev".
+    }
+  }
   return out;
 }
 

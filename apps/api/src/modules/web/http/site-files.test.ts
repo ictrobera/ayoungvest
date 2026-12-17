@@ -125,10 +125,12 @@ describe('start-webapp settings', () => {
     const release = mkdtempSync(join(tmpdir(), 'av-webapp-'));
     mkdirSync(join(release, 'web'));
     writeFileSync(join(release, 'web', 'index.html'), '<p>app</p>');
+    writeFileSync(join(release, 'RELEASE'), 'commit=0e369d1abc\nbuilt=2026-12-17\n');
     try {
       const env = webAppEnv({}, release);
       expect(env.WEB_DIST_DIR).toBe(join(release, 'web'));
       expect(env.STORAGE_DIR).toBe(join(release, '.storage'));
+      expect(env.APP_VERSION).toBe('0e369d1abc');
     } finally {
       rmSync(release, { recursive: true, force: true });
     }
