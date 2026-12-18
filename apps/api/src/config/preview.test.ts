@@ -70,6 +70,22 @@ describe('preview mode (IS_PULL_REQUEST=true, D-189/D-190)', () => {
     expect(config.JOB_TICK).toBe('off');
   });
 
+  it('a live service on disk storage still gets placeholder S3 in its previews (PP1.14-Y1)', () => {
+    const s3Live = Object.keys(live).filter((name) => name.startsWith('S3_'));
+    const onDisk = Object.fromEntries(Object.entries(live).filter(([k]) => !s3Live.includes(k)));
+    const config = loadConfig({
+      ...onDisk,
+      STORAGE_DRIVER: 'disk',
+      STORAGE_DIR: '/home/live/ayoungvest-files',
+      STORAGE_URL_SECRET: 'live-files-link-secret-0123456789abcdef',
+      IS_PULL_REQUEST: 'true',
+    });
+    expect(config.STORAGE_DRIVER).toBe('s3');
+    expect(config.STORAGE_DIR).toBeUndefined();
+    expect(config.STORAGE_URL_SECRET).toBeUndefined();
+    expect(isPlaceholderValue(String(config.S3_ENDPOINT))).toBe(true);
+  });
+
   it('replaces SESSION_SECRET, RATE_LIMIT_PEPPER and IP_HASH_SALT with fresh random values (≥ 32 bytes)', () => {
     const a = loadConfig({ ...live, IS_PULL_REQUEST: 'true' });
     const b = loadConfig({ ...live, IS_PULL_REQUEST: 'true' });
