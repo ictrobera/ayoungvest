@@ -22,7 +22,8 @@ const gone = (el: Element) =>
 
 // Module state, not component state: if the root remounts during a slow navigation, the path
 // already seen and the element that had focus must survive it (one router per page).
-// The watch's timer too: unmounting doesn't stop it; the next navigation replaces it.
+// The watch's timer too: unmounting doesn't stop it; the next navigation replaces it, and it
+// stops once the document is gone (R4-F4).
 const state = {
   path: null as string | null,
   last: null as Element | null,
@@ -61,6 +62,8 @@ export function FocusOnNavigate() {
     // hidden <main> is focused again when it shows, and a later blur is left alone.
     let restoring = false;
     const check = () => {
+      // The page is gone (a test's jsdom torn down while the watch ran on): nothing to focus.
+      if (typeof document === 'undefined') return;
       const main = document.getElementById('main');
       const active = document.activeElement;
       const lost = !active || active === document.body;

@@ -10,6 +10,7 @@
 // CREATE becomes IF NOT EXISTS. Anything else passes unchanged.
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 
 const ATTVER = /^ALTER TABLE ONLY \S+ ALTER COLUMN \S+ SET \(pg_attver=\d+\);$/;
@@ -24,18 +25,22 @@ export function cleanLine(line) {
 /** A stream that applies cleanLine to each line (for Node pipelines). */
 export function cleanStream() {
   let rest = '';
+  // Decodes across chunks: a letter split between two (Amharic letters are 3 bytes) stays whole
+  // (R1b-F1, D-627).
+  const decoder = new StringDecoder('utf8');
   const emit = (stream, line) => {
     const kept = cleanLine(line);
     if (kept !== null) stream.push(`${kept}\n`);
   };
   return new Transform({
     transform(chunk, _encoding, done) {
-      const lines = (rest + chunk.toString('utf8')).split('\n');
+      const lines = (rest + decoder.write(chunk)).split('\n');
       rest = lines.pop();
       for (const line of lines) emit(this, line);
       done();
     },
     flush(done) {
+      rest += decoder.end();
       if (rest) emit(this, rest);
       done();
     },

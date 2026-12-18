@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { renderApp, setupAppTest } from '../test/render-app';
 
@@ -127,5 +127,30 @@ describe('FocusOnNavigate (R4-F1, ACC-A-01)', () => {
     });
     await frame();
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Field' }));
+  });
+
+  // R4-F4: a test ended mid-watch and jsdom was torn down; the next tick threw
+  // "document is not defined".
+  it('stops watching once the document is gone', async () => {
+    renderApp(<Pages />, { path: '/a' });
+    const next = screen.getByRole('link', { name: NEXT });
+    next.focus();
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        fireEvent.click(next);
+      });
+      act(() => vi.advanceTimersByTime(400)); // the test page's own timer (Lingering) is done
+      expect(vi.getTimerCount()).toBe(1); // the watch still runs (2 s)
+      vi.stubGlobal('document', undefined);
+      try {
+        expect(() => vi.advanceTimersByTime(3_000)).not.toThrow();
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

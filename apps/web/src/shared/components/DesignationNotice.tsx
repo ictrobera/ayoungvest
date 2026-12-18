@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { STARTUPET_URL } from '@/shared/config/links';
 import { cn } from '@/shared/lib/cn';
 
-// LEG-03 (PP1.14-S04, D-593): AyoungVest doesn't grant startup designation. Shown in the public
-// footer, at the bottom of the signed-in layout and in the project editor. The second sentence
-// links to StartupET once its official address is known (Q-29).
 const KEYS = {
   site: ['common:designation.notice', 'common:designation.source'],
   project: ['common:designation.projectNote', 'common:designation.projectSource'],
 } as const;
 
+/**
+ * LEG-03 (PP1.14-S04, D-593): AyoungVest doesn't grant startup designation. Shown in the public
+ * footer, at the bottom of the signed-in layout and in the project editor. The second sentence
+ * links to StartupET once its official address is known (Q-29).
+ */
 export function DesignationNotice({
   variant,
   url = STARTUPET_URL,

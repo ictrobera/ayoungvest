@@ -1,0 +1,9 @@
+# The AyoungVest API under /api (PP1.14-Y8, D-679), copied to ~/<site folder>/api/.htaccess.
+# LiteSpeed runs ~/ayoungvest-api/app.cjs with the Node.js 24 installed in ~/node24 (Yegara ships
+# no Node.js; these are the lines Setup Node.js App would write). The site's own .htaccess passes
+# /api here (RewriteRule ^api(/|$) - [L]). Restart: touch ~/ayoungvest-api/tmp/restart.txt.
+PassengerAppRoot "/home/youngvng/ayoungvest-api"
+PassengerBaseURI "/api"
+PassengerNodejs "/home/youngvng/node24/bin/node"
+PassengerAppType node
+PassengerStartupFile app.cjs
