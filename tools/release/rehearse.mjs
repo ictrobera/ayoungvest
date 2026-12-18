@@ -33,6 +33,8 @@ import { gunzipSync } from 'node:zlib';
 import { generateBackupKeys } from '../../apps/api/scripts/backup-crypt.mjs';
 import { openBackup } from '../../apps/api/scripts/backup-keys.mjs';
 
+import { writeMysqlClients } from './docker-mysql.mjs';
+
 const ROOT = resolve(import.meta.dirname, '../..');
 const DB = 'ayoungvest_rehearsal';
 const PORT = 3190;
@@ -100,23 +102,8 @@ async function main() {
   ownerUrl.pathname = `/${DB}`;
   const origin = `http://127.0.0.1:${PORT}`;
   const backupKeys = generateBackupKeys('rehearsal passphrase only');
-  // mysqldump runs inside the Docker MySQL; its option file goes in on stdin, never as an argument.
-  const mysqldump = join(home, 'bin/mysqldump');
-  mkdirSync(join(home, 'bin'));
-  writeFileSync(
-    mysqldump,
-    [
-      '#!/usr/bin/env bash',
-      'set -euo pipefail',
-      'opts=""; rest=()',
-      'for a in "$@"; do case "$a" in --defaults-extra-file=*) opts="${a#*=}";; *) rest+=("$a");; esac; done',
-      `cd '${ROOT}'`,
-      '[ -z "$opts" ] && exec docker compose exec -T mysql mysqldump "${rest[@]}"',
-      `exec docker compose exec -T mysql sh -c 'f=$(mktemp); cat > "$f"; mysqldump --defaults-extra-file="$f" --host=127.0.0.1 --port=3306 "$@"; s=$?; rm -f "$f"; exit $s' sh "\${rest[@]}" < "$opts"`,
-      '',
-    ].join('\n'),
-    { mode: 0o755 },
-  );
+  // mysqldump runs inside the Docker MySQL (docker-mysql.mjs).
+  const { mysqldump } = writeMysqlClients(join(home, 'bin'));
   const settings = {
     ...Object.fromEntries(Object.entries(local).filter(([name]) => !name.includes('_TEST'))),
     NODE_ENV: 'production',

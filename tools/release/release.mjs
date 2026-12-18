@@ -43,6 +43,8 @@ export const SERVER_SCRIPTS = [
   'db-activity.mjs',
   'backup.mjs',
   'backup-crypt.mjs',
+  'backup-restore.mjs',
+  'start-webapp.mjs',
 ];
 
 function run(command, args, cwd, env = {}) {
@@ -81,8 +83,12 @@ export function serverPackageJson(api, sha, overrides = {}) {
       'db:migrate': `node ${node} scripts/start-release.mjs --migrate-only`,
       'db:audit-triggers': `node ${node} scripts/db-audit-triggers.mjs`,
       backup: `node ${node} scripts/backup.mjs`,
+      restore: `node ${node} scripts/backup-restore.mjs`,
       'admin:create': `node ${node} dist/scripts/create-admin.js`,
       'outbox:status': `node ${node} dist/scripts/outbox-status.js`,
+      // The cPanel Web App's start command (D-677): cPanel writes .env and also passes the
+      // settings to the container itself, so the file is read when it is there.
+      'start:webapp': 'node --env-file-if-exists=.env scripts/start-webapp.mjs',
     },
     dependencies: Object.fromEntries(Object.entries(dependencies).sort()),
     // The repo's pinned versions (root `overrides`), so npm resolves what the tests ran with.
@@ -159,10 +165,12 @@ export function stage(checkout, out, sha) {
   }
   cpSync(join(checkout, 'apps/web/dist'), join(dir, 'web'), { recursive: true });
   mkdirSync(join(dir, 'deploy'));
-  for (const name of ['activate.sh', 'cron-tick.sh', 'backup.sh']) {
+  // install-node.sh and api.htaccess: our own Node.js 24 behind LiteSpeed (D-679).
+  for (const name of ['activate.sh', 'cron-tick.sh', 'backup.sh', 'install-node.sh']) {
     copyFileSync(join(SERVER, name), join(dir, 'deploy', name));
     chmodSync(join(dir, 'deploy', name), 0o755);
   }
+  copyFileSync(join(SERVER, 'api.htaccess'), join(dir, 'deploy', 'api.htaccess'));
   writeFileSync(
     join(dir, 'RELEASE'),
     `commit=${sha}\nbuilt=${new Date().toISOString()}\nnode=${process.versions.node}\n`,
@@ -175,6 +183,20 @@ export function pack(dir) {
   const out = resolve(dir, '..');
   const name = `ayoungvest-${basename(dir).slice('release-'.length)}.tar.gz`;
   run('tar', ['-czf', name, basename(dir)], out);
+  const archive = join(out, name);
+  writeFileSync(`${archive}.sha256`, `${sha256(archive)}  ${name}\n`);
+  return archive;
+}
+
+/**
+ * The cPanel Web App's archive (PP1.14-Y8, D-677): the release's app folder at the top, the site
+ * under web/ (start-webapp.mjs serves it from there). Uploaded to the account and registered
+ * with WebApp::stage (source_type zip); the container installs the runtime packages only.
+ */
+export function packWebApp(dir) {
+  const out = resolve(dir, '..');
+  const name = `ayoungvest-webapp-${basename(dir).slice('release-'.length)}.tar.gz`;
+  run('tar', ['-czf', name, '-C', join(dir, 'app'), '.', '-C', dir, 'web', 'RELEASE'], out);
   const archive = join(out, name);
   writeFileSync(`${archive}.sha256`, `${sha256(archive)}  ${name}\n`);
   return archive;
@@ -248,6 +270,8 @@ async function main() {
     const dir = stage(checkout, out, sha);
     const archive = pack(dir);
     console.log(`\nrelease: ${archive} (${(readFileSync(archive).length / 1e6).toFixed(1)} MB)`);
+    const webApp = packWebApp(dir);
+    console.log(`web app: ${webApp} (${(readFileSync(webApp).length / 1e6).toFixed(1)} MB)`);
     if (values['ftp-host']) {
       if (!values['ftp-user']) throw new Error('--ftp-user is needed with --ftp-host');
       await upload([archive, `${archive}.sha256`], {

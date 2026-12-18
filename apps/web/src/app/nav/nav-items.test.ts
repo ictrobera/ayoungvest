@@ -49,10 +49,16 @@ describe('nav items (PM0.3-S05, UI-01/UI-02)', () => {
     expect(ids(visibleNavItems('more', 'R3'))).toEqual(expect.arrayContaining(LATER));
   });
 
-  it('keeps sign in/up and the legal links declared but disabled (D-197)', () => {
+  it('shows only Sign in in the visitor header (D-680)', () => {
+    for (const release of RELEASES) {
+      expect(ids(visibleNavItems('publicHeader', release))).toEqual(['signIn']);
+    }
+  });
+
+  it('keeps sign up, Start building and the legal links declared but disabled (D-197)', () => {
     for (const id of [
-      'signIn',
       'signUp',
+      'startBuilding',
       'legal-terms',
       'legal-privacy',
       'legal-conduct',
@@ -61,7 +67,7 @@ describe('nav items (PM0.3-S05, UI-01/UI-02)', () => {
       expect(NAV_ITEMS.find((item) => item.id === id)?.disabled).toBeTruthy();
     }
     for (const release of RELEASES) {
-      expect(visibleNavItems('publicHeader', release)).toEqual([]);
+      expect(visibleNavItems('landing', release)).toEqual([]);
       expect(visibleNavItems('footer', release)).toEqual([]);
     }
   });
