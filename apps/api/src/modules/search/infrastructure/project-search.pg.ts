@@ -6,6 +6,8 @@ import type {
   SortKey,
 } from '../application/project-search.service.js';
 
+import { typoSqlPg } from './keyword.pg.js';
+
 // Project search in PostgreSQL (PP1.9-S06, PRJ-09, PRJ-06; D-f). Raw SQL for the text operators
 // (rule 4; MySQL form in project-search.mysql.ts); every value is a bound parameter.
 // - Visitors: Public summary documents only, matched on the public text (summary fields).
@@ -43,8 +45,10 @@ export const projectSearchPg = (prisma: PrismaClient): ProjectSearchStore => ({
     const tsq = filters.q ? prefixQuery(filters.q) : '';
     if (filters.q && tsq) {
       const query = Prisma.sql`to_tsquery('simple', ${tsq})`;
-      where.push(Prisma.sql`(${tsv} @@ ${query} OR ${filters.q} <% ${text})`);
-      rank = Prisma.sql`ts_rank(${tsv}, ${query}) + word_similarity(${filters.q}, ${text})`;
+      // The trigram count stands in for pg_trgm's `<%` and word_similarity() (D-678).
+      const typo = typoSqlPg(filters.q, text);
+      where.push(Prisma.sql`(${tsv} @@ ${query} OR ${typo ? typo.close : Prisma.sql`FALSE`})`);
+      rank = Prisma.sql`ts_rank(${tsv}, ${query}) + ${typo ? typo.similarity : Prisma.sql`0::float8`}`;
     }
     if (filters.types.length > 0) where.push(Prisma.sql`p.type = ANY(${filters.types}::text[])`);
     if (filters.stages.length > 0) where.push(Prisma.sql`p.stage = ANY(${filters.stages}::text[])`);

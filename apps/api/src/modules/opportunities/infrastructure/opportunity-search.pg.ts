@@ -1,5 +1,6 @@
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
+import { typoSqlPg } from '../../search/index.js';
 import type { HubFilters, HubSearchStore } from '../application/hub.service.js';
 
 // Hub search in PostgreSQL (PP1.10-S04a; OPP-03, OPP-05; D-422). Raw SQL for the text operators
@@ -37,8 +38,12 @@ export const opportunitySearchPg = (prisma: PrismaClient): HubSearchStore => ({
     const tsq = filters.q ? prefixQuery(filters.q) : '';
     if (filters.q && tsq) {
       const query = Prisma.sql`to_tsquery('simple', ${tsq})`;
-      where.push(Prisma.sql`(d.tsv_public @@ ${query} OR ${filters.q} <% d.public_text)`);
-      rank = Prisma.sql`ts_rank(d.tsv_public, ${query}) + word_similarity(${filters.q}, d.public_text)`;
+      // The trigram count stands in for pg_trgm's `<%` and word_similarity() (D-678).
+      const typo = typoSqlPg(filters.q, Prisma.sql`d.public_text`);
+      const close = typo ? typo.close : Prisma.sql`FALSE`;
+      const similarity = typo ? typo.similarity : Prisma.sql`0::float8`;
+      where.push(Prisma.sql`(d.tsv_public @@ ${query} OR ${close})`);
+      rank = Prisma.sql`ts_rank(d.tsv_public, ${query}) + ${similarity}`;
     }
     if (filters.types.length > 0) where.push(Prisma.sql`o.type = ANY(${filters.types}::text[])`);
     for (const [kind, codes] of [

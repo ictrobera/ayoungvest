@@ -1166,8 +1166,6 @@ model SearchDocument {
   @@id([entityType, entityId])
   @@index([tsvPublic], type: Gin)
   @@index([tsvMember], type: Gin)
-  @@index([publicText(ops: raw("gin_trgm_ops"))], type: Gin)
-  @@index([memberText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([entityType, sortNewest])
   @@index([entityType, sortActive])
   @@index([entityType, sortFollowed])

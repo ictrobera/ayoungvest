@@ -33,7 +33,7 @@ export default function LanguageSelect({
   };
   return (
     <Select value={current} open={open} onOpenChange={setOpen} onValueChange={choose}>
-      <SelectTrigger ref={triggerRef} aria-labelledby={labelId} className="min-w-32 sm:min-w-44">
+      <SelectTrigger ref={triggerRef} aria-labelledby={labelId} className="min-w-28 sm:min-w-44">
         <SelectValue />
       </SelectTrigger>
       {/* Opened straight from the stand-in, this trigger never had focus, so return it explicitly. */}

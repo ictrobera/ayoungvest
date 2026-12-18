@@ -61,10 +61,13 @@ export const insensitive = (): { mode?: 'insensitive' } =>
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
-/** MariaDB/MySQL pool settings from a mysql:// URL. */
-export function mysqlPoolConfig(url: string): mariadb.PoolConfig {
+/**
+ * MariaDB/MySQL pool settings from a mysql:// URL. `size` (DATABASE_POOL_SIZE, D-670) comes before
+ * the URL's connection_limit.
+ */
+export function mysqlPoolConfig(url: string, size?: number): mariadb.PoolConfig {
   const u = new URL(url);
-  const limit = Number(u.searchParams.get('connection_limit') ?? '');
+  const limit = size ?? Number(u.searchParams.get('connection_limit') ?? '');
   return {
     host: u.hostname.replace(/^\[|\]$/g, ''),
     port: u.port ? Number(u.port) : 3306,
@@ -102,7 +105,7 @@ const LOG_EVENTS = {
 const pgClient = (adapter: PrismaPg) => new generated.PrismaClient({ adapter, ...LOG_EVENTS });
 
 export function createPrismaClient(
-  config: Pick<Config, 'DATABASE_URL'>,
+  config: Pick<Config, 'DATABASE_URL'> & Partial<Pick<Config, 'DATABASE_POOL_SIZE'>>,
   logger: Logger,
 ): PrismaClient {
   provider = providerOf(config.DATABASE_URL);
@@ -110,7 +113,9 @@ export function createPrismaClient(
   let prisma: ReturnType<typeof pgClient>;
   // Our own pool, so a new physical connection after an outage can be logged as a recovery.
   if (provider === 'mysql') {
-    const pool = mariadb.createPool(mysqlPoolConfig(config.DATABASE_URL));
+    const pool = mariadb.createPool(
+      mysqlPoolConfig(config.DATABASE_URL, config.DATABASE_POOL_SIZE),
+    );
     pool.on('connection', () => log.recovered());
     // Same models and queries as the PostgreSQL client; only the column types underneath differ
     // (AccountDeletion.purgedModules is a JSON array), so the one client type serves both.
