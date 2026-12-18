@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { newId } from '../../src/shared/domain/ids.js';
+import { jsonPath } from '../../src/shared/infrastructure/prisma.js';
 import { buildTestApp } from '../helpers/app.js';
 import { expectAudited } from '../helpers/audit.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
@@ -71,7 +72,9 @@ const act = (client: Client, id: string, change: string, body?: object) =>
     .send(body ?? {});
 
 const events = (type: string, id: string) =>
-  prisma.outboxEvent.count({ where: { type, payload: { path: ['opportunityId'], equals: id } } });
+  prisma.outboxEvent.count({
+    where: { type, payload: { path: jsonPath('opportunityId'), equals: id } },
+  });
 
 beforeEach(async () => {
   await truncateAll(prisma);

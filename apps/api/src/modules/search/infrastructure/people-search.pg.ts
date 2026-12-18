@@ -6,8 +6,10 @@ import type {
   PeopleSearchStore,
 } from '../application/people-search.service.js';
 
-// People search in PostgreSQL (PP1.9-S03, NET-09, SRS §7.2). Raw SQL for the tsvector and trigram
-// operators (rule 4; MySQL form in people-search.mysql.md). Every value is a bound parameter;
+import { typoSqlPg } from './keyword.pg.js';
+
+// People search in PostgreSQL (PP1.9-S03, NET-09, SRS §7.2). Raw SQL for the tsvector and the
+// trigram count (keyword.pg.ts, no pg_trgm: D-678) (rule 4; MySQL form in people-search.mysql.ts). Every value is a bound parameter;
 // only fixed SQL pieces are joined.
 // - Eligible: a profile document whose account is active and verified and whose profile isn't
 //   deleted (checked again here, A-2); never the searcher or anyone in a block with them.
@@ -89,12 +91,14 @@ export const peopleSearchPg = (prisma: PrismaClient): PeopleSearchStore => ({
     const tsq = filters.q ? prefixQuery(filters.q) : '';
     if (filters.q && tsq) {
       const query = Prisma.sql`to_tsquery('simple', ${tsq})`;
-      where.push(Prisma.sql`(d.tsv_member @@ ${query} OR ${filters.q} <% d.member_text)`);
+      const typo = typoSqlPg(filters.q, Prisma.sql`d.member_text`);
+      const close = typo ? typo.close : Prisma.sql`FALSE`;
+      where.push(Prisma.sql`(d.tsv_member @@ ${query} OR ${close})`);
       // Word matches first, by ts_rank; typo matches after, by similarity. Similarity is computed
       // only for those, not for every match: a broad word ("Ethiopia") took 91 ms over 10,000
       // profiles with it, 27 ms without (PP1.14-S10, D-605).
       rank = Prisma.sql`CASE WHEN d.tsv_member @@ ${query} THEN 1 + ts_rank(d.tsv_member, ${query})
-        ELSE word_similarity(${filters.q}, d.member_text) END`;
+        ELSE ${typo ? typo.similarity : Prisma.sql`0::float8`} END`;
     }
     for (const [key, kind] of TAG_FILTERS) {
       const values = filters[key];
