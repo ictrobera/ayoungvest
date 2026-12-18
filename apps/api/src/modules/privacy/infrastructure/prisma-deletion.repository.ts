@@ -124,10 +124,21 @@ export class PrismaDeletionRepository {
     }));
   }
 
+  /**
+   * Read, append, write rather than `push`, which MySQL's JSON column doesn't have (PP1.14-Y3,
+   * D-658), inside the module's transaction. Two overlapping runs could lose an entry; that
+   * only reruns an eraser, which a resumed purge does anyway.
+   */
   async markModuleDone(tx: Tx, id: string, module: string) {
-    await asPrismaTx(tx).accountDeletion.update({
+    const db = asPrismaTx(tx);
+    const { purgedModules } = await db.accountDeletion.findUniqueOrThrow({
       where: { id },
-      data: { purgedModules: { push: module } },
+      select: { purgedModules: true },
+    });
+    if (purgedModules.includes(module)) return;
+    await db.accountDeletion.update({
+      where: { id },
+      data: { purgedModules: [...purgedModules, module] },
     });
   }
 

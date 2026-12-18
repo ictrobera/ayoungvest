@@ -137,6 +137,7 @@ describe('[NET-07] mention suggestions', () => {
           .expect(200)
       ).body.data.map((p: { displayName: string }) => p.displayName);
     expect(await names('li')).toEqual(['Liban Ahmed', 'Lidya Bekele', 'Liya Tesfaye']);
+    expect(await names('LI')).toEqual(['Liban Ahmed', 'Lidya Bekele', 'Liya Tesfaye']); // D-652
     expect(await names('ሊያ')).toEqual(['ሊያ ተስፋዬ']);
     expect(await names('Abel')).toEqual([]); // the reader themself
     expect(await names('  ')).toEqual([]);

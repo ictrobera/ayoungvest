@@ -248,7 +248,8 @@ The three mediums:
   Function responses served from them (`/`, the app shell, assets, the manifest). It isn't on
   `/api`: the relay keeps the API's CORS, which allows only the web's origin. The files it covers
   are public and the same for everyone, and `*` never sends cookies, so nothing private could be
-  read. Fixed anyway in its own slice (A7-F1, D-632).
+  read. Fixed anyway in its own slice (A7-F1, D-632): `_headers` detaches it
+  and the Functions middleware deletes it; the smoke check's web header lines fail while it's sent.
 
 **Found: one rule hid all of a plugin's alerts.** The gate matched rules by plugin id, and plugin
 `10055` raises every CSP alert, so accepting `style-src` would also have accepted a later
