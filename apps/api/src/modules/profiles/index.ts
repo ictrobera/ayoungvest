@@ -1,3 +1,4 @@
+import type { ProfileMeta } from '@ayoungvest/shared';
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
@@ -98,6 +99,12 @@ export function register(container: Container, router: Router): void {
     },
   });
   router.use(avatarRoutes({ avatars, uploadLimit: container.rateLimit('upload') }));
+}
+
+/** A profile's link-preview data (PP1.3-S07), for the site's own preview pages (PP1.14-Y5). */
+export function profileMeta(container: Container): (userId: string) => Promise<ProfileMeta> {
+  const meta = metaService(container);
+  return (userId) => meta.get(userId);
 }
 
 function metaService(container: Container): ProfileMetaService {

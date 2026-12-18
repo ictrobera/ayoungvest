@@ -3,6 +3,7 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
+import { databaseOf, insensitive } from '../../shared/infrastructure/prisma.js';
 import { auditService } from '../audit/index.js';
 import { listingCases } from '../moderation/index.js';
 import { englishLabels, searchLimit, searchStore } from '../search/index.js';
@@ -21,6 +22,7 @@ import { metaRoutes } from './http/meta.routes.js';
 import { savedRoutes } from './http/saved.routes.js';
 import { sourcesRoutes } from './http/sources.routes.js';
 import { verificationRoutes } from './http/verification.routes.js';
+import { opportunitySearchMysql } from './infrastructure/opportunity-search.mysql.js';
 import { opportunitySearchPg } from './infrastructure/opportunity-search.pg.js';
 import { PrismaListingRepository } from './infrastructure/prisma-listing.repository.js';
 import { PrismaSavedRepository } from './infrastructure/prisma-saved.repository.js';
@@ -86,7 +88,10 @@ export function verificationService(container: CoreDeps): VerificationService {
 export function hubService(container: Container): HubService {
   return new HubService({
     listings: new PrismaListingRepository(container.prisma),
-    search: opportunitySearchPg(container.prisma),
+    // The raw-SQL adapter for the client's database (PP1.14-Y3, D-656).
+    search: (databaseOf(container.prisma) === 'mysql'
+      ? opportunitySearchMysql
+      : opportunitySearchPg)(container.prisma),
     index: searchStore(container),
     labels: englishLabels,
     clock: container.clock,
@@ -178,7 +183,7 @@ export function opportunityImport(deps: CoreDeps) {
     sourceIdByName: async (name: string) =>
       (
         await deps.prisma.opportunitySource.findFirst({
-          where: { name: { equals: name, mode: 'insensitive' } },
+          where: { name: { equals: name, ...insensitive() } },
           select: { id: true },
         })
       )?.id ?? null,

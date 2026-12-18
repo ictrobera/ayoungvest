@@ -55,11 +55,15 @@ describe('GET /profiles/:id/meta', () => {
   it('members-only, banned, unknown and malformed ids give byte-identical answers', async () => {
     const banned = await createVerifiedUser(container, { status: 'banned' });
     await prisma.profile.update({ where: { userId: banned.id }, data: { visibility: 'public' } });
+    const unknown = randomUUID();
     const bodies = await Promise.all(
-      [owner.id, banned.id, randomUUID(), 'not-a-uuid'].map(async (id) => (await meta(id)).text),
+      [owner.id, banned.id, unknown, 'not-a-uuid'].map(async (id) => (await meta(id)).text),
     );
     expect(new Set(bodies).size).toBe(1);
     expect(JSON.parse(bodies[0]!)).toEqual({ data: { indexable: false } });
+    // R1b-F2 (D-627): the generic answer isn't cached, so random ids add no rows.
+    const keys = [owner.id, banned.id, unknown].map(metaCacheKey);
+    expect(await prisma.cacheEntry.count({ where: { key: { in: keys } } })).toBe(0);
   });
 
   it('is cached for 5 minutes and cleared when the profile changes', async () => {
