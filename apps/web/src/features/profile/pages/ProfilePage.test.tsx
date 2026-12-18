@@ -129,7 +129,7 @@ describe('profile page', () => {
       open(path, 'visitor', notFound);
       await heading('Sign in to see this profile');
       expect(screen.queryByText('Hanna Girma')).toBeNull();
-      const link = screen.getByRole('link', { name: 'Sign in' });
+      const link = within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' });
       expect(link.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(path)}`);
       expect(noindex()).toBe('noindex');
     },
