@@ -16,5 +16,17 @@
     "line": "@@index([sourceUrlNormalized, status])",
     "mysql": "@@index([sourceUrlNormalized(length: 700), status])",
     "reason": "A MySQL index key holds at most 3,072 bytes, so the duplicate-warning index uses the first 700 characters."
+  },
+  {
+    "model": "SearchDocument",
+    "line": "publicText String @default(\"\") @map(\"public_text\")",
+    "mysql": "publicText String @default(dbgenerated(\"(_utf8mb4\\\\'\\\\')\")) @map(\"public_text\") @db.Text",
+    "reason": "Search text can be longer than 191 characters (a project's problem, solution and target users). MySQL allows a TEXT default only as an expression, and reports ('') back as written here."
+  },
+  {
+    "model": "SearchDocument",
+    "line": "memberText String @default(\"\") @map(\"member_text\")",
+    "mysql": "memberText String @default(dbgenerated(\"(_utf8mb4\\\\'\\\\')\")) @map(\"member_text\") @db.Text",
+    "reason": "Search text can be longer than 191 characters (a project's problem, solution and target users). MySQL allows a TEXT default only as an expression, and reports ('') back as written here."
   }
 ]

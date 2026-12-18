@@ -2,29 +2,15 @@
   {
     "model": "SearchDocument",
     "line": "@@index([tsvPublic], type: Gin)",
-    "reason": "Full-text search uses PostgreSQL tsvector in its own adapter (PP1.9); MySQL uses FULLTEXT ngram indexes instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
-    "mysql": ""
-  },
-  {
-    "model": "SearchDocument",
-    "line": "@@index([tsvMember], type: Gin)",
-    "reason": "Full-text search uses PostgreSQL tsvector in its own adapter (PP1.9); MySQL uses FULLTEXT ngram indexes instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
-    "mysql": ""
-  },
-  {
-    "model": "SearchDocument",
-    "line": "@@index([publicText(ops: raw(\"gin_trgm_ops\"))], type: Gin)",
-    "reason": "Fuzzy name matching uses pg_trgm in the search adapter (PP1.9); MySQL uses the ngram parser instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
+    "reason": "Full-text search uses PostgreSQL tsvector in its own adapter (PP1.9); MySQL uses FULLTEXT ngram indexes instead. Its MySQL counterpart is the FULLTEXT ngram index on the text (D-656; moved here from the pg_trgm index removed in D-678).",
+    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.ts",
     "mysql": "@@fulltext([publicText])"
   },
   {
     "model": "SearchDocument",
-    "line": "@@index([memberText(ops: raw(\"gin_trgm_ops\"))], type: Gin)",
-    "reason": "Fuzzy name matching uses pg_trgm in the search adapter (PP1.9); MySQL uses the ngram parser instead.",
-    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.md",
+    "line": "@@index([tsvMember], type: Gin)",
+    "reason": "Full-text search uses PostgreSQL tsvector in its own adapter (PP1.9); MySQL uses FULLTEXT ngram indexes instead. Its MySQL counterpart is the FULLTEXT ngram index on the text (D-656; moved here from the pg_trgm index removed in D-678).",
+    "alternative": "apps/api/src/modules/search/infrastructure/search-documents.mysql.ts",
     "mysql": "@@fulltext([memberText])"
   },
   {

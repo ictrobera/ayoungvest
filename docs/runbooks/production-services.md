@@ -143,7 +143,7 @@ before storage).
 
 The `S3_*` variables are then not needed. Layout: `public/` and `private/` hold the files,
 `.meta/` their content types, `.tmp/` writes in progress; back up `public/`, `private/` and `.meta/`
-together (the backup slice, Y6). The files are not encrypted at rest on shared hosting:
+together (§4f). The files are not encrypted at rest on shared hosting:
 `encryption.md` changes with the move (Y7).
 
 ### 4b. The MySQL database on Yegara (PP1.14-Y2, D-648 to D-653)
@@ -151,13 +151,14 @@ together (the backup slice, Y6). The files are not encrypted at rest on shared h
 On Yegara the database is the account's MySQL, reachable only from the same server (`localhost`,
 no TLS needed). Two users, as with PostgreSQL (D-251): the **owner** runs the migrations; the
 **app** user, which the API uses, may read and write rows but has no right to change tables. Audit
-rows are protected by triggers that come with the migrations (D-651): nobody can change or delete
-them, not even the owner.
+rows are protected by triggers the release creates after the migrations (D-651, D-669): nobody can
+change or delete them, not even the owner.
 
-1. **Check first (needed before Y6), in phpMyAdmin → SQL**, and send Sabona the three values:
+1. **Check first (needed before the first release, §4e), in phpMyAdmin → SQL**, and send Sabona the three values:
    `SHOW VARIABLES WHERE Variable_name IN ('version', 'log_bin', 'log_bin_trust_function_creators');`
    The audit triggers can be created when `log_bin` is `OFF` or `log_bin_trust_function_creators`
-   is `ON`. If neither, we keep the audit log's hash chain check instead (it shows any change).
+   is `ON`. If neither, we keep the audit log's hash chain check instead (it shows any change):
+   `MYSQL_AUDIT_TRIGGERS=off` in the settings (§4e). The release says so if it is needed.
 2. cPanel → **MySQL® Databases** → *Create New Database*: `ayoungvest` (cPanel adds your account
    name in front, e.g. `<cpanel-user>_ayoungvest`).
 3. *Add New User*: `owner`, with a password from the generator made of **letters and digits only**,
@@ -165,7 +166,7 @@ them, not even the owner.
    the database, **ALL PRIVILEGES**.
 4. *Add New User*: `app`, another letters-and-digits password. *Add User To Database*: app → the
    database, tick **only SELECT, INSERT, UPDATE, DELETE**.
-5. The API's settings (Setup Node.js App, Y6), both secret:
+5. The API's settings (`.env`, §4e), both secret:
 
 | Variable | Value |
 |---|---|
@@ -173,8 +174,250 @@ them, not even the owner.
 | `MIGRATION_DATABASE_URL` | `mysql://<cpanel-user>_owner:<owner password>@localhost:3306/<cpanel-user>_ayoungvest` |
 
 In a hosted environment a `mysql://` URL must point at `localhost` (the API refuses any other host,
-D-653). The tables are created by the release script's `prisma migrate deploy` (Y6), run as the
-owner.
+D-653). The tables are created by the release (§4e), run as the owner.
+
+### 4c. Email through the Yegara mailbox (cPanel SMTP, PP1.14-Y4, D-661 to D-665)
+
+On Yegara the API sends through the account's own mail server instead of Resend: nothing to buy,
+the hosting includes it. The server sends at most 150 emails an hour for the account; the API
+stays at **120 in any 60 minutes**, counted for all its processes together (D-662). Emails over
+that wait in the queue and go out in the next window, oldest first, none dropped; verification,
+password reset and deletion emails go before the others and always have 20 of the 120 kept for
+them (D-663). Production refuses SMTP without TLS or without the login (D-661).
+
+The domain is the one we already have (its name before Y5); `<domain>` below.
+
+1. cPanel → **Email Accounts → Create**: `no-reply@<domain>`, a password from the generator
+   (store it in Bitwarden; Sabona never needs it). It is the sender; a member who answers an
+   email lands in this mailbox.
+2. On that account: **Connect Devices**. Under *Secure SSL/TLS Settings* note the **outgoing
+   server** and the **SMTP port** (usually `mail.<domain>` and `465`). Send these two to Sabona.
+3. cPanel → **Email Deliverability**: the domain must show **SPF** and **DKIM** as *Valid*. If it
+   says *Problems exist*, press **Manage** and then **Install the suggested record** for each.
+   This works when the domain's DNS is on Yegara (cPanel's Zone Editor). If the DNS is somewhere
+   else, copy the suggested SPF and DKIM records shown there into that DNS exactly, then check
+   again here.
+4. **DMARC** (watching only, as §3; reports to a free forwarder): cPanel → **Forwarders → Add
+   Forwarder**: `dmarc@<domain>` to your own address. Then add a TXT record (Zone Editor, or the
+   DNS host) named `_dmarc.<domain>` with
+   `v=DMARC1; p=none; rua=mailto:dmarc@<domain>`. In two weeks, if the reports show only our own
+   mail passing, change `p=none` to `p=quarantine` (§3.3).
+5. The API's settings (`.env`, §4e), the password secret:
+
+   | Variable | Value |
+   |---|---|
+   | `MAIL_PROVIDER` | `smtp` |
+   | `MAIL_SMTP_HOST` | the outgoing server from step 2, e.g. `mail.<domain>` |
+   | `MAIL_SMTP_PORT` | `465` |
+   | `MAIL_SMTP_TLS` | `implicit` (or `starttls` with port `587`) |
+   | `MAIL_SMTP_USER` | `no-reply@<domain>` |
+   | `MAIL_SMTP_PASS` | the mailbox password (secret) |
+   | `MAIL_FROM` | `AyoungVest <no-reply@<domain>>` |
+
+   Leave `MAIL_HOURLY_LIMIT` unset (120) and `RESEND_API_KEY` out. The server's certificate is
+   always checked: if the test below says `TLS failed`, the host doesn't match the certificate;
+   use exactly the host that Connect Devices shows under *Secure* settings.
+6. **Check** after the first release (§4e), in cPanel → Terminal: `cd ~/ayoungvest-api`, then with
+   your own address
+   (never a member's; the command refuses members' addresses):
+   `npm run mail:test -- --to <your address>`. It prints `mail:test: sent (smtp, TLS, signed in);
+   1 of 120 emails this hour.` and never the host, the login or the password. In Gmail:
+   **⋮ → Show original**: SPF, DKIM and DMARC must each say **PASS**. Claude checks the public
+   records: `node tools/ops/smoke-production.mjs … --mail-domain <domain> --spf-name <domain>
+   --dkim-name default._domainkey.<domain>`.
+
+**Send back:** the outgoing server and port (step 2), "SPF and DKIM valid", "DMARC added" with the
+date for the two-week check, and the `mail:test` line.
+
+### 4d. The site on Yegara (LiteSpeed, PP1.14-Y5, D-666, D-667)
+
+On Yegara the site and the API share the domain: the site is the `public_html` folder, the API
+the Node.js app at `https://<domain>/api`. The release (§4e) copies the built site into
+`public_html`, including its `.htaccess` (security headers, page rules, caching); nothing in it is
+edited by hand. There is no relay and no relay secret.
+
+1. cPanel → **Domains**: for `<domain>`, turn **Force HTTPS Redirect** on.
+2. cPanel → **SSL/TLS Status**: `<domain>` and `www.<domain>` show a valid certificate
+   (AutoSSL, free). If not, press **Run AutoSSL** and check again later.
+3. The API's settings (`.env`, §4e):
+
+   | Variable | Value |
+   |---|---|
+   | `APP_ORIGIN` | `https://<domain>` |
+   | `API_ORIGIN` | `https://<domain>` |
+   | `WEB_DIST_DIR` | `/home/<cpanel-user>/public_html` |
+   | `TRUST_PROXY` | `1` |
+
+   Leave `WEB_PROXY_SECRETS` out.
+4. **After the first deploy:** the `TRUST_PROXY` check (`deploy.md` §6) with `https://<domain>`
+   instead of the Render address; the two `request completed` lines are in the API's log file
+   (cPanel → File Manager → the app folder → `stderr.log`, or Terminal:
+   `grep <request id> ~/<app folder>/stderr.log`). Send Sabona `clientIp` and `xffCount` of each.
+5. Claude runs the smoke check with `--api`, `--web` and `--files` all `https://<domain>`. It
+   covers what can't be tried before Yegara: that LiteSpeed sends the web's headers on pages
+   but not on `/api`, the link-preview pages, the landing page and the caching.
+
+**Send back:** "HTTPS forced, certificate valid", and the two log lines' `clientIp` and `xffCount`.
+
+### 4e. The API app and each release (Yegara, PP1.14-Y6, D-669 to D-671)
+
+The release is built on a developer's machine and arrives as one file; on Yegara you paste one
+command into cPanel → Terminal. Nothing is built on the server. Once, before the first release:
+
+1. cPanel → **Setup Node.js App → Create Application**: Node.js version **24** (or the newest
+   offered above it), Application mode **Production**, Application root `ayoungvest-api`,
+   Application URL `<domain>/api`, Application startup file `app.cjs`. **Create**. Leave its
+   environment variables empty: the settings are in one file (step 3), which the cron job reads too.
+2. cPanel → **File Manager**: a folder `ayoungvest-releases` in your home folder (next to
+   `public_html`).
+3. In `ayoungvest-api`: a new file `.env` (File Manager → **Settings → Show Hidden Files**), one
+   `NAME=value` per line: the settings of §4a to §4d, the rest as on Render (`render.yaml`'s
+   `ayoungvest-api` list, new secrets generated as for Render), and:
+
+   | Variable | Value |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `APP_ENV` | `preview` (`production` only at §7) |
+   | `JOB_TICK` | `cron` |
+   | `MYSQL_AUDIT_TRIGGERS` | `on`, or `off` if §4b step 1 said neither |
+
+   Leave `DATABASE_POOL_SIZE` and `CRON_TICK_MINUTES` out (3 connections per process, a tick every
+   5 minutes: together under Yegara's 20 connections). Then **Change Permissions**: `600`.
+
+**Each release:**
+
+4. Sabona (or whoever builds) sends `ayoungvest-<commit>.tar.gz` and its `.sha256`, or uploads
+   them with the release script over FTPS. Otherwise upload both into `ayoungvest-releases`
+   (File Manager → **Upload**).
+5. cPanel → **Terminal**: paste the one line the release printed (`cd ~/ayoungvest-releases &&
+   sha256sum -c … && tar -xzf … && bash release-<commit>/deploy/activate.sh`). It takes about 3
+   minutes the first time, under 1 minute when no package changed, and ends with
+   `Done in … s: <commit> is live`. If it stops, the previous release keeps running; send Sabona
+   the last 20 lines.
+6. **First release only:** cPanel → **Cron Jobs → Add New Cron Job**, *Every 5 minutes*, the
+   first command the release printed: `bash /home/<cpanel-user>/ayoungvest-api/deploy/cron-tick.sh`
+   (the second, the backup, is §4f).
+   If cPanel refuses every 5 minutes, choose the shortest it allows and set `CRON_TICK_MINUTES` to
+   that number in `.env`. The tick writes to `~/logs/ayoungvest-tick.log`.
+7. **Check**, in Terminal: `cd ~/ayoungvest-api && npm run db:smoke` must print
+   `ok: <cpanel-user>_app on this machine; …`; then `npm run db:activity` (connections per login,
+   no password shown); then `mail:test` (§4c step 6).
+
+**Rollback** (a release that works worse than the one before): in Terminal,
+`AV_SKIP_MIGRATIONS=1 bash ~/ayoungvest-releases/release-<previous commit>/deploy/activate.sh`. The
+three newest releases are kept. A database change is never undone this way: ask Sabona first.
+
+**Send back:** the Node.js version Setup Node.js App shows, the `Done in …` line of the first
+release, the `db:smoke` line, whether cron accepted every 5 minutes, and anything the release said
+about the audit triggers.
+
+### 4f. Nightly backups and our weekly copy (Yegara, PP1.14-Y6b, D-672, D-673)
+
+Every night the server writes two encrypted files into `~/ayoungvest-backups`: the database and
+the uploaded files, kept 30 days. They are encrypted to a key whose private half never goes to the
+server: only that key and its passphrase open them. Yegara's own JetBackup copies stay the first
+way back; ours are for when JetBackup can't help.
+
+1. **The key pair, once, on your own computer** (Terminal, in the repository's `apps/api`):
+   `node scripts/backup-keys.mjs new ~/Desktop`. Choose a passphrase of at least 16 characters
+   (Bitwarden's generator). It writes `ayoungvest-backup-private.pem` and prints a line
+   `BACKUP_PUBLIC_KEY=…`. In Bitwarden, a new secure note **AyoungVest backup key** with the
+   passphrase and the `.pem` file attached; then delete the `.pem` from the Desktop.
+2. In `~/ayoungvest-api/.env` (§4e step 3), add the `BACKUP_PUBLIC_KEY=…` line and
+   `BACKUP_HEARTBEAT_URL=` the monitor's heartbeat address (`ops/monitor/README.md` step 5).
+3. cPanel → **Cron Jobs → Add New Cron Job**: *Once Per Day*, minute `15`, hour `3`, the second
+   command the first release printed: `bash /home/<cpanel-user>/ayoungvest-api/deploy/backup.sh`.
+4. **Check** the next morning, in Terminal: `tail -1 ~/logs/ayoungvest-backup.log` shows
+   `backup: ayoungvest-<date> in … s: database … MB, files … MB; … heartbeat sent.` (To try it
+   at once: `bash ~/ayoungvest-api/deploy/backup.sh`, then the same `tail`.)
+5. The monitor (Cloudflare → the Worker → **Settings → Variables and Secrets**, type Text):
+   `CHECK_URLS` = `api=https://<domain>/api/v1/health,web=https://<domain>/`, and
+   `BACKUP_DOWNLOAD_URL` = `https://<domain>:2083`. Then **Edit code**: replace everything with
+   the new `ops/monitor/worker.js`, Deploy.
+
+**Every Monday** the Telegram group gets `Monitor running …` with `Weekly copy (Robera): download
+both files of ayoungvest-<date> …`. Open the link, sign in, **File Manager → ayoungvest-backups**,
+select the two files with that date, **Download**, and keep them on your computer (or an external
+drive); delete copies older than five weeks (the server keeps 30 days). Opening one is in `restore.md` (Y7).
+
+**Send back:** the `tail` line of step 4 and the time of the first Monday message.
+
+### 4g. The cut-over: Yegara live, the stand-ins off (PP1.14-Y7)
+
+No data is copied: the pilot starts on Yegara (D-647), and the stand-ins hold test data only.
+In this order, each step only after the one before it works:
+
+1. §4a to §4f done; the first release live at `https://<domain>`; Claude's smoke check (§4d
+   step 5) passed; the backup ran one night and `restore.md` A5 (the drill) was held once.
+2. The monitor already checks Yegara (§4f step 5). Watch a day with no alert.
+3. **Render** → `ayoungvest-api` → Settings → **Suspend Web Service**. After two quiet weeks,
+   **Delete Web Service**.
+4. **Supabase** → the project → Settings → **Pause project**; after two weeks, **Delete
+   project**. The backup secrets in GitHub (`BACKUP_DATABASE_URL`, `BACKUP_PASSPHRASE`) go too,
+   and Actions → **db-backup** → ⋯ → **Disable workflow**.
+5. **Cloudflare** → Workers & Pages → the Pages project `ayoungvest` → Settings → **Delete
+   project** (any custom domain on it first: Custom domains → Remove). The monitor Worker stays.
+6. Tell Sabona the dates: Claude then removes the stand-ins' code (Pages Functions and the relay,
+   the PostgreSQL client and `db-backup.yml`) in its own PR.
+
+**Send back:** the date of each step.
+
+### 4h. The API on Yegara without a container (PP1.14-Y8, D-679)
+
+**Why:** cPanel's Web Apps (a container per app, D-677) kept going down on Yegara: `WebApp::diagnose`
+said `cause: wedged`, `three_way: port`; the app was healthy inside, but the server stopped reaching
+the container's port until a restart (9 times in 2 hours, 2026-12-17). Yegara ships **no Node.js**
+(no Setup Node.js App, nothing in `/opt/cpanel/ea-nodejs*`), but its LiteSpeed has its own Node.js
+runner (`lsnode`). So we keep our own Node.js 24 in `~/node24`, and LiteSpeed runs the API with it
+from the same `.htaccess` lines Setup Node.js App would write. Live since 2026-12-17 (release
+`48b63b6`, health `db: ok`, no container).
+
+**What is where** (account `youngvng`, home `/home/youngvng`):
+
+| | |
+|---|---|
+| `~/node24` | Node.js 24 from nodejs.org (`deploy/install-node.sh`) |
+| `~/nodevenv/ayoungvest-api/24/bin/activate` | puts `~/node24/bin` on the PATH; `activate.sh`, `cron-tick.sh` and `backup.sh` look here |
+| `~/ayoungvest-api` | the API: release code, `.env` (600), `tmp/restart.txt` |
+| `~/ayoungvest` | the site (the subdomain's document root), filled by each release |
+| `~/ayoungvest/api/.htaccess` | `deploy/api.htaccess`: LiteSpeed runs `app.cjs` under `/api` with `~/node24` |
+| `~/ayoungvest-files` | uploaded files (`STORAGE_DIR`, 700) |
+| crontab | `*/5 * * * * bash /home/youngvng/ayoungvest-api/deploy/cron-tick.sh` |
+| PostgreSQL | database `youngvng_ayoungvest`, login `youngvng_api` (cPanel → PostgreSQL Databases) |
+
+**Access:** SSH with a key (cPanel → Security → SSH Access → Import Key, then **Authorize**); the
+cPanel interface on this server has no Terminal page. Connections to the server drop now and then
+(about 1 in 6): run long commands with `nohup … &` and a log file, and retry a dropped connection.
+
+**Set up from nothing** (what was done on 2026-12-17):
+
+1. The subdomain `ayoungvest.youngvest.net` with document root `ayoungvest` (cPanel → Domains). If
+   a Web App had it, deleting the Web App **deletes the subdomain too**: create it again. AutoSSL
+   covers it; Yegara's DNS manager keeps `ayoungvest` at `91.204.209.13` with the proxy **off**.
+2. The database and login (cPanel → PostgreSQL Databases), the login added with All privileges.
+3. Over SSH: unpack the release in `~/ayoungvest-releases`, then
+   `bash release-<commit>/deploy/install-node.sh`, `mkdir -p ~/ayoungvest-api ~/ayoungvest/api`, and
+   `cp release-<commit>/deploy/api.htaccess ~/ayoungvest/api/.htaccess`.
+4. `~/ayoungvest-api/.env` (600) as in §4e step 3, with `DATABASE_URL` and `MIGRATION_DATABASE_URL`
+   `postgresql://youngvng_api:<password>@localhost:5432/youngvng_ayoungvest`, `JOB_TICK=cron`,
+   `TRUST_PROXY=1`, `WEB_DIST_DIR=/home/youngvng/ayoungvest`, `STORAGE_DRIVER=disk`,
+   `STORAGE_DIR=/home/youngvng/ayoungvest-files`. No `PORT`, `WEB_SERVE_FILES` or
+   `MYSQL_AUDIT_TRIGGERS`.
+5. The release: `cd ~/ayoungvest-releases && sha256sum -c … && tar -xzf … && AV_WEB_DIR=$HOME/ayoungvest
+   nohup bash release-<commit>/deploy/activate.sh > ~/logs/ayoungvest-release-<commit>.log 2>&1 &`.
+   It ends with `Done in … s: <commit> is live`.
+6. The crontab line above (`crontab -e`). **Not** the backup's: `backup.mjs` dumps MySQL only;
+   PostgreSQL backups (`pg_dump`, which the server has) are still to build (D-678).
+
+**Each release:** step 5 (with `AV_WEB_DIR`). **Rollback:** as §4e, with `AV_WEB_DIR=$HOME/ayoungvest`.
+
+**Node.js updates:** when a Node.js 24 security release comes out, over SSH:
+`bash ~/ayoungvest-releases/release-<commit>/deploy/install-node.sh` (the previous Node stays in
+`~/node24.prev`), then `touch ~/ayoungvest-api/tmp/restart.txt` and check
+`/api/v1/health`. Back: `rm -rf ~/node24 && mv ~/node24.prev ~/node24`, restart again.
+
+**Open:** one database login for migrations and the app (whether cPanel lets the owner restrict a
+second login, D-251, is to be tested); `db:smoke` reports it.
 
 ## 5. Sentry (error tracking)
 
@@ -207,10 +450,9 @@ owner.
    ```
 
    If Resend used other DNS names, add `--spf-name` and `--dkim-name`. It also checks the web's
-   security headers on a page and on a Function response (S02, D-595), and that the files domain
-   is in the CSP's `img-src`. That last check fails until Claude's one-line PR adds
-   `https://<files domain>` to `STORAGE_IMG_SOURCES` in `apps/web/edge/security-headers.ts`, which
-   must be merged before the policy is enforced, or profile photos would be blocked.
+   security headers on a page and on `robots.txt` (S02, D-595), a link-preview page, and that the
+   files are allowed by the CSP's `img-src` (on Yegara the files are on the site's own origin,
+   covered by `'self'`, D-668).
 3. **The founder, in the browser** at `https://<domain>`, signed in as the admin account:
    1. **Upload:** change your profile photo. It shows, and the image address starts with the files
       domain. Then run the script again with `--file-url <that image address>`.
@@ -231,7 +473,8 @@ owner.
 
 1. Claude opens a one-line PR: `APP_ENV: production` (and `APP_ORIGIN` = `https://<domain>`) in
    `render.yaml`. The founder approves the merge.
-2. Production refuses placeholders and requires Resend and `SENTRY_DSN`. **If anything is missing,
+2. Production refuses placeholders and requires `SENTRY_DSN` and Resend, or SMTP with TLS and
+   the login (§4c, D-661). **If anything is missing,
    the new deploy fails at start with the variable's name in the log, and Render keeps the previous
    version serving.** Fix the value, then deploy again.
 3. After **Live**: the smoke check again, and step 6.3.4 again (now `environment` = `production`).

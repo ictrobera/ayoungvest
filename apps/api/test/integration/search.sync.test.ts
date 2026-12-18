@@ -42,10 +42,10 @@ const deliver = async () => {
   while ((await dispatcher.pollOnce()) > 0);
 };
 const doc = async (id: string) =>
-  (
-    await prisma.$queryRaw<{ audience: string; sort_followed: number }[]>`
-      SELECT audience::text, sort_followed FROM search_documents WHERE entity_id = ${id}`
-  )[0];
+  (await prisma.searchDocument.findFirst({
+    where: { entityId: id },
+    select: { audience: true, sortFollowed: true },
+  })) ?? undefined;
 async function project(ownerId: string) {
   const id = randomUUID();
   await prisma.project.create({
@@ -129,7 +129,7 @@ describe('[PRJ-09] the index follows events', () => {
     await deliver();
     await prisma.project.update({ where: { id }, data: { followersCount: 12 } });
     expect(await searchStore(container).refreshSortKeys()).toBe(1);
-    expect(await doc(id)).toMatchObject({ sort_followed: 12 });
+    expect(await doc(id)).toMatchObject({ sortFollowed: 12 });
     expect(await searchStore(container).refreshSortKeys()).toBe(0);
   });
 });
