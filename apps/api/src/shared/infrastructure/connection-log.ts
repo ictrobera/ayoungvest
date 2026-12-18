@@ -22,7 +22,7 @@ export function describeError(error: unknown): string {
 
 export function connectionLog(
   logger: MinimalLogger,
-  name: 'postgres',
+  name: 'postgres' | 'mysql',
   options: { now?: () => number } = {},
 ) {
   const now = options.now ?? Date.now;

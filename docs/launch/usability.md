@@ -16,10 +16,31 @@ fix date.
 | Legal v1 published (A3) | Participants accept the real Terms and Privacy Notice at sign-up | Robera; counsel |
 | Production email (S00b), smoke check's mail line passing | The verification email is part of the timed task | Robera; Sabona (smoke check) |
 | `APP_ENV=production` deployed | Sessions run on production (D-590 Q-5) | Sabona; Robera |
+| Sign-up opened in production (pre-check P-1) | Production builds show "Coming soon" at `/sign-up`, and the header's Sign in and Sign up links and the home page's "Start building" are hidden, until counsel's data-hosting wording replaces the placeholder (D-229, D-245) | Counsel (the wording); Sabona (the switch PR) |
 | Robera's contact line filled into the consent text | Participants need someone to contact after the session | Robera |
 | Amharic and Afaan Oromo versions of the consent text and the spoken script | Each written by a fluent speaker and checked by a second speaker; the English text is the reference | Robera |
 | A venue and 5–7 time slots of 45 minutes | In person, on the participant's own phone | Robera |
 | One trial session with someone outside the pool (not counted) | Checks the script, the timing sheet and the email on production | Sabona; Robera |
+
+## Pre-check (D-640)
+
+The task walked through by Sabona with Claude on **2026-12-12**, before any session: a fresh account
+on the test build of `main`'s stack plus #142 to #161, local API and Mailpit, Chromium at 360 × 740
+with touch, network at 150 ms and 1.6 Mbit/s, CPU slowed 4 times. Scripted, the path takes 19 s and
+the email 0.8 s; a participant's time is reading and typing, so the sessions measure it.
+
+| # | Screen | What happens | Severity | Fix |
+|---|---|---|---|---|
+| P-1 | Home page, `/sign-up` | No way in: the home page says "AyoungVest is getting ready to open." with no link; production builds show "Coming soon" at `/sign-up` | Blocker (for the sessions) | The sign-up switch after legal v1 (above) |
+| P-2 | "Save draft" → the project editor | The app never resets the scroll position on navigation, and the browser's scroll anchoring then pins the long editor to its bottom: the participant lands on "Images and documents", 3,900 px below "Publish project" | Major | Fixed: UX-F1 (D-641) |
+| P-3 | Onboarding; "Post a project" | The floating "+" (Post a project) covers the corner of Continue on step 1, and the end of the "Main sector" list on the form | Major | Fixed: UX-F2 (D-642) |
+| P-4 | Own profile after "Finish setup" | On a phone the only way to post a project is the unlabelled "+"; the empty Projects section has no link | Major (likely) | Fixed on the profile: UX-F3 (D-643); Home and Marketplace: watch in the sessions |
+| P-5 | Publish dialog | The IP box shows only after choosing Members only or Public, and the Publish button is below the fold; publishing without the box ticked shows "Please tick the box…" | Minor | None now; watch in the sessions |
+
+Fine on the walk: sign-up, "Check your email", the email and its link, the eight onboarding steps
+(each optional, Continue and "Skip for now" on each), the five fields of "Post a project", and
+"Project published." (on top of the tab bar once it has slid in). Still to check in the trial
+session: the email's delivery time on production (Resend).
 
 ## Who takes part
 
