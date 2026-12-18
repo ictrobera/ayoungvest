@@ -32,9 +32,9 @@ the email 0.8 s; a participant's time is reading and typing, so the sessions mea
 | # | Screen | What happens | Severity | Fix |
 |---|---|---|---|---|
 | P-1 | Home page, `/sign-up` | No way in: the home page says "AyoungVest is getting ready to open." with no link; production builds show "Coming soon" at `/sign-up` | Blocker (for the sessions) | The sign-up switch after legal v1 (above) |
-| P-2 | "Save draft" → the project editor | The app never resets the scroll position on navigation, and the browser's scroll anchoring then pins the long editor to its bottom: the participant lands on "Images and documents", 3,900 px below "Publish project" | Major | UX-F1 (D-641) |
-| P-3 | Onboarding; "Post a project" | The floating "+" (Post a project) covers the corner of Continue on step 1, and the end of the "Main sector" list on the form | Major | UX-F2 (D-642) |
-| P-4 | Own profile after "Finish setup" | On a phone the only way to post a project is the unlabelled "+"; the empty Projects section has no link | Major (likely) | UX-F3 (D-643) |
+| P-2 | "Save draft" → the project editor | The app never resets the scroll position on navigation, and the browser's scroll anchoring then pins the long editor to its bottom: the participant lands on "Images and documents", 3,900 px below "Publish project" | Major | Fixed: UX-F1 (D-641) |
+| P-3 | Onboarding; "Post a project" | The floating "+" (Post a project) covers the corner of Continue on step 1, and the end of the "Main sector" list on the form | Major | Fixed: UX-F2 (D-642) |
+| P-4 | Own profile after "Finish setup" | On a phone the only way to post a project is the unlabelled "+"; the empty Projects section has no link | Major (likely) | Fixed on the profile: UX-F3 (D-643); Home and Marketplace: watch in the sessions |
 | P-5 | Publish dialog | The IP box shows only after choosing Members only or Public, and the Publish button is below the fold; publishing without the box ticked shows "Please tick the box…" | Minor | None now; watch in the sessions |
 
 Fine on the walk: sign-up, "Check your email", the email and its link, the eight onboarding steps

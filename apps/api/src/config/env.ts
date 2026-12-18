@@ -1,3 +1,5 @@
+import { isAbsolute } from 'node:path';
+
 import { AUTO_HIDE_TARGET_TYPES, type ReportTargetType } from '@ayoungvest/shared';
 import { z } from 'zod';
 
@@ -8,6 +10,34 @@ import { isPreviewInstance, previewSource } from './preview.js';
 
 const APP_ENVS = ['development', 'test', 'preview', 'staging', 'production'] as const;
 const HOSTED = new Set(['preview', 'staging', 'production']);
+
+/** True for a mysql:// URL whose host is this machine (null when it doesn't parse). */
+function isLocalMysql(url: string): boolean | null {
+  try {
+    const u = new URL(url);
+    return ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True for a postgresql:// URL that reaches a server on this machine: a Unix socket (`?host=/…`,
+ * or an encoded `/…` host) or localhost (PP1.14-Y8, D-678: Yegara's Web Apps give
+ * the container the socket folder). Null when it doesn't parse.
+ */
+export function isLocalPostgres(url: string): boolean | null {
+  try {
+    const u = new URL(url);
+    if (u.searchParams.get('host')?.startsWith('/')) return true;
+    const host = decodeURIComponent(u.hostname);
+    return (
+      host === '' || host.startsWith('/') || ['localhost', '127.0.0.1', '[::1]'].includes(host)
+    );
+  } catch {
+    return null;
+  }
+}
 
 /** The `sslmode` of a database URL, or null (also for a URL that doesn't parse). */
 function sslModeOf(url: string): string | null {
@@ -72,17 +102,41 @@ const schema = z.object({
   APP_ENV: z.enum(APP_ENVS).default('development'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATABASE_URL: urlWith('postgresql:', 'postgres:'),
-  DATABASE_URL_TEST: urlWith('postgresql:', 'postgres:').optional(),
-  S3_ENDPOINT: urlWith('http:', 'https:'),
-  S3_REGION: text,
-  S3_ACCESS_KEY_ID: text,
-  S3_SECRET_ACCESS_KEY: text,
-  S3_BUCKET_PUBLIC: text,
-  S3_BUCKET_PRIVATE: text,
-  S3_FORCE_PATH_STYLE: boolFromString,
+  // PostgreSQL, or MySQL for Yegara (PP1.14-Y2, D-648), side by side until Y7.
+  DATABASE_URL: urlWith('postgresql:', 'postgres:', 'mysql:'),
+  DATABASE_URL_TEST: urlWith('postgresql:', 'postgres:', 'mysql:').optional(),
+  // Where uploaded files live (PP1.14-Y1, D-646): `s3` an S3-compatible bucket (RustFS locally,
+  // R2 when hosted); `disk` a folder on the server's disk (Yegara shared hosting), served by the API.
+  STORAGE_DRIVER: z.enum(['s3', 'disk']).default('s3'),
+  // Required for STORAGE_DRIVER=disk: an absolute folder outside the web root, and the secret that
+  // signs the expiring links to private files.
+  STORAGE_DIR: z
+    .string()
+    .refine((value) => isAbsolute(value))
+    .optional(),
+  STORAGE_URL_SECRET: text.optional(),
+  // The web app's built files when the API shares its domain (Yegara, PP1.14-Y5, D-666): the
+  // folder served as the site (public_html). Set: the API serves the link-preview pages from its
+  // index.html, and answers the site's own paths (robots.txt, sitemaps, previews) too.
+  WEB_DIST_DIR: z
+    .string()
+    .refine((value) => isAbsolute(value))
+    .optional(),
+  // The API also serves the site's files from WEB_DIST_DIR (PP1.14-Y8, D-677): cPanel's Web Apps
+  // run it in a container with nothing in front that reads public_html/.htaccess. Off on LiteSpeed.
+  WEB_SERVE_FILES: boolFromString.default(false),
+  // Required for STORAGE_DRIVER=s3 (checked in loadConfig).
+  S3_ENDPOINT: urlWith('http:', 'https:').optional(),
+  S3_REGION: text.optional(),
+  S3_ACCESS_KEY_ID: text.optional(),
+  S3_SECRET_ACCESS_KEY: text.optional(),
+  S3_BUCKET_PUBLIC: text.optional(),
+  S3_BUCKET_PRIVATE: text.optional(),
+  S3_FORCE_PATH_STYLE: boolFromString.optional(),
   // Base URL of the public bucket (PM0.2-S09): R2's public domain differs from its API endpoint.
-  S3_PUBLIC_BASE_URL: urlWith('http:', 'https:').transform((url) => url.replace(/\/+$/, '')),
+  S3_PUBLIC_BASE_URL: urlWith('http:', 'https:')
+    .transform((url) => url.replace(/\/+$/, ''))
+    .optional(),
   MAIL_PROVIDER: z.enum(['smtp', 'resend']),
   // Required only for MAIL_PROVIDER=smtp (PP1.14-S00b, D-592): Resend doesn't use them.
   MAIL_SMTP_HOST: text.optional(),
@@ -90,13 +144,21 @@ const schema = z.object({
   MAIL_FROM: text,
   MAIL_SMTP_USER: text.optional(),
   MAIL_SMTP_PASS: text.optional(),
+  // How the SMTP connection is encrypted (PP1.14-Y4, D-661): `implicit` TLS (465), `starttls`
+  // (587, refused if the server doesn't offer it), or `off` (Mailpit). Unset: implicit on 465.
+  // The certificate is always checked when TLS is used.
+  MAIL_SMTP_TLS: z.enum(['implicit', 'starttls', 'off']).optional(),
+  // Emails sent in any 60 minutes, by all processes together (D-662); Yegara allows 150. Unset:
+  // 120 in hosted environments, 10,000 locally and in tests (the suites send hundreds an hour).
+  MAIL_HOURLY_LIMIT: bounded(1, 10_000).optional(),
   // Server-side only (C-2, SEC-02); required when MAIL_PROVIDER=resend (PM0.2-S10).
   RESEND_API_KEY: text.optional(),
   // A trailing slash would never match a browser Origin header (PM0.2-S04).
   APP_ORIGIN: urlWith('http:', 'https:').transform((origin) => origin.replace(/\/+$/, '')),
   API_ORIGIN: urlWith('http:', 'https:'),
   PORT: port,
-  // Number of proxies in front of the API (Render; the web relay is handled by WEB_PROXY_SECRETS); 0 locally (PM0.2-S04).
+  // Number of proxies in front of the API, 0 locally (PM0.2-S04): Render's load balancer (1; the
+  // Pages relay is handled by WEB_PROXY_SECRETS), or LiteSpeed on Yegara (1, D-667).
   TRUST_PROXY: z.string().regex(/^\d+$/).transform(Number).default(0),
   // The web app's /api relay (Cloudflare Pages Function, D-196, D-416): it sends one of these
   // secrets with the visitor's IP. Comma-separated, so a new one can be added before the old one
@@ -232,30 +294,63 @@ const schema = z.object({
   // requests only, with `npm run tick` from cron every 5 minutes (Yegara shared hosting); `off` =
   // never (a preview with no data services).
   JOB_TICK: z.enum(['timer', 'cron', 'off']).default('timer'),
+  // Minutes between the cron ticks (PP1.14-Y6, D-670): 5 by default; if Yegara's cron allows
+  // less often, set the same number as the cron line. A tick runs for up to a minute less.
+  CRON_TICK_MINUTES: bounded(1, 60).default(5),
+  // Database connections this process may open on MySQL (PP1.14-Y6, D-670); Yegara allows 20
+  // for the account. Unset: 3 in hosted environments (2 for a cron tick), else the URL's
+  // connection_limit or the driver's 10.
+  DATABASE_POOL_SIZE: bounded(1, 20).optional(),
+  // The MySQL audit triggers (D-651, D-669): `on` when Yegara's binary log allows them (the
+  // release creates them after the migrations), `off` when it doesn't (the hash chain check then
+  // shows any change).
+  MYSQL_AUDIT_TRIGGERS: z.enum(['on', 'off']).default('on'),
 });
 
 type Name = keyof typeof schema.shape;
+
+const S3_STORAGE_VARS = [
+  'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'S3_BUCKET_PUBLIC',
+  'S3_BUCKET_PRIVATE',
+  'S3_FORCE_PATH_STYLE',
+  'S3_PUBLIC_BASE_URL',
+] as const satisfies readonly Name[];
+const DISK_STORAGE_VARS = ['STORAGE_DIR', 'STORAGE_URL_SECRET'] as const satisfies readonly Name[];
 
 const EXPECTED: Record<Name, string> = {
   APP_ENV: 'one of development, test, preview, staging, production',
   NODE_ENV: 'one of development, test, production',
   LOG_LEVEL: 'one of fatal, error, warn, info, debug, trace, silent',
-  DATABASE_URL: 'a postgresql:// URL (with sslmode=verify-full in hosted environments)',
-  DATABASE_URL_TEST: 'a postgresql:// URL (required in test)',
-  S3_ENDPOINT: 'an http(s):// URL',
-  S3_REGION: 'a non-empty region name',
-  S3_ACCESS_KEY_ID: 'a non-empty access key id',
-  S3_SECRET_ACCESS_KEY: 'a non-empty secret',
-  S3_BUCKET_PUBLIC: 'a non-empty bucket name',
-  S3_BUCKET_PRIVATE: 'a non-empty bucket name',
-  S3_FORCE_PATH_STYLE: 'true, false, 1 or 0',
-  S3_PUBLIC_BASE_URL: 'an http(s):// URL of the public bucket (https:// in hosted environments)',
+  DATABASE_URL:
+    'a postgresql:// URL (with sslmode=verify-full in hosted environments) or a mysql:// URL (on localhost in hosted environments)',
+  DATABASE_URL_TEST: 'a postgresql:// or mysql:// URL (required in test)',
+  STORAGE_DRIVER: 's3 or disk',
+  STORAGE_DIR: 'an absolute folder path (required when STORAGE_DRIVER=disk)',
+  WEB_DIST_DIR: "an absolute folder path (the web app's built files)",
+  WEB_SERVE_FILES: 'true or false (set WEB_DIST_DIR with it)',
+  STORAGE_URL_SECRET:
+    'a non-empty secret (required when STORAGE_DRIVER=disk; at least 32 characters in hosted environments)',
+  S3_ENDPOINT: 'an http(s):// URL (required when STORAGE_DRIVER=s3)',
+  S3_REGION: 'a non-empty region name (required when STORAGE_DRIVER=s3)',
+  S3_ACCESS_KEY_ID: 'a non-empty access key id (required when STORAGE_DRIVER=s3)',
+  S3_SECRET_ACCESS_KEY: 'a non-empty secret (required when STORAGE_DRIVER=s3)',
+  S3_BUCKET_PUBLIC: 'a non-empty bucket name (required when STORAGE_DRIVER=s3)',
+  S3_BUCKET_PRIVATE: 'a non-empty bucket name (required when STORAGE_DRIVER=s3)',
+  S3_FORCE_PATH_STYLE: 'true, false, 1 or 0 (required when STORAGE_DRIVER=s3)',
+  S3_PUBLIC_BASE_URL:
+    'an http(s):// URL of the public bucket (required when STORAGE_DRIVER=s3; https:// in hosted environments)',
   MAIL_PROVIDER: 'smtp or resend',
   MAIL_SMTP_HOST: 'a non-empty host name (required when MAIL_PROVIDER=smtp)',
   MAIL_SMTP_PORT: 'an integer port 1-65535 (required when MAIL_PROVIDER=smtp)',
   MAIL_FROM: 'a non-empty sender, e.g. "Name <address>"',
   MAIL_SMTP_USER: 'a non-empty SMTP user name, or empty for no authentication',
   MAIL_SMTP_PASS: 'a non-empty SMTP password, or empty',
+  MAIL_SMTP_TLS: 'implicit, starttls or off',
+  MAIL_HOURLY_LIMIT: 'a whole number of emails from 1 to 10000 (at most 150 in production)',
   RESEND_API_KEY: 'a Resend API key (required when MAIL_PROVIDER=resend)',
   APP_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
   API_ORIGIN: 'an http(s):// origin (https:// in hosted environments)',
@@ -324,15 +419,26 @@ const EXPECTED: Record<Name, string> = {
   RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
   SENTRY_DSN: 'an https:// DSN, or empty to disable (required in production)',
   JOB_TICK: 'timer, cron or off',
+  CRON_TICK_MINUTES: 'a whole number of minutes from 1 to 60',
+  DATABASE_POOL_SIZE: 'a whole number from 1 to 20',
+  MYSQL_AUDIT_TRIGGERS: 'on or off',
 };
 
 export type Config = Readonly<
-  z.output<typeof schema> & {
+  Omit<z.output<typeof schema>, 'MAIL_HOURLY_LIMIT'> & {
+    MAIL_HOURLY_LIMIT: number;
     APP_VERSION: string;
     /** A Render PR preview: live credentials replaced (D-189). */
     PREVIEW_MODE: boolean;
   }
 >;
+
+export type SmtpTls = 'implicit' | 'starttls' | 'off';
+
+/** The SMTP encryption in effect: as set, or implicit TLS on port 465 and none elsewhere. */
+export function smtpTls(setting: SmtpTls | undefined, port: number | undefined): SmtpTls {
+  return setting ?? (port === 465 ? 'implicit' : 'off');
+}
 
 export class ConfigError extends Error {
   constructor(readonly problems: string[]) {
@@ -375,6 +481,17 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
       problems.push(`DATABASE_URL_TEST — missing (expected ${EXPECTED.DATABASE_URL_TEST})`);
     }
   }
+  const required = (names: readonly Name[]) => {
+    for (const name of names) {
+      if (!raw[name] && !problems.some((p) => p.startsWith(`${name} `))) {
+        problems.push(`${name} — missing (expected ${EXPECTED[name]})`);
+      }
+    }
+  };
+  required(raw.STORAGE_DRIVER === 'disk' ? DISK_STORAGE_VARS : S3_STORAGE_VARS);
+  if ((raw.WEB_SERVE_FILES === 'true' || raw.WEB_SERVE_FILES === '1') && !raw.WEB_DIST_DIR) {
+    required(['WEB_DIST_DIR']);
+  }
   if (raw.MAIL_PROVIDER === 'resend' && !raw.RESEND_API_KEY) {
     problems.push(`RESEND_API_KEY — missing (expected ${EXPECTED.RESEND_API_KEY})`);
   }
@@ -385,13 +502,27 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
       }
     }
   }
-  // Production can't run without error tracking or with a mail server nobody set up (D-592).
+  // Production can't run without error tracking (D-592), nor send mail through SMTP without
+  // TLS and a login (D-661, replacing D-592's refusal of SMTP). Values are never echoed.
   if (appEnv === 'production') {
     if (!raw.SENTRY_DSN) {
       problems.push(`SENTRY_DSN — missing (expected an https:// DSN in production)`);
     }
     if (raw.MAIL_PROVIDER === 'smtp') {
-      problems.push(`MAIL_PROVIDER — invalid (expected resend in production)`);
+      const port = Number(raw.MAIL_SMTP_PORT);
+      if (smtpTls(raw.MAIL_SMTP_TLS as SmtpTls | undefined, port) === 'off') {
+        problems.push(
+          `MAIL_SMTP_TLS — ${raw.MAIL_SMTP_TLS ? 'invalid' : 'missing'} (expected implicit or starttls in production)`,
+        );
+      }
+      if (Number(raw.MAIL_HOURLY_LIMIT ?? 0) > 150) {
+        problems.push(`MAIL_HOURLY_LIMIT — invalid (expected at most 150 in production)`);
+      }
+      for (const name of ['MAIL_SMTP_USER', 'MAIL_SMTP_PASS'] as const) {
+        if (!raw[name]) {
+          problems.push(`${name} — missing (expected the mailbox login in production)`);
+        }
+      }
     }
   }
   if (HOSTED.has(appEnv)) {
@@ -404,10 +535,22 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     if (raw.S3_PUBLIC_BASE_URL && !raw.S3_PUBLIC_BASE_URL.startsWith('https://')) {
       problems.push(`S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in ${appEnv})`);
     }
-    // The database over TLS with its certificate checked (PP1.14-S03, D-596; D-400). Never echoes
-    // the URL, which holds the password.
-    if (raw.DATABASE_URL && sslModeOf(raw.DATABASE_URL) !== 'verify-full') {
-      problems.push(`DATABASE_URL — invalid (expected sslmode=verify-full in ${appEnv})`);
+    // PostgreSQL over TLS with its certificate checked (PP1.14-S03, D-596; D-400), unless it is on
+    // this machine (Yegara, D-678). MySQL only on the same machine (Yegara: no remote database access, no TLS on localhost; D-653). Never
+    // echoes the URL, which holds the password.
+    if (raw.DATABASE_URL?.startsWith('mysql:')) {
+      if (isLocalMysql(raw.DATABASE_URL) !== true) {
+        problems.push(`DATABASE_URL — invalid (expected a mysql:// URL on localhost in ${appEnv})`);
+      }
+    } else if (
+      raw.DATABASE_URL &&
+      isLocalPostgres(raw.DATABASE_URL) !== true &&
+      sslModeOf(raw.DATABASE_URL) !== 'verify-full'
+    ) {
+      // A local socket or localhost never leaves the machine, so it needs no TLS (D-678).
+      problems.push(
+        `DATABASE_URL — invalid (expected sslmode=verify-full, or a server on this machine, in ${appEnv})`,
+      );
     }
     if (raw.RATE_LIMIT_PEPPER && raw.RATE_LIMIT_PEPPER.length < 32) {
       problems.push(`RATE_LIMIT_PEPPER — invalid (expected at least 32 characters in ${appEnv})`);
@@ -417,6 +560,9 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
     }
     if (raw.IP_HASH_SALT && raw.IP_HASH_SALT.length < 32) {
       problems.push(`IP_HASH_SALT — invalid (expected at least 32 characters in ${appEnv})`);
+    }
+    if (raw.STORAGE_URL_SECRET && raw.STORAGE_URL_SECRET.length < 32) {
+      problems.push(`STORAGE_URL_SECRET — invalid (expected at least 32 characters in ${appEnv})`);
     }
     if (raw.PSEUDONYM_SECRET && raw.PSEUDONYM_SECRET.length < 32) {
       problems.push(`PSEUDONYM_SECRET — invalid (expected at least 32 characters in ${appEnv})`);
@@ -436,5 +582,13 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
 
   const parsed = schema.parse(raw);
   const APP_VERSION = source.APP_VERSION || source.RENDER_GIT_COMMIT || 'dev';
-  return Object.freeze({ ...parsed, APP_VERSION, PREVIEW_MODE: preview });
+  const MAIL_HOURLY_LIMIT = parsed.MAIL_HOURLY_LIMIT ?? (HOSTED.has(appEnv) ? 120 : 10_000);
+  const DATABASE_POOL_SIZE = parsed.DATABASE_POOL_SIZE ?? (HOSTED.has(appEnv) ? 3 : undefined);
+  return Object.freeze({
+    ...parsed,
+    MAIL_HOURLY_LIMIT,
+    DATABASE_POOL_SIZE,
+    APP_VERSION,
+    PREVIEW_MODE: preview,
+  });
 }

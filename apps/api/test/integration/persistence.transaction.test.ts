@@ -4,7 +4,7 @@ import { ConflictError } from '../../src/shared/application/errors.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { asPrismaTx } from '../../src/shared/infrastructure/prisma.js';
 import { buildTestApp } from '../helpers/app.js';
-import { ownerDb, truncateAll } from '../helpers/db.js';
+import { isMysql, ownerDb, truncateAll } from '../helpers/db.js';
 
 const { container, clock } = buildTestApp();
 const { prisma, tx } = container;
@@ -41,7 +41,9 @@ describe('truncateAll', () => {
     await truncateAll(prisma);
     expect(await prisma.outboxEvent.count()).toBe(0);
     // The app role can't read the migration history (D-251), so ask as the owner when there is one.
-    const sql = 'SELECT count(*)::bigint AS count FROM _prisma_migrations';
+    const sql = isMysql()
+      ? 'SELECT COUNT(*) AS count FROM _prisma_migrations'
+      : 'SELECT count(*)::bigint AS count FROM _prisma_migrations';
     const owner = ownerDb();
     const count = owner
       ? (await owner.query<{ count: string }>(sql)).rows[0]!.count
