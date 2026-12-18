@@ -58,6 +58,32 @@ vendor code into fewer chunks, isn't needed, and the build is left as it was. Th
 1.8 kB gzip to the first load (201.8 → 203.6 kB of the 250 kB budget). Lighthouse simulates the
 network from the requests it sees, so these are its estimates, not field measurements.
 
+## By hand for Gate A (A9, 2026-12-10, D-631)
+
+Actions is blocked by billing, so `lighthouse.yml`'s steps ran by hand on the development machine:
+the same seeded test database (Postgres 17.11, Mailpit, RustFS, as in the workflow), the API with
+`APP_ENV=test`, the production web build of `slice/pp1.14-mnt01` on `vite preview`, `@lhci/cli`
+0.16.1 (Lighthouse 13.6.0), Chrome 156, `lighthouserc.cjs` unchanged. Medians of 3:
+
+| Page | LCP (median; the three runs) | CLS (median) | PERF-01 |
+|---|---|---|---|
+| `/` (visitor) | 0.76 s (0.76, 0.76, 3.65) | 0 | met |
+| `/home` (member) | 0.76 s (0.76, 0.76, 5.31) | 0 | met |
+| `/opportunities` (member) | 0.76 s (0.76, 0.76, 4.81) | 0 | met |
+
+`lhci assert` passed. The slow run of each page is Lighthouse's simulated estimate only: its
+observed LCP was the same as the fast runs' (about 0.64 s, the same element), which is why the
+thresholds use the median.
+
+**Found: the workflow never checked `/`.** `lhci collect` clears earlier results unless given
+`--additive`, so the members' collect erased the visitor's, and `lhci assert` saw 2 pages, not 3.
+Fixed in `lighthouse.yml` (D-631); the run above is with the fix (3 pages, 9 runs).
+
+**What differs from the workflow:** the machine (not GitHub's runner), Node 26 (CI uses 24), and
+the database URLs from `apps/api/.env` instead of the workflow's. These are local numbers like the
+baseline above, not field data. The first `lighthouse.yml` run after billing is fixed confirms
+them.
+
 ## The prerendered landing (S05b, D-599)
 
 `npm run build -w @ayoungvest/web` (Cloudflare Pages' build command) runs

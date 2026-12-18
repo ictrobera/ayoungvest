@@ -6,6 +6,8 @@
 //   node tools/ops/smoke-production.mjs --api https://ayoungvest-api.onrender.com \
 //     --web https://<domain> --domain <domain> --mail-domain <sending domain> \
 //     --files https://<public files domain> [--file-url <a public image URL>] [--version <sha>]
+// On Yegara (PP1.14-Y5) the web, the API and the files share one origin: --api, --web and
+// --files are all https://<domain>.
 
 import { parseArgs } from 'node:util';
 
@@ -47,7 +49,8 @@ export async function runChecks(opts, fetchImpl = fetch) {
   await add('API health (db, version)', health(opts.api));
   if (opts.web) await add('Web relay to the API', health(opts.web));
   // The web's security headers (PP1.14-S02, D-595): on a static page (`_headers`) and on a
-  // Function response (the middleware); and the public files domain in the policy's img-src.
+  // Function response (the middleware), without Pages' `Access-Control-Allow-Origin: *` (A7-F1,
+  // D-632); and the public files domain in the policy's img-src.
   const policyOf = (res) =>
     res.headers.get('content-security-policy') ??
     res.headers.get('content-security-policy-report-only') ??
@@ -55,7 +58,7 @@ export async function runChecks(opts, fetchImpl = fetch) {
   if (opts.web) {
     for (const [label, path] of [
       ['Web security headers (static page)', '/'],
-      ['Web security headers (Function)', '/robots.txt'],
+      ['Security headers (robots.txt)', '/robots.txt'],
     ]) {
       await add(label, async () => {
         const res = await fetchImpl(`${opts.web}${path}`);
@@ -63,16 +66,40 @@ export async function runChecks(opts, fetchImpl = fetch) {
         const ok =
           csp.includes("frame-ancestors 'none'") &&
           res.headers.get('x-content-type-options') === 'nosniff';
+        const anyOrigin = res.headers.get('access-control-allow-origin') === '*';
         const mode = res.headers.has('content-security-policy') ? 'enforced' : 'report-only';
-        return [ok, ok ? `CSP ${mode}` : 'CSP or nosniff missing'];
+        if (!ok) return [false, 'CSP or nosniff missing'];
+        return anyOrigin ? [false, 'Access-Control-Allow-Origin: *'] : [true, `CSP ${mode}`];
+      });
+    }
+    // A link preview for an id that doesn't exist: the app's page under the web's policy, never
+    // indexed (Pages' edge, or the API on Yegara, PP1.14-Y5, D-666).
+    await add('Link preview page (web headers, noindex)', async () => {
+      const res = await fetchImpl(`${opts.web}/u/00000000-0000-4000-8000-000000000000`);
+      const ok =
+        res.status === 200 &&
+        policyOf(res).includes('script-src') &&
+        res.headers.get('x-robots-tag') === 'noindex';
+      return [ok, `HTTP ${res.status}, x-robots-tag ${res.headers.get('x-robots-tag')}`];
+    });
+    // Yegara: the web and the API on one origin (D-666); hashed files cached for a year.
+    if (new URL(opts.web).origin === new URL(opts.api).origin) {
+      await add('Hashed assets cached for a year', async () => {
+        const html = await (await fetchImpl(`${opts.web}/`)).text();
+        const asset = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
+        if (!asset) return [false, 'no /assets/ script in the page'];
+        const cache = (await fetchImpl(`${opts.web}${asset}`)).headers.get('cache-control') ?? '';
+        return [cache.includes('immutable'), cache || 'no Cache-Control'];
       });
     }
     if (opts.files) {
       await add('Files domain allowed in the web CSP', async () => {
         const origin = new URL(opts.files).origin;
+        // Files on the site's own origin (Yegara, D-668) are covered by 'self'.
+        const source = origin === new URL(opts.web).origin ? "'self'" : origin;
         const csp = policyOf(await fetchImpl(`${opts.web}/`));
         const imgSrc = csp.split(';').find((d) => d.trim().startsWith('img-src')) ?? '';
-        return [imgSrc.split(' ').includes(origin), imgSrc.trim() || 'no img-src'];
+        return [imgSrc.split(' ').includes(source), imgSrc.trim() || 'no img-src'];
       });
     }
   }

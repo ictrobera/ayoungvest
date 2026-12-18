@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -21,9 +24,13 @@ const raised = Object.fromEntries(
     rules.map((rule) => ({ ...rule, max: 10_000 })),
   ]),
 );
+// The web's files, so the Yegara-only preview route (PP1.14-Y5) is registered and checked too.
+const webDist = mkdtempSync(join(tmpdir(), 'av-authz-web-'));
+writeFileSync(join(webDist, 'index.html'), '<div id="root"></div>');
+writeFileSync(join(webDist, 'web-headers.json'), '{}');
 const { app, container } = buildTestApp({
   jobScope: `test-${randomUUID()}`,
-  config: { RATE_LIMIT_OVERRIDES: raised },
+  config: { RATE_LIMIT_OVERRIDES: raised, WEB_DIST_DIR: webDist },
 });
 const routes = listApiRoutes(app);
 let actors: Actor[] = [];
@@ -37,6 +44,7 @@ afterAll(async () => {
   await clearRateLimitKeys(container.prisma);
   await truncateAll(container.prisma);
   await container.lifecycle.shutdown();
+  rmSync(webDist, { recursive: true, force: true });
 });
 
 describe('[SEC-01] authorization inventory', () => {

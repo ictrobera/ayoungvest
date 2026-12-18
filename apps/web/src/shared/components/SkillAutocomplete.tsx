@@ -7,12 +7,13 @@ import { searchSkills } from '@/features/profile/api';
 import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 
-// Skills (PP1.3-S08, D-260): free text with suggestions of skills others use (GET /skills, 250 ms
-// after typing, through the browser's suggestion list). Enter adds; Backspace in an empty field
-// removes the last; each chip has a remove button. Offline, typing a new skill still works.
-
 const SUGGEST_DELAY_MS = 250;
 
+/**
+ * Skills (PP1.3-S08, D-260): free text with suggestions of skills others use (GET /skills, 250 ms
+ * after typing, through the browser's suggestion list). Enter adds; Backspace in an empty field
+ * removes the last; each chip has a remove button. Offline, typing a new skill still works.
+ */
 export function SkillAutocomplete({
   id,
   value,

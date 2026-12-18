@@ -7,3 +7,4 @@ package-lock.json
 docs
 tools/*-fixtures
 apps/api/src/generated
+.release
