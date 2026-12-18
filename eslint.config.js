@@ -19,6 +19,7 @@ export default tseslint.config(
       'tools/*-fixtures/**',
       'docs/**',
       '**/src/generated/**', // Prisma client (PM0.2-S05)
+      '.release/**', // Yegara releases (PP1.14-Y6)
     ],
   },
   js.configs.recommended,
@@ -111,6 +112,12 @@ export default tseslint.config(
     // route exists only in dev/test builds; the prod bundle scan checks), so no translated labels.
     files: ['apps/web/src/dev/**/*.{ts,tsx}'],
     rules: { 'i18next/no-literal-string': 'off' },
+  },
+  {
+    // CommonJS on purpose: Passenger's startup file on Yegara (PP1.14-Y6, D-670).
+    files: ['**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   prettier,
 );

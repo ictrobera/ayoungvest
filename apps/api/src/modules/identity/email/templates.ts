@@ -16,6 +16,7 @@ export const verifyEmailTemplate = defineEmailTemplate({
   paragraphKeys: ['verifyEmail.intro', 'verifyEmail.expiry'],
   action: { labelKey: 'verifyEmail.action', urlVar: 'verifyUrl' },
   recipient: 'current',
+  security: true,
 });
 
 /** One "Sign in" button; the sign-in page links to password reset (D-231). */
@@ -25,6 +26,7 @@ export const signUpExistingAccountTemplate = defineEmailTemplate({
   paragraphKeys: ['signUpExistingAccount.intro', 'signUpExistingAccount.signIn'],
   action: { labelKey: 'signUpExistingAccount.action', urlVar: 'signInUrl' },
   recipient: 'current',
+  security: true,
 });
 
 /**
@@ -42,6 +44,7 @@ export const resetPasswordTemplate = defineEmailTemplate({
   ],
   action: { labelKey: 'resetPassword.action', urlVar: 'resetUrl' },
   recipient: 'current',
+  security: true,
   allowedAccountStates: ['suspended'],
 });
 
@@ -52,6 +55,7 @@ export const passwordChangedTemplate = defineEmailTemplate({
   paragraphKeys: ['passwordChanged.intro', 'passwordChanged.ifYou', 'passwordChanged.ifNot'],
   action: { labelKey: 'passwordChanged.action', urlVar: 'forgotUrl' },
   recipient: 'current',
+  security: true,
   allowedAccountStates: ['suspended'],
 });
 

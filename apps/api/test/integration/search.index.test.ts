@@ -3,29 +3,32 @@ import { randomUUID } from 'node:crypto';
 import { normalizeSearchText } from '@ayoungvest/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { searchIndexer } from '../../src/modules/search/index.js';
+import { Prisma } from '../../src/generated/prisma/client.js';
+import { keywordSql, searchIndexer } from '../../src/modules/search/index.js';
 import { reindexSearch } from '../../src/scripts/search-reindex.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser } from '../helpers/auth.js';
-import { truncateAll } from '../helpers/db.js';
+import { isMysql, truncateAll } from '../helpers/db.js';
 
-// PP1.9-S01 (NET-09, PRJ-09, SRS §7.2; D-f): the search index in PostgreSQL with pg_trgm.
+// PP1.9-S01 (NET-09, PRJ-09, SRS §7.2; D-f): the search index, in PostgreSQL with pg_trgm and in
+// MySQL with its FULLTEXT ngram indexes (PP1.14-Y3).
 const { container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const indexer = searchIndexer(container);
 
-type Row = { audience: string; public_text: string; member_text: string; archived: boolean };
 const row = async (type: 'profile' | 'project', id: string) =>
-  (
-    await prisma.$queryRaw<Row[]>`
-      SELECT audience::text, public_text, member_text, archived FROM search_documents
-      WHERE entity_type = ${type}::"SearchEntityType" AND entity_id = ${id}`
-  )[0];
-/** Whether a word is found the way S03/S04 will search: full text first, trigram for parts. */
+  (await prisma.searchDocument.findUnique({
+    where: { entityType_entityId: { entityType: type, entityId: id } },
+    select: { audience: true, publicText: true, memberText: true, archived: true },
+  })) ?? undefined;
+/** Whether a word is found the way S03/S04 search: full text first, trigram for parts. */
 const finds = async (column: 'public' | 'member', word: string) => {
   const q = normalizeSearchText(word);
-  const rows =
-    column === 'public'
+  const text = column === 'public' ? Prisma.sql`public_text` : Prisma.sql`member_text`;
+  const rows = isMysql()
+    ? await prisma.$queryRaw<{ id: string }[]>`SELECT entity_id AS id FROM search_documents
+        WHERE ${keywordSql(q, text)!.matches}`
+    : column === 'public'
       ? await prisma.$queryRaw<{ id: string }[]>`SELECT entity_id AS id FROM search_documents
           WHERE tsv_public @@ plainto_tsquery('simple', ${q}) OR public_text ILIKE ${`%${q}%`}`
       : await prisma.$queryRaw<{ id: string }[]>`SELECT entity_id AS id FROM search_documents
@@ -108,7 +111,7 @@ describe('[PRJ-09] projects in the index', () => {
         (await prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*) AS n FROM search_documents`)[0]!.n,
       );
     expect(await count()).toBe(3);
-    expect(await row('project', members)).toMatchObject({ audience: 'members', public_text: '' });
+    expect(await row('project', members)).toMatchObject({ audience: 'members', publicText: '' });
     expect(await row('project', open)).toMatchObject({ audience: 'public' });
     await reindexSearch(container, ['--entity', 'project']);
     expect(await count()).toBe(3);
