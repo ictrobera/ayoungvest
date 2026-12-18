@@ -18,6 +18,8 @@ switched on yet. Provider pages read on **2026-12-05**; quotes are verbatim. TLS
 | Sentry (EU, Frankfurt) | Scrubbed error reports | 1.0 and 1.1 refused; 1.2, 1.3 accepted | Not stated on its public pages | **Open (O-2)** |
 | Resend | Names, emails, account emails | 1.0 and 1.1 refused; 1.2, 1.3 accepted | "AES-256"; **stored in the United States** | OK; location **counsel item** |
 | Plausible (EU) | Page paths, no IDs (off until the domain) | Server accepts 1.0+; browsers use 1.2+ | "secured at rest"; backups AES-256 | Not on yet |
+| **After the move:** Yegara shared hosting (site, API, MySQL, files) | All the data, from the cut-over (Y7) | AutoSSL certificate on LiteSpeed; to measure on `<domain>`; MySQL on `localhost` only (D-653) | Not stated; taken as **not encrypted** (shared hosting) | **Open (O-3)** |
+| **After the move:** our backups on Yegara and Robera's copies | Nightly dump and files folder (30 days; copies five weeks) | Downloaded over cPanel's HTTPS | **We encrypt** (AES-256-GCM, key wrapped with RSA-4096; private key off the server, D-672) | OK |
 
 **Our clients never go below TLS 1.2.** The API runs on Node, whose default minimum is TLS 1.2
 (`tls.DEFAULT_MIN_VERSION` is `TLSv1.2` on Node 24 and 26), so its connections to Supabase, R2,
@@ -122,6 +124,23 @@ internal connection was plain `redis://` on Render's private network (O-1).
 - "The raw IP address and User-Agent are never stored in logs, databases or anywhere on disk."
   Servers in Falkenstein, Germany (Hetzner); database at UpCloud (Finland).
 
+### Yegara shared hosting (after the cut-over, PP1.14-Y7)
+
+- The site, the API (Setup Node.js App behind LiteSpeed), the MySQL database and the files folder
+  are on one server. Browsers reach it over HTTPS with cPanel's AutoSSL certificate; Force HTTPS
+  is on (`production-services.md` §4d). The API reaches MySQL on `localhost` only (D-653), so no
+  database traffic crosses a network. The API's own connections (Sentry, the mailbox's SMTP with
+  the certificate checked, D-661) stay at TLS 1.2 or higher (Node's default).
+- At rest: Yegara's pages read don't say whether the disks are encrypted; on shared hosting we
+  assume they aren't (O-3). What protects the data there: the files folder outside `public_html`,
+  private files only through signed links (D-646), `.env` readable by the account only (`600`),
+  no remote database access, and backups encrypted before they are written (D-672).
+- Backups: ours (`production-services.md` §4f) are encrypted on the server before they touch the
+  disk; the server holds only the public key, so neither the server nor a downloaded copy reveals
+  anything without the private key and its passphrase (Bitwarden). Yegara's JetBackup copies are
+  the host's and, like the live disk, taken as not encrypted.
+- Server location: not yet confirmed (counsel item C-7, `docs/privacy/notice-check.md`).
+
 ## Open items
 
 - **O-1 (closing):** API ↔ Redis was unencrypted on Render's private network. Redis is removed in
@@ -129,5 +148,9 @@ internal connection was plain `redis://` on Render's private network (O-1).
   founder deletes `ayoungvest-redis`.
 - **O-2 (Claude, by email or Sentry's DPA):** Sentry's at-rest encryption isn't stated publicly;
   ask Sentry for its security documentation or read its DPA.
-- **Re-measure** after the domain and the R2 buckets exist: the domain's zone (Minimum TLS 1.2) and
+- **O-3 (Robera, ask Yegara support):** whether the server's disks and JetBackup's copies are
+  encrypted at rest, and where the server is (C-7). Until answered, SEC-06's "at rest" is met for
+  the backups (ours) but not shown for the live data on Yegara.
+- **Re-measure** after the cut-over: `<domain>` on Yegara (TLS 1.0 and 1.1 should be refused;
+  LiteSpeed's settings are the host's). Before it, after the domain and the R2 buckets exist: the domain's zone (Minimum TLS 1.2) and
   the account's R2 endpoint.
