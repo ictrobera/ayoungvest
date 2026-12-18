@@ -1,6 +1,8 @@
 # Dependency update proposals (PM0.1-S06, SEC-07). Founder decisions: 7-day cooldown (version
-# rule), majors as separate PRs, open-PR limits to save CI minutes, no auto-merge. Monthly (on the
-# 1st) since D-206: the CI minutes passed 60% of the free 2,000 (D-160).
+# rule), majors as separate PRs, no auto-merge. Security updates only since D-644: a limit of 0 stops
+# the routine version-update PRs (security updates have their own limit and still open), so the
+# free 2,000 Actions minutes last the month. Routine upgrades are done by hand in a slice. The
+# `ignore` rules below still apply to the security updates.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -9,7 +11,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0 # D-644: security updates only
     ignore:
       # D-158: typescript-eslint doesn't support TypeScript 7 yet (PM0.1-S01).
       # Remove when typescript-eslint officially supports TypeScript 7.
@@ -39,7 +41,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0 # D-644: security updates only
     groups:
       actions-minor-and-patch:
         update-types: [minor, patch]

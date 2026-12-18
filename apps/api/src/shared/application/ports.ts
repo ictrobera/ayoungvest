@@ -51,6 +51,8 @@ export type JobOptions = {
   attempts?: number;
   /** First retry delay; doubles on each retry (default 1000 ms). */
   backoffMs?: number;
+  /** Lower runs first among due jobs (default 0; emails other than account security: 1, D-663). */
+  priority?: number;
   /** Delete the job as soon as it completes (default: keep it a day). */
   removeOnComplete?: boolean;
   /** Keep a failed job this long, then remove it (default: keep the last 5,000). */
@@ -107,6 +109,23 @@ export interface Storage {
   getSignedUrl(key: string, ttlSeconds: number, options?: { downloadAs?: string }): Promise<string>;
   /** The stable URL of a public object. */
   publicUrl(key: string): string;
+}
+
+/** A file on the server's disk with the headers to serve it (PP1.14-Y1, D-646). */
+export type LocalFile = {
+  /** Read it to the end (or destroy it): it holds an open file. */
+  stream: AsyncIterable<Uint8Array>;
+  size: number;
+  contentType: string;
+  cacheControl: string;
+};
+
+/** What the /files routes need beyond Storage; only the disk adapter has it (PP1.14-Y1). */
+export interface LocalFiles {
+  /** A file's bytes and headers; null when it doesn't exist or the key is invalid. */
+  open(bucket: BucketKind, key: string): Promise<LocalFile | null>;
+  /** True when the link's signature matches and it hasn't expired. */
+  verify(link: { key: string; exp: string; dl?: string; sig: string }): boolean;
 }
 
 /** A rendered email ready to send (PM0.2-S10). `to` is a bare address (D-185). */

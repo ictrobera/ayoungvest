@@ -12,12 +12,13 @@ import { Button } from '@/shared/ui/button';
 import { Input } from '@/shared/ui/input';
 import { SELECT_TRIGGER_CLASS } from '@/shared/ui/select-trigger-class';
 
-// Spoken languages (PP1.3-S08, D-256, D-260): the common ones as chips, any other one through a
-// search over the full list (the browser's own suggestion list), and an optional level for each
-// chosen language. Separate from the interface language.
-
 export type SpokenLanguage = { code: string; proficiency: LanguageProficiency | null };
 
+/**
+ * Spoken languages (PP1.3-S08, D-256, D-260): the common ones as chips, any other one through a
+ * search over the full list (the browser's own suggestion list), and an optional level for each
+ * chosen language. Separate from the interface language.
+ */
 export function LanguagePicker({
   legend,
   value,

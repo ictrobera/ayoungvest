@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { OPEN_KEYS, useLoadOnIntent } from '@/shared/lib/use-load-on-intent';
 import { Button } from '@/shared/ui/button';
 
-// The account menu button in the top bar (PP1.1-S10, D-244). The Radix menu is a lazy chunk; until
-// it's needed, a look-alike button with the same name stands in (PM0.3-S12 pattern).
-
 const loadMenu = () => import('./AccountMenu');
 const AccountMenu = lazy(loadMenu);
 
+/**
+ * The account menu button in the top bar (PP1.1-S10, D-244). The Radix menu is a lazy chunk; until
+ * it's needed, a look-alike button with the same name stands in (PM0.3-S12 pattern).
+ */
 export function AccountMenuButton() {
   const { t } = useTranslation();
   const { active, activate, preload } = useLoadOnIntent(loadMenu);
