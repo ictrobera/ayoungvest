@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
-      image: mcr.microsoft.com/playwright@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
+      image: mcr.microsoft.com/playwright@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
     # Full stack since PP1.1-S10 (D-244): the browser tests sign in for real against the API and
     # worker on this database and read emails from Mailpit. The job runs in the Playwright container,
     # so the services are reached by their names (postgres, mailpit). Local-only CI

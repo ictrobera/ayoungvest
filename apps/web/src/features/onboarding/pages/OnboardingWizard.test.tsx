@@ -128,9 +128,12 @@ describe('onboarding wizard', () => {
     ]);
     expect(router.state.location.search).toBe('?step=2');
     expect(screen.getByText('Step 2 of 8')).toBeTruthy();
-    // R4-F2: the new step takes focus on its heading, not the top of the page.
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { level: 2, name: 'Where are you based?' }),
+    // R4-F2: the new step takes focus on its heading, not the top of the page. The heading shows
+    // a render before the effect that focuses it runs, so wait for the focus (D-636).
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 2, name: 'Where are you based?' }),
+      ),
     );
 
     fireEvent.click(button('Back'));
