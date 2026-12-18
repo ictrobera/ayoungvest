@@ -9,6 +9,8 @@ import { previewRoutes, robotsRoutes } from './http/web.routes.js';
 import { webDist } from './infrastructure/web-dist.js';
 
 export { siteAliases } from './http/web.routes.js';
+export { siteFiles } from './http/site-files.js';
+export { webDist } from './infrastructure/web-dist.js';
 
 // The site's own paths served by the API (PP1.14-Y5, D-666): robots.txt always; the link-preview
 // pages only where the API shares the web's domain and folder (WEB_DIST_DIR, Yegara). On Cloudflare

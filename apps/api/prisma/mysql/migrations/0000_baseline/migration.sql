@@ -1384,15 +1384,5 @@ ALTER TABLE `appeal_tokens` ADD CONSTRAINT `appeal_tokens_action_id_fkey` FOREIG
 INSERT INTO `audit_chain_head` (`id`, `last_seq`, `last_hash`, `locked_at`)
 VALUES (1, 0, '0000000000000000000000000000000000000000000000000000000000000000', NULL);
 
--- Append-only audit log. cPanel grants privileges per database, and MySQL can't take one table
--- out of a database-wide grant, so triggers refuse the changes for every user: audit rows are
--- never updated or deleted, and the chain head is never added to or removed (only updated).
--- TRUNCATE (the tests' cleanup, as the owner) doesn't fire triggers; the app user can't TRUNCATE.
-CREATE TRIGGER `audit_events_no_update` BEFORE UPDATE ON `audit_events` FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_events is append-only';
-CREATE TRIGGER `audit_events_no_delete` BEFORE DELETE ON `audit_events` FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_events is append-only';
-CREATE TRIGGER `audit_chain_head_no_insert` BEFORE INSERT ON `audit_chain_head` FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_chain_head has one row';
-CREATE TRIGGER `audit_chain_head_no_delete` BEFORE DELETE ON `audit_chain_head` FOR EACH ROW
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'audit_chain_head has one row';
+-- The audit triggers (append-only audit log, D-651) are created after the migrations by
+-- scripts/db-audit-triggers.mjs, when MYSQL_AUDIT_TRIGGERS is on (PP1.14-Y6, D-669).

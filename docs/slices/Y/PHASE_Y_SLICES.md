@@ -36,10 +36,12 @@ Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 | **Y3** | **Search and the other raw SQL on MySQL** (built, D-656 to D-660). The 6 `*.pg.ts` files get `*.mysql.ts` forms, picked by the database at composition: `INSERT … ON DUPLICATE KEY UPDATE`; word and typo matching that behaves as `'word':*` and `pg_trgm` do, ranked by `MATCH … AGAINST` on the `ngram` index; `DATE()` for `date_trunc`, `IS NULL` ordering for `NULLS LAST`; the health probe and the database smoke check; search text as `TEXT` and the full-text indexes without stopwords; `test/mysql-pending.json` emptied (all 112 files run on MySQL) | ~540 (410 without comments; built) | Y2, Q-2 |
 | **Y4** | **Email through cPanel SMTP** (built, D-661 to D-665). Production accepts `MAIL_PROVIDER=smtp` with TLS (`MAIL_SMTP_TLS` implicit or STARTTLS, certificate checked) and the login; at most 120 emails in any 60 minutes for all processes (`MAIL_HOURLY_LIMIT`, slots in `counters`), the rest queued; security emails first (`jobs.priority`); SPF, DKIM and DMARC from cPanel's Email Deliverability (`production-services.md` §4c); `npm run mail:test` sends one | ~350 (built) | Q-3 |
 | **Y5** | **The web on LiteSpeed** (built, D-666 to D-668). `public_html/.htaccess`: the SPA fallback, the security headers and CSP from `_headers`, long caching for hashed assets; the API on the same domain under `/api` (Setup Node.js App's application URL), so the relay and `WEB_PROXY_SECRETS` go and `TRUST_PROXY` counts LiteSpeed; robots, the sitemaps and the link previews move from Pages Functions into the API with rewrites; CSP `img-src` and `connect-src` become `'self'` | ~400 (~460 built, ~590 with the checks) | Q-3 |
-| **Y6** | **Deploy, cron and backups.** A release script: build on the developer's machine (Yegara's process and memory limits), upload the API bundle and `dist`, `prisma migrate deploy`, restart Passenger; the Prisma pool sized so all processes stay under 20 connections; cPanel cron: the job tick every 5 minutes, a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4); the monitor's URLs | ~300 | Y2, Q-4 |
-| **Y7** | **Restore runbook and the cut-over.** `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
+| **Y6a** | **Deploy and cron** (built, D-669 to D-671). A release script: build on the developer's machine (Yegara's process and memory limits) from one commit, one archive uploaded (FTPS or File Manager), one command in cPanel → Terminal: packages when the lockfile changed, `prisma migrate deploy`, the audit triggers behind `MYSQL_AUDIT_TRIGGERS`, the code swapped, the site into `public_html`, Passenger restarted and checked; the pool sized so all processes stay under 20 connections; the cron tick; the MySQL form of `db:activity`; a local rehearsal | ~660 (~430 without the rehearsal) | Y2, Y5 |
+| **Y6b** | **Backups** (built, D-672, D-673). cPanel cron: a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4: one link and a weekly reminder); the monitor's URLs | ~250 | Y6a, Q-4 |
+| **Y7** | **Restore runbook and the cut-over** (local part built, D-674 to D-676). `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
+| **Y8** | **On Yegara: PostgreSQL, then no container** (D-677 to D-679). First one cPanel Web App; it kept losing its port, so the API now runs on our own Node.js 24 behind LiteSpeed (`deploy/install-node.sh`, `deploy/api.htaccess`, runbook §4h). The API serves the site in one container (`WEB_SERVE_FILES`, `start-webapp.mjs`); the release also writes a Web App archive built locally; Yegara's database is MariaDB, not MySQL 8, so the app runs on Yegara's PostgreSQL 13, with search counting trigrams itself (no pg_trgm there); local-socket PostgreSQL needs no TLS | ~500 | Y7 |
 
-**Total ~2,300 lines in 7 slices.** Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6 → Y7.
+**Total ~2,300 lines in 7 slices** (Y6 built as Y6a and Y6b). Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6a → Y6b → Y7.
 Each slice keeps the free stand-ins working (both adapters, both databases until Y7, D-648), so
 `main` stays deployable on Render the whole time. Gate A's evidence (backups, the drill, ZAP, Lighthouse,
 the smoke check) is taken on whichever host the pilot runs on (Q-1).
@@ -48,7 +50,7 @@ the smoke check) is taken on whichever host the pilot runs on (Q-1).
 
 **Answered 2026-12-13 (D-647):** Q-1 move first, the pilot runs on Yegara; Q-2 MySQL 8 (the
 `ngram` parser as planned, no trigram table); Q-3 a domain we already have (its name before Y5);
-Q-4 Robera downloads the encrypted backup once a week (Y6 makes it one link and a reminder).
+Q-4 Robera downloads the encrypted backup once a week (Y6b makes it one link and a reminder).
 The asked questions, with the recommendations given:
 
 - **Q-1 Where the R1 pilot runs.** Recommended: **move first, pilot on Yegara.** S00b (domain,
@@ -203,3 +205,77 @@ The domain stays `<domain>` everywhere; nothing in the build depends on its name
   `.htaccess` and the check.
 - **Robera:** `production-services.md` §4d (Force HTTPS, AutoSSL, the settings, the check after
   the first deploy).
+
+### Y6a — Deploy and cron (D-669 to D-671)
+
+Built on `slice/pp1.14-y6-deploy`, stacked on Y5 (#171). Y6 split in two: the backups are Y6b.
+About 660 production lines, 430 of them without the rehearsal tool; not split further, since the
+rehearsal is the release's test.
+
+- **Release** (D-670): `node tools/release/release.mjs [--ftp-host … --ftp-user …]` builds one
+  commit in a clean worktree and writes `ayoungvest-<sha>.tar.gz` and `.sha256`; it prints the one
+  command for cPanel → Terminal, which runs `deploy/activate.sh`: packages (only when the lockfile
+  changed), migrations as the owner, triggers, code (`dist.prev` kept), seed, site (assets first,
+  old ones kept 30 days), `tmp/restart.txt`, then health must report the new commit. Three
+  releases kept; rollback with `AV_SKIP_MIGRATIONS=1`. `app.cjs` is Passenger's startup file.
+- **Packages** (D-671): the runtime lockfile comes from the repo's lockfile and root `overrides`;
+  any version the repo doesn't have stops the release.
+- **Triggers** (D-669): out of the MySQL baseline into `scripts/db-audit-triggers.mjs` (release
+  and `db:roles`); `MYSQL_AUDIT_TRIGGERS=off` leaves the hash chain check as the guard.
+- **Connections and cron** (D-670): `DATABASE_POOL_SIZE` (3 hosted, 2 for a tick);
+  `CRON_TICK_MINUTES` (5) sets the tick's budget; `deploy/cron-tick.sh` loads Setup Node.js App's
+  Node and logs to `~/logs/ayoungvest-tick.log`. The seed is compiled (`src/scripts/db-seed.ts`).
+- **Server commands:** `npm run db:smoke` (accepts `<cpanel-user>_app`), `db:activity` (MySQL
+  form), `mail:test`, `admin:create`, `outbox:status`, in `~/ayoungvest-api`.
+- **Tested locally:** `tools/release/rehearse.mjs` on a real archive: 11 checks pass (Docker makes
+  `db:smoke` stop at its locality test; D-671). **Not testable off Yegara:** Passenger, LiteSpeed,
+  Setup Node.js App's environment, the FTPS upload, Yegara's process, connection and cron limits.
+- **Tests:** unit tests for the settings, the pool size, the tick budget, the app login and the
+  release's package checks.
+- **Robera:** `production-services.md` §4e (the Node.js app, `.env`, each release, the cron job,
+  the checks, rollback).
+
+### Y6b — Backups (D-672, D-673)
+
+Built on `slice/pp1.14-y6b-backups`, stacked on Y6a. About 440 production lines (380 without comments), not split.
+
+- **Encryption** (D-672): `scripts/backup-crypt.mjs`, a new AES-256-GCM key per file encrypted to
+  an RSA-4096 public key; `BACKUP_PUBLIC_KEY` is all the server holds. `scripts/backup-keys.mjs
+  new` makes the pair (private key under its own passphrase, kept in Bitwarden); `open` decrypts
+  one file and refuses a changed or cut-short one.
+- **Nightly** (D-673): `deploy/backup.sh` (cron 03:15) → `scripts/backup.mjs`: `mysqldump` as the
+  owner (option file, never the password as an argument) → gzip → encrypted; `STORAGE_DIR`'s
+  folders the same; `.part` until complete; a dump without its closing line fails; 30 days kept;
+  the heartbeat with name and size; `~/logs/ayoungvest-backup.log`.
+- **Weekly copy (Q-4):** the monitor keeps the newest backup's name and size from the heartbeat;
+  its Monday message reminds Robera with `BACKUP_DOWNLOAD_URL` (cPanel). The monitor's URLs for
+  Yegara are in `production-services.md` §4f.
+- **Tested locally:** `backup.test.ts` (encryption round trip, a changed, cut-short or foreign
+  file, the wrong passphrase, names, expiry, the option file, a run with a stand-in mysqldump and
+  a heartbeat server, a dump cut short); `monitor.test.mjs`; the rehearsal runs `backup.sh` on the
+  real database through Docker's mysqldump and opens both files (12 checks pass). **Not testable off
+  Yegara:** that cPanel's `mysqldump` is on cron's path, the disk quota with 30 nights of files.
+- **Robera:** `production-services.md` §4f (the key pair, two settings, the cron line, the check,
+  the monitor's settings, the Monday download).
+
+### Y7 — Restore, the drill and the documents (D-674 to D-676)
+
+Built on `slice/pp1.14-y7-restore`, stacked on Y6b (#173): the local part. The cut-over itself
+(the stand-ins switched off) and the drill on Yegara are Robera's steps; no data copy (D-647).
+About 500 production lines without comments (270 of them the drill tool), not split.
+
+- **Restore** (D-674): `npm run restore` on the server (`scripts/backup-restore.mjs`): a new,
+  empty database only; the dump through `mysql` (option file), its triggers left out and made
+  again; newer migrations; files unpacked, folders there before moved aside. `restore.md` A:
+  JetBackup first (A2), ours (A3), what a restore undoes (A4), the drill (A5, `.env.drill`); B
+  keeps Supabase until the cut-over.
+- **Drill** (D-675): `tools/release/restore-drill.mjs` at load-test size: 0.9 minutes from the
+  opened backup to a healthy API, every table and file identical (`availability.md`).
+  `docker-mysql.mjs` gives the drill and the rehearsal the same Docker clients.
+- **Documents** (D-676): the data inventory's "Where the data is held" (generated); `encryption.md`
+  Yegara rows and O-3; Robera's copies kept five weeks; the reminder, `availability.md` and
+  r1-gate A5 point at `restore.md` A5.
+- **Tests:** `backup-restore.test.ts` (trigger blocks dropped in any chunking, the backup's time,
+  the arguments); the drill; the rehearsal (12 checks).
+- **Robera:** `production-services.md` §4g (the cut-over), `restore.md` A5 each quarter, O-3 (ask
+  Yegara about disk encryption and the server's location).
