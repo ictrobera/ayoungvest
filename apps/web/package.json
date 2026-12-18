@@ -18,7 +18,7 @@
   "dependencies": {
     "@ayoungvest/shared": "0.0.0",
     "@fontsource/noto-sans-ethiopic": "5.3.0",
-    "@hookform/resolvers": "5.9.2",
+    "@hookform/resolvers": "7.0.9",
     "@plausible-analytics/tracker": "0.4.7",
     "@sentry/browser": "11.9.0",
     "@tailwindcss/vite": "4.3.3",
