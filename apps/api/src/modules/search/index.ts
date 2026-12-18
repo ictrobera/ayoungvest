@@ -38,6 +38,7 @@ export type { SearchDocument } from './application/documents.js';
 export { englishLabels } from './infrastructure/english-labels.js';
 /** MySQL keyword matching, for the Hub's MySQL search (PP1.14-Y3). */
 export { inList, keywordSql } from './infrastructure/keyword.mysql.js';
+export { typoSqlPg } from './infrastructure/keyword.pg.js';
 
 // Each raw-SQL adapter in the form for the client's database (PP1.14-Y3, D-656).
 const onMysql = (prisma: PrismaClient) => databaseOf(prisma) === 'mysql';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ConfigError, loadConfig } from './env.js';
+import { ConfigError, isLocalPostgres, loadConfig } from './env.js';
 
 const SECRET = 'super-secret-session-value-1234567890';
 
@@ -180,7 +180,7 @@ describe('loadConfig', () => {
           message = (error as Error).message;
         }
         expect(message).toContain(
-          `DATABASE_URL — invalid (expected sslmode=verify-full in ${env})`,
+          `DATABASE_URL — invalid (expected sslmode=verify-full, or a server on this machine, in ${env})`,
         );
         expect(message).not.toContain('Str0ngDbPassw0rd');
       }
@@ -193,6 +193,25 @@ describe('loadConfig', () => {
     ).not.toThrow();
     // Local and test runs keep plain local URLs.
     expect(() => loadConfig({ ...hosted('development'), DATABASE_URL: url })).not.toThrow();
+  });
+
+  it('accepts PostgreSQL on this machine without TLS when hosted (Y8, D-678)', () => {
+    const socketUrls = [
+      'postgresql://cp_app:Str0ngDbPassw0rd@localhost/cp_ayoungvest?host=/var/run/postgresql',
+      'postgresql://cp_app:Str0ngDbPassw0rd@%2Fvar%2Frun%2Fpostgresql/cp_ayoungvest',
+      'postgresql://cp_app:Str0ngDbPassw0rd@localhost:5432/cp_ayoungvest',
+      'postgresql://cp_app:Str0ngDbPassw0rd@127.0.0.1:5432/cp_ayoungvest',
+    ];
+    for (const url of socketUrls) {
+      expect(isLocalPostgres(url)).toBe(true);
+      expect(() => loadConfig({ ...hosted('production'), DATABASE_URL: url })).not.toThrow();
+    }
+    // A remote server still needs verify-full, even when it calls itself "localhost" in ?host=.
+    const remote = 'postgresql://cp_app:Str0ngDbPassw0rd@db.example.com/cp?host=localhost';
+    expect(isLocalPostgres(remote)).toBe(false);
+    expect(() => loadConfig({ ...hosted('production'), DATABASE_URL: remote })).toThrow(
+      'DATABASE_URL — invalid',
+    );
   });
 
   it('accepts MySQL on localhost when hosted, and nowhere else, without echoing it (Y2, D-653)', () => {

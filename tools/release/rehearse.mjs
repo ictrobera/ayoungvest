@@ -3,7 +3,8 @@
 // lays it out (~/ayoungvest-releases, ~/ayoungvest-api with .env, ~/public_html with the `api/`
 // folder Setup Node.js App makes), a new empty MySQL database in the local Docker MySQL, and the
 // release's own archive and activate.sh. Then app.cjs started as Passenger would, the cron tick,
-// the server commands, and a second activation (nothing to install, nothing to migrate).
+// the server commands, the nightly backup (opened again with a throwaway key; Y6b, D-672), and a
+// second activation (nothing to install, nothing to migrate).
 //
 //   node tools/release/release.mjs --out .release      (prints the archive's path)
 //   node tools/release/rehearse.mjs .release/ayoungvest-<sha>.tar.gz [--keep]
@@ -27,6 +28,12 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
+import { gunzipSync } from 'node:zlib';
+
+import { generateBackupKeys } from '../../apps/api/scripts/backup-crypt.mjs';
+import { openBackup } from '../../apps/api/scripts/backup-keys.mjs';
+
+import { writeMysqlClients } from './docker-mysql.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const DB = 'ayoungvest_rehearsal';
@@ -94,6 +101,9 @@ async function main() {
   appUrl.pathname = `/${DB}`;
   ownerUrl.pathname = `/${DB}`;
   const origin = `http://127.0.0.1:${PORT}`;
+  const backupKeys = generateBackupKeys('rehearsal passphrase only');
+  // mysqldump runs inside the Docker MySQL (docker-mysql.mjs).
+  const { mysqldump } = writeMysqlClients(join(home, 'bin'));
   const settings = {
     ...Object.fromEntries(Object.entries(local).filter(([name]) => !name.includes('_TEST'))),
     NODE_ENV: 'production',
@@ -108,6 +118,7 @@ async function main() {
     TRUST_PROXY: '1',
     JOB_TICK: 'cron',
     PORT: String(PORT),
+    BACKUP_PUBLIC_KEY: backupKeys.publicLine,
   };
   writeFileSync(
     join(app, '.env'),
@@ -194,6 +205,42 @@ async function main() {
           : run.out.trim().split('\n').slice(-3).join(' | '),
       );
     }
+
+    mkdirSync(join(settings.STORAGE_DIR, 'public/re'), { recursive: true });
+    writeFileSync(join(settings.STORAGE_DIR, 'public/re/hearsal.webp'), 'a photo');
+    const nightly = sh('bash', [join(app, 'deploy/backup.sh')], {
+      env: { ...serverEnv, AV_MYSQLDUMP: mysqldump },
+    });
+    const backupLog = readFileSync(join(home, 'logs/ayoungvest-backup.log'), 'utf8').trim();
+    const backups = join(home, 'ayoungvest-backups');
+    const stem = /backup: (ayoungvest-\S+) in/.exec(backupLog)?.[1];
+    let opened = false;
+    if (nightly.status === 0 && stem) {
+      await openBackup(
+        join(backups, `${stem}.db.sql.gz.avb`),
+        join(home, 'db.sql.gz'),
+        backupKeys.privatePem,
+        'rehearsal passphrase only',
+      );
+      await openBackup(
+        join(backups, `${stem}.files.tar.gz.avb`),
+        join(home, 'files.tar.gz'),
+        backupKeys.privatePem,
+        'rehearsal passphrase only',
+      );
+      const sql = gunzipSync(readFileSync(join(home, 'db.sql.gz'))).toString();
+      const tar = gunzipSync(readFileSync(join(home, 'files.tar.gz')));
+      opened =
+        sql.includes('CREATE TABLE `audit_events`') &&
+        sql.includes('audit_events_no_update') &&
+        sql.includes('-- Dump completed') &&
+        tar.includes(Buffer.from('public/re/hearsal.webp'));
+    }
+    check(
+      'the nightly backup: dump and files encrypted, opened with the private key',
+      opened,
+      backupLog.split('\n').at(-1)?.replace(/^\S+ /, ''),
+    );
 
     const second = sh('bash', ['-c', command], { env: serverEnv });
     check(

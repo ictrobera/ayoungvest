@@ -57,7 +57,7 @@ say "2/5 Database"
 rm -rf prisma && cp -R "$REL_DIR/app/prisma" prisma
 cp "$REL_DIR/app/prisma.config.ts" .
 mkdir -p scripts deploy && cp "$REL_DIR"/app/scripts/*.mjs scripts/
-cp "$REL_DIR/deploy/cron-tick.sh" deploy/
+cp "$REL_DIR/deploy/cron-tick.sh" "$REL_DIR/deploy/backup.sh" deploy/
 if [ "${AV_SKIP_MIGRATIONS:-0}" = 1 ]; then
   echo "migrations skipped (AV_SKIP_MIGRATIONS=1)"
 else
@@ -108,5 +108,5 @@ fi
 
 say "Done in $(( $(date +%s) - started )) s: ${SHA:0:7} is live (previous: ${previous:0:7})"
 if [ -z "$previous" ]; then
-  printf '\nFirst release: add the cron job (cPanel → Cron Jobs, production-services.md §4e):\n  */5 * * * * bash %s/deploy/cron-tick.sh\n' "$APP_DIR"
+  printf '\nFirst release: add the two cron jobs (cPanel → Cron Jobs, production-services.md §4e, §4f):\n  */5 * * * * bash %s/deploy/cron-tick.sh\n  15 3 * * * bash %s/deploy/backup.sh\n' "$APP_DIR" "$APP_DIR"
 fi

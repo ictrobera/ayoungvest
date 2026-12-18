@@ -6,6 +6,13 @@
 
 77 tables, 614 columns, 171 of them personal. "Personal" means the column identifies a person (an account ID, an email, an IP hash) or holds what a person wrote or chose; the other columns of a row that points at a person are covered by the table's purpose. No column holds gender or other sensitive data (PRIV-01).
 
+## Where the data is held
+
+- **Until the cut-over to Yegara:** the database on Supabase (Frankfurt), the API on Render (Frankfurt, nothing kept on disk), files on Cloudflare R2 (EU, not set up); encrypted backups as GitHub Actions artifacts, 30 days.
+- **From the cut-over (Y7):** every table below and the uploaded files on one Yegara shared hosting server (MySQL and a folder outside the web root; location to confirm, C-7). Copies: our nightly backup on the same server, encrypted, kept 30 days (D-672, D-673); Robera's weekly download of it, encrypted, kept five weeks; Yegara's own JetBackup copies (the host's retention).
+- **So deleted rows live on in backups** for up to 30 days on the server and five weeks in the downloaded copies. A restore brings back what changed after the backup, accounts deleted since included; `restore.md` §A4 says how those deletions are found and done again.
+- Outside the database: error reports in Sentry (EU, scrubbed), emails through the mail provider (Resend until the cut-over, then Yegara's mail server).
+
 ### OutboxEvent
 
 Table `outbox_events`. Events between modules (send an email, re-index a profile) waiting to be handled.

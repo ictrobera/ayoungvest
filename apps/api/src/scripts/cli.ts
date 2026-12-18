@@ -37,8 +37,18 @@ export class UsageError extends Error {
   override readonly name = 'UsageError';
 }
 
+/**
+ * The config for a command run from a shell (PP1.14-Y8). A command serves nothing, so it has no
+ * port; Render injects PORT and the Yegara .env doesn't list it (app.cjs and tick.ts default it).
+ * Without this the first Yegara release stopped at `db-seed` with "PORT — missing".
+ */
+export function loadCliConfig(): Config {
+  process.env.PORT ??= '3000';
+  return loadConfig();
+}
+
 export async function runCli(command: string, run: (deps: CliDeps) => Promise<string>) {
-  const config = loadConfig();
+  const config = loadCliConfig();
   const prisma = createPrismaClient(config, createLogger(config, { service: 'cli' }));
   try {
     const message = await run({
