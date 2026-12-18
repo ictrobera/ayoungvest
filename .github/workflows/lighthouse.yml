@@ -108,7 +108,8 @@ jobs:
             -H 'Content-Type: application/json' -H 'Origin: http://localhost:4173' \
             --data "{\"email\":\"e2e-member@example.com\",\"password\":\"$E2E_PASSWORD\"}" \
             | grep -i '^set-cookie' | head -1 | sed -E 's/^[Ss]et-[Cc]ookie: ([^;]+).*/\1/' | tr -d '\r')
-          npx lhci collect --config=lighthouserc.cjs \
+          # --additive keeps the visitor's `/` runs; without it collect clears them (D-631).
+          npx lhci collect --config=lighthouserc.cjs --additive \
             --url=http://localhost:4173/home --url=http://localhost:4173/opportunities \
             --settings.extraHeaders="{\"Cookie\":\"$cookie\"}"
           npx lhci upload --config=lighthouserc.cjs
