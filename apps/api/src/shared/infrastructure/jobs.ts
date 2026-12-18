@@ -1,7 +1,7 @@
 import { CronExpressionParser } from 'cron-parser';
 
 import type { PrismaClient } from '../../generated/prisma/client.js';
-import { PermanentJobError } from '../application/errors.js';
+import { JobDeferredError, PermanentJobError } from '../application/errors.js';
 import type {
   ErrorReporter,
   JobName,
@@ -43,10 +43,19 @@ type Db = Pick<PrismaClient, 'job' | 'jobSchedule'>;
 type Log = (obj: Record<string, unknown>, msg: string) => void;
 type JobLogger = { debug: Log; info: Log; warn: Log; error: Log };
 
-/** The JobQueue port on the `jobs` table. `onEnqueued` lets the process run a tick soon. */
+/**
+ * The JobQueue port on the `jobs` table. `onEnqueued` lets the process run a tick soon;
+ * `priorityOf` gives a job's priority when the caller doesn't (emails, D-663).
+ */
 export class DbJobQueue implements JobQueue {
   constructor(
-    private readonly deps: { prisma: Db; clock: Clock; scope: string; onEnqueued?: () => void },
+    private readonly deps: {
+      prisma: Db;
+      clock: Clock;
+      scope: string;
+      onEnqueued?: () => void;
+      priorityOf?: (name: JobName, payload: unknown) => number;
+    },
   ) {}
 
   async enqueue<N extends JobName>(
@@ -68,6 +77,7 @@ export class DbJobQueue implements JobQueue {
           runAt: new Date(now.getTime() + (options.delay ?? 0)),
           maxAttempts: options.attempts ?? DEFAULT_ATTEMPTS,
           backoffMs: options.backoffMs ?? DEFAULT_BACKOFF_MS,
+          priority: options.priority ?? this.deps.priorityOf?.(name, payload) ?? 0,
           removeOnComplete: options.removeOnComplete ?? false,
           keepFailedSec: options.keepFailedForSeconds ?? null,
           createdAt: now,
@@ -117,11 +127,12 @@ export async function runTick(deps: TickDeps, budgetMs: number): Promise<TickRes
   const started = deps.clock.now().getTime();
   const left = () => started + budgetMs - deps.clock.now().getTime();
   const result: TickResult = { scheduled: 0, events: 0, jobs: 0, failed: 0 };
+  const deferred: Deferred = [];
   try {
     result.scheduled = await queueDueSchedules(deps);
     for (;;) {
       const events = deps.outbox ? await deps.outbox() : 0;
-      const ran = left() > 0 ? await runDueJobs(deps, left, result) : 0;
+      const ran = left() > 0 ? await runDueJobs(deps, left, result, deferred) : 0;
       result.events += events;
       if ((events === 0 && ran === 0) || left() <= 0) break;
     }
@@ -183,34 +194,66 @@ const due = (now: Date) => ({
   OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
 });
 
-async function runDueJobs(deps: TickDeps, left: () => number, result: TickResult): Promise<number> {
+/** Name and priority pairs a processor deferred during this tick (JobDeferredError). */
+type Deferred = { name: string; priority: number }[];
+
+async function runDueJobs(
+  deps: TickDeps,
+  left: () => number,
+  result: TickResult,
+  deferred: Deferred,
+): Promise<number> {
   const { prisma, clock } = deps;
   const names = deps.processors.map((p) => p.name);
-  const candidates = await prisma.job.findMany({
-    where: { ...due(clock.now()), scope: deps.scope, name: { in: names } },
-    orderBy: [{ runAt: 'asc' }, { id: 'asc' }],
-    take: BATCH,
-    select: { id: true },
-  });
   let ran = 0;
-  for (const { id } of candidates) {
-    if (left() <= 0) break;
-    const now = clock.now();
-    const claimed = await prisma.job.updateMany({
-      where: { id, ...due(now) },
-      data: { lockedUntil: new Date(now.getTime() + LEASE_MS), attempts: { increment: 1 } },
+  // A deferral leaves its job (and those like it) due; the next batch skips them, so the jobs
+  // behind them still run in this tick.
+  for (let again = true; again && left() > 0;) {
+    again = false;
+    const candidates = await prisma.job.findMany({
+      where: {
+        ...due(clock.now()),
+        scope: deps.scope,
+        name: { in: names },
+        ...(deferred.length > 0 ? { NOT: deferred } : {}),
+      },
+      // Lower priority numbers first (security emails, D-663), then oldest first.
+      orderBy: [{ priority: 'asc' }, { runAt: 'asc' }, { id: 'asc' }],
+      take: BATCH,
+      select: { id: true, name: true, priority: true },
     });
-    if (claimed.count !== 1) continue;
-    const row = await prisma.job.findUniqueOrThrow({ where: { id } });
-    await runOne(deps, row, result);
-    ran += 1;
+    for (const { id, name, priority } of candidates) {
+      if (left() <= 0) break;
+      if (deferred.some((d) => d.name === name && d.priority === priority)) continue;
+      const now = clock.now();
+      const claimed = await prisma.job.updateMany({
+        where: { id, ...due(now) },
+        data: { lockedUntil: new Date(now.getTime() + LEASE_MS), attempts: { increment: 1 } },
+      });
+      if (claimed.count !== 1) continue;
+      const row = await prisma.job.findUniqueOrThrow({ where: { id } });
+      if (await runOne(deps, row, result)) ran += 1;
+      else {
+        deferred.push({ name: row.name, priority: row.priority });
+        again = true;
+      }
+    }
   }
   return ran;
+}
+
+/** Gives a claimed job back untouched: not run, the attempt not counted. */
+async function release(deps: TickDeps, id: string): Promise<void> {
+  await deps.prisma.job.update({
+    where: { id },
+    data: { lockedUntil: null, attempts: { decrement: 1 } },
+  });
 }
 
 type JobRow = {
   id: string;
   name: string;
+  priority: number;
   payload: unknown;
   attempts: number;
   maxAttempts: number;
@@ -219,8 +262,15 @@ type JobRow = {
   keepFailedSec: number | null;
 };
 
-async function runOne(deps: TickDeps, row: JobRow, result: TickResult): Promise<void> {
-  const { prisma, clock, logger, errorReporter } = deps;
+/** Runs a claimed job; false when its processor deferred it (given back, nothing counted). */
+async function runOne(deps: TickDeps, row: JobRow, result: TickResult): Promise<boolean> {
+  const { prisma, clock, logger } = deps;
+  if (row.attempts > row.maxAttempts) {
+    // Claimed again after its last attempt: the process running it ended mid-job (its lease ran
+    // out). Running it again could end the next process too, every lease, for good (R1b-F3, D-627).
+    await markFailed(deps, row, new Error('the process ended during the last attempt'), result);
+    return true;
+  }
   const processor = deps.processors.find((p) => p.name === row.name)!;
   // Logs carry the job name and id only, never the payload (it may hold personal data).
   try {
@@ -239,40 +289,57 @@ async function runOne(deps: TickDeps, row: JobRow, result: TickResult): Promise<
     result.jobs += 1;
     logger.debug({ job: row.name, jobId: row.id }, 'job completed');
   } catch (error) {
-    const now = clock.now();
-    const last = error instanceof PermanentJobError || row.attempts >= row.maxAttempts;
+    if (error instanceof JobDeferredError) {
+      await release(deps, row.id);
+      logger.info(
+        { job: row.name, priority: row.priority, reason: error.message },
+        'jobs deferred',
+      );
+      return false;
+    }
     logger.warn({ job: row.name, jobId: row.id, attempt: row.attempts, err: error }, 'job failed');
-    const lastError = truncateError(error);
-    if (last) {
-      result.failed += 1;
-      await prisma.job.update({
-        where: { id: row.id },
-        data: {
-          failedAt: now,
-          lockedUntil: null,
-          lastError,
-          purgeAt: new Date(
-            now.getTime() +
-              (row.keepFailedSec === null ? KEEP_FAILED_MS : row.keepFailedSec * 1000),
-          ),
-        },
-      });
-      errorReporter.captureException(error, {
-        job: row.name,
-        jobId: row.id,
-        attempts: row.attempts,
-      });
+    if (error instanceof PermanentJobError || row.attempts >= row.maxAttempts) {
+      await markFailed(deps, row, error, result);
     } else {
+      const now = clock.now();
       await prisma.job.update({
         where: { id: row.id },
         data: {
           runAt: new Date(now.getTime() + row.backoffMs * 2 ** (row.attempts - 1)),
           lockedUntil: null,
-          lastError,
+          lastError: truncateError(error),
         },
       });
     }
   }
+  return true;
+}
+
+/** The job's last attempt failed: kept with its error for a while, and reported. */
+async function markFailed(
+  deps: TickDeps,
+  row: JobRow,
+  error: unknown,
+  result: TickResult,
+): Promise<void> {
+  const now = deps.clock.now();
+  result.failed += 1;
+  await deps.prisma.job.update({
+    where: { id: row.id },
+    data: {
+      failedAt: now,
+      lockedUntil: null,
+      lastError: truncateError(error),
+      purgeAt: new Date(
+        now.getTime() + (row.keepFailedSec === null ? KEEP_FAILED_MS : row.keepFailedSec * 1000),
+      ),
+    },
+  });
+  deps.errorReporter.captureException(error, {
+    job: row.name,
+    jobId: row.id,
+    attempts: row.attempts,
+  });
 }
 
 /**

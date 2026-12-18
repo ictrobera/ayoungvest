@@ -111,6 +111,7 @@ describe('email.send processor (real database)', () => {
     templates,
     recipients,
     counters: container.counters,
+    limit: { take: async () => true },
     logger,
     errorReporter: reporter,
     clock: container.clock,

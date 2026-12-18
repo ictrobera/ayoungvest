@@ -98,3 +98,18 @@ describe('AppLayout (ACC-A-01)', () => {
     expect(screen.getByRole('button', { name: 'More' })).toBeTruthy();
   });
 });
+
+describe('the Post a project FAB (UX-F2, USE-01)', () => {
+  it.each(['/onboarding', '/projects/new', '/projects/0190a0b1-0000-7000-8000-000000000001/edit'])(
+    'is left out on %s, where it covered the page; the side nav keeps its button',
+    (path) => {
+      renderApp(<AppLayout />, { path });
+      expect(screen.getAllByRole('link', { name: 'Post a project' })).toHaveLength(1); // side only
+    },
+  );
+
+  it('shows on the other member pages, such as a project team page', () => {
+    renderApp(<AppLayout />, { path: '/projects/0190a0b1-0000-7000-8000-000000000001/team' });
+    expect(screen.getAllByRole('link', { name: 'Post a project' })).toHaveLength(2);
+  });
+});

@@ -6,10 +6,11 @@ import { useDisplayNames } from '@/shared/hooks/useDisplayNames';
 import { cn } from '@/shared/lib/cn';
 import { SELECT_TRIGGER_CLASS } from '@/shared/ui/select-trigger-class';
 
-// Country select (PP1.3-S08, D-260): a native select, so it is fast with 249 countries and works
-// with every keyboard, screen reader and phone. Ethiopia first, then by name in the interface
-// language. Label it with a <label htmlFor={id}>.
-
+/**
+ * Country select (PP1.3-S08, D-260): a native select, so it is fast with 249 countries and works
+ * with every keyboard, screen reader and phone. Ethiopia first, then by name in the interface
+ * language. Label it with a <label htmlFor={id}>.
+ */
 export function CountrySelect({
   id,
   value,

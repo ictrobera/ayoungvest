@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { registerOutboxHandlers } from '../../src/jobs/index.js';
+import { projectMetaKey } from '../../src/modules/projects/application/project-meta.service.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { OutboxDispatcher, OutboxHandlerRegistry } from '../../src/shared/infrastructure/outbox.js';
 import { buildTestApp } from '../helpers/app.js';
@@ -98,8 +99,12 @@ describe('[SI-03] preview meta', () => {
       200,
     );
     expect(await meta()).toEqual(GENERIC);
-    expect(await meta(randomUUID())).toEqual(GENERIC);
+    const unknown = randomUUID();
+    expect(await meta(unknown)).toEqual(GENERIC);
     expect(await meta('not-a-uuid')).toEqual(GENERIC);
+    // R1b-F2 (D-627): the generic answer isn't cached, so random ids add no rows.
+    const keys = [id, unknown].map(projectMetaKey);
+    expect(await prisma.cacheEntry.count({ where: { key: { in: keys } } })).toBe(0);
   });
 
   it('[A-9, A-10] Public summary: allowed fields, English labels, the stable image link', async () => {

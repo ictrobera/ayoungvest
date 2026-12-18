@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import { defaultClientConditions, defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+import { htaccessFile, WEB_HEADERS_FILE, webHeadersJson } from './edge/htaccess';
 import { checkErrorReportingSource, headersFile, securityHeaders } from './edge/security-headers';
 
 // The release on browser error reports: the commit Cloudflare Pages builds (PP1.14-S09, D-602 Q-5).
@@ -23,7 +24,8 @@ export default defineConfig(({ command }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    // The security headers for Cloudflare Pages' static files (PP1.14-S02, D-595 Q-1).
+    // The security headers for Cloudflare Pages' static files (PP1.14-S02, D-595 Q-1), and for
+    // LiteSpeed and the API's preview pages on Yegara (PP1.14-Y5, D-666).
     {
       name: 'av-security-headers',
       apply: 'build',
@@ -33,6 +35,8 @@ export default defineConfig(({ command }) => ({
       },
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
+        this.emitFile({ type: 'asset', fileName: '.htaccess', source: htaccessFile() });
+        this.emitFile({ type: 'asset', fileName: WEB_HEADERS_FILE, source: webHeadersJson() });
       },
     },
     // Installable PWA (PM0.3-S09, D-205). The service worker caches only the static app shell:

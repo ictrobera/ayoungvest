@@ -61,6 +61,18 @@ describe('routes for a visitor', () => {
     expect(within(main).getByText('AyoungVest is getting ready to open.')).toBeTruthy();
     await waitFor(() => expect(document.title).toBe('AyoungVest'));
     expect(inMemberFrame()).toBe(false);
+    // The header's Sign in is there before sign-up opens (D-680); Sign up isn't.
+    const banner = screen.getByRole('banner');
+    expect(within(banner).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe(
+      '/sign-in',
+    );
+    expect(within(banner).queryByRole('link', { name: 'Sign up' })).toBeNull();
+  });
+
+  it('/sign-in has no header link to itself (D-680)', async () => {
+    open('/sign-in', 'visitor');
+    expect((await heading()).textContent).toBe('Sign in');
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: 'Sign in' })).toBeNull();
   });
 
   it.each(['/home', '/settings', '/projects/new', '/admin'])(

@@ -16,10 +16,11 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu';
 
-// The account menu (PP1.1-S10, D-244): My projects (D-318), Invitations (D-337), Settings and
-// Sign out, plus the admin console for staff (PP1.2-S03). A lazy chunk like the theme menu
-// (PM0.3-S12); AccountMenuButton shows a light stand-in until it is needed.
-
+/**
+ * The account menu (PP1.1-S10, D-244): My projects (D-318), Invitations (D-337), Settings and
+ * Sign out, plus the admin console for staff (PP1.2-S03). A lazy chunk like the theme menu
+ * (PM0.3-S12); AccountMenuButton shows a light stand-in until it is needed.
+ */
 export default function AccountMenu({
   icon,
   openOnMount,
