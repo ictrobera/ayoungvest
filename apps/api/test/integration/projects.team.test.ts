@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { registerOutboxHandlers } from '../../src/jobs/index.js';
 import { joinMaintenanceService } from '../../src/modules/projects/index.js';
 import { OutboxDispatcher, OutboxHandlerRegistry } from '../../src/shared/infrastructure/outbox.js';
+import { jsonPath } from '../../src/shared/infrastructure/prisma.js';
 import { buildTestApp } from '../helpers/app.js';
 import { expectAudited } from '../helpers/audit.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
@@ -292,7 +293,7 @@ describe('[D-f, A-5] permissions, contributions, removal', () => {
         projectId: id,
         section: 'team',
         editorId: owner.user.id,
-        changedFields: { path: [`member:${guest.user.id}`, 'after'], equals: 'admin' },
+        changedFields: { path: jsonPath(`member:${guest.user.id}`, 'after'), equals: 'admin' },
       },
     });
     expect(revision).not.toBeNull();

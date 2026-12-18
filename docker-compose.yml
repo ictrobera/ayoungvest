@@ -22,6 +22,30 @@ services:
       timeout: 5s
       retries: 20
 
+  # MySQL for the Yegara move (PP1.14-Y2, D-648): side by side with PostgreSQL until Y7. Pinned to
+  # the 8.0 line, the lowest Yegara may run; host port 3307 so a local MySQL on 3306 can stay.
+  mysql:
+    image: mysql:8.0.46
+    environment:
+      MYSQL_ROOT_PASSWORD: ayoungvest-root
+      MYSQL_DATABASE: ayoungvest
+      MYSQL_USER: ayoungvest
+      MYSQL_PASSWORD: ayoungvest
+    # No binary log, as on a shared server without replication: an owner without SUPER may then
+    # create the audit triggers (D-651; Robera checks Yegara's setting before Y6).
+    command:
+      ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_0900_ai_ci', '--skip-log-bin']
+    ports:
+      - '127.0.0.1:${MYSQL_PORT:-3307}:3306'
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uayoungvest -payoungvest --silent']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
   rustfs:
     image: rustfs/rustfs:1.0.1
     environment:
@@ -75,4 +99,5 @@ services:
 
 volumes:
   postgres-data:
+  mysql-data:
   rustfs-data:

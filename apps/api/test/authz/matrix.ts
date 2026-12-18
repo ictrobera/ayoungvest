@@ -225,6 +225,8 @@ export const authzMatrix: Readonly<Record<string, Entry>> = {
   'PUT /me/preferences/opportunities': member(),
 
   // seo
+  'GET /web/robots.txt': pub(),
+  'GET /web/pages/:kind/:id': pub(), // only with WEB_DIST_DIR (Yegara, PP1.14-Y5)
   'GET /sitemaps/index.xml': pub(),
   'GET /sitemaps/profiles.xml': pub(),
   'GET /sitemaps/projects.xml': pub(),

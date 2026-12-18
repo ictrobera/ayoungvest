@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 
+import type { ProjectMetaDto } from '@ayoungvest/shared';
 import type { Router } from 'express';
 
 import type { Container } from '../../container.js';
@@ -97,6 +98,12 @@ export function projectMembershipQuery(container: Container): ProjectMembershipQ
     projects: new PrismaProjectRepository(container.prisma, newId),
     service: projectService(container),
   });
+}
+
+/** A project's link-preview data (PP1.6-S08), for the site's own preview pages (PP1.14-Y5). */
+export function projectMeta(container: Container): (id: string) => Promise<ProjectMetaDto> {
+  const meta = metaService(container);
+  return (id) => meta.get(id);
 }
 
 function metaService(container: Container): ProjectMetaService {
