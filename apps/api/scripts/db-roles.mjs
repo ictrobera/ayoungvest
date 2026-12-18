@@ -1,8 +1,9 @@
 // Creates the restricted application role and its grants (PP1.2-S01, D-251). Two roles:
 // the owner (MIGRATION_DATABASE_URL) runs migrations and this script; the app (DATABASE_URL, user
 // `app_user`) may read and write ordinary tables but never change or delete audit rows.
-// Idempotent: run it any time, before or after migrations. Local and CI only unless --allow-remote
-// (hosted databases are set up by hand, docs/runbooks/audit-log.md).
+// MySQL URLs are handled by db-roles-mysql.mjs (Y2). Idempotent: run it any time, before or after
+// migrations. Local and CI only unless --allow-remote (hosted databases are set up by hand,
+// docs/runbooks/audit-log.md).
 // Usage: node scripts/db-roles.mjs [--allow-remote]   (npm run db:roles, db:roles:test)
 import pg from 'pg';
 
@@ -18,7 +19,7 @@ const PROTECTED = [
   { table: 'audit_events', revoke: 'UPDATE, DELETE, TRUNCATE', grant: 'SELECT, INSERT' },
   { table: 'audit_chain_head', revoke: 'INSERT, DELETE, TRUNCATE', grant: 'SELECT, UPDATE' },
 ];
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', 'postgres']);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', 'postgres', 'mysql']);
 
 const fail = (message) => {
   console.error(`db:roles: ${message}`);
@@ -43,6 +44,13 @@ if (owner.hostname !== app.hostname || owner.pathname !== app.pathname) {
 }
 if (!LOCAL_HOSTS.has(owner.hostname) && !process.argv.includes('--allow-remote')) {
   fail(`${owner.hostname} is not a local database; pass --allow-remote to set up a hosted one.`);
+}
+
+// MySQL (PP1.14-Y2, D-651): database-wide grants and the audit triggers, as on Yegara.
+if (owner.protocol === 'mysql:') {
+  const { setUpMysql } = await import('./db-roles-mysql.mjs');
+  await setUpMysql(owner, app, APP_ROLE);
+  process.exit(0);
 }
 
 const client = new pg.Client({ connectionString: ownerUrl });

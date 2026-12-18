@@ -2467,3 +2467,15 @@ Playwright 1.65.1's Chromium 1255: 208 passed, 52 skipped, none flaky (`layouts.
 the new commit.
 
 **Actual lines:** production +17/−4; tests +12.
+
+### CI-B — CI on merges to `main` only (D-644)
+
+**Branch:** `slice/pp1.14-ci-budget`, from `slice/pp1.14-ux-f3`. 2026-12-13.
+
+**Why:** the Actions refusals since 2026-12-06 are the free 2,000 minutes used up (2,040 from 1 to
+6 December, CI on PR pushes) with the $0 limit; paying is ruled out (Sabona).
+
+**Built:** `ci.yml` on pushes to `main` and by hand, its `changes` job comparing with the last
+commit on `main` that passed CI (the PR-run lookup removed); Dependabot version updates off
+(security updates stay); the PR template's CI line; `r1-gate.md` (blocker row, step 1),
+`mnt-01-check.md`.

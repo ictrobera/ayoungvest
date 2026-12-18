@@ -114,7 +114,7 @@ function rawSql(fixture) {
 }
 
 describe('check-raw-sql', () => {
-  for (const fixture of ['ok', 'unsafe-justified', 'test-code-exempt']) {
+  for (const fixture of ['ok', 'ok-mysql-form', 'unsafe-justified', 'test-code-exempt']) {
     it(`${fixture} passes`, () => {
       const res = rawSql(fixture);
       assert.equal(res.status, 0, res.stdout + res.stderr);
@@ -123,7 +123,9 @@ describe('check-raw-sql', () => {
 
   const failing = {
     'not-pg-file': /repo\.ts:1 .*\$queryRaw.*\*\.pg\.ts/,
-    'missing-mysql-note': /search\.pg\.ts.*search\.mysql\.md/,
+    'missing-mysql-note': /search\.pg\.ts.*search\.mysql\.ts.*search\.mysql\.md/,
+    'mysql-outside-infrastructure': /application\/search\.mysql\.ts:1 .*infrastructure/,
+    'mysql-unsafe-unjustified': /search\.mysql\.ts:1 .*\$queryRawUnsafe.*raw-sql-unsafe:/,
     'pg-outside-infrastructure': /application\/search\.pg\.ts:1 .*infrastructure/,
     'execute-raw-outside': /x\.ts:1 .*\$executeRaw/,
     'prisma-sql-outside': /x\.ts:2 .*Prisma\.sql/,
