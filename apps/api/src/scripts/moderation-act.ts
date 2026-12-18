@@ -1,11 +1,10 @@
 import { caseActionSchema } from '@ayoungvest/shared';
 
-import { loadConfig } from '../config/env.js';
 import { buildContainer, type Container } from '../container.js';
 import { moderationService } from '../modules/moderation/index.js';
 import { registerModerationHooks } from '../modules/moderation-hooks.js';
 
-import { argValue, isMain, UsageError } from './cli.js';
+import { argValue, isMain, UsageError, loadCliConfig } from './cli.js';
 
 // `npm run moderation:act -w @ayoungvest/api -- --target <userId> --action <warn_user|suspend_user|
 // ban_user|unsuspend_user> --reason "<…>" --reason-code <code> [--until <ISO time>] --operator
@@ -38,7 +37,7 @@ export async function moderationAct(container: Container, args: readonly string[
 }
 
 if (isMain(import.meta.url)) {
-  const container = buildContainer(loadConfig(), { service: 'cli' });
+  const container = buildContainer(loadCliConfig(), { service: 'cli' });
   try {
     console.log(`moderation:act: ${await moderationAct(container, process.argv.slice(2))}`);
   } catch (error) {

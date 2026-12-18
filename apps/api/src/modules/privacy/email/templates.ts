@@ -28,6 +28,7 @@ export const deletionConfirmTemplate = defineEmailTemplate({
   ],
   action: { labelKey: 'accountDeletion.confirm.action', urlVar: 'confirmUrl' },
   recipient: 'current',
+  security: true,
 });
 
 export const deletionScheduledTemplate = defineEmailTemplate({
@@ -36,6 +37,7 @@ export const deletionScheduledTemplate = defineEmailTemplate({
   paragraphKeys: ['accountDeletion.scheduled.intro', 'accountDeletion.scheduled.cancel'],
   action: { labelKey: 'accountDeletion.scheduled.action', urlVar: 'cancelUrl' },
   recipient: 'current',
+  security: true,
   allowedAccountStates: ['deleted'],
 });
 
@@ -45,6 +47,7 @@ export const deletionCancelledTemplate = defineEmailTemplate({
   subjectKey: 'accountDeletion.cancelled.subject',
   paragraphKeys: ['accountDeletion.cancelled.intro', 'accountDeletion.cancelled.notYou'],
   recipient: 'current',
+  security: true,
 });
 
 /** DELETION_REMINDER_HOURS before the purge (S03c), with a fresh cancel link. */
@@ -67,6 +70,7 @@ export const deletionFinalTemplate = defineEmailTemplate({
     'accountDeletion.final.welcome',
   ],
   recipient: 'current',
+  security: true,
   allowedAccountStates: ['deleted'],
 });
 

@@ -44,7 +44,7 @@ export const CURRENT_RELEASE: Release = 'R1';
 export const MAX_BOTTOM_TABS = 5;
 
 const RELEASE_ORDER: Record<Release, number> = { R1: 1, R2: 2, R3: 3 };
-const AFTER_P1_1 = 'hidden until P1.1';
+const SIGN_UP_SWITCH = 'until the sign-up switch after legal v1 (D-229, D-245, D-640)';
 const AFTER_LEGAL_REVIEW = 'until the page passes legal review (M0.4)';
 const LEGAL_PAGES = {
   terms: ROUTES.legalTerms,
@@ -77,12 +77,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
   item('lab', FlaskConicalIcon, LATER_ROUTES.lab, 'R3', ['side', 'more']),
   item('challenges', TrophyIcon, LATER_ROUTES.challenges, 'R3', ['side', 'more']),
   item('mentor', HandshakeIcon, LATER_ROUTES.mentor, 'R3', ['side', 'more']),
-  item('signIn', LogInIcon, ROUTES.signIn, 'R1', ['publicHeader'], { disabled: AFTER_P1_1 }),
-  item('signUp', UserPlusIcon, ROUTES.signUp, 'R1', ['publicHeader'], { disabled: AFTER_P1_1 }),
+  // Sign in is shown before sign-up opens, so existing accounts (the team, admins) can get in (D-680).
+  item('signIn', LogInIcon, ROUTES.signIn, 'R1', ['publicHeader']),
+  item('signUp', UserPlusIcon, ROUTES.signUp, 'R1', ['publicHeader'], { disabled: SIGN_UP_SWITCH }),
   // The landing page's main call to action (PM0.4-S52, D-217): leads to sign-up, hidden until it's live.
   item('startBuilding', ArrowRightIcon, ROUTES.signUp, 'R1', ['landing'], {
     labelKey: 'common:landing.startBuilding',
-    disabled: AFTER_P1_1,
+    disabled: SIGN_UP_SWITCH,
   }),
   ...Object.entries(LEGAL_PAGES).map(([page, path]) =>
     item(`legal-${page}`, FileTextIcon, path, 'R1', ['footer'], {

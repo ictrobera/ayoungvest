@@ -1,3 +1,4 @@
 # ZAP baseline rules (PP1.14-S03, D-596 Q-6). Tab-separated: plugin id, IGNORE|WARN|FAIL, (reason).
+# The id may be an alert reference (10055-6) to accept one alert, not all of its plugin's (D-631).
 # A medium or high alert fails the weekly run unless it's IGNOREd here with a reason of 3+ words
 # (tools/ci/zap-gate.mjs). Add a line only after deciding the alert is acceptable, and say why.

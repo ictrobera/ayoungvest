@@ -9,3 +9,12 @@ export * from '../domain/errors.js';
 export class PermanentJobError extends Error {
   override readonly name = 'PermanentJobError';
 }
+
+/**
+ * Thrown by a job processor when the job can't run yet for a reason outside it, e.g. the hourly
+ * email limit (PP1.14-Y4, D-662): the job stays queued as it was, the attempt isn't counted, and
+ * this tick runs no more jobs of the same name and priority.
+ */
+export class JobDeferredError extends Error {
+  override readonly name = 'JobDeferredError';
+}
