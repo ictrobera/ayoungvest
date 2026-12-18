@@ -214,3 +214,45 @@ development machine, and a by-hand run needs the workflow on `main`, so the firs
 the merge. `.zap/rules.tsv` starts empty. Each medium alert it reports is either fixed or accepted
 there, with a reason, in a follow-up PR; CSP `style-src 'unsafe-inline'` (accepted in D-595) is
 expected among them.
+
+### By hand for Gate A (A7, 2026-12-10, D-631)
+
+Actions is blocked by billing, so the scan ran by hand on the development machine: the workflow's
+steps on the same seeded test database (Postgres 17.11, Mailpit, RustFS), the API with
+`APP_ENV=test`, the production web build of `slice/pp1.14-mnt01` on `vite preview`. Then the same
+image, `zap-baseline.py` options and rules, and `zap-gate.mjs`. The image came from Docker Hub
+(`zaproxy/zap-stable:2.17.0`), because `ghcr.io` timed out again; Docker Hub serves the same index
+digest (`sha256:9624669d…`), so it's the same image. The same passive baseline then ran against the
+live web (`https://ayoungvest.pages.dev`, which relays `/api`) and the live API origin (its health
+route; it serves JSON only, so no AJAX spider).
+
+| Target | High | Medium | Gate |
+|---|---|---|---|
+| Local build, as in the workflow (238 URLs) | 0 | `10055-6` CSP: `style-src 'unsafe-inline'` | fails until accepted |
+| Live web, `86ae8bb` | 0 | `10038-1` CSP header not set; `10098` `Access-Control-Allow-Origin: *` | fails |
+| Live API, `8355eb7` | 0 | 0 | passes |
+
+Low alerts: `Cross-Origin-Embedder-Policy` and `Cross-Origin-Resource-Policy` not set, and CSP
+notices. Left as they are: COEP would block cross-origin images without CORP, such as R2's signed
+links, and the app needs no cross-origin isolation.
+
+The three mediums:
+
+- **`style-src 'unsafe-inline'` (`10055-6`):** accepted in D-595: toasts and the dialog scroll lock
+  add `<style>` elements, a static site can't use nonces, and styles can't run script. **For Robera
+  to accept** as this line in `.zap/rules.tsv`:
+  `10055-6	IGNORE	(toasts and the dialog scroll lock add style elements; D-595)`.
+- **CSP header not set (`10038-1`):** the live web sends the policy report-only (D-590 Q-2). It
+  closes with A6's enforce PR; the local build, which enforces it, has no such alert.
+- **`Access-Control-Allow-Origin: *` (`10098`):** Cloudflare Pages adds it to static files and to
+  Function responses served from them (`/`, the app shell, assets, the manifest). It isn't on
+  `/api`: the relay keeps the API's CORS, which allows only the web's origin. The files it covers
+  are public and the same for everyone, and `*` never sends cookies, so nothing private could be
+  read. Fixed anyway in its own slice (A7-F1, D-632): `_headers` detaches it
+  and the Functions middleware deletes it; the smoke check's web header lines fail while it's sent.
+
+**Found: one rule hid all of a plugin's alerts.** The gate matched rules by plugin id, and plugin
+`10055` raises every CSP alert, so accepting `style-src` would also have accepted a later
+`script-src 'unsafe-inline'`. A rule's id may now be an alert reference (`10055-6`) for one alert
+only (D-631). ZAP itself reads plugin ids only (it fails on any other id), so the workflow gives ZAP
+a copy of the rules without those lines.

@@ -9,9 +9,14 @@ try {
   // No .env file (CI, Render): use the process environment.
 }
 
+// `prisma generate` doesn't need a database, so a missing URL must not break installs.
+const url = process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL || '';
+// A mysql:// URL selects the MySQL schema and its own migrations (PP1.14-Y2, D-648); both
+// databases are supported side by side until the move to Yegara is finished (Y7).
+const dir = url.startsWith('mysql:') ? 'prisma/mysql' : 'prisma';
+
 export default defineConfig({
-  schema: 'prisma/schema.prisma',
-  migrations: { path: 'prisma/migrations', seed: 'npm run db:seed' },
-  // `prisma generate` doesn't need a database, so a missing URL must not break installs.
-  datasource: { url: process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL || '' },
+  schema: `${dir}/schema.prisma`,
+  migrations: { path: `${dir}/migrations`, seed: 'npm run db:seed' },
+  datasource: { url },
 });

@@ -37,18 +37,26 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(1);
   }
   const { INLINE_SCRIPT_HASHES } = await import('../../apps/web/edge/security-headers.ts');
-  const { missing, stale } = compareHashes(
-    inlineScriptHashes(readFileSync(index, 'utf8')),
-    INLINE_SCRIPT_HASHES,
-  );
-  if (missing.length > 0 || stale.length > 0) {
-    console.error(
-      'check-csp-hash: the inline scripts in index.html and the CSP hashes differ.\n' +
-        missing.map((hash) => `  in the page, not the policy: '${hash}'\n`).join('') +
-        stale.map((hash) => `  in the policy, not the page: '${hash}'\n`).join('') +
-        'Update INLINE_SCRIPT_HASHES in apps/web/edge/security-headers.ts.',
+  // landing.html (LiteSpeed's `/` for visitors, PP1.14-Y5) is index.html with the landing inside.
+  const pages = ['index.html', 'landing.html'].filter((name) => existsSync(join(dist, name)));
+  let failed = false;
+  for (const name of pages) {
+    const { missing, stale } = compareHashes(
+      inlineScriptHashes(readFileSync(join(dist, name), 'utf8')),
+      INLINE_SCRIPT_HASHES,
     );
-    process.exit(1);
+    if (missing.length > 0 || stale.length > 0) {
+      failed = true;
+      console.error(
+        `check-csp-hash: the inline scripts in ${name} and the CSP hashes differ.\n` +
+          missing.map((hash) => `  in the page, not the policy: '${hash}'\n`).join('') +
+          stale.map((hash) => `  in the policy, not the page: '${hash}'\n`).join('') +
+          'Update INLINE_SCRIPT_HASHES in apps/web/edge/security-headers.ts.',
+      );
+    }
   }
-  console.log(`check-csp-hash: ${INLINE_SCRIPT_HASHES.length} inline script hash(es) match.`);
+  if (failed) process.exit(1);
+  console.log(
+    `check-csp-hash: ${INLINE_SCRIPT_HASHES.length} inline script hash(es) match in ${pages.join(' and ')}.`,
+  );
 }
