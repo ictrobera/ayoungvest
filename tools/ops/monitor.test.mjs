@@ -140,6 +140,26 @@ describe('monitor', () => {
     assert.match(sent[1], /^DOWN: web/);
   });
 
+  it("keeps the backup's name and size, and on Mondays reminds of the weekly copy", async () => {
+    const e = env({ BACKUP_DOWNLOAD_URL: 'https://example.test/cpanel' });
+    const key = 'k'.repeat(32);
+    const call = (query) =>
+      heartbeat(
+        new Request(`https://m.test/heartbeat/backup?key=${key}${query}`, { method: 'POST' }),
+        e,
+        Date.UTC(2026, 11, 7, 3, 0),
+      );
+    assert.equal((await call('&name=../../etc&bytes=5')).status, 204);
+    assert.equal(e.STATE.data.has('backupInfo'), false);
+    assert.equal((await call('&name=ayoungvest-2026-12-07T0015Z&bytes=12345678')).status, 204);
+    await runChecks(e, Date.UTC(2026, 11, 7, 6, 0));
+    assert.deepEqual(sent, [
+      'Monitor running. Last good backup 3 hours ago. All addresses answer.\n' +
+        'Weekly copy (Robera): download both files of ayoungvest-2026-12-07T0015Z (12.3 MB) ' +
+        'from ayoungvest-backups: https://example.test/cpanel',
+    ]);
+  });
+
   it('reads CHECK_URLS, keeping only https addresses', () => {
     assert.deepEqual(
       checksFrom({ CHECK_URLS: 'api=https://a.test/h?x=1, bad=http://b.test,=https://c.test' }),

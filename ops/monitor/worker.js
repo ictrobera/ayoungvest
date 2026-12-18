@@ -8,11 +8,14 @@
 //   failures in a row send one alert to the Telegram group; the first success after that sends a
 //   recovery message.
 // - The backup calls GET /heartbeat/backup?key=… after a good restore check (db-backup.yml's
-//   BACKUP_HEARTBEAT_URL; later Yegara's backup cron). No call for 24 hours sends an alert.
-// - Mondays at 06:00 UTC: a short "monitor running" message, so a silent monitor is noticed.
+//   BACKUP_HEARTBEAT_URL), or after a good night on Yegara (scripts/backup.mjs, with the backup's
+//   `name` and `bytes`, PP1.14-Y6b, D-673). No call for 24 hours sends an alert.
+// - Mondays at 06:00 UTC: a short "monitor running" message, so a silent monitor is noticed; with
+//   BACKUP_DOWNLOAD_URL it also reminds Robera to download the newest backup (Q-4, D-647).
 //
 // Bindings: KV namespace STATE. Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, HEARTBEAT_KEY.
-// Optional variable CHECK_URLS: "name=url,name=url" (replaces the defaults).
+// Optional variables: CHECK_URLS "name=url,name=url" (replaces the defaults); BACKUP_DOWNLOAD_URL
+// (cPanel's address, where the backups are downloaded).
 
 export const DEFAULT_CHECKS = Object.freeze({
   api: 'https://ayoungvest-api.onrender.com/api/v1/health',
@@ -116,7 +119,7 @@ export async function runChecks(env, now = Date.now()) {
     state.backupLate = await notify(
       env,
       `BACKUP: no good backup for ${hoursSince(backupAt, now)} hours (limit 24). ` +
-        'Check GitHub → Actions → db-backup.',
+        'Check the backup log (Yegara: ~/logs/ayoungvest-backup.log; else GitHub → Actions → db-backup).',
     );
   } else if (!late && state.backupLate) {
     state.backupLate = !(await notify(env, 'BACKUP OK again: a good backup arrived.'));
@@ -124,10 +127,15 @@ export async function runChecks(env, now = Date.now()) {
   const day = new Date(now);
   if (day.getUTCDay() === 1 && day.getUTCHours() === 6 && day.getUTCMinutes() < 5) {
     const down = results.filter(([, , problem]) => problem).map(([name]) => name);
+    const info = (await env.STATE.get('backupInfo', 'json')) ?? null;
     await notify(
       env,
       `Monitor running. Last good backup ${hoursSince(backupAt, now)} hours ago. ` +
-        (down.length ? `Failing now: ${down.join(', ')}.` : 'All addresses answer.'),
+        (down.length ? `Failing now: ${down.join(', ')}.` : 'All addresses answer.') +
+        (env.BACKUP_DOWNLOAD_URL && info
+          ? `\nWeekly copy (Robera): download both files of ${info.name} ` +
+            `(${(info.bytes / 1e6).toFixed(1)} MB) from ayoungvest-backups: ${env.BACKUP_DOWNLOAD_URL}`
+          : ''),
     );
   }
   if (JSON.stringify(state) !== before) await env.STATE.put('state', JSON.stringify(state));
@@ -141,12 +149,20 @@ function sameKey(given, expected) {
   return diff === 0;
 }
 
-/** GET or POST /heartbeat/backup?key=…: records a good backup. */
+/**
+ * GET or POST /heartbeat/backup?key=…[&name=…&bytes=…]: records a good backup, and the newest
+ * backup's name and size when given (only a backup name and a whole number are kept).
+ */
 export async function heartbeat(request, env, now = Date.now()) {
   const url = new URL(request.url);
   if (url.pathname !== '/heartbeat/backup') return new Response('Not found', { status: 404 });
   if (!sameKey(url.searchParams.get('key'), env.HEARTBEAT_KEY)) {
     return new Response('Forbidden', { status: 403 });
+  }
+  const name = url.searchParams.get('name') ?? '';
+  const bytes = Number(url.searchParams.get('bytes'));
+  if (/^ayoungvest-[0-9TZ-]{1,40}$/.test(name) && Number.isSafeInteger(bytes) && bytes >= 0) {
+    await env.STATE.put('backupInfo', JSON.stringify({ name, bytes }));
   }
   await env.STATE.put('backupAt', String(now));
   return new Response(null, { status: 204 });

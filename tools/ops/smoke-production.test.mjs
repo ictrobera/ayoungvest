@@ -32,16 +32,22 @@ const full = {
 };
 
 const CSP =
-  "default-src 'self'; img-src 'self' data: blob: https://files.example.org; frame-ancestors 'none'";
-const page = (csp = CSP) =>
-  new Response('<html></html>', {
-    headers: { 'content-security-policy-report-only': csp, 'x-content-type-options': 'nosniff' },
+  "default-src 'self'; script-src 'self'; img-src 'self' data: blob: https://files.example.org; frame-ancestors 'none'";
+const page = (csp = CSP, extra = {}, body = '<html></html>') =>
+  new Response(body, {
+    headers: {
+      'content-security-policy-report-only': csp,
+      'x-content-type-options': 'nosniff',
+      ...extra,
+    },
   });
+const preview = (csp = CSP) => page(csp, { 'x-robots-tag': 'noindex' });
 
 const allGood = () =>
   fakeFetch([
     ['web.test/robots.txt', () => page()],
     ['web.test/api/v1/health', () => healthy()],
+    ['web.test/u/', () => preview()],
     ['https://web.test/', () => page()],
     ['api.test/api/v1/health', () => healthy()],
     ['files.example.org', () => new Response(null, { status: 404 })],
@@ -114,8 +120,8 @@ describe('smoke-production', () => {
     ]);
     const noHeaders = await runChecks({ api: 'https://api.test', web: 'https://web.test' }, bare);
     assert.deepEqual(
-      noHeaders.filter(([name]) => name.startsWith('Web security headers')).map(([, ok]) => ok),
-      [false, false],
+      noHeaders.filter(([name]) => /security headers|Link preview/i.test(name)).map(([, ok]) => ok),
+      [false, false, false],
     );
     const noFiles = fakeFetch([
       ['web.test/api/v1/health', () => healthy()],
@@ -143,10 +149,37 @@ describe('smoke-production', () => {
       ['https://web.test/', open],
     ]);
     const checks = await runChecks({ api: 'https://api.test', web: 'https://web.test' }, anyOrigin);
-    const web = checks.filter(([name]) => name.startsWith('Web security headers'));
+    const web = checks.filter(([name]) => /security headers/i.test(name));
     assert.deepEqual(web, [
       ['Web security headers (static page)', false, 'Access-Control-Allow-Origin: *'],
-      ['Web security headers (Function)', true, 'CSP report-only'],
+      ['Security headers (robots.txt)', true, 'CSP report-only'],
     ]);
+  });
+
+  it("Yegara: one origin, files under 'self', hashed assets cached a year (PP1.14-Y5)", async () => {
+    const site = 'https://site.test';
+    const csp =
+      "default-src 'self'; script-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'";
+    const html = '<script type="module" src="/assets/index-abc.js"></script>';
+    const routes = (cache) =>
+      fakeFetch([
+        ['site.test/api/v1/health', () => healthy()],
+        ['site.test/robots.txt', () => page(csp)],
+        ['site.test/u/', () => preview(csp)],
+        ['site.test/assets/', () => new Response('', { headers: { 'cache-control': cache } })],
+        ['https://site.test/', () => page(csp, {}, html)],
+      ]);
+    const opts = { api: site, web: site, files: site };
+    const good = await runChecks(opts, routes('public, max-age=31536000, immutable'));
+    for (const name of [
+      'Link preview page (web headers, noindex)',
+      'Hashed assets cached for a year',
+      'Files domain allowed in the web CSP',
+      'Public files domain over HTTPS',
+    ]) {
+      assert.equal(good.find(([n]) => n === name)?.[1], true, name);
+    }
+    const stale = await runChecks(opts, routes('no-cache'));
+    assert.equal(stale.find(([n]) => n === 'Hashed assets cached for a year')[1], false);
   });
 });

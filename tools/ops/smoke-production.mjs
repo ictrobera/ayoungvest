@@ -6,6 +6,8 @@
 //   node tools/ops/smoke-production.mjs --api https://ayoungvest-api.onrender.com \
 //     --web https://<domain> --domain <domain> --mail-domain <sending domain> \
 //     --files https://<public files domain> [--file-url <a public image URL>] [--version <sha>]
+// On Yegara (PP1.14-Y5) the web, the API and the files share one origin: --api, --web and
+// --files are all https://<domain>.
 
 import { parseArgs } from 'node:util';
 
@@ -56,7 +58,7 @@ export async function runChecks(opts, fetchImpl = fetch) {
   if (opts.web) {
     for (const [label, path] of [
       ['Web security headers (static page)', '/'],
-      ['Web security headers (Function)', '/robots.txt'],
+      ['Security headers (robots.txt)', '/robots.txt'],
     ]) {
       await add(label, async () => {
         const res = await fetchImpl(`${opts.web}${path}`);
@@ -70,12 +72,34 @@ export async function runChecks(opts, fetchImpl = fetch) {
         return anyOrigin ? [false, 'Access-Control-Allow-Origin: *'] : [true, `CSP ${mode}`];
       });
     }
+    // A link preview for an id that doesn't exist: the app's page under the web's policy, never
+    // indexed (Pages' edge, or the API on Yegara, PP1.14-Y5, D-666).
+    await add('Link preview page (web headers, noindex)', async () => {
+      const res = await fetchImpl(`${opts.web}/u/00000000-0000-4000-8000-000000000000`);
+      const ok =
+        res.status === 200 &&
+        policyOf(res).includes('script-src') &&
+        res.headers.get('x-robots-tag') === 'noindex';
+      return [ok, `HTTP ${res.status}, x-robots-tag ${res.headers.get('x-robots-tag')}`];
+    });
+    // Yegara: the web and the API on one origin (D-666); hashed files cached for a year.
+    if (new URL(opts.web).origin === new URL(opts.api).origin) {
+      await add('Hashed assets cached for a year', async () => {
+        const html = await (await fetchImpl(`${opts.web}/`)).text();
+        const asset = /src="(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
+        if (!asset) return [false, 'no /assets/ script in the page'];
+        const cache = (await fetchImpl(`${opts.web}${asset}`)).headers.get('cache-control') ?? '';
+        return [cache.includes('immutable'), cache || 'no Cache-Control'];
+      });
+    }
     if (opts.files) {
       await add('Files domain allowed in the web CSP', async () => {
         const origin = new URL(opts.files).origin;
+        // Files on the site's own origin (Yegara, D-668) are covered by 'self'.
+        const source = origin === new URL(opts.web).origin ? "'self'" : origin;
         const csp = policyOf(await fetchImpl(`${opts.web}/`));
         const imgSrc = csp.split(';').find((d) => d.trim().startsWith('img-src')) ?? '';
-        return [imgSrc.split(' ').includes(origin), imgSrc.trim() || 'no img-src'];
+        return [imgSrc.split(' ').includes(source), imgSrc.trim() || 'no img-src'];
       });
     }
   }

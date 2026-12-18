@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { registerOutboxHandlers } from '../../src/jobs/index.js';
+import { opportunityImport } from '../../src/modules/opportunities/index.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { OutboxDispatcher, OutboxHandlerRegistry } from '../../src/shared/infrastructure/outbox.js';
 import { buildTestApp } from '../helpers/app.js';
@@ -114,6 +115,10 @@ describe('register and edit', () => {
     await expectAudited(container, 'opportunity.source.create', id, { actorId: curator.user.id });
     const found = await curator.agent.get('/api/v1/curation/sources?q=apply.example').expect(200);
     expect(found.body.data.map((s: { id: string }) => s.id)).toEqual([id]);
+    // Names match in any case on both databases (D-652): the search and the import's lookup.
+    const named = await curator.agent.get('/api/v1/curation/sources?q=EXAMPLE%20fOUNDATION');
+    expect(named.body.data.map((s: { id: string }) => s.id)).toEqual([id]);
+    expect(await opportunityImport(container).sourceIdByName('example FOUNDATION')).toBe(id);
     expect((await curator.agent.get(`/api/v1/curation/sources/${newId()}`)).status).toBe(404);
   });
 
