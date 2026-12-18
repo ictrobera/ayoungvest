@@ -82,7 +82,7 @@ test.describe('account deletion', () => {
     await expect(
       page.getByRole('heading', { name: 'Your account will not be deleted' }),
     ).toBeVisible();
-    await page.getByRole('link', { name: 'Sign in' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
     await signIn(page, email);
     await expect(page).not.toHaveURL(/\/sign-in|\/account-deletion-scheduled/);
   });

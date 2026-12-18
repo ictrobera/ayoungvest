@@ -18,7 +18,7 @@
 
 ## Checklist
 
-- [ ] All CI checks are green.
+- [ ] The CI steps pass locally (GitHub runs CI only after the merge to `main`, D-644).
 - [ ] List every new dependency and why (see "New dependencies" above).
 - [ ] Decisions recorded in the slice notes / decision log (§13.4).
 - [ ] No secrets, real user data or `.env` files committed; `VITE_*` variables hold no secrets.
