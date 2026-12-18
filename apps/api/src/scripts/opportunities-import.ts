@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 
 import { parse } from 'csv-parse/sync';
 
-import { loadConfig } from '../config/env.js';
 import {
   commitImport,
   opportunityImport,
@@ -12,7 +11,7 @@ import {
 } from '../modules/opportunities/index.js';
 import { PrismaOutboxPublisher } from '../shared/infrastructure/outbox.js';
 
-import { argValue, isMain, runCli, UsageError, type CliDeps } from './cli.js';
+import { argValue, isMain, runCli, UsageError, type CliDeps, loadCliConfig } from './cli.js';
 
 // `npm run opportunities:import -w @ayoungvest/api -- --file <listings.csv> [--sources <sources.csv>]
 //  --curator <email> [--commit]` (PP1.10-S05a, A-5, D-430). Reads the two seed templates (UTF-8 CSV,
@@ -56,7 +55,7 @@ export async function importOpportunities(
   const services = opportunityImport({
     ...deps,
     events: new PrismaOutboxPublisher(deps.clock),
-    config: loadConfig(),
+    config: loadCliConfig(),
   });
   const plan = await planImport(
     { sources: sourcesFile ? readCsv(sourcesFile) : [], listings: readCsv(file) },

@@ -45,3 +45,5 @@ load/results/
 
 # Yegara releases built by tools/release/release.mjs (PP1.14-Y6)
 /.release/
+# Uploaded files of the cPanel Web App (D-677)
+/.storage/

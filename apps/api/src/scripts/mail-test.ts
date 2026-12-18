@@ -1,4 +1,4 @@
-import { loadConfig, smtpTls, type Config } from '../config/env.js';
+import { smtpTls, type Config } from '../config/env.js';
 import { normalizeEmail } from '../modules/identity/domain/user.js';
 import type { Mailer } from '../shared/application/ports.js';
 import { isDeliverableAddress } from '../shared/infrastructure/email/address.js';
@@ -6,6 +6,7 @@ import { MailSendLimit } from '../shared/infrastructure/email/send-limit.js';
 import { createMailer } from '../shared/infrastructure/mailer.factory.js';
 
 import { argValue, isMain, runCli, UsageError, type CliDeps } from './cli.js';
+import { loadCliConfig } from './cli.js';
 
 // One test email through the configured mail server (PP1.14-Y4, D-665), run on the server after a
 // deploy: `npm run mail:test -- --to <address>`. Only to an address that isn't a member's; it takes
@@ -56,7 +57,7 @@ export async function mailTest(deps: Deps, args: readonly string[]): Promise<str
 }
 
 if (isMain(import.meta.url)) {
-  const config = loadConfig();
+  const config = loadCliConfig();
   await runCli('mail:test', (deps) =>
     mailTest(
       {

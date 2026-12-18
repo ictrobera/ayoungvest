@@ -26,7 +26,15 @@ describe('serverPackageJson', () => {
 
   it('names the release and runs every server command with .env', () => {
     assert.match(pkg.description, /abc123/);
-    for (const command of Object.values(pkg.scripts)) assert.match(command, /--env-file=\.env/);
+    for (const command of Object.values(pkg.scripts)) {
+      assert.match(command, /--env-file(-if-exists)?=\.env/);
+    }
+    // Only the Web App's start may run without the file: its container passes the settings.
+    const optional = Object.entries(pkg.scripts).filter(([, c]) => c.includes('if-exists'));
+    assert.deepEqual(
+      optional.map(([name]) => name),
+      ['start:webapp'],
+    );
   });
 });
 
