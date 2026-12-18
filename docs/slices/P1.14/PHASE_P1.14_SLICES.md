@@ -2359,3 +2359,123 @@ size, gitleaks over the new commit. test:int and the browser suite run on the ne
 holds this one.
 
 **Actual lines:** test +5/−3; docs: the decision, these notes and the handoff line.
+
+### Playwright 1.65.1 and its CI image (D-637)
+
+**Branch:** `slice/pp1.14-playwright-165`, from `slice/pp1.14-wizard-focus` (#158). 2026-12-12.
+
+**Built:** `@playwright/test` 1.65.1 (lockfile: `playwright` and `playwright-core` only); the CI
+`e2e` and `browsers.yml` containers at v1.65.1-noble (`sha256:1507cbfc…5579`, built 2026-11-13).
+#143 merges cleanly on top and its browser jobs get the browsers they need.
+
+**Checks (Node 26.12.0; CI uses 24):** lint (0 errors, 10 warnings), format:check, typecheck,
+depcruise, MySQL schema check, data inventory, `npm test` (web 652), test:tools 139, build with
+`AV_BUILD_CANARY` and its three bundle checks, size (205.78 of 250 kB), test:int 761, the browser
+suite with `CI=1` on Playwright's Chromium 1255: 207 passed, 52 skipped, 1 flaky on retry
+(`layouts.spec.ts:53`, the 360 px tab labels; 0 of 15 failed on repeat). Firefox and WebKit wait
+for the first weekly `browsers.yml` run.
+
+**Actual lines:** workflows +4/−4, package +1/−1, lockfile +12/−12; docs: the decision, these notes
+and the handoff line.
+
+### Gate A count corrected (D-638)
+
+**Branch:** `slice/pp1.14-gate-count`, from `slice/pp1.14-playwright-165` (#159). 2026-12-12. Docs only.
+
+**Changed:** `r1-gate.md`'s summary line says 9 partly and 5 open, as the rows do (it said 8 and 6).
+No item changed.
+
+### The usability kit (D-639)
+
+**Branch:** `slice/pp1.14-usability-kit`, from `slice/pp1.14-gate-count` (#160). 2026-12-12. Docs only.
+Rechecked first: Actions still refused on billing (the scheduled `db-backup` at 16:24 UTC, CI at
+18:50 UTC), API still on `8355eb7`.
+
+**Built:** `docs/launch/usability.md` (A4, W5): what's needed before the first session, recruitment
+criteria, roles and setting, the consent text and the moderator script (both approved by Sabona),
+the help rule, the timing sheet and the results tables. Sabona's answers: no incentive; Sabona
+moderates, Robera takes notes; in person on the participant's own phone; English, Amharic and
+Afaan Oromo for the consent and the spoken script. `r1-gate.md`: A4 and W5 point to the kit; both
+stay open until the sessions.
+
+**Checks (Node 26.12.0; CI uses 24):** format:check, test:tools, gitleaks over the new commit.
+
+**Actual lines:** docs only: the kit, the brief's rows, the decision, these notes and the handoff line.
+
+### The usability pre-check (D-640)
+
+**Branch:** `slice/pp1.14-usability-precheck`, from `slice/pp1.14-usability-kit` (#161). 2026-12-12.
+Docs only.
+
+**How:** a temporary Playwright script (not committed) walked the task card as a new member on the
+browser suite's stack (test build, local API, Mailpit), Chromium at 360 × 740 with touch, network
+150 ms and 1.6 Mbit/s, CPU × 4, with screenshots of each screen. Scripted path 19 s, email 0.8 s.
+
+**Found:** P-1 to P-5 in `usability.md` § Pre-check. P-1 (no way in until the sign-up switch after
+legal v1) joins the kit's "Before the first session" and A3's row. P-2 to P-4 are fixed in UX-F1 to
+F3, each its own slice on this one; P-5 is watched in the sessions.
+
+**Checks (Node 26.12.0; CI uses 24):** format:check, test:tools, gitleaks over the new commit.
+
+**Actual lines:** docs only: the pre-check section, the kit's prerequisite row, the brief's A3 and A4
+rows, the decision, these notes and the handoff line.
+
+### UX-F1 — a new page starts at the top (D-641)
+
+**Branch:** `slice/pp1.14-ux-f1`, from `slice/pp1.14-usability-precheck`. 2026-12-12.
+
+**Built:** `apps/web/src/app/ScrollOnNavigate.tsx` in `RootRoute`: on a new path by push or replace,
+`window.scrollTo(0, 0)`; query-only changes, back, forward and the first load are left alone. Four
+unit tests (three fail without the call). Walked again on the throttled phone: after "Save draft"
+the editor opens at the top.
+
+**Checks (Node 26.12.0; CI uses 24):** the CI fast job: gitleaks allow markers, vite-env, lint (0
+errors, 10 warnings), format:check, typecheck, depcruise, MySQL schema check, data inventory,
+`npm test`, test:tools, build with `AV_BUILD_CANARY` and its three bundle checks, size (205.86 of
+250 kB); gitleaks over the new commit. test:int and the browser suite ran on UX-F3, which holds this:
+all passed, none flaky (see UX-F3).
+
+**Actual lines:** production 37 (the component 34, the router 3); tests 87.
+
+### UX-F2 — no floating "+" where it covers the task (D-642)
+
+**Branch:** `slice/pp1.14-ux-f2`, from `slice/pp1.14-ux-f1`. 2026-12-12.
+
+**Built:** `PostProjectButton`'s floating variant returns nothing on onboarding, the new-project page
+and the project editor. Four unit tests in `nav.test.tsx`.
+
+**Checks (Node 26.12.0; CI uses 24):** the CI fast job as UX-F1 (size 205.91 of 250 kB); gitleaks
+over the new commit. test:int and the browser suite ran on UX-F3, which holds this: all passed, none
+flaky (see UX-F3).
+
+### UX-F3 — a labelled "Post a project" on your own empty profile (D-643)
+
+**Branch:** `slice/pp1.14-ux-f3`, from `slice/pp1.14-ux-f2`. 2026-12-13.
+
+**Built:** `ProfileProjects` on your own profile with no projects: under "Projects you create or join
+appear here." a "Post a project" button-link to `/projects/new` (`common:nav.postProject`, no new
+text). Other members' profiles unchanged. One unit test in `ProfilePage.test.tsx` (fails without it).
+Walked again on the 360 px phone after "Finish setup": the labelled link at y = 618, above the fold,
+beside the floating "+".
+
+**Checks (Node 26.12.0; CI uses 24), on top of the stack:** the CI fast job: gitleaks self-tests and
+allow markers, vite-env, lint (0 errors, 10 warnings), format:check, typecheck, depcruise, MySQL
+schema check, data inventory, `npm test` (web 661), test:tools 139, build with `AV_BUILD_CANARY` and
+its three bundle checks, size (205.92 of 250 kB); test:int 761; the browser suite with `CI=1` on
+Playwright 1.65.1's Chromium 1255: 208 passed, 52 skipped, none flaky (`layouts.spec.ts` and
+`accessibility.spec.ts` unchanged by UX-F1's scroll reset and UX-F2's floating button); gitleaks over
+the new commit.
+
+**Actual lines:** production +17/−4; tests +12.
+
+### CI-B — CI on merges to `main` only (D-644)
+
+**Branch:** `slice/pp1.14-ci-budget`, from `slice/pp1.14-ux-f3`. 2026-12-13.
+
+**Why:** the Actions refusals since 2026-12-06 are the free 2,000 minutes used up (2,040 from 1 to
+6 December, CI on PR pushes) with the $0 limit; paying is ruled out (Sabona).
+
+**Built:** `ci.yml` on pushes to `main` and by hand, its `changes` job comparing with the last
+commit on `main` that passed CI (the PR-run lookup removed); Dependabot version updates off
+(security updates stay); the PR template's CI line; `r1-gate.md` (blocker row, step 1),
+`mnt-01-check.md`.

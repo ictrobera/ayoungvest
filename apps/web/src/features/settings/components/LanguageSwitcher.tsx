@@ -30,7 +30,7 @@ export function LanguageSwitcher() {
       aria-haspopup="listbox"
       data-slot="select-trigger"
       data-size="default"
-      className={cn(SELECT_TRIGGER_CLASS, 'min-w-32 sm:min-w-44')}
+      className={cn(SELECT_TRIGGER_CLASS, 'min-w-28 sm:min-w-44')}
       onPointerEnter={preload}
       onFocus={preload}
       onTouchStart={preload}

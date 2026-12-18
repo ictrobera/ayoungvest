@@ -39,6 +39,8 @@ model Job {
   attempts         Int       @default(0)
   maxAttempts      Int       @map("max_attempts")
   backoffMs        Int       @map("backoff_ms")
+  /// Lower runs first among due jobs (PP1.14-Y4: account-security emails before the others).
+  priority         Int       @default(0)
   lockedUntil      DateTime? @map("locked_until")
   lastError        String?   @map("last_error")
   doneAt           DateTime? @map("done_at")
@@ -1164,8 +1166,6 @@ model SearchDocument {
   @@id([entityType, entityId])
   @@index([tsvPublic], type: Gin)
   @@index([tsvMember], type: Gin)
-  @@index([publicText(ops: raw("gin_trgm_ops"))], type: Gin)
-  @@index([memberText(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([entityType, sortNewest])
   @@index([entityType, sortActive])
   @@index([entityType, sortFollowed])

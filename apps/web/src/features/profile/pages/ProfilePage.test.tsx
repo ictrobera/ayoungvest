@@ -129,7 +129,7 @@ describe('profile page', () => {
       open(path, 'visitor', notFound);
       await heading('Sign in to see this profile');
       expect(screen.queryByText('Hanna Girma')).toBeNull();
-      const link = screen.getByRole('link', { name: 'Sign in' });
+      const link = within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' });
       expect(link.getAttribute('href')).toBe(`/sign-in?next=${encodeURIComponent(path)}`);
       expect(noindex()).toBe('noindex');
     },
@@ -196,6 +196,18 @@ describe('profile page', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Show on my profile' }));
     await waitFor(() => expect(projects.sent).toEqual([{ hiddenOnProfile: false }]));
     projects.items = [];
+  });
+
+  it("[UX-F3, D-643] your own empty Projects offers a labelled Post a project; others' do not", async () => {
+    projects.items = [];
+    open(`/u/${ME}`, 'member', () => json(200, { data: { ...PROFILE, userId: ME } }));
+    const own = await screen.findByText('Projects you create or join appear here.', {}, SLOW);
+    const link = within(own.parentElement!).getByRole('link', { name: 'Post a project' });
+    expect(link.getAttribute('href')).toBe('/projects/new');
+    cleanup();
+    open(`/u/${ID}`, 'member', () => json(200, { data: PROFILE }));
+    const other = await screen.findByText('No projects to show yet.', {}, SLOW);
+    expect(within(other.parentElement!).queryByRole('link')).toBeNull();
   });
 
   it('/profile opens your own profile', async () => {
