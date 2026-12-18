@@ -14,8 +14,9 @@ const report = (...alerts) => ({
   site: [
     {
       '@name': 'http://localhost:4173',
-      alerts: alerts.map(([pluginid, riskcode, name]) => ({
+      alerts: alerts.map(([pluginid, riskcode, name, alertRef]) => ({
         pluginid: String(pluginid),
+        ...(alertRef ? { alertRef } : {}),
         riskcode: String(riskcode),
         name,
         count: '2',
@@ -31,6 +32,13 @@ describe('acceptedRules', () => {
     );
     assert.deepEqual(problems, []);
     assert.deepEqual([...accepted.keys()], ['10055']);
+  });
+
+  it('reads alert references as well as plugin ids (D-631)', () => {
+    const { accepted, problems } = acceptedRules('10055-6\tIGNORE\t(toasts add style elements)\n');
+    assert.deepEqual(problems, []);
+    assert.deepEqual([...accepted.keys()], ['10055-6']);
+    assert.equal(acceptedRules('10055-x\tIGNORE\t(three words here)\n').problems.length, 1);
   });
 
   it('refuses an IGNORE without a real reason and malformed lines', () => {
@@ -59,6 +67,27 @@ describe('gate', () => {
       ).ok,
       true,
     );
+  });
+});
+
+describe('gate with alert references (D-631)', () => {
+  const alerts = alertsOf(
+    report(
+      [10055, 2, 'CSP: style-src unsafe-inline', '10055-6'],
+      [10055, 2, 'CSP: script-src unsafe-inline', '10055-5'],
+    ),
+  );
+
+  it('accepts only the referenced alert, not the rest of its plugin', () => {
+    const { failing } = gate(alerts, new Map([['10055-6', 'toasts add style elements']]));
+    assert.deepEqual(
+      failing.map((a) => a.ref),
+      ['10055-5'],
+    );
+  });
+
+  it('accepts every alert of a plugin listed by id', () => {
+    assert.equal(gate(alerts, new Map([['10055', 'reason here please']])).ok, true);
   });
 });
 

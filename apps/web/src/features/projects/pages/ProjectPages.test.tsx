@@ -810,7 +810,7 @@ describe('[PRJ-06] the project page (S15)', () => {
     expect(
       await screen.findByRole('heading', { name: 'Sign in to view this project' }, SLOW),
     ).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Sign in' });
+    const link = within(screen.getByRole('main')).getByRole('link', { name: 'Sign in' });
     expect(link.getAttribute('href')).toContain(encodeURIComponent(`/projects/${ID}`));
     expect(robots()).not.toBeNull();
   });

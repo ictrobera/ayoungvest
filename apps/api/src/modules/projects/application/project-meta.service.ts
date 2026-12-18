@@ -9,8 +9,9 @@ import type { ProjectService } from './project.service.js';
 // Link previews (PP1.6-S08, SI-03, D-f, D-305 A-9, A-10): only a project a visitor could open as a
 // summary (published, Public summary, visible, not deleted; archived ones too) is indexable, with
 // its title, summary, main sector, stage (English labels) and a stable image link. Every other
-// case, unknown and malformed ids included, gets one identical generic answer. Cached 5 minutes;
-// the outbox handlers clear it when the project changes.
+// case, unknown and malformed ids included, gets one identical generic answer. Indexable answers
+// are cached 5 minutes and the outbox handlers clear them when the project changes; the generic one
+// isn't, so random ids add no cache rows (R1b-F2, D-627).
 
 export const META_TTL_SEC = 300;
 export const projectMetaKey = (id: string) => `project-meta:${id}`;
@@ -67,7 +68,7 @@ export class ProjectMetaService {
           imageUrl: this.deps.imageUrl(project.id),
         }
       : GENERIC;
-    await this.deps.cache.set(projectMetaKey(id), meta, META_TTL_SEC);
+    if (meta.indexable) await this.deps.cache.set(projectMetaKey(id), meta, META_TTL_SEC);
     return meta;
   }
 

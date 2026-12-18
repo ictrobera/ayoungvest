@@ -127,6 +127,29 @@ describe('jobs in the database (real PostgreSQL)', () => {
     expect(row?.lastError).toContain('always broken');
   });
 
+  // R1b-F3 (D-627): a job whose process ended mid-run was claimed again after each lease, for good.
+  it('fails a job claimed again after its last attempt, without running it', async () => {
+    const { container, clock, reporter, registry, tick } = setup();
+    let calls = 0;
+    registry.process('test.broken', async () => void (calls += 1));
+    await container.jobQueue.enqueue('test.broken', { id: 'c' }, { attempts: 1 });
+    // As left by a process that ended during its only attempt: claimed, lease run out.
+    await container.prisma.job.updateMany({
+      where: { scope: container.jobScope },
+      data: { attempts: 1, lockedUntil: new Date(clock.now().getTime() - 1) },
+    });
+
+    expect((await tick()).failed).toBe(1);
+    clock.advance(MINUTE);
+    await tick();
+
+    expect(calls).toBe(0);
+    expect(reporter.reports).toHaveLength(1);
+    const [row] = await jobs(container);
+    expect(row?.failedAt).not.toBeNull();
+    expect(row?.lastError).toContain('the process ended during the last attempt');
+  });
+
   it('stops at once on a PermanentJobError', async () => {
     const { container, reporter, registry, tick } = setup();
     let calls = 0;

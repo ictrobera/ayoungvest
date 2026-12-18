@@ -10,8 +10,8 @@ import { registerJobs, registerOutboxHandlers } from './index.js';
 
 /** The API's own ticks stay short, so a shutdown never waits long. */
 export const IN_PROCESS_TICK_BUDGET_MS = 30_000;
-/** A cron tick every 5 minutes may run for up to 4. */
-export const CRON_TICK_BUDGET_MS = 4 * 60_000;
+/** A cron tick runs for up to a minute less than the interval, and at least 50 seconds (D-670). */
+export const cronTickBudgetMs = (minutes: number) => Math.max(50_000, (minutes - 1) * 60_000);
 const TICK_INTERVAL_MS = 60_000;
 
 const prepared = new WeakMap<Container, OutboxDispatcher>();

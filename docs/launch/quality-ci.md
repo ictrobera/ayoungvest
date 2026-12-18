@@ -6,20 +6,21 @@ Decision: D-597. Requirements: PORT-01, L10N-01 (R1), UI-06, SRS 2.3 (browsers),
 
 PostgreSQL now, MySQL possible later. Two checks keep that true:
 
-- **Raw SQL** only in `infrastructure/*.pg.ts`, each with a `*.mysql.md` note
-  (`tools/ci/check-raw-sql.mjs`, run with `npm run depcruise`, since PM0.1).
+- **Raw SQL** only in `infrastructure/*.pg.ts` and `*.mysql.ts`; each `*.pg.ts` has its `*.mysql.ts`
+  form (or a `*.mysql.md` note) (`tools/ci/check-raw-sql.mjs`, run with `npm run depcruise`, since
+  PM0.1; MySQL forms since Y3).
 - **The schema** (`tools/ci/check-mysql-schema.mjs`, CI build job, every PR, a few seconds, no
   database). It copies `schema.prisma` with `provider = "mysql"`, runs `prisma validate`, and fails
   on any error that `apps/api/prisma/mysql-allow.json` doesn't list. Each listed item names its
-  model and line, gives a reason, and points to the `*.mysql.md` note describing the MySQL
+  model and line, gives a reason, and points to the `*.mysql.ts` or `*.mysql.md` file with the MySQL
   alternative. An item that no longer fails must be removed, so the list stays exact.
 
 Allowed on 2026-12-03 (5):
 
 | Model | What | MySQL alternative |
 |---|---|---|
-| `SearchDocument` | 2 GIN indexes on `tsvector` columns | FULLTEXT ngram indexes (`search-documents.mysql.md`) |
-| `SearchDocument` | 2 GIN `pg_trgm` indexes | the ngram parser (`search-documents.mysql.md`) |
+| `SearchDocument` | 2 GIN indexes on `tsvector` columns | FULLTEXT ngram indexes (`search-documents.mysql.ts`) |
+| `SearchDocument` | 2 GIN `pg_trgm` indexes | binary word and trigram matching (`keyword.mysql.ts`, D-656) |
 | `AccountDeletion` | `purgedModules String[]` | a JSON column (`prisma-deletion.mysql.md`) |
 
 Checked: a field with `@db.Uuid` planted in `AccountDeletion` fails the check (its test).
