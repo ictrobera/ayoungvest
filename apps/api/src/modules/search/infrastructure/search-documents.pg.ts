@@ -1,23 +1,29 @@
+import { normalizeSearchText } from '@ayoungvest/shared';
+
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { SearchDocument } from '../application/documents.js';
 import type { EntityType, SearchStore, SortKeyRefresh } from '../application/search-indexer.js';
 
 // The search index in PostgreSQL (PP1.9-S01). Raw SQL because Prisma can't write tsvector columns;
-// it follows rule 4 (MySQL form in search-documents.mysql.md). Values are bound parameters
+// it follows rule 4 (MySQL form in search-documents.mysql.ts). Values are bound parameters
 // (tagged templates), never concatenated. The `simple` configuration keeps every word as it is
-// (no stemming), so Ethiopic and names match exactly; trigram indexes on the text columns serve
-// partial matches. Enum values are cast to their PostgreSQL types.
+// (no stemming), so Ethiopic and names match exactly. The text is stored through
+// normalizeSearchText (the Hub's wasn't before), so the trigram count of partial and misspelt
+// words (keyword.pg.ts, no pg_trgm: D-678) compares it byte for byte with the normalized query.
+// Enum values are cast to their PostgreSQL types.
 
 export const searchDocumentsPg = (prisma: PrismaClient): SearchStore & SortKeyRefresh => ({
   async upsert(doc: SearchDocument, at: Date) {
+    const publicText = normalizeSearchText(doc.publicText);
+    const memberText = normalizeSearchText(doc.memberText);
     await prisma.$executeRaw`
       INSERT INTO search_documents (
         entity_type, entity_id, audience, public_text, member_text, tsv_public, tsv_member,
         sort_newest, sort_active, sort_followed, archived, updated_at
       ) VALUES (
         ${doc.entityType}::"SearchEntityType", ${doc.entityId}, ${doc.audience}::"SearchAudience",
-        ${doc.publicText}, ${doc.memberText},
-        to_tsvector('simple', ${doc.publicText}), to_tsvector('simple', ${doc.memberText}),
+        ${publicText}, ${memberText},
+        to_tsvector('simple', ${publicText}), to_tsvector('simple', ${memberText}),
         ${doc.sortNewest}, ${doc.sortActive}, ${doc.sortFollowed}, ${doc.archived}, ${at}
       )
       ON CONFLICT (entity_type, entity_id) DO UPDATE SET

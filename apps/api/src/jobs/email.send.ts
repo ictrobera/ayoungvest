@@ -1,4 +1,4 @@
-import { PermanentJobError } from '../shared/application/errors.js';
+import { JobDeferredError, PermanentJobError } from '../shared/application/errors.js';
 import type {
   EmailRecipients,
   ErrorReporter,
@@ -10,6 +10,7 @@ import type { DbCounters } from '../shared/infrastructure/counters.js';
 import { assertDeliverableAddress } from '../shared/infrastructure/email/address.js';
 import { MailDeliveryError } from '../shared/infrastructure/email/errors.js';
 import { renderEmail } from '../shared/infrastructure/email/render.js';
+import type { MailSendLimit } from '../shared/infrastructure/email/send-limit.js';
 import type {
   EmailTemplate,
   EmailTemplateRegistry,
@@ -41,6 +42,10 @@ declare module '../shared/application/ports.js' {
 const SENT_MARKER_TTL_SECONDS = 24 * 60 * 60;
 const KEEP_FAILED_SECONDS = 24 * 60 * 60; // failed email jobs: 24 h (D-184, founder correction)
 const CONFIG_REPORT_MS = 60 * 60_000;
+// A failed send is retried as the outbox retries events (D-664): 10 attempts, the wait doubling
+// from 2 s to about 8.5 min (about 17 min in all). A permanent refusal (5xx) isn't retried.
+const ATTEMPTS = 10;
+const BACKOFF_MS = 2_000;
 
 export const sentMarkerKey = (idempotencyKey: string) => `email:sent:${idempotencyKey}`;
 
@@ -52,6 +57,8 @@ export async function enqueueEmail(queue: JobQueue, payload: EmailJobPayload): P
   if (payload.to !== undefined) assertDeliverableAddress(payload.to);
   await queue.enqueue('email.send', payload, {
     jobId: payload.idempotencyKey,
+    attempts: ATTEMPTS,
+    backoffMs: BACKOFF_MS,
     removeOnComplete: true,
     keepFailedForSeconds: KEEP_FAILED_SECONDS,
   });
@@ -68,6 +75,8 @@ export function emailSendProcessor(deps: {
   recipients: EmailRecipients;
   /** The sent marker (PP1.14-H2): a retry after a send that succeeded doesn't send twice. */
   counters: DbCounters;
+  /** The hourly limit (PP1.14-Y4, D-662): without a free slot the email waits, queued. */
+  limit: Pick<MailSendLimit, 'take'>;
   logger: Logger;
   errorReporter: ErrorReporter;
   clock: Clock;
@@ -104,6 +113,9 @@ export function emailSendProcessor(deps: {
       );
     }
 
+    if (!(await deps.limit.take(template.security === true))) {
+      throw new JobDeferredError('hourly email limit reached');
+    }
     try {
       await deps.mailer.send({ ...rendered, to, idempotencyKey: payload.idempotencyKey });
     } catch (error) {

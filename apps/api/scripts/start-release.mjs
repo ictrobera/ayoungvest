@@ -65,5 +65,8 @@ function migrate() {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   migrate();
-  await import(pathToFileURL(join(root, 'dist', 'main.js')).href);
+  // `--migrate-only`: the Yegara release (PP1.14-Y6) migrates, then Passenger starts the API.
+  if (!process.argv.includes('--migrate-only')) {
+    await import(pathToFileURL(join(root, 'dist', 'main.js')).href);
+  }
 }

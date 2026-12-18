@@ -43,13 +43,8 @@ describe('security headers', () => {
     expect(directive(csp, 'connect-src')).toEqual(["'self'"]);
   });
 
-  it('allows images from R2 signed links, plus extra sources only when given', () => {
-    expect(directive(contentSecurityPolicy(), 'img-src')).toEqual([
-      "'self'",
-      'data:',
-      'blob:',
-      'https://*.eu.r2.cloudflarestorage.com',
-    ]);
+  it('allows images from the site itself, plus extra sources only when given (D-668)', () => {
+    expect(directive(contentSecurityPolicy(), 'img-src')).toEqual(["'self'", 'data:', 'blob:']);
     const local = contentSecurityPolicy({ extraImgSources: ['http://localhost:9000'] });
     expect(directive(local, 'img-src')).toContain('http://localhost:9000');
   });

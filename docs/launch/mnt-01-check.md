@@ -16,5 +16,5 @@ rejects at sign-off.
 | Every change through a PR | Met, not enforced | Every commit on `main` since 2026-10-21 is a PR merge (120 first-parent commits; the 30 before are the M0.1 and M0.2 setup). GitHub's branch protection and rulesets need a paid plan for a private repository, so this is a rule we keep, not one GitHub enforces |
 | Preview deployment per change | **Not met** | Off on Render (D-421: each preview uses the free hours the live API needs) and on Cloudflare Pages (D-414: no preview may reach the live API). Stand-in: CI's browser tests run on a built app (`vite build --mode test`, `vite preview`). Comes back when the API moves to a paid plan (D-421) |
 
-While Actions is blocked on billing, none of the CI checks run on GitHub; each slice runs them
-locally before its commit (D-622).
+CI runs on GitHub only on merges to `main` and by hand (D-644: the free 2,000 minutes a month);
+each slice runs the same steps locally before its commit and PR (D-622).
