@@ -3,10 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/lib/cn';
 
-// The announcement banner as people see it (PP1.13-S05a; D-559, D-576): plain text in its own
-// language, an optional link, a warning look for warnings, and a close button only where it can be
-// dismissed. The banner editor's preview uses it; S05b shows it in every layout.
-
 export type BannerViewProps = {
   text: string;
   /** The text's language, for screen readers and fonts (English when a translation is missing). */
@@ -17,6 +13,11 @@ export type BannerViewProps = {
   onDismiss?: (() => void) | undefined;
 };
 
+/**
+ * The announcement banner as people see it (PP1.13-S05a; D-559, D-576): plain text in its own
+ * language, an optional link, a warning look for warnings, and a close button only where it can be
+ * dismissed. The banner editor's preview uses it; S05b shows it in every layout.
+ */
 export function BannerView({ text, lang, level, linkUrl, onDismiss }: BannerViewProps) {
   const { t } = useTranslation('common');
   const warning = level === 'warning';

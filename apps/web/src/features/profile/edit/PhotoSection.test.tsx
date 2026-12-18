@@ -61,6 +61,17 @@ const fileInput = () => document.querySelector('input[type="file"]') as HTMLInpu
 const pick = (file: File) => fireEvent.change(fileInput(), { target: { files: [file] } });
 const photo = (type = 'image/png') => new File([new Uint8Array(10)], 'me.png', { type });
 
+// The crop offsets in px, read from the image's translate(calc(-50% + x px), ...). jsdom 31 writes
+// calc() as browsers do ("- 10px", or just "-50%" for 0), so the test reads numbers, not text.
+function offsets(image: HTMLElement) {
+  const args = /translate\((.+)\)$/.exec(image.style.transform)![1]!.split(/,\s*(?![^(]*\))/);
+  const px = (arg: string) => {
+    const m = /([+-])\s*(-?[\d.]+)px/.exec(arg.replace(/^calc\(-50%/, ''));
+    return m ? (m[1] === '-' ? -1 : 1) * Number(m[2]) : 0;
+  };
+  return { x: px(args[0]!), y: px(args[1]!) };
+}
+
 describe('photo', () => {
   it('refuses a GIF before uploading', async () => {
     const sent = stubUpload(200, { data: {} });
@@ -105,10 +116,12 @@ describe('photo', () => {
     fireEvent.keyDown(area, { key: '+' });
     expect(Number(zoom.value)).toBeCloseTo(1.1);
     fireEvent.keyDown(area, { key: 'ArrowLeft' });
-    expect(image.style.transform).toContain('-10px');
-    // The photo always covers the square: it can't move past its edge.
+    expect(offsets(image)).toEqual({ x: -10, y: 0 });
+    // The photo always covers the square: it can't move past its edge
+    // (400 px tall at zoom 1.1 is 281.6 px on screen, so 12.8 px over each edge of the 256 px square).
     for (let i = 0; i < 100; i++) fireEvent.keyDown(area, { key: 'ArrowUp' });
-    expect(image.style.transform).not.toContain('-1000px');
+    expect(offsets(image).x).toBe(-10);
+    expect(offsets(image).y).toBeCloseTo(-12.8);
     fireEvent.keyDown(area, { key: 'Escape' });
     await waitFor(() => expect(onCancel).toHaveBeenCalled());
   });

@@ -1,8 +1,9 @@
 // Raw-SQL portability check (plan §1.4 rule 4, PORT-01; PM0.1-S04).
 // Usage: node tools/ci/check-raw-sql.mjs [root ...]   (default root: apps)
 // Raw SQL ($queryRaw, $executeRaw, their *Unsafe variants, Prisma.sql, Prisma.raw) is allowed
-// only in infrastructure/**/*.pg.ts files that have a sibling *.mysql.md. *Unsafe calls also
-// need a `raw-sql-unsafe: <reason>` comment on the same or previous line, approved in review.
+// only in infrastructure/**/*.pg.ts and *.mysql.ts files (PP1.14-Y3, D-656); each *.pg.ts needs a
+// sibling *.mysql.ts (its MySQL form) or *.mysql.md (a note on it). *Unsafe calls also need a
+// `raw-sql-unsafe: <reason>` comment on the same or previous line, approved in review.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 
@@ -18,6 +19,7 @@ if (roots.length === 0) roots.push('apps');
 const display = (file) => relative(process.cwd(), file).replaceAll('\\', '/');
 const isInfrastructure = (file) => /(?:^|\/)infrastructure\//.test(display(file));
 const isPgFile = (file) => file.endsWith('.pg.ts');
+const isSqlFile = (file) => isPgFile(file) || file.endsWith('.mysql.ts');
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -39,18 +41,22 @@ for (const root of roots) {
     process.exit(2);
   }
   for (const file of walk(root)) {
-    const allowedPlace = isInfrastructure(file) && isPgFile(file);
+    const allowedPlace = isInfrastructure(file) && isSqlFile(file);
 
-    if (isPgFile(file) && !isInfrastructure(file)) {
-      report(file, 1, 'a *.pg.ts file must live under infrastructure/. Fix: move it there.');
+    if (isSqlFile(file) && !isInfrastructure(file)) {
+      report(
+        file,
+        1,
+        'a *.pg.ts or *.mysql.ts file must live under infrastructure/. Fix: move it there.',
+      );
     }
-    if (allowedPlace) {
-      const note = join(dirname(file), `${basename(file, '.pg.ts')}.mysql.md`);
-      if (!existsSync(note)) {
+    if (allowedPlace && isPgFile(file)) {
+      const stem = join(dirname(file), basename(file, '.pg.ts'));
+      if (!existsSync(`${stem}.mysql.ts`) && !existsSync(`${stem}.mysql.md`)) {
         report(
           file,
           1,
-          `missing sibling ${display(note)}. Fix: add it, describing the MySQL alternative (PORT-01).`,
+          `missing sibling ${display(`${stem}.mysql.ts`)} or ${display(`${stem}.mysql.md`)}. Fix: add the MySQL form, or a note describing it (PORT-01).`,
         );
       }
     }
@@ -62,7 +68,7 @@ for (const root of roots) {
           report(
             file,
             i + 1,
-            `${form} is only allowed in infrastructure/**/*.pg.ts files with a sibling *.mysql.md. Fix: move this query into such a file.`,
+            `${form} is only allowed in infrastructure/**/*.pg.ts and *.mysql.ts files. Fix: move this query into such a file.`,
           );
         } else if (form.endsWith('Unsafe')) {
           const justified = JUSTIFICATION.test(text) || JUSTIFICATION.test(lines[i - 1] ?? '');

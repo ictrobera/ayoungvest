@@ -79,6 +79,7 @@ export function registerJobs(registry: JobRegistry, container: Container): void 
       templates: container.emailTemplates,
       recipients: container.emailRecipients,
       counters: container.counters,
+      limit: container.mailLimit,
       logger: container.logger,
       errorReporter: container.errorReporter,
       clock: container.clock,

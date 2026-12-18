@@ -5,7 +5,7 @@ import type { Router } from 'express';
 import type { Container } from '../../container.js';
 import { newId } from '../../shared/domain/ids.js';
 import type { OutboxHandlerRegistry } from '../../shared/infrastructure/outbox.js';
-import type { PrismaClient } from '../../shared/infrastructure/prisma.js';
+import { databaseOf, type PrismaClient } from '../../shared/infrastructure/prisma.js';
 import { searchBlocks } from '../moderation/index.js';
 import { blockQuery, connectionQuery } from '../network/index.js';
 import { normalizeSkillName } from '../profiles/index.js';
@@ -18,12 +18,15 @@ import { adminSearchAbuseRoutes } from './http/admin-search-abuse.routes.js';
 import { searchRateLimit } from './http/search-rate-limit.js';
 import { searchRoutes } from './http/search.routes.js';
 import { englishLabels } from './infrastructure/english-labels.js';
+import { peopleSearchMysql } from './infrastructure/people-search.mysql.js';
 import { peopleSearchPg } from './infrastructure/people-search.pg.js';
 import { PrismaPersonCards } from './infrastructure/prisma-person-cards.js';
 import { PrismaProjectCards } from './infrastructure/prisma-project-cards.js';
 import { PrismaSearchAbuseRepository } from './infrastructure/prisma-search-abuse.repository.js';
 import { PrismaSearchSources } from './infrastructure/prisma-search-sources.js';
+import { projectSearchMysql } from './infrastructure/project-search.mysql.js';
 import { projectSearchPg } from './infrastructure/project-search.pg.js';
+import { searchDocumentsMysql } from './infrastructure/search-documents.mysql.js';
 import { searchDocumentsPg } from './infrastructure/search-documents.pg.js';
 
 // Search module (PP1.9): the index of profiles and projects (S01), kept in step by events, with
@@ -33,19 +36,27 @@ import { searchDocumentsPg } from './infrastructure/search-documents.pg.js';
 export type { EntityType } from './application/search-indexer.js';
 export type { SearchDocument } from './application/documents.js';
 export { englishLabels } from './infrastructure/english-labels.js';
+/** MySQL keyword matching, for the Hub's MySQL search (PP1.14-Y3). */
+export { inList, keywordSql } from './infrastructure/keyword.mysql.js';
+export { typoSqlPg } from './infrastructure/keyword.pg.js';
+
+// Each raw-SQL adapter in the form for the client's database (PP1.14-Y3, D-656).
+const onMysql = (prisma: PrismaClient) => databaseOf(prisma) === 'mysql';
+const searchDocuments = (prisma: PrismaClient) =>
+  onMysql(prisma) ? searchDocumentsMysql(prisma) : searchDocumentsPg(prisma);
 
 /** The indexer; needs only the database and a clock (also used by the reindex command). */
 export function searchIndexer(deps: { prisma: PrismaClient; clock: { now(): Date } }) {
   return new SearchIndexer({
     sources: new PrismaSearchSources(deps.prisma),
-    store: searchDocumentsPg(deps.prisma),
+    store: searchDocuments(deps.prisma),
     labels: englishLabels,
     clock: deps.clock,
   });
 }
 
 /** The index store, for the 5-minute sort-key refresh job. */
-export const searchStore = (container: Container) => searchDocumentsPg(container.prisma);
+export const searchStore = (container: Container) => searchDocuments(container.prisma);
 
 export function searchAbuseLog(container: Container): SearchAbuseLog {
   return new SearchAbuseLog({
@@ -88,7 +99,7 @@ export function peopleSearchService(container: Container): PeopleSearchService {
   const blocks = blockQuery(container);
   const connections = connectionQuery(container);
   return new PeopleSearchService({
-    store: peopleSearchPg(container.prisma),
+    store: (onMysql(container.prisma) ? peopleSearchMysql : peopleSearchPg)(container.prisma),
     cards: new PrismaPersonCards(container.prisma),
     blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
     skillKey: normalizeSkillName,
@@ -108,7 +119,7 @@ export function peopleSearchService(container: Container): PeopleSearchService {
 export function projectSearchService(container: Container): ProjectSearchService {
   const blocks = blockQuery(container);
   return new ProjectSearchService({
-    store: projectSearchPg(container.prisma),
+    store: (onMysql(container.prisma) ? projectSearchMysql : projectSearchPg)(container.prisma),
     cards: new PrismaProjectCards(container.prisma),
     blockedIdsFor: (userId) => blocks.blockedIdsFor(userId),
     skillKey: normalizeSkillName,
