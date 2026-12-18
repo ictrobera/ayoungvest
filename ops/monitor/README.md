@@ -39,5 +39,7 @@ at 06:00 UTC `Monitor running …`. Each is also in the Worker's logs.
 
 ## After the move to Yegara
 
-Set `CHECK_URLS` to the new addresses (`api=…,web=…,relay=…`), and give Yegara's backup cron the
-same heartbeat address (`curl -fsS "<BACKUP_HEARTBEAT_URL>"` after a good backup).
+`production-services.md` §4f step 5: `CHECK_URLS` = `api=https://<domain>/api/v1/health,web=https://<domain>/`
+(no relay on Yegara), `BACKUP_DOWNLOAD_URL` = `https://<domain>:2083`, and the new `worker.js`.
+The server's backup sends the same heartbeat address (`BACKUP_HEARTBEAT_URL` in its `.env`) with
+the backup's name and size, and the Monday message then reminds Robera to download it (D-673).

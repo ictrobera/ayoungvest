@@ -191,12 +191,16 @@ for (const [layout, as, path] of [
   });
 }
 
-test('public layout: no sign in/up, and a footer with no legal links yet (D-197, D-593)', async ({
+test('public layout: Sign in but no Sign up, and a footer with no legal links yet (D-197, D-593, D-680)', async ({
   page,
 }) => {
   await open(page, 'visitor', '/');
-  await expect(page.getByRole('banner').getByRole('link', { name: 'AyoungVest' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /sign (in|up)/i })).toHaveCount(0);
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('link', { name: 'AyoungVest' })).toBeVisible();
+  // Sign in is shown since D-680 (an icon below 640 px, with its label for screen readers);
+  // Sign up waits for the sign-up switch.
+  await expect(banner.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /sign up/i })).toHaveCount(0);
   // The footer holds the designation notice (LEG-03); the legal links wait for the legal review.
   await expect(page.getByRole('contentinfo').getByRole('link')).toHaveCount(0);
 });

@@ -7,6 +7,7 @@
     "dev": "npm run dev:api",
     "dev:api": "tsx watch --conditions=development --env-file-if-exists=.env src/main.ts",
     "tick": "node --env-file-if-exists=.env dist/tick.js",
+    "mail:test": "node --env-file-if-exists=.env dist/scripts/mail-test.js",
     "build": "tsc -b",
     "start": "node --env-file-if-exists=.env dist/main.js",
     "start:release": "node --env-file-if-exists=.env scripts/start-release.mjs",

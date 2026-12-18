@@ -11,6 +11,7 @@ import type {
   EmailRecipients,
   LocalFiles,
   EventPublisher,
+  JobPayloads,
   Mailer,
   RateLimiter,
   Storage,
@@ -25,6 +26,7 @@ import {
 } from './shared/http/rate-limit-policies.js';
 import { DbCache } from './shared/infrastructure/cache.db.js';
 import { DbCounters } from './shared/infrastructure/counters.js';
+import { MailSendLimit } from './shared/infrastructure/email/send-limit.js';
 import { EmailTemplateRegistry } from './shared/infrastructure/email/templates.js';
 import { createErrorReporter } from './shared/infrastructure/error-reporter.sentry.js';
 import { DbJobQueue, JobTicker } from './shared/infrastructure/jobs.js';
@@ -70,6 +72,8 @@ export type Container = {
   /** SMTP (Mailpit locally) or Resend, from MAIL_PROVIDER (PM0.2-S10). */
   readonly mailer: Mailer;
   readonly emailTemplates: EmailTemplateRegistry;
+  /** At most MAIL_HOURLY_LIMIT emails in any hour, across processes (PP1.14-Y4, D-662). */
+  readonly mailLimit: MailSendLimit;
   /** Route middleware for a rate-limit policy (PM0.2-S11): `router.post(..., ...rateLimit('signUp'), ...)`. */
   readonly rateLimit: (policy: PolicyName) => RequestHandler[];
   /** The rate-limit rules as running, after RATE_LIMIT_OVERRIDES (shown to admins, PP1.13-S03b). */
@@ -107,11 +111,16 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
   // Ticks run once started (jobs/runner.ts); work queued during a request runs after its response.
   const jobTicker = new JobTicker();
   const jobScope = overrides.jobScope ?? 'default';
+  const emailTemplates = new EmailTemplateRegistry();
   const jobQueue = new DbJobQueue({
     prisma,
     clock,
     scope: jobScope,
     onEnqueued: () => jobTicker.request(),
+    priorityOf: (name, payload) =>
+      name === 'email.send'
+        ? emailTemplates.priorityOf((payload as JobPayloads['email.send']).templateId)
+        : 0,
   });
   const events = new PrismaOutboxPublisher(clock, () => jobTicker.requestAfterResponse());
   const limits = resolveRateLimitPolicies(config.RATE_LIMIT_OVERRIDES);
@@ -142,7 +151,8 @@ export function buildContainer(config: Config, overrides: ContainerOverrides = {
     storage,
     localFiles,
     mailer: overrides.mailer ?? createMailer(config),
-    emailTemplates: new EmailTemplateRegistry(),
+    mailLimit: new MailSendLimit(prisma, config.MAIL_HOURLY_LIMIT),
+    emailTemplates,
     rateLimit: createRateLimit({
       policies: limits.policies,
       pepper: config.RATE_LIMIT_PEPPER,

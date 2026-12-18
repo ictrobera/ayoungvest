@@ -41,6 +41,8 @@ model Job {
   attempts         Int       @default(0)
   maxAttempts      Int       @map("max_attempts")
   backoffMs        Int       @map("backoff_ms")
+  /// Lower runs first among due jobs (PP1.14-Y4: account-security emails before the others).
+  priority         Int       @default(0)
   lockedUntil      DateTime? @map("locked_until")
   lastError        String?   @map("last_error") @db.Text
   doneAt           DateTime? @map("done_at")

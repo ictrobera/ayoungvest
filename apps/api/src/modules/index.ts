@@ -26,6 +26,7 @@ import * as projects from './projects/index.js';
 import { registerProjectNotifications } from './projects/notifications.js';
 import * as search from './search/index.js';
 import * as seo from './seo/index.js';
+import * as web from './web/index.js';
 
 // Every module exports `register(container, router)` from its index.ts; the router is mounted at
 // /api/v1. Modules register in this order (plan M0.2 "Integration"); identity comes first so its
@@ -75,5 +76,7 @@ export const modules: readonly Module[] = [
   { register: (container) => registerMetricsHooks(container) },
   // The web's CSP violation reports (PP1.14-S02).
   cspReports,
+  // robots.txt and, on Yegara, the link-preview pages (PP1.14-Y5).
+  web,
   health,
 ];
