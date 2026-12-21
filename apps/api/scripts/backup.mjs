@@ -1,16 +1,20 @@
-// The nightly backup on Yegara (PP1.14-Y6b, D-672, D-673), run by cPanel cron through
-// deploy/backup.sh from the app folder (~/ayoungvest-api):
-//   1. `mysqldump` of the database as the owner (MIGRATION_DATABASE_URL; the password in a file
-//      only this user can read, never on the command line), gzip, encrypted: <name>.db.sql.gz.avb;
+// The nightly backup on Yegara (PP1.14-Y6b, D-672, D-673; PostgreSQL: Y9, D-681), run by cron
+// through deploy/backup.sh from the app folder (~/ayoungvest-api):
+//   1. the database as the owner (MIGRATION_DATABASE_URL), picked by the URL as the app picks it:
+//      `pg_dump` for postgresql:// (plain SQL, no owners or grants, password in a PGPASSFILE) or
+//      `mysqldump` for mysql:// (password in an option file); never the password on the command
+//      line; gzip, encrypted: <name>.db.sql.gz.avb;
 //   2. the files folder (STORAGE_DIR: public/, private/, .meta/), tar and gzip, encrypted:
 //      <name>.files.tar.gz.avb;
 //   3. backups older than BACKUP_KEEP_DAYS (30) deleted;
 //   4. the monitor's heartbeat (BACKUP_HEARTBEAT_URL) told the backup's name and size.
 // Written as .part and renamed when complete; nothing unencrypted is written to disk. A dump
-// without mysqldump's closing line counts as failed. Prints no host, login or password.
+// without its closing line (pg_dump's "dump complete", mysqldump's "Dump completed") counts as
+// failed. Prints no host, login or password.
 //
-// Settings (.env): BACKUP_PUBLIC_KEY (one line, from backup-key.mjs), BACKUP_DIR
-// (~/ayoungvest-backups), BACKUP_KEEP_DAYS, BACKUP_HEARTBEAT_URL; AV_MYSQLDUMP for a rehearsal.
+// Settings (.env): BACKUP_PUBLIC_KEY (one line, from backup-keys.mjs), BACKUP_DIR
+// (~/ayoungvest-backups), BACKUP_KEEP_DAYS, BACKUP_HEARTBEAT_URL; AV_PG_DUMP and AV_MYSQLDUMP
+// for a rehearsal.
 import { spawn, spawnSync } from 'node:child_process';
 import {
   createWriteStream,
@@ -31,9 +35,11 @@ import { pathToFileURL } from 'node:url';
 import { createGzip } from 'node:zlib';
 
 import { encryptStream, publicKeyFrom } from './backup-crypt.mjs';
+import { withPgConnection } from './pg-client.mjs';
 
 export const BACKUP_FILE = /^ayoungvest-\d{4}-\d{2}-\d{2}T\d{4}Z\.(db\.sql|files\.tar)\.gz\.avb$/;
-const DUMP_END = '-- Dump completed';
+const MYSQL_DUMP_END = '-- Dump completed';
+export const PG_DUMP_END = '-- PostgreSQL database dump complete';
 const FILE_FOLDERS = ['public', 'private', '.meta'];
 
 /** `ayoungvest-2026-12-14T0215Z`, in UTC. */
@@ -66,8 +72,8 @@ export function optionFile(url) {
   ].join('\n');
 }
 
-/** Passes everything through and remembers whether the text ended with mysqldump's last line. */
-function endWatcher() {
+/** Passes everything through and remembers whether the text ended with the dump's last line. */
+function endWatcher(end) {
   let tail = '';
   const watcher = new Transform({
     transform(chunk, _encoding, done) {
@@ -75,7 +81,7 @@ function endWatcher() {
       done(null, chunk);
     },
   });
-  watcher.complete = () => tail.includes(DUMP_END);
+  watcher.complete = () => tail.includes(end);
   return watcher;
 }
 
@@ -96,9 +102,53 @@ async function encryptOutput(child, file, publicKey, watcher) {
   return statSync(file).size;
 }
 
-async function dumpDatabase(env, file, publicKey) {
-  const url = env.MIGRATION_DATABASE_URL || '';
-  if (!url.startsWith('mysql:')) throw new Error('MIGRATION_DATABASE_URL must be a mysql:// URL');
+/** Rejects a dump the watcher didn't see end; the encrypted file is deleted. */
+function requireComplete(watcher, file) {
+  if (!watcher.complete()) {
+    rmSync(file, { force: true });
+    throw new Error('the dump has no closing line (cut short)');
+  }
+}
+
+/**
+ * pg_dump's arguments (D-681): plain SQL of the public schema, without owners, grants or comments,
+ * so it restores into a new database owned by another login (cPanel names each one); the grants
+ * are made again by the restore. The schema's own CREATE is made safe by restore-sql.mjs.
+ */
+export function pgDumpArgs(connection) {
+  return [
+    ...connection.args,
+    '--format=plain',
+    '--schema=public',
+    '--no-owner',
+    '--no-privileges',
+    '--no-comments',
+    '--encoding=UTF8',
+    `--dbname=${connection.database}`,
+  ];
+}
+
+async function dumpPostgres(env, url, file, publicKey) {
+  const pgDump = env.AV_PG_DUMP || 'pg_dump';
+  const version = spawnSync(pgDump, ['--version'], { encoding: 'utf8' });
+  if (version.error) throw new Error(`${pgDump} not found`);
+  return withPgConnection(
+    url,
+    async (connection) => {
+      const watcher = endWatcher(PG_DUMP_END);
+      const child = spawn(pgDump, pgDumpArgs(connection), {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: connection.env,
+      });
+      const bytes = await encryptOutput(child, file, publicKey, watcher);
+      requireComplete(watcher, file);
+      return bytes;
+    },
+    env,
+  );
+}
+
+async function dumpMysql(env, url, file, publicKey) {
   const mysqldump = env.AV_MYSQLDUMP || 'mysqldump';
   const help = spawnSync(mysqldump, ['--help'], { encoding: 'utf8' });
   if (help.error) throw new Error(`${mysqldump} not found`);
@@ -119,17 +169,28 @@ async function dumpDatabase(env, file, publicKey) {
       ...(help.stdout.includes('set-gtid-purged') ? ['--set-gtid-purged=OFF'] : []),
       database,
     ];
-    const watcher = endWatcher();
+    const watcher = endWatcher(MYSQL_DUMP_END);
     const child = spawn(mysqldump, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     const bytes = await encryptOutput(child, file, publicKey, watcher);
-    if (!watcher.complete()) {
-      rmSync(file, { force: true });
-      throw new Error('the dump has no closing line (cut short)');
-    }
+    requireComplete(watcher, file);
     return bytes;
   } finally {
     rmSync(secrets, { recursive: true, force: true });
   }
+}
+
+/** The database engine of an owner URL, as the app picks it (providerOf in prisma.ts). */
+export function engineOf(url) {
+  if (url.startsWith('mysql:')) return 'mysql';
+  if (url.startsWith('postgresql:') || url.startsWith('postgres:')) return 'postgresql';
+  throw new Error('MIGRATION_DATABASE_URL must be a postgresql:// or mysql:// URL');
+}
+
+function dumpDatabase(env, file, publicKey) {
+  const url = env.MIGRATION_DATABASE_URL || '';
+  return engineOf(url) === 'mysql'
+    ? dumpMysql(env, url, file, publicKey)
+    : dumpPostgres(env, url, file, publicKey);
 }
 
 async function archiveFiles(env, file, publicKey) {

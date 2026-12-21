@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# cPanel cron on Yegara (PP1.14-Y6b, D-673): the nightly backup, once a day at a quiet hour.
-#   15 3 * * * bash ~/ayoungvest-api/deploy/backup.sh
-# Cron starts without Setup Node.js App's environment, so it is loaded here. One line per night
-# goes to ~/logs/ayoungvest-backup.log, moved aside at 1 MB (one old file kept).
+# Cron on Yegara (PP1.14-Y6b, D-673; PostgreSQL: Y9, D-681): the nightly backup, once a day at a
+# quiet hour, in the account's crontab (`crontab -e` over SSH, or cPanel → Cron Jobs):
+#   15 3 * * * bash /home/<cpanel-user>/ayoungvest-api/deploy/backup.sh
+# Cron starts without Node on the PATH, so the Node environment is loaded here: Setup Node.js
+# App's, or on Yegara our own Node.js 24 through the shim at ~/nodevenv/ayoungvest-api/24 (D-679).
+# backup.mjs picks pg_dump or mysqldump from MIGRATION_DATABASE_URL; Yegara's are in /usr/bin, on
+# cron's PATH. One line per night goes to ~/logs/ayoungvest-backup.log, moved aside at 1 MB (one
+# old file kept).
 set -uo pipefail
 
 APP_DIR="${AV_APP_DIR:-$HOME/ayoungvest-api}"

@@ -44,6 +44,9 @@ export const SERVER_SCRIPTS = [
   'backup.mjs',
   'backup-crypt.mjs',
   'backup-restore.mjs',
+  'pg-client.mjs',
+  'db-grants-pg.mjs',
+  'restore-sql.mjs',
   'start-webapp.mjs',
 ];
 

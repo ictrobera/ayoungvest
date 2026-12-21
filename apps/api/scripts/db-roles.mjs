@@ -7,6 +7,8 @@
 // Usage: node scripts/db-roles.mjs [--allow-remote]   (npm run db:roles, db:roles:test)
 import pg from 'pg';
 
+import { appGrantStatements, PROTECTED } from './db-grants-pg.mjs';
+
 try {
   process.loadEnvFile('.env');
 } catch {
@@ -14,11 +16,6 @@ try {
 }
 
 const APP_ROLE = 'app_user';
-/** Tables the app may only read and insert into (or, for the head, read and update). */
-const PROTECTED = [
-  { table: 'audit_events', revoke: 'UPDATE, DELETE, TRUNCATE', grant: 'SELECT, INSERT' },
-  { table: 'audit_chain_head', revoke: 'INSERT, DELETE, TRUNCATE', grant: 'SELECT, UPDATE' },
-];
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', 'postgres', 'mysql']);
 
 const fail = (message) => {
@@ -67,27 +64,20 @@ try {
       ? `CREATE ROLE ${role} LOGIN PASSWORD ${password}`
       : `ALTER ROLE ${role} LOGIN PASSWORD ${password}`,
   );
-  await client.query(`GRANT CONNECT ON DATABASE ${database} TO ${role}`);
-  await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
-  await client.query(
-    `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${role}`,
-  );
-  await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role}`);
-  // Tables created by later migrations (run as the owner) get the same grants automatically.
-  await client.query(
-    `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerRole} IN SCHEMA public ` +
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${role}`,
-  );
-  await client.query(
-    `ALTER DEFAULT PRIVILEGES FOR ROLE ${ownerRole} IN SCHEMA public ` +
-      `GRANT USAGE, SELECT ON SEQUENCES TO ${role}`,
-  );
   const tables = await client.query(
     `SELECT table_name FROM information_schema.tables
       WHERE table_schema = 'public' AND table_name = ANY($1)`,
     [['_prisma_migrations', ...PROTECTED.map((p) => p.table)]],
   );
   const present = new Set(tables.rows.map((r) => r.table_name));
+  // The grants (db-grants-pg.mjs, shared with the restore, PP1.14-Y9).
+  const statements = appGrantStatements({
+    appRole: APP_ROLE,
+    ownerRole: roleOf(owner),
+    database: decodeURIComponent(app.pathname.slice(1)),
+    present,
+  });
+  for (const statement of statements) await client.query(statement);
   // Supabase (D-386): its Data API roles (anon, authenticated and the service key's service_role) get nothing in our schema, now or later, even
   // though the Data API is turned off (a second lock). Skipped where the roles don't exist.
   const apiRoles = await client.query(
@@ -109,16 +99,6 @@ try {
     );
     // Not even the right to look into the schema.
     await client.query(`REVOKE ALL ON SCHEMA public FROM ${names}`);
-  }
-  // The app never needs the migration history.
-  if (present.has('_prisma_migrations')) {
-    await client.query(`REVOKE ALL ON "_prisma_migrations" FROM ${role}`);
-  }
-  for (const { table, revoke, grant } of PROTECTED) {
-    if (!present.has(table)) continue;
-    const name = client.escapeIdentifier(table);
-    await client.query(`REVOKE ${revoke} ON ${name} FROM ${role}`);
-    await client.query(`GRANT ${grant} ON ${name} TO ${role}`);
   }
   console.log(
     `db:roles: ${APP_ROLE} ready on ${database} (${exists.rowCount === 0 ? 'created' : 'updated'}; ` +
