@@ -311,29 +311,41 @@ three newest releases are kept. A database change is never undone this way: ask 
 release, the `db:smoke` line, whether cron accepted every 5 minutes, and anything the release said
 about the audit triggers.
 
-### 4f. Nightly backups and our weekly copy (Yegara, PP1.14-Y6b, D-672, D-673)
+### 4f. Nightly backups and our weekly copy (Yegara, PP1.14-Y6b, D-672, D-673; PostgreSQL: Y9, D-681)
 
-Every night the server writes two encrypted files into `~/ayoungvest-backups`: the database and
-the uploaded files, kept 30 days. They are encrypted to a key whose private half never goes to the
-server: only that key and its passphrase open them. Yegara's own JetBackup copies stay the first
-way back; ours are for when JetBackup can't help.
+Every night the server writes two encrypted files into `~/ayoungvest-backups`: the database
+(`pg_dump` of `youngvng_ayoungvest`, Yegara's own PostgreSQL 13.23 client, the server's version)
+and the uploaded files, kept 30 days. They are encrypted to a key whose private half never goes to
+the server: only that key and its passphrase open them. `scripts/backup.mjs` picks `pg_dump` or
+`mysqldump` from the database URL, so nothing in `.env` says which.
+
+**Done on 2026-12-21 (Claude, over SSH):** a key pair made on Sabona's computer (step 1, files in
+`~/.config/ayoungvest/backup-key/`), its public line in `~/ayoungvest-api/.env`, the cron line
+(step 3) in the account's crontab, one backup run by hand, opened, and restored into a scratch
+database (`availability.md`). Still to do: steps 1b, 2's heartbeat, 5.
 
 1. **The key pair, once, on your own computer** (Terminal, in the repository's `apps/api`):
    `node scripts/backup-keys.mjs new ~/Desktop`. Choose a passphrase of at least 16 characters
    (Bitwarden's generator). It writes `ayoungvest-backup-private.pem` and prints a line
    `BACKUP_PUBLIC_KEY=…`. In Bitwarden, a new secure note **AyoungVest backup key** with the
    passphrase and the `.pem` file attached; then delete the `.pem` from the Desktop.
-2. In `~/ayoungvest-api/.env` (§4e step 3), add the `BACKUP_PUBLIC_KEY=…` line and
+   1b. **Today's key** (made 2026-12-21): Sabona puts `ayoungvest-backup-private.pem` and
+   `passphrase.txt` from `~/.config/ayoungvest/backup-key/` into that Bitwarden note, then deletes
+   the folder. (To use a new pair instead: step 1, replace the line in `.env`; the backups already
+   made stay readable only with the old key, so keep it until they have aged out, 30 days.)
+2. In `~/ayoungvest-api/.env` (600): the `BACKUP_PUBLIC_KEY=…` line and
    `BACKUP_HEARTBEAT_URL=` the monitor's heartbeat address (`ops/monitor/README.md` step 5).
-3. cPanel → **Cron Jobs → Add New Cron Job**: *Once Per Day*, minute `15`, hour `3`, the second
-   command the first release printed: `bash /home/<cpanel-user>/ayoungvest-api/deploy/backup.sh`.
-4. **Check** the next morning, in Terminal: `tail -1 ~/logs/ayoungvest-backup.log` shows
+   Without the heartbeat the backup still runs; the log says `no heartbeat address set`.
+3. The cron line (over SSH, `crontab -e`; or cPanel → **Cron Jobs**, *Once Per Day*, minute `15`,
+   hour `3`): `15 3 * * * bash /home/youngvng/ayoungvest-api/deploy/backup.sh`.
+4. **Check** the next morning, over SSH: `tail -1 ~/logs/ayoungvest-backup.log` shows
    `backup: ayoungvest-<date> in … s: database … MB, files … MB; … heartbeat sent.` (To try it
-   at once: `bash ~/ayoungvest-api/deploy/backup.sh`, then the same `tail`.)
+   at once: `bash ~/ayoungvest-api/deploy/backup.sh`, then the same `tail`.) Disk: about 2 MB a
+   night at today's size, 30 nights kept.
 5. The monitor (Cloudflare → the Worker → **Settings → Variables and Secrets**, type Text):
-   `CHECK_URLS` = `api=https://<domain>/api/v1/health,web=https://<domain>/`, and
-   `BACKUP_DOWNLOAD_URL` = `https://<domain>:2083`. Then **Edit code**: replace everything with
-   the new `ops/monitor/worker.js`, Deploy.
+   `CHECK_URLS` = `api=https://ayoungvest.youngvest.net/api/v1/health,web=https://ayoungvest.youngvest.net/`,
+   and `BACKUP_DOWNLOAD_URL` = `https://zombie.hostns.io:2083`. Then **Edit code**: replace
+   everything with the new `ops/monitor/worker.js`, Deploy.
 
 **Every Monday** the Telegram group gets `Monitor running …` with `Weekly copy (Robera): download
 both files of ayoungvest-<date> …`. Open the link, sign in, **File Manager → ayoungvest-backups**,
@@ -382,7 +394,8 @@ from the same `.htaccess` lines Setup Node.js App would write. Live since 2026-1
 | `~/ayoungvest` | the site (the subdomain's document root), filled by each release |
 | `~/ayoungvest/api/.htaccess` | `deploy/api.htaccess`: LiteSpeed runs `app.cjs` under `/api` with `~/node24` |
 | `~/ayoungvest-files` | uploaded files (`STORAGE_DIR`, 700) |
-| crontab | `*/5 * * * * bash /home/youngvng/ayoungvest-api/deploy/cron-tick.sh` |
+| crontab | `*/5 * * * * … deploy/cron-tick.sh` (the tick) and `15 3 * * * bash /home/youngvng/ayoungvest-api/deploy/backup.sh` (the backup, §4f) |
+| `~/ayoungvest-backups` | our encrypted nightly backups, 30 days (700) |
 | PostgreSQL | database `youngvng_ayoungvest`, login `youngvng_api` (cPanel → PostgreSQL Databases) |
 
 **Access:** SSH with a key (cPanel → Security → SSH Access → Import Key, then **Authorize**); the
@@ -406,8 +419,8 @@ cPanel interface on this server has no Terminal page. Connections to the server 
 5. The release: `cd ~/ayoungvest-releases && sha256sum -c … && tar -xzf … && AV_WEB_DIR=$HOME/ayoungvest
    nohup bash release-<commit>/deploy/activate.sh > ~/logs/ayoungvest-release-<commit>.log 2>&1 &`.
    It ends with `Done in … s: <commit> is live`.
-6. The crontab line above (`crontab -e`). **Not** the backup's: `backup.mjs` dumps MySQL only;
-   PostgreSQL backups (`pg_dump`, which the server has) are still to build (D-678).
+6. The crontab lines above (`crontab -e`), the tick's and the backup's (§4f, `pg_dump` since Y9,
+   D-681), and `BACKUP_PUBLIC_KEY` in `.env` (§4f step 2).
 
 **Each release:** step 5 (with `AV_WEB_DIR`). **Rollback:** as §4e, with `AV_WEB_DIR=$HOME/ayoungvest`.
 

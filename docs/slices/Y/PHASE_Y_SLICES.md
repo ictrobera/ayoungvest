@@ -40,6 +40,7 @@ Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 | **Y6b** | **Backups** (built, D-672, D-673). cPanel cron: a nightly `mysqldump` plus the files folder, encrypted, kept 30 days, with the backup heartbeat; our own copy off the server (Q-4: one link and a weekly reminder); the monitor's URLs | ~250 | Y6a, Q-4 |
 | **Y7** | **Restore runbook and the cut-over** (local part built, D-674 to D-676). `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
 | **Y8** | **On Yegara: PostgreSQL, then no container** (D-677 to D-679). First one cPanel Web App; it kept losing its port, so the API now runs on our own Node.js 24 behind LiteSpeed (`deploy/install-node.sh`, `deploy/api.htaccess`, runbook §4h). The API serves the site in one container (`WEB_SERVE_FILES`, `start-webapp.mjs`); the release also writes a Web App archive built locally; Yegara's database is MariaDB, not MySQL 8, so the app runs on Yegara's PostgreSQL 13, with search counting trigrams itself (no pg_trgm there); local-socket PostgreSQL needs no TLS | ~500 | Y7 |
+| **Y9** | **Backups and the restore on PostgreSQL** (built, D-681). `backup.mjs` and `backup-restore.mjs` pick `pg_dump`/`psql` or `mysqldump`/`mysql` from the URL; plain SQL without owners, grants or comments, the password in a temporary PGPASSFILE, "dump complete" required; the restore all or nothing, then migrations and the app login's grants; the drill and the rehearsal on PostgreSQL 13 without pg_trgm; on Yegara the cron line, one backup, opened and restored into a scratch database | ~590 (~270 without the drill and rehearsal) | Y8 |
 
 **Total ~2,300 lines in 7 slices** (Y6 built as Y6a and Y6b). Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6a → Y6b → Y7.
 Each slice keeps the free stand-ins working (both adapters, both databases until Y7, D-648), so
@@ -279,3 +280,35 @@ About 500 production lines without comments (270 of them the drill tool), not sp
   the arguments); the drill; the rehearsal (12 checks).
 - **Robera:** `production-services.md` §4g (the cut-over), `restore.md` A5 each quarter, O-3 (ask
   Yegara about disk encryption and the server's location).
+
+### Y9 — Backups and the restore on PostgreSQL (D-681)
+
+Built on `slice/pp1.14-y9-pg-backups`, from `main` (`8083a86`). About 590 production lines net
+(770 added, 180 removed): the server scripts ~270, the drill, the rehearsal and the Docker helper
+~320. Not split: the drill and the rehearsal are the scripts' test.
+
+- **Why:** production on Yegara is PostgreSQL 13.23 (D-678); Y6b and Y7 backed up and restored
+  with `mysqldump` only, and the GitHub `db-backup` hasn't run since 2026-12-06, so the live site
+  had no backup of its own.
+- **Checked first, over SSH:** `pg_dump`, `pg_restore`, `psql` 13.23 in `/usr/bin`, the server's
+  version: no fallback needed.
+- **Backup** (`backup.mjs`, `pg-client.mjs`): `pg_dump --format=plain --schema=public --no-owner
+  --no-privileges --no-comments`, the password in a PGPASSFILE in a private temporary folder;
+  the Y6b rules unchanged (RSA-4096 + AES-256-GCM per file, `.part`, closing line, 30 days,
+  heartbeat with name and size).
+- **Restore** (`backup-restore.mjs`, `db-grants-pg.mjs`): a new, empty database only; `psql` in
+  one transaction that stops at the first error, restore-sql.mjs for the schema's `CREATE`; the
+  newer migrations; the app login's grants when the app has a login of its own (`db:roles` now
+  uses the same statements).
+- **Rehearsed:** `restore-drill.mjs` (default PostgreSQL 13.23 without pg_trgm, `--db mysql` for
+  Y7's) and `rehearse.mjs` (the same, one login as on Yegara; now also restores its backup with
+  `.env.drill`). Timings in `availability.md`. `release.test.mjs` checks every server script's
+  imports are shipped.
+- **On Yegara (2026-12-21):** the scripts copied in (the API stays on `8083a86`),
+  `BACKUP_PUBLIC_KEY` set, `15 3 * * * bash /home/youngvng/ayoungvest-api/deploy/backup.sh` in
+  the crontab, one backup run by hand, opened with `backup-keys.mjs`, restored into the scratch
+  database `youngvng_drill` (cPanel allows a second database), compared, deleted.
+- **Open:** the private key into Bitwarden (Sabona); the heartbeat URL (the monitor isn't set up);
+  whether JetBackup covers PostgreSQL (Robera); Y6b's monitor message texts and restore.md A4
+  (Sabona's decisions). A release from `main` before this merges would put the MySQL-only
+  `backup.mjs` back.

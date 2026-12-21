@@ -248,12 +248,20 @@ async function main() {
       // test/integration/db-smoke.test.ts on MySQL.
       const dockerOnly =
         script === 'db:smoke' && run.out.includes('the connection is neither encrypted nor local');
+      // PostgreSQL with one login, as on Yegara today: db:smoke refuses it by name, as it does
+      // there (D-251 open, production-services.md §4h), so that refusal is the expected answer.
+      const oneLogin =
+        script === 'db:smoke' &&
+        values.db === 'postgresql' &&
+        run.out.includes('connected as "youngvng_api", expected app_user');
       check(
         `npm run ${script} on the server`,
-        run.status === 0 || dockerOnly,
+        run.status === 0 || dockerOnly || oneLogin,
         dockerOnly
           ? 'login ok; stops at the locality test, as expected through Docker (not on Yegara)'
-          : run.out.trim().split('\n').slice(-3).join(' | '),
+          : oneLogin
+            ? 'refuses the single login by name, as on Yegara (D-251 open)'
+            : run.out.trim().split('\n').slice(-3).join(' | '),
       );
     }
 
@@ -269,18 +277,18 @@ async function main() {
     if (nightly.status === 0 && stem) {
       await openBackup(
         join(backups, `${stem}.db.sql.gz.avb`),
-        join(home, 'db.sql.gz'),
+        join(home, `${stem}.db.sql.gz`),
         backupKeys.privatePem,
         'rehearsal passphrase only',
       );
       await openBackup(
         join(backups, `${stem}.files.tar.gz.avb`),
-        join(home, 'files.tar.gz'),
+        join(home, `${stem}.files.tar.gz`),
         backupKeys.privatePem,
         'rehearsal passphrase only',
       );
-      const sql = gunzipSync(readFileSync(join(home, 'db.sql.gz'))).toString();
-      const tar = gunzipSync(readFileSync(join(home, 'files.tar.gz')));
+      const sql = gunzipSync(readFileSync(join(home, `${stem}.db.sql.gz`))).toString();
+      const tar = gunzipSync(readFileSync(join(home, `${stem}.files.tar.gz`)));
       opened = engine.dumpLooksRight(sql) && tar.includes(Buffer.from('public/re/hearsal.webp'));
     }
     check(
@@ -304,9 +312,9 @@ async function main() {
           [
             '--env-file=.env.drill',
             'scripts/backup-restore.mjs',
-            join(home, 'db.sql.gz'),
+            join(home, `${stem}.db.sql.gz`),
             '--files',
-            join(home, 'files.tar.gz'),
+            join(home, `${stem}.files.tar.gz`),
           ],
           { cwd: app, env: { ...serverEnv, ...engine.clientEnv } },
         )
