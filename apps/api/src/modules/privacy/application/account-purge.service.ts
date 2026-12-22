@@ -30,7 +30,15 @@ export type PurgeDeps = {
     markModuleDone(tx: Tx, id: string, module: string): Promise<void>;
     markPurged(tx: Tx, id: string, at: Date): Promise<void>;
     emailOf(userId: string): Promise<{ to: string; locale: string } | null>;
+    /** The account with this (normalized) email that has not been purged, or null. */
+    accountByEmail(email: string): Promise<{ id: string } | null>;
+    /**
+     * The account's deletion, due now: the open request or schedule a restore brought back, or a
+     * new one when the restore has none (the request was made after the backup).
+     */
+    dueNow(tx: Tx, row: { id: string; userId: string; at: Date }): Promise<DueDeletion>;
   };
+  newId(): string;
   newToken(): { raw: string; hash: string };
   audit: {
     record(
@@ -90,8 +98,44 @@ export class AccountPurgeService {
     return { reminded, purged };
   }
 
-  /** Runs every eraser not yet finished for this deletion, then marks it purged. */
-  async purge(deletion: DueDeletion): Promise<void> {
+  /**
+   * Deletes again an account a restore brought back after its owner deleted it (PP1.14-Y9,
+   * D-682; restore.md A4): due at once, purged now, with no email (the member already had theirs),
+   * audited as the system with the operator's note. Returns false when no such account is left.
+   */
+  /** The not-yet-purged account with this normalized email (a dry run of the redo). */
+  accountFor(email: string): Promise<{ id: string } | null> {
+    return this.deps.repo.accountByEmail(email);
+  }
+
+  async redeleteAfterRestore(email: string, operator: string): Promise<boolean> {
+    const account = await this.deps.repo.accountByEmail(email);
+    if (!account) return false;
+    const now = this.deps.clock.now();
+    const deletion = await this.deps.tx.run(async (tx) => {
+      const due = await this.deps.repo.dueNow(tx, {
+        id: this.deps.newId(),
+        userId: account.id,
+        at: now,
+      });
+      await this.deps.audit.record(tx, {
+        actor: 'system',
+        action: 'account.deletion.restore_redo',
+        targetType: 'user',
+        targetId: account.id,
+        metadata: { deletionId: due.id, operator },
+      });
+      return due;
+    });
+    await this.purge(deletion, { quiet: true });
+    return true;
+  }
+
+  /**
+   * Runs every eraser not yet finished for this deletion, then marks it purged. `quiet` sends no
+   * final email (a deletion redone after a restore, D-682).
+   */
+  async purge(deletion: DueDeletion, { quiet = false } = {}): Promise<void> {
     const now = this.deps.clock.now();
     const done = new Set(deletion.purgedModules);
     const options = {
@@ -101,7 +145,7 @@ export class AccountPurgeService {
     };
     for (const [name, eraser] of orderedEraserEntries()) {
       if (done.has(name)) continue;
-      if (name === EMAIL_STEP) {
+      if (name === EMAIL_STEP && !quiet) {
         const address = await this.deps.repo.emailOf(deletion.userId);
         if (address) {
           await this.deps.sendFinal(address.to, address.locale, `deletion-final-${deletion.id}`);

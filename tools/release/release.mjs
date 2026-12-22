@@ -89,6 +89,7 @@ export function serverPackageJson(api, sha, overrides = {}) {
       restore: `node ${node} scripts/backup-restore.mjs`,
       'admin:create': `node ${node} dist/scripts/create-admin.js`,
       'outbox:status': `node ${node} dist/scripts/outbox-status.js`,
+      'privacy:redelete': `node ${node} dist/scripts/privacy-redelete.js`,
       // The cPanel Web App's start command (D-677): cPanel writes .env and also passes the
       // settings to the container itself, so the file is read when it is there.
       'start:webapp': 'node --env-file-if-exists=.env scripts/start-webapp.mjs',

@@ -308,7 +308,10 @@ Built on `slice/pp1.14-y9-pg-backups`, from `main` (`8083a86`). About 590 produc
   `BACKUP_PUBLIC_KEY` set, `15 3 * * * bash /home/youngvng/ayoungvest-api/deploy/backup.sh` in
   the crontab, one backup run by hand, opened with `backup-keys.mjs`, restored into the scratch
   database `youngvng_drill` (cPanel allows a second database), compared, deleted.
+- **Restored deletions** (D-682, Sabona chose A on 2026-12-22): `npm run privacy:redelete`
+  deletes again, at once and without email, the accounts deleted after the backup (restore.md
+  A4); the tick stays paused from before the restore until then. `privacy.redelete.test.ts` on
+  both databases. Y6b's Monday reminder text approved the same day.
 - **Open:** the private key into Bitwarden (Sabona); the heartbeat URL (the monitor isn't set up);
-  whether JetBackup covers PostgreSQL (Robera); Y6b's monitor message texts and restore.md A4
-  (Sabona's decisions). A release from `main` before this merges would put the MySQL-only
+  whether JetBackup covers PostgreSQL (Robera); the backup alert's text (Sabona's approval). A release from `main` before this merges would put the MySQL-only
   `backup.mjs` back.

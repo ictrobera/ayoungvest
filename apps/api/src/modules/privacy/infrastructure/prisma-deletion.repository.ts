@@ -149,6 +149,47 @@ export class PrismaDeletionRepository {
     });
   }
 
+  /** A restored account by its normalized email, unless already purged (a tombstone address). */
+  async accountByEmail(email: string): Promise<{ id: string } | null> {
+    return this.prisma.user.findFirst({
+      where: { emailNormalized: email, status: { not: 'deleted' } },
+      select: { id: true },
+    });
+  }
+
+  /**
+   * The deletion due now (PP1.14-Y9, D-682): the newest open one (requested or scheduled) moved
+   * to now, or a new one with no shared updates chosen (the restore can't know the member's choice;
+   * their updates on shared projects are kept under the pseudonym, as when nothing is chosen).
+   */
+  async dueNow(tx: Tx, row: { id: string; userId: string; at: Date }) {
+    const db = asPrismaTx(tx);
+    const open = await db.accountDeletion.findFirst({
+      where: { userId: row.userId, status: { in: ['requested', 'scheduled'] } },
+      orderBy: { requestedAt: 'desc' },
+    });
+    const data = {
+      status: 'scheduled' as const,
+      purgeAfter: row.at,
+      cancelTokenHash: null,
+    };
+    const saved = open
+      ? await db.accountDeletion.update({
+          where: { id: open.id },
+          data: { ...data, confirmedAt: open.confirmedAt ?? row.at },
+        })
+      : await db.accountDeletion.create({
+          data: {
+            ...data,
+            id: row.id,
+            userId: row.userId,
+            requestedAt: row.at,
+            confirmedAt: row.at,
+          },
+        });
+    return { ...toRow(saved), purgeAfter: row.at, purgedModules: saved.purgedModules };
+  }
+
   /** The account's address for the final email; none once the account is emptied. */
   async emailOf(userId: string): Promise<{ to: string; locale: string } | null> {
     const user = await this.prisma.user.findUnique({

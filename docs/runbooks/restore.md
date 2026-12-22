@@ -32,10 +32,12 @@ database (A2). If the server is gone, Robera's newest download.
 
 ## A2. From JetBackup (only if it lists the PostgreSQL database)
 
+0. Over SSH, pause the tick first (A3 step 4b): this restore is in place.
 1. cPanel → **JetBackup 5 → Database Backups**: `youngvng_ayoungvest`, the newest date before the
    fault → **Restore**. Then **File Backups**: `ayoungvest-files` from the same night →
    **Restore**.
-2. Over SSH: `cd ~/ayoungvest-api && npm run db:migrate && touch tmp/restart.txt`, then
+2. Over SSH: `cd ~/ayoungvest-api && npm run db:migrate`, A4,
+   put the tick back, `touch tmp/restart.txt`, then
    `npm run db:smoke`, and `https://ayoungvest.youngvest.net/api/v1/health` shows `db: ok`.
    **This is the RTO's end.**
 
@@ -52,6 +54,8 @@ database (A2). If the server is gone, Robera's newest download.
    becomes the new one.
 4. Upload the two opened files (`.sql.gz`, `.tar.gz`) into a folder `~/ayoungvest-restore`
    (`scp`, or File Manager).
+   4b. **Pause the tick**, so the deletion sweep can't email anyone before A4: `crontab -l >
+   ~/crontab.saved && crontab -l | grep -v cron-tick.sh | crontab -`.
 5. Over SSH: `cd ~/ayoungvest-api && npm run restore -- ~/ayoungvest-restore/<name>.db.sql.gz
    --files ~/ayoungvest-restore/<name>.files.tar.gz`. It refuses a database that has tables,
    imports the dump through `psql` in one transaction (any error undoes all of it), applies newer
@@ -59,8 +63,9 @@ database (A2). If the server is gone, Robera's newest download.
    doesn't: one login), unpacks the files (the folders there before are moved aside, not deleted),
    and prints each step's time, the tables and accounts, and the backup's age (the RPO). Under a
    minute at pilot size.
-6. `touch tmp/restart.txt`; `npm run db:smoke`; `https://ayoungvest.youngvest.net/api/v1/health`
-   shows `db: ok`. **This is the RTO's end.**
+6. A4 (the accounts deleted since the backup), then put the tick back: `crontab
+   ~/crontab.saved`. `touch tmp/restart.txt`; `npm run db:smoke`;
+   `https://ayoungvest.youngvest.net/api/v1/health` shows `db: ok`. **This is the RTO's end.**
 7. Delete `~/ayoungvest-restore` and the opened files on your computer. Delete the old database
    and the moved-aside folders after a week of normal running.
 
@@ -71,14 +76,29 @@ newer than itself, which the backup log then shows as `backup: failed: … serve
 ## A4. After a restore: what the backup didn't have
 
 Everything after the backup's time is gone: posts, sign-ups, and **account deletions** made
-since. A member who deleted their account would find it back. cPanel → **Track Delivery** lists
-the emails sent since then; the subject `Your AyoungVest account will be deleted on …` marks a
-deletion that is now undone (check on Yegara that Track Delivery shows subjects). Send Sabona the
-list; nothing is deleted or announced before Sabona decides (**open**, Sabona's decision).
+since. A member who deleted their account would find it back. **Sabona's decision (2026-12-22,
+D-682): delete those accounts again, at once and quietly** (no email: the member already had
+theirs, and finds nothing changed).
+
+1. cPanel → **Track Delivery**: the emails sent since the backup's time (the restore printed its
+   age) with the subject `Your AyoungVest account will be deleted on …` (a deletion confirmed) or
+   the final deletion email. Note each recipient address. (Check on Yegara that Track Delivery
+   shows subjects; if it doesn't, the mailbox's Sent folder has them.)
+2. Over SSH, while the tick is still paused (A3 step 4b):
+   `cd ~/ayoungvest-api && npm run privacy:redelete -- --email <address> --email <address> …
+   --operator "<your name>, restore of <date>" --dry-run` lists what it would delete; run it again
+   without `--dry-run`. Each account is purged now as the sweep would purge it, without the final
+   email, and audited as the system with your note (`account.deletion.restore_redo`). An address
+   with no account left prints `nothing to do`. Updates the member had chosen to delete on shared
+   projects are kept under the pseudonym (the restore can't know that choice).
+3. Put the tick back (A3 step 6). Other members may get the usual notices again (for example
+   "you now own this project" when a deleted member's shared project is passed on): the restore
+   undid those changes too, so they are true again.
 
 ## A5. The drill on Yegara (each quarter; the reminder opens an issue)
 
-A3 steps 1, 2 and 4 to 5 into a **scratch** database (`youngvng_drill`) and folder, production
+A3 steps 1, 2, 4 and 5 (not 4b: production's tick keeps running) into a **scratch** database
+(`youngvng_drill`) and folder, production
 untouched: instead of step 3, a file `~/ayoungvest-api/.env.drill` (permissions `600`) with the
 scratch database's `DATABASE_URL` and `MIGRATION_DATABASE_URL` and
 `STORAGE_DIR=/home/youngvng/ayoungvest-drill-files`, and in step 5
