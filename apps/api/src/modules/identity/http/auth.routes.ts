@@ -21,6 +21,7 @@ import {
 } from '@ayoungvest/shared';
 import { Router, type RequestHandler } from 'express';
 
+import { NotFoundError } from '../../../shared/domain/errors.js';
 import { requireAuth } from '../../../shared/http/middleware/require-auth.js';
 import { requireRecentAuth } from '../../../shared/http/middleware/require-recent-auth.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
@@ -36,6 +37,8 @@ export function authRoutes(deps: {
   sessions: SessionService;
   auth: AuthService;
   cookieName: string;
+  /** False until legal v1 (A3, D-683): the route answers as if it weren't there. */
+  signUpOpen: boolean;
   signUpLimit: RequestHandler[];
   resendLimit: RequestHandler[];
   signInLimit: RequestHandler[];
@@ -64,8 +67,11 @@ export function authRoutes(deps: {
   });
 
   // Public; CSRF allow-listed (Origin check only). 202 whatever the account state (no enumeration).
+  // Closed (SIGN_UP_OPEN=false): a 404 before the rate limit or validation, so nothing is created
+  // or sent; the web shows "Coming soon" there anyway (D-229, D-683).
   router.post(
     '/auth/sign-up',
+    (_req, _res, next) => next(deps.signUpOpen ? undefined : new NotFoundError()),
     ...deps.signUpLimit,
     validate({ body: signUpRequestSchema }),
     async (req, res) => {

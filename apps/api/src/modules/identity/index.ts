@@ -78,6 +78,7 @@ export function register(container: Container, router: Router): void {
       sessions,
       auth,
       cookieName,
+      signUpOpen: config.SIGN_UP_OPEN,
       signUpLimit: container.rateLimit('signUp'),
       resendLimit: container.rateLimit('resendVerification'),
       signInLimit: container.rateLimit('signIn'),

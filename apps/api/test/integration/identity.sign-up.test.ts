@@ -255,3 +255,33 @@ describe('POST /auth/sign-up (PP1.1-S04)', () => {
     }
   });
 });
+
+// PP1.14-Y10, D-683: the live site takes no new accounts until legal v1 (A3).
+describe('sign-up closed (SIGN_UP_OPEN=false)', () => {
+  const closed = buildTestApp({
+    jobScope: `test-${randomUUID()}`,
+    config: { SIGN_UP_OPEN: false },
+  });
+
+  it('answers 404 as if the route were not there, creating and sending nothing', async () => {
+    const res = await request(closed.app)
+      .post('/api/v1/auth/sign-up')
+      .set('X-Forwarded-For', '203.0.113.11')
+      .send(body({ email: 'closed@example.com' }));
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('NOT_FOUND');
+    expect(await prisma.user.count({ where: { emailNormalized: 'closed@example.com' } })).toBe(0);
+    expect(await prisma.outboxEvent.count()).toBe(0);
+    expect(closed.mailer.sent).toHaveLength(0);
+  });
+
+  it('still signs existing accounts in', async () => {
+    const passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
+    await createVerifiedUser(closed.container, { email: 'member@example.com', passwordHash });
+    const res = await request(closed.app)
+      .post('/api/v1/auth/sign-in')
+      .set('X-Forwarded-For', '203.0.113.12')
+      .send({ email: 'member@example.com', password: PASSWORD });
+    expect(res.status).toBe(200);
+  });
+});

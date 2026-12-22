@@ -282,6 +282,13 @@ describe('loadConfig', () => {
       expect(loadConfig(omit(hosted('staging'), 'SENTRY_DSN')).SENTRY_DSN).toBeUndefined();
     });
 
+    it('accepts SENTRY_DSN=off in production, read as unset (PP1.14-Y10, D-683)', () => {
+      expect(loadConfig({ ...hosted('production'), SENTRY_DSN: 'off' }).SENTRY_DSN).toBeUndefined();
+      expect(errorOf({ ...hosted('production'), SENTRY_DSN: 'of' }).message).toContain(
+        'SENTRY_DSN — invalid',
+      );
+    });
+
     describe('SMTP in production: TLS and a login (PP1.14-Y4, D-661)', () => {
       const PASS = 'Mailb0xPassw0rdFromCpanel';
       const smtp = {
@@ -387,6 +394,18 @@ describe('loadConfig', () => {
     ).toEqual({ signUp: [{ windowSec: 60, max: 9, keyBy: 'ip' }] });
     expect(() => loadConfig({ ...valid(), RATE_LIMIT_OVERRIDES: '[1]' })).toThrow(
       'RATE_LIMIT_OVERRIDES — invalid',
+    );
+  });
+
+  it('takes LOG_FILE as an absolute path, 10 MB by default (PP1.14-Y10, D-683)', () => {
+    expect(loadConfig(valid()).LOG_FILE).toBeUndefined();
+    const config = loadConfig({ ...valid(), LOG_FILE: '/home/u/logs/api.log' });
+    expect([config.LOG_FILE, config.LOG_FILE_MAX_MB]).toEqual(['/home/u/logs/api.log', 10]);
+    expect(errorOf({ ...valid(), LOG_FILE: 'logs/api.log' }).message).toContain(
+      'LOG_FILE — invalid',
+    );
+    expect(errorOf({ ...valid(), LOG_FILE_MAX_MB: '0' }).message).toContain(
+      'LOG_FILE_MAX_MB — invalid',
     );
   });
 

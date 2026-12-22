@@ -7,7 +7,14 @@
 //     --web https://<domain> --domain <domain> --mail-domain <sending domain> \
 //     --files https://<public files domain> [--file-url <a public image URL>] [--version <sha>]
 // On Yegara (PP1.14-Y5) the web, the API and the files share one origin: --api, --web and
-// --files are all https://<domain>.
+// --files are all https://<domain>. Its mail records are cPanel's (PP1.14-Y10, D-683):
+// --mail-dns cpanel looks for SPF on the domain itself and DKIM at default._domainkey; and
+// --sign-up closed checks that the API takes no new accounts before legal v1 (an empty POST,
+// refused before anything is read):
+//
+//   node tools/ops/smoke-production.mjs --api https://<site> --web https://<site> \
+//     --files https://<site> --domain <mail domain> --mail-domain <mail domain> \
+//     --mail-dns cpanel --sign-up closed [--version <sha>]
 
 import { parseArgs } from 'node:util';
 
@@ -119,6 +126,19 @@ export async function runChecks(opts, fetchImpl = fetch) {
       return [res.status === 200 && type.startsWith('image/'), `HTTP ${res.status}, ${type}`];
     });
   }
+  // Sign-up closed until legal v1 (A3, D-683): 404 before validation, so the empty body never
+  // matters; an open route answers 400 to it (and creates nothing either).
+  if (opts['sign-up']) {
+    await add(`Sign-up ${opts['sign-up']}`, async () => {
+      const res = await fetchImpl(`${opts.api}/api/v1/auth/sign-up`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      const expected = opts['sign-up'] === 'closed' ? 404 : 400;
+      return [res.status === expected, `HTTP ${res.status}`];
+    });
+  }
   const dns = (name, label, test) =>
     add(label, async () => {
       const records = await txt(fetchImpl, name);
@@ -130,11 +150,13 @@ export async function runChecks(opts, fetchImpl = fetch) {
   } else checks.push(['DMARC record', false, '--domain not given']);
   if (opts['mail-domain']) {
     const mail = opts['mail-domain'];
-    // The names Resend showed when the domain was added (runbook step 1); these are its defaults.
-    await dns(opts['spf-name'] ?? `send.${mail}`, 'SPF record', (r) => r.startsWith('v=spf1'));
-    await dns(opts['dkim-name'] ?? `resend._domainkey.${mail}`, 'DKIM record', (r) =>
-      r.includes('p='),
-    );
+    // The names Resend showed when the domain was added (runbook step 1) are its defaults;
+    // cPanel's Email Deliverability puts SPF on the domain and DKIM under `default` (D-683).
+    const cpanel = opts['mail-dns'] === 'cpanel';
+    const spfName = opts['spf-name'] ?? (cpanel ? mail : `send.${mail}`);
+    const dkimName = opts['dkim-name'] ?? `${cpanel ? 'default' : 'resend'}._domainkey.${mail}`;
+    await dns(spfName, 'SPF record', (r) => r.startsWith('v=spf1'));
+    await dns(dkimName, 'DKIM record', (r) => r.includes('p='));
   } else checks.push(['SPF and DKIM records', false, '--mail-domain not given']);
   return checks;
 }
@@ -152,6 +174,8 @@ async function main() {
         'version',
         'spf-name',
         'dkim-name',
+        'mail-dns',
+        'sign-up',
       ].map((name) => [name, { type: 'string' }]),
     ),
   });
