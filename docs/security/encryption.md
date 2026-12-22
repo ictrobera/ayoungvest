@@ -18,8 +18,9 @@ switched on yet. Provider pages read on **2026-12-05**; quotes are verbatim. TLS
 | Sentry (EU, Frankfurt) | Scrubbed error reports | 1.0 and 1.1 refused; 1.2, 1.3 accepted | Not stated on its public pages | **Open (O-2)** |
 | Resend | Names, emails, account emails | 1.0 and 1.1 refused; 1.2, 1.3 accepted | "AES-256"; **stored in the United States** | OK; location **counsel item** |
 | Plausible (EU) | Page paths, no IDs (off until the domain) | Server accepts 1.0+; browsers use 1.2+ | "secured at rest"; backups AES-256 | Not on yet |
-| **Yegara** shared hosting (site, API, PostgreSQL 13, files; live since 2026-12-17) | All the data, from the cut-over (Y7) | AutoSSL certificate on LiteSpeed; to measure on `<domain>`; PostgreSQL on `localhost` only, no TLS needed on the same machine (D-678) | Not stated; taken as **not encrypted** (shared hosting) | **Open (O-3)** |
+| **Yegara** shared hosting (site, API, PostgreSQL 13, files; live since 2026-12-17) | All the data, from the cut-over (Y7) | AutoSSL certificate on LiteSpeed; `ayoungvest.youngvest.net` accepts 1.2 and 1.3, refuses 1.0 and 1.1 (measured 2026-12-22, D-683); PostgreSQL on `localhost` only, no TLS needed on the same machine (D-678) | Not stated; taken as **not encrypted** (shared hosting) | **Open (O-3)** |
 | **Yegara:** our backups and Robera's copies | Nightly `pg_dump` and files folder (30 days; copies five weeks) | `pg_dump` over `localhost`; downloaded over cPanel's HTTPS | **We encrypt** (AES-256-GCM, key wrapped with RSA-4096; private key off the server, D-672, D-681) | OK |
+| **Yegara** mail server (since 2026-12-22, Y10) | Account emails: address, name, links | API → `zombie.hostns.io:465`, implicit TLS, certificate checked (D-661); the server accepts 1.2 and 1.3, refuses 1.0 and 1.1 (measured 2026-12-22); onward to the recipient as the host's mail server negotiates | The host's mail queue and logs; not stated, taken as not encrypted (O-3) | OK in transit; at rest **O-3** |
 
 **Our clients never go below TLS 1.2.** The API runs on Node, whose default minimum is TLS 1.2
 (`tls.DEFAULT_MIN_VERSION` is `TLSv1.2` on Node 24 and 26), so its connections to Supabase, R2,
@@ -133,6 +134,12 @@ internal connection was plain `redis://` on Render's private network (O-1).
   crosses a network; their password is in `.env` (600) and, for `pg_dump` and `psql`, in a
   password file of the account's own that lives only while they run (D-681). The API's own connections (Sentry, the mailbox's SMTP with
   the certificate checked, D-661) stay at TLS 1.2 or higher (Node's default).
+- Email (since 2026-12-22, D-683): the API signs in to the account's own mailbox
+  `no-reply@youngvest.net` on `zombie.hostns.io:465` (implicit TLS; `mail.youngvest.net` is behind
+  Cloudflare's proxy and can't carry SMTP). The mailbox password is only in `.env` (600).
+- The API's log (`~/logs/ayoungvest-api.log`, D-683) is a plain file, 600, in a 700 folder, at
+  most 10 MB plus one older file; it holds account IDs and IPs with the last part zeroed, never
+  emails, passwords, cookies or bodies (D-168).
 - At rest: Yegara's pages read don't say whether the disks are encrypted; on shared hosting we
   assume they aren't (O-3). What protects the data there: the files folder outside `public_html`,
   private files only through signed links (D-646), `.env` readable by the account only (`600`),
@@ -157,6 +164,7 @@ internal connection was plain `redis://` on Render's private network (O-1).
 - **O-3 (Robera, ask Yegara support):** whether the server's disks and JetBackup's copies are
   encrypted at rest, and where the server is (C-7). Until answered, SEC-06's "at rest" is met for
   the backups (ours) but not shown for the live data on Yegara.
-- **Re-measure** after the cut-over: `<domain>` on Yegara (TLS 1.0 and 1.1 should be refused;
-  LiteSpeed's settings are the host's). Before it, after the domain and the R2 buckets exist: the domain's zone (Minimum TLS 1.2) and
-  the account's R2 endpoint.
+- **Re-measured on Yegara (2026-12-22, D-683):** `ayoungvest.youngvest.net:443` and the mail
+  server `zombie.hostns.io:465` refuse TLS 1.0 and 1.1 (protocol-version alert, measured from the
+  server with the client allowing them) and accept 1.2 and 1.3. The Render stand-ins' items (the
+  domain's zone on Cloudflare, Minimum TLS 1.2, and the R2 endpoint) lapse with the cut-over.
