@@ -21,7 +21,7 @@ import {
 } from '@ayoungvest/shared';
 import { Router, type RequestHandler } from 'express';
 
-import { NotFoundError } from '../../../shared/domain/errors.js';
+import { NotFoundError } from '../../../shared/application/errors.js';
 import { requireAuth } from '../../../shared/http/middleware/require-auth.js';
 import { requireRecentAuth } from '../../../shared/http/middleware/require-recent-auth.js';
 import { validate } from '../../../shared/http/middleware/validate.js';
