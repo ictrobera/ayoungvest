@@ -243,8 +243,12 @@ cPanel interface on this server has no Terminal page. Connections to the server 
 `~/node24.prev`), then `touch ~/ayoungvest-api/tmp/restart.txt` and check
 `/api/v1/health`. Back: `rm -rf ~/node24 && mv ~/node24.prev ~/node24`, restart again.
 
-**Open:** one database login for migrations and the app (whether cPanel lets the owner restrict a
-second login, D-251, is to be tested); `db:smoke` reports it.
+**Open:** one database login for migrations and the app; `db:smoke` reports it. A second, restricted
+login works on Yegara (tested 2026-12-23, D-687): create it in cPanel → PostgreSQL Databases and
+**Grant all privileges** on the database (cPanel admits a login only where it granted one), then,
+as `youngvng_api`, grant it `SELECT, INSERT, UPDATE, DELETE` on the tables, `USAGE, SELECT` on the
+sequences and the same through `ALTER DEFAULT PRIVILEGES`. It can't alter or drop the tables; it can
+create tables of its own in `public`. Not switched over yet.
 
 ## 5. Sentry (error tracking)
 
