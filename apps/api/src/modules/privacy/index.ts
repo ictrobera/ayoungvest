@@ -135,6 +135,7 @@ export function accountPurgeService(container: Container): AccountPurgeService {
   const repo = new PrismaDeletionRepository(container.prisma);
   return new AccountPurgeService({
     repo,
+    newId,
     newToken: generateToken,
     audit: auditService(container),
     sendReminder: reminder,

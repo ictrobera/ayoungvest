@@ -33,6 +33,7 @@
     "search:reindex": "tsx --conditions=development --env-file-if-exists=.env src/scripts/search-reindex.ts",
     "admin:create": "tsx --conditions=development --env-file-if-exists=.env src/scripts/create-admin.ts",
     "moderation:act": "tsx --conditions=development --env-file-if-exists=.env src/scripts/moderation-act.ts",
+    "privacy:redelete": "tsx --conditions=development --env-file-if-exists=.env src/scripts/privacy-redelete.ts",
     "opportunities:import": "tsx --conditions=development --env-file-if-exists=.env src/scripts/opportunities-import.ts",
     "metrics:backfill": "tsx --conditions=development --env-file-if-exists=.env src/scripts/metrics-backfill.ts"
   },

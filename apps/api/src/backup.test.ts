@@ -22,10 +22,18 @@ import {
   publicKeyFrom,
 } from '../scripts/backup-crypt.mjs';
 import { openBackup } from '../scripts/backup-keys.mjs';
-import { backup, backupName, expiredBackups, optionFile } from '../scripts/backup.mjs';
+import {
+  backup,
+  backupName,
+  engineOf,
+  expiredBackups,
+  optionFile,
+  pgDumpArgs,
+} from '../scripts/backup.mjs';
+import { passLine, pgTarget, withPgConnection } from '../scripts/pg-client.mjs';
 
-// The Yegara backup (PP1.14-Y6b, D-672, D-673): encryption, names and expiry, and one run of the
-// backup with a stand-in for mysqldump.
+// The Yegara backup (PP1.14-Y6b, D-672, D-673; PostgreSQL: Y9, D-681): encryption, names and
+// expiry, and runs of the backup with stand-ins for pg_dump and mysqldump.
 const PASSPHRASE = 'correct horse battery staple';
 let keys: { publicLine: string; privatePem: string };
 beforeAll(() => {
@@ -193,11 +201,129 @@ describe('a backup run', () => {
     expect(readdirSync(env.BACKUP_DIR)).toEqual([]);
   });
 
-  it('needs the public key and a MySQL owner URL', async () => {
+  it('needs the public key and a PostgreSQL or MySQL owner URL', async () => {
     const { env } = setUp();
     await expect(backup({ ...env, BACKUP_PUBLIC_KEY: '' })).rejects.toThrow('BACKUP_PUBLIC_KEY');
-    await expect(
-      backup({ ...env, MIGRATION_DATABASE_URL: 'postgresql://x@localhost/db' }),
-    ).rejects.toThrow('mysql://');
+    await expect(backup({ ...env, MIGRATION_DATABASE_URL: 'sqlite:///tmp/db' })).rejects.toThrow(
+      'postgresql:// or mysql://',
+    );
+  });
+});
+
+describe('PostgreSQL connection for pg_dump and psql (D-681)', () => {
+  it('picks the engine from the URL as the app does', () => {
+    expect(engineOf('postgresql://o@localhost/db')).toBe('postgresql');
+    expect(engineOf('postgres://o@localhost/db')).toBe('postgresql');
+    expect(engineOf('mysql://o@localhost/db')).toBe('mysql');
+    expect(() => engineOf('')).toThrow('postgresql:// or mysql://');
+  });
+
+  it('escapes the password file and reads the socket and TLS settings from the URL', () => {
+    expect(passLine('ac:owner', 'p:a\\ss')).toBe('*:*:*:ac\\:owner:p\\:a\\\\ss\n');
+    const t = pgTarget(
+      'postgresql://youngvng_api:p%3Aw@localhost:5432/youngvng_ayoungvest?sslmode=verify-full',
+    );
+    expect(t).toMatchObject({
+      host: 'localhost',
+      port: '5432',
+      user: 'youngvng_api',
+      password: 'p:w',
+      database: 'youngvng_ayoungvest',
+      sslmode: 'verify-full',
+    });
+    expect(pgTarget('postgresql://u:p@localhost/db?host=/var/run/postgresql').host).toBe(
+      '/var/run/postgresql',
+    );
+    expect(() => pgTarget('mysql://u:p@localhost/db')).toThrow('postgresql://');
+  });
+
+  it('gives no password as an argument or variable, and deletes the file afterwards', async () => {
+    let seen = '';
+    let passfile = '';
+    const args = await withPgConnection(
+      'postgresql://ac_owner:s3cret@localhost:5432/ac_db?sslmode=require',
+      async (c: { args: string[]; env: Record<string, string>; database: string }) => {
+        passfile = c.env.PGPASSFILE!;
+        seen = readFileSync(passfile, 'utf8');
+        expect(c.env.PGPASSWORD).toBeUndefined();
+        expect(c.env.PGSSLMODE).toBe('require');
+        return pgDumpArgs(c);
+      },
+      { PGPASSWORD: 'leaked', DATABASE_URL: 'postgresql://x:leaked@h/d' },
+    );
+    expect(seen).toBe('*:*:*:ac_owner:s3cret\n');
+    expect(() => readFileSync(passfile)).toThrow();
+    expect(args.join(' ')).not.toContain('s3cret');
+    expect(args).toEqual(
+      expect.arrayContaining([
+        '--host=localhost',
+        '--username=ac_owner',
+        '--no-password',
+        '--schema=public',
+        '--no-owner',
+        '--no-privileges',
+        '--dbname=ac_db',
+      ]),
+    );
+  });
+});
+
+describe('a backup run on PostgreSQL', () => {
+  /** A stand-in for pg_dump that records its arguments and password file. */
+  function fakePgDump(dir: string, complete = true) {
+    const bin = join(dir, 'pg_dump');
+    writeFileSync(
+      bin,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--version" ]; then echo "pg_dump (PostgreSQL) 13.23"; exit 0; fi',
+        `printf '%s\\n' "$@" > "${dir}/args"`,
+        `cat "$PGPASSFILE" > "${dir}/pass"`,
+        'echo "CREATE SCHEMA public;"',
+        'echo "CREATE TABLE public.users (id uuid);"',
+        complete
+          ? 'printf -- "--\\n-- PostgreSQL database dump complete\\n--\\n\\n\\\\unrestrict abc\\n"'
+          : 'exit 0',
+      ].join('\n'),
+    );
+    chmodSync(bin, 0o755);
+    return bin;
+  }
+
+  function setUp(complete = true) {
+    const dir = mkdtempSync(join(tmpdir(), 'av-pg-backup-test-'));
+    const env = {
+      BACKUP_PUBLIC_KEY: keys.publicLine,
+      BACKUP_DIR: join(dir, 'backups'),
+      MIGRATION_DATABASE_URL: 'postgresql://youngvng_api:s3cret@localhost:5432/youngvng_ayoungvest',
+      AV_PG_DUMP: fakePgDump(dir, complete),
+    };
+    return { dir, env };
+  }
+
+  it('dumps through pg_dump with the password in a file only', async () => {
+    const { dir, env } = setUp();
+    const line = await backup(env, new Date('2026-12-21T03:15:00Z'));
+    expect(line).toMatch(
+      /^backup: ayoungvest-2026-12-21T0315Z in \d+ s: database .* MB, files none/,
+    );
+    const sql = join(dir, 'dump.sql.gz');
+    await openBackup(
+      join(env.BACKUP_DIR, 'ayoungvest-2026-12-21T0315Z.db.sql.gz.avb'),
+      sql,
+      keys.privatePem,
+      PASSPHRASE,
+    );
+    expect(gunzipSync(readFileSync(sql)).toString()).toContain('CREATE TABLE public.users');
+    const args = readFileSync(join(dir, 'args'), 'utf8');
+    expect(args).toContain('--dbname=youngvng_ayoungvest\n');
+    expect(args).not.toContain('s3cret');
+    expect(readFileSync(join(dir, 'pass'), 'utf8')).toBe('*:*:*:youngvng_api:s3cret\n');
+  });
+
+  it('fails on a dump without "dump complete" and keeps nothing of it', async () => {
+    const { env } = setUp(false);
+    await expect(backup(env)).rejects.toThrow('no closing line');
+    expect(readdirSync(env.BACKUP_DIR)).toEqual([]);
   });
 });

@@ -1,8 +1,22 @@
 // Tests for the release script's pure parts (PP1.14-Y6, D-670).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { lockedVersions, serverPackageJson, untestedVersions } from './release.mjs';
+import { lockedVersions, SERVER_SCRIPTS, serverPackageJson, untestedVersions } from './release.mjs';
+
+describe('SERVER_SCRIPTS', () => {
+  it('ships every script a server script imports (PP1.14-Y9)', () => {
+    const dir = resolve(import.meta.dirname, '../../apps/api/scripts');
+    for (const name of SERVER_SCRIPTS) {
+      const source = readFileSync(join(dir, name), 'utf8');
+      for (const [, imported] of source.matchAll(/from '\.\/([\w-]+\.mjs)'/g)) {
+        assert.ok(SERVER_SCRIPTS.includes(imported), `${name} imports ${imported}`);
+      }
+    }
+  });
+});
 
 const api = {
   dependencies: { fastify: '5.0.0', '@ayoungvest/shared': '*' },

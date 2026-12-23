@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 // Rehearses a Yegara release on this machine (PP1.14-Y6, D-671): a home folder laid out as cPanel
-// lays it out (~/ayoungvest-releases, ~/ayoungvest-api with .env, ~/public_html with the `api/`
-// folder Setup Node.js App makes), a new empty MySQL database in the local Docker MySQL, and the
-// release's own archive and activate.sh. Then app.cjs started as Passenger would, the cron tick,
-// the server commands, the nightly backup (opened again with a throwaway key; Y6b, D-672), and a
-// second activation (nothing to install, nothing to migrate).
+// lays it out (~/ayoungvest-releases, ~/ayoungvest-api with .env, ~/public_html with an `api/`
+// folder), a new empty database, and the release's own archive and activate.sh. Then app.cjs
+// started as Passenger would, the cron tick, the server commands, the nightly backup (opened
+// again with a throwaway key; Y6b, D-672), the restore of that backup into a scratch database with
+// `.env.drill` as restore.md A5 does it (Y9, D-681), and a second activation (nothing to install,
+// nothing to migrate).
+//
+// The database is PostgreSQL 13.23 without pg_trgm with one login, as on Yegara (the default,
+// D-678, D-681; a throwaway container), or the local Docker MySQL (`--db mysql`, Y6a).
 //
 //   node tools/release/release.mjs --out .release      (prints the archive's path)
-//   node tools/release/rehearse.mjs .release/ayoungvest-<sha>.tar.gz [--keep]
+//   node tools/release/rehearse.mjs .release/ayoungvest-<sha>.tar.gz [--db mysql] [--keep]
 //
-// Needs Docker's MySQL (npm run infra:up), Mailpit, apps/api/.env and the npm registry.
+// Needs Docker, Mailpit, apps/api/.env and the npm registry (MySQL: npm run infra:up).
 // What it can't show: Passenger and LiteSpeed themselves, Setup Node.js App's environment, the
 // FTPS upload, Yegara's limits.
 
@@ -32,12 +36,17 @@ import { gunzipSync } from 'node:zlib';
 
 import { generateBackupKeys } from '../../apps/api/scripts/backup-crypt.mjs';
 import { openBackup } from '../../apps/api/scripts/backup-keys.mjs';
+import { PG_DUMP_END } from '../../apps/api/scripts/backup.mjs';
 
 import { writeMysqlClients } from './docker-mysql.mjs';
+import { startPostgres13, writePgClients } from './docker-postgres.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const DB = 'ayoungvest_rehearsal';
+const DRILL_DB = 'ayoungvest_rehearsal_drill';
 const PORT = 3190;
+const PG_PORT = 5494;
+const PG_CONTAINER = 'ayoungvest-rehearsal-pg13';
 const results = [];
 const check = (name, ok, detail = '') => results.push([name, ok, detail]);
 
@@ -71,11 +80,63 @@ function localEnv() {
   return env;
 }
 
+/** The local Docker MySQL (Y6a): a database each for the release and the drill, two logins. */
+function mysqlEngine(local, home) {
+  const appUrl = new URL(local.MYSQL_DATABASE_URL_TEST);
+  const ownerUrl = new URL(local.MYSQL_MIGRATION_DATABASE_URL_TEST);
+  for (const db of [DB, DRILL_DB]) {
+    mysqlRoot(
+      `DROP DATABASE IF EXISTS ${db}; CREATE DATABASE ${db} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;` +
+        ` GRANT ALL PRIVILEGES ON ${db}.* TO '${decodeURIComponent(ownerUrl.username)}'@'%';` +
+        ` GRANT SELECT, INSERT, UPDATE, DELETE ON ${db}.* TO '${decodeURIComponent(appUrl.username)}'@'%';`,
+    );
+  }
+  const at = (base, db) => Object.assign(new URL(base.href), { pathname: `/${db}` }).href;
+  const { mysqldump, mysql } = writeMysqlClients(join(home, 'bin'));
+  return {
+    label: 'MySQL',
+    urls: (db) => ({ DATABASE_URL: at(appUrl, db), MIGRATION_DATABASE_URL: at(ownerUrl, db) }),
+    clientEnv: { AV_MYSQLDUMP: mysqldump, AV_MYSQL: mysql },
+    triggers: (out) => /4 audit triggers in place \(4 created\)/.test(out),
+    triggersName: 'the triggers are created',
+    dumpLooksRight: (sql) =>
+      sql.includes('CREATE TABLE `audit_events`') &&
+      sql.includes('audit_events_no_update') &&
+      sql.includes('-- Dump completed'),
+    stop: () => mysqlRoot(`DROP DATABASE IF EXISTS ${DB}; DROP DATABASE IF EXISTS ${DRILL_DB};`),
+  };
+}
+
+/** PostgreSQL 13.23 without pg_trgm (D-678), one login owning both databases, as on Yegara. */
+async function postgresEngine(_local, home) {
+  const pg = await startPostgres13(PG_CONTAINER, PG_PORT);
+  const password = 'rehearsal:pw\\only';
+  pg.sql(`CREATE ROLE youngvng_api LOGIN PASSWORD '${password}';`);
+  for (const db of [DB, DRILL_DB]) pg.sql(`CREATE DATABASE ${db} OWNER youngvng_api;`);
+  const at = (db) =>
+    `postgresql://youngvng_api:${encodeURIComponent(password)}@127.0.0.1:${PG_PORT}/${db}`;
+  const clients = writePgClients(join(home, 'bin'), PG_CONTAINER);
+  return {
+    label: `PostgreSQL ${pg.sql('SHOW server_version;').trim().split(' ')[0]}`,
+    urls: (db) => ({ DATABASE_URL: at(db), MIGRATION_DATABASE_URL: at(db) }),
+    clientEnv: { AV_PG_DUMP: clients.pg_dump, AV_PSQL: clients.psql },
+    triggers: (out) => out.includes('db-audit-triggers: not a MySQL database'),
+    triggersName: 'no MySQL triggers on PostgreSQL (the grants guard the audit log)',
+    dumpLooksRight: (sql) =>
+      sql.includes('CREATE TABLE public.audit_events') &&
+      !sql.includes('OWNER TO') &&
+      !sql.includes('GRANT ') &&
+      sql.includes(PG_DUMP_END),
+    stop: () => pg.stop(),
+  };
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { keep: { type: 'boolean' } },
+    options: { keep: { type: 'boolean' }, db: { type: 'string', default: 'postgresql' } },
   });
+  if (!['postgresql', 'mysql'].includes(values.db)) throw new Error('--db postgresql or mysql');
   const archive = resolve(positionals[0] ?? '');
   if (!existsSync(archive) || !existsSync(`${archive}.sha256`)) {
     throw new Error('give the release archive (with its .sha256 next to it)');
@@ -89,26 +150,16 @@ async function main() {
   copyFileSync(archive, join(releases, basename(archive)));
   copyFileSync(`${archive}.sha256`, join(releases, `${basename(archive)}.sha256`));
 
-  // A fresh database, an owner and the app login, as cPanel's MySQL Databases page makes them.
+  // A fresh database and its logins, as cPanel's database pages make them.
   const local = localEnv();
-  const appUrl = new URL(local.MYSQL_DATABASE_URL_TEST);
-  const ownerUrl = new URL(local.MYSQL_MIGRATION_DATABASE_URL_TEST);
-  mysqlRoot(
-    `DROP DATABASE IF EXISTS ${DB}; CREATE DATABASE ${DB} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;` +
-      ` GRANT ALL PRIVILEGES ON ${DB}.* TO '${decodeURIComponent(ownerUrl.username)}'@'%';` +
-      ` GRANT SELECT, INSERT, UPDATE, DELETE ON ${DB}.* TO '${decodeURIComponent(appUrl.username)}'@'%';`,
-  );
-  appUrl.pathname = `/${DB}`;
-  ownerUrl.pathname = `/${DB}`;
+  const engine = await (values.db === 'mysql' ? mysqlEngine : postgresEngine)(local, home);
+  console.log(`rehearse: on ${engine.label}`);
   const origin = `http://127.0.0.1:${PORT}`;
   const backupKeys = generateBackupKeys('rehearsal passphrase only');
-  // mysqldump runs inside the Docker MySQL (docker-mysql.mjs).
-  const { mysqldump } = writeMysqlClients(join(home, 'bin'));
   const settings = {
     ...Object.fromEntries(Object.entries(local).filter(([name]) => !name.includes('_TEST'))),
     NODE_ENV: 'production',
-    DATABASE_URL: appUrl.href,
-    MIGRATION_DATABASE_URL: ownerUrl.href,
+    ...engine.urls(DB),
     STORAGE_DRIVER: 'disk',
     STORAGE_DIR: join(home, 'ayoungvest-files'),
     STORAGE_URL_SECRET: randomBytes(24).toString('hex'),
@@ -148,7 +199,7 @@ async function main() {
       'the cron line is printed on the first release',
       first.out.includes('deploy/cron-tick.sh'),
     );
-    check('the triggers are created', /4 audit triggers in place \(4 created\)/.test(first.out));
+    check(engine.triggersName, engine.triggers(first.out));
     check(
       "the site is in public_html, cPanel's api/ folder kept",
       ['.htaccess', 'index.html', 'landing.html', 'web-headers.json'].every((f) =>
@@ -171,7 +222,7 @@ async function main() {
     const release = readFileSync(join(app, 'RELEASE'), 'utf8');
     const sha = /^commit=(\w+)/m.exec(release)?.[1];
     check(
-      'app.cjs starts the API: health ok on MySQL, the release commit as version',
+      `app.cjs starts the API: health ok on ${engine.label}, the release commit as version`,
       health?.data?.checks?.db === 'ok' && health?.data?.version === sha,
       `${health?.data?.version ?? 'no answer'}`,
     );
@@ -197,19 +248,27 @@ async function main() {
       // test/integration/db-smoke.test.ts on MySQL.
       const dockerOnly =
         script === 'db:smoke' && run.out.includes('the connection is neither encrypted nor local');
+      // PostgreSQL with one login, as on Yegara today: db:smoke refuses it by name, as it does
+      // there (D-251 open, production-services.md §4h), so that refusal is the expected answer.
+      const oneLogin =
+        script === 'db:smoke' &&
+        values.db === 'postgresql' &&
+        run.out.includes('connected as "youngvng_api", expected app_user');
       check(
         `npm run ${script} on the server`,
-        run.status === 0 || dockerOnly,
+        run.status === 0 || dockerOnly || oneLogin,
         dockerOnly
           ? 'login ok; stops at the locality test, as expected through Docker (not on Yegara)'
-          : run.out.trim().split('\n').slice(-3).join(' | '),
+          : oneLogin
+            ? 'refuses the single login by name, as on Yegara (D-251 open)'
+            : run.out.trim().split('\n').slice(-3).join(' | '),
       );
     }
 
     mkdirSync(join(settings.STORAGE_DIR, 'public/re'), { recursive: true });
     writeFileSync(join(settings.STORAGE_DIR, 'public/re/hearsal.webp'), 'a photo');
     const nightly = sh('bash', [join(app, 'deploy/backup.sh')], {
-      env: { ...serverEnv, AV_MYSQLDUMP: mysqldump },
+      env: { ...serverEnv, ...engine.clientEnv },
     });
     const backupLog = readFileSync(join(home, 'logs/ayoungvest-backup.log'), 'utf8').trim();
     const backups = join(home, 'ayoungvest-backups');
@@ -218,28 +277,58 @@ async function main() {
     if (nightly.status === 0 && stem) {
       await openBackup(
         join(backups, `${stem}.db.sql.gz.avb`),
-        join(home, 'db.sql.gz'),
+        join(home, `${stem}.db.sql.gz`),
         backupKeys.privatePem,
         'rehearsal passphrase only',
       );
       await openBackup(
         join(backups, `${stem}.files.tar.gz.avb`),
-        join(home, 'files.tar.gz'),
+        join(home, `${stem}.files.tar.gz`),
         backupKeys.privatePem,
         'rehearsal passphrase only',
       );
-      const sql = gunzipSync(readFileSync(join(home, 'db.sql.gz'))).toString();
-      const tar = gunzipSync(readFileSync(join(home, 'files.tar.gz')));
-      opened =
-        sql.includes('CREATE TABLE `audit_events`') &&
-        sql.includes('audit_events_no_update') &&
-        sql.includes('-- Dump completed') &&
-        tar.includes(Buffer.from('public/re/hearsal.webp'));
+      const sql = gunzipSync(readFileSync(join(home, `${stem}.db.sql.gz`))).toString();
+      const tar = gunzipSync(readFileSync(join(home, `${stem}.files.tar.gz`)));
+      opened = engine.dumpLooksRight(sql) && tar.includes(Buffer.from('public/re/hearsal.webp'));
     }
     check(
       'the nightly backup: dump and files encrypted, opened with the private key',
       opened,
       backupLog.split('\n').at(-1)?.replace(/^\S+ /, ''),
+    );
+
+    // restore.md A5: a scratch database and folder through .env.drill, production untouched.
+    const drillFiles = join(home, 'ayoungvest-drill-files');
+    writeFileSync(
+      join(app, '.env.drill'),
+      Object.entries({ ...engine.urls(DRILL_DB), STORAGE_DIR: drillFiles })
+        .map(([k, v]) => `${k}=${v}`)
+        .join('\n') + '\n',
+      { mode: 0o600 },
+    );
+    const drill = opened
+      ? sh(
+          'node',
+          [
+            '--env-file=.env.drill',
+            'scripts/backup-restore.mjs',
+            join(home, `${stem}.db.sql.gz`),
+            '--files',
+            join(home, `${stem}.files.tar.gz`),
+          ],
+          { cwd: app, env: { ...serverEnv, ...engine.clientEnv } },
+        )
+      : { status: 1, out: 'no backup to restore' };
+    check(
+      'the backup restored into a scratch database with .env.drill (restore.md A5)',
+      drill.status === 0 &&
+        /restore: \d+ tables, \d+ accounts/.test(drill.out) &&
+        existsSync(join(drillFiles, 'public/re/hearsal.webp')),
+      drill.out
+        .trim()
+        .split('\n')
+        .filter((l) => /imported|tables|done|failed/.test(l))
+        .join(' | '),
     );
 
     const second = sh('bash', ['-c', command], { env: serverEnv });
@@ -259,7 +348,7 @@ async function main() {
     );
   } finally {
     server?.kill('SIGTERM');
-    mysqlRoot(`DROP DATABASE IF EXISTS ${DB};`);
+    if (!values.keep) engine.stop();
     if (!values.keep) rmSync(home, { recursive: true, force: true });
     else console.log(`kept: ${home}`);
   }
