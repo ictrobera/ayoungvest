@@ -29,7 +29,7 @@ test.describe('profile editing', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Edit profile' })).toBeVisible();
     const profileUrl = await page.getByRole('link', { name: 'View profile' }).getAttribute('href');
 
-    await page.getByLabel('Name').fill('Hanna Girma');
+    await page.getByLabel('Name', { exact: true }).fill('Hanna Girma');
     await page.getByLabel('Headline').fill('Builds irrigation sensors');
     await page.getByLabel('Bio').fill('Engineer from Hawassa.');
     await expect(page.getByText('22 of 2000 characters')).toBeVisible();

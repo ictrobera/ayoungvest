@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@/shared/ui/button';
@@ -62,12 +62,27 @@ export function CropDialog({
   onDone: (photo: Blob) => void;
 }) {
   const { t } = useTranslation(['profile', 'common']);
-  const [url] = useState(() => URL.createObjectURL(file));
   const imageRef = useRef<HTMLImageElement>(null);
   const [size, setSize] = useState<Size | null>(null);
   const [crop, setCrop] = useState<Crop>({ x: 0, y: 0, zoom: 1 });
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  // The photo's URL lives exactly as long as the <img>: made when it attaches, revoked when it
+  // detaches (a React 19 ref clean-up). It sits in the dialog's portal, so an effect can run before it
+  // exists, and a URL made once and revoked in an effect's clean-up broke under StrictMode, which
+  // runs that clean-up at once in development: Save stayed disabled (D-685).
+  const attachPhoto = useCallback(
+    (image: HTMLImageElement | null) => {
+      imageRef.current = image;
+      if (!image) return;
+      const url = URL.createObjectURL(file);
+      image.src = url;
+      return () => {
+        imageRef.current = null;
+        URL.revokeObjectURL(url);
+      };
+    },
+    [file],
+  );
 
   const update = (next: Crop) => size && setCrop(clamp(next, size));
   const onKeyDown = (event: React.KeyboardEvent) => {
@@ -131,8 +146,7 @@ export function CropDialog({
           style={{ width: VIEW, height: VIEW }}
         >
           <img
-            ref={imageRef}
-            src={url}
+            ref={attachPhoto}
             alt=""
             draggable={false}
             onLoad={(event) =>

@@ -43,6 +43,7 @@ Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 | **Y9** | **Backups and the restore on PostgreSQL** (built, D-681). `backup.mjs` and `backup-restore.mjs` pick `pg_dump`/`psql` or `mysqldump`/`mysql` from the URL; plain SQL without owners, grants or comments, the password in a temporary PGPASSFILE, "dump complete" required; the restore all or nothing, then migrations and the app login's grants; the drill and the rehearsal on PostgreSQL 13 without pg_trgm; on Yegara the cron line, one backup, opened and restored into a scratch database | ~590 (~270 without the drill and rehearsal) | Y8 |
 | **Y10** | **Production settings on Yegara** (built and live, D-683). The mailbox and SMTP settings (`zombie.hostns.io:465`), SPF, DKIM and DMARC passing; `SENTRY_DSN=off` accepted in production until the account exists; the API's log as a file (`LOG_FILE`; lsnode drops stdout); `TRUST_PROXY=1` measured right; sign-up closed at the API (`SIGN_UP_OPEN=false`); `APP_ENV=production`; the smoke check for cPanel's mail records and closed sign-up; password reset, data export and an account deletion run once on the live site | ~150 (~330 with tests) | Y9 |
 | **Y11** | **`main` on Yegara, the stand-ins gone** (built, D-684; `main` live). Release `72e35f3` from `main` activated (smoke check 12 of 12, backup on `main`'s scripts); the stand-ins' code, config, CI and docs removed (Pages Functions and the relay, Render's preview mode, the Supabase tools, Resend, the S3/R2 adapter and RustFS, the GitHub `db-backup`), and MySQL support (Sabona chose): disk storage and SMTP are the only adapters, locally too; `*.mysql.md` notes keep PORT-01; a failed migration run retried once; Gate A rechecked, CI, ZAP and Lighthouse run on `main` | ~360 added, ~6,100 removed (production code) | Y10 |
+| **Y12** | **The vite fix live, the crop dialog fixed** (built, D-685; `9004a1c` live). Release from `main` after #188 and the Dependabot bumps (vite 8.4.4, alerts #25/#26); the server's ignored `.env` lines and old build files deleted; CI's browser tests on `main` red on the newly enabled photo test: the crop dialog's blob URL died under StrictMode, now tied to the `<img>` by a callback ref | ~20 | Y11 |
 
 **Total ~2,300 lines in 7 slices** (Y6 built as Y6a and Y6b). Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6a → Y6b → Y7.
 Each slice keeps the free stand-ins working (both adapters, both databases until Y7, D-648), so
@@ -399,3 +400,24 @@ files in the code commit.
   server's `.env` secrets into Bitwarden, DMARC `rua` (Sabona); the monitor (Robera); the 12-29
   purge check (A8, PRF-08); R1c.
 
+### Y12 — The vite fix live, the crop dialog fixed (D-685)
+
+Built on `slice/pp1.14-y12-release-ci`, from `main` at `9004a1c` (Sabona merged #188, #176, #179,
+#185 and #186 on 2026-12-23).
+
+- **Release:** `9004a1c` built with `release.mjs`, uploaded with scp, activated in 18 s (packages
+  reinstalled: no AWS SDK or MariaDB driver). Then, over SSH: `.env` copied to `.env.before-y11`,
+  the ignored `STORAGE_DRIVER` and `MAIL_PROVIDER` lines deleted, `.env` checked, the API
+  restarted; `_headers`, `_routes.json` and `prerender/` deleted from `~/ayoungvest`. Health shows
+  `9004a1c…`, the smoke check 12 of 12, one backup by hand (16:40 UTC). The vite alerts (#25, #26,
+  critical) are closed in production before SEC-07's deadline.
+- **CI on `main`:** the browser job failed on the photo test Y11 had switched on. CI builds the web
+  with `NODE_ENV=test`, so React runs in development mode, and StrictMode's extra effect clean-up
+  revoked the crop dialog's blob URL before the photo loaded; Save stayed disabled until the 30 s
+  timeout. Fixed in `CropDialog.tsx`: a callback ref with a clean-up makes and revokes the URL with
+  the `<img>` itself. Reproduced and checked locally with `NODE_ENV=test`. Production never ran
+  the double clean-up, so the live site was not affected.
+- **Small choice:** `getByLabel('Name', { exact: true })` in the profile spec (a retry also matched
+  `Link name`).
+- **Open:** A1 waits for a fully green CI run on `main` after this merges; #187 (`mysql2` via the
+  Prisma CLI, alert #29) and the `semver` 7.8.6 alert (#28) to settle; R1c.
