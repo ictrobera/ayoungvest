@@ -11,7 +11,6 @@ import { SkipLink } from './SkipLink';
 
 import { SiteBanner } from '@/features/banner/SiteBanner';
 import { LanguageSwitcher } from '@/features/settings/components/LanguageSwitcher';
-import { DesignationNotice } from '@/shared/components/DesignationNotice';
 import { cn } from '@/shared/lib/cn';
 import { buttonVariants } from '@/shared/ui/button';
 
@@ -69,9 +68,10 @@ export function PublicLayout({ children }: { children?: ReactNode }) {
   );
 }
 
-// The designation notice is always there (LEG-03, PP1.14-S04); the legal links once enabled.
+// The legal links once enabled; no footer until then (the designation notice is gone, D-690).
 function PublicFooter({ items }: { items: ReturnType<typeof visibleNavItems> }) {
   const { t } = useTranslation(['legal', 'common']);
+  if (items.length === 0) return null;
   return (
     <footer className="border-t">
       <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-6">
@@ -89,7 +89,6 @@ function PublicFooter({ items }: { items: ReturnType<typeof visibleNavItems> }) 
             ))}
           </ul>
         )}
-        <DesignationNotice variant="site" />
       </div>
     </footer>
   );

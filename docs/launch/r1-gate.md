@@ -57,7 +57,7 @@ These block most rows below. They aren't gate items themselves.
 | W3 | Availability (S08, R3) | Monitors alerting; backups at 30 days; drill within RPO < 24 h, RTO < 8 h, timed; Sentry alert received | **Partly** | [`availability.md`](availability.md). Backups at 30 days and the timed drill: done on Yegara (A5). Missing: the monitor (`ops/monitor/README.md`, "Set-up": Sabona's steps, its defaults now Yegara's addresses, D-684; then the heartbeat URL into the server's `.env`); Sentry alert rules and the forwarded mailbox (`production-services.md` §5, §9), which need the Sentry account | Sabona (monitor, Sentry account) |
 | W4 | Accessibility (S09, R4) | No blocker open; majors fixed or scheduled | **Partly** | As A10 | A tester |
 | W5 | Usability (S10, R5) | ≥ 4 of 5 publish a project in < 10 min without help | **Open** | As A4: kit ready (D-639), no sessions yet | Sabona |
-| W6 | Legal and copy (S11, R6) | Four documents non-v0 and live; copy review signed; StartupET URL; SEC-07 SLA documented; MNT-01 checklist | **Open** | LEG-03 copy review done and texts approved (D-593); `security.yml` and `dependabot.yml` run the audit; the patch SLA is written in [`security-patches.md`](../runbooks/security-patches.md) (D-629). Missing: legal v1 (A3); Sabona's sign-off on the copy review; the StartupET URL (Q-29). The [MNT-01 check](mnt-01-check.md) (D-630) is met except previews (off, D-414, D-421): a known gap for Sabona to accept at sign-off | Sabona; counsel |
+| W6 | Legal and copy (S11, R6) | Four documents non-v0 and live; copy review signed; StartupET URL; SEC-07 SLA documented; MNT-01 checklist | **Open** | LEG-03 copy review done and texts approved (D-593); `security.yml` and `dependabot.yml` run the audit; the patch SLA is written in [`security-patches.md`](../runbooks/security-patches.md) (D-629). Missing: legal v1 (A3); Sabona's sign-off on the copy review. The StartupET URL is no longer needed for R1: the designation notice it linked from is removed (Sabona, D-690); Q-29 waits for the legal resources (P2.10). The [MNT-01 check](mnt-01-check.md) (D-630) is met except previews (off, D-414, D-421): a known gap for Sabona to accept at sign-off | Sabona; counsel |
 
 Dependabot (rechecked 2026-12-23, D-684): **6 open alerts**, all from after 2026-12-10, none in
 the API's runtime packages on the server:
@@ -94,8 +94,7 @@ check.
    Bitwarden; DMARC `rua` (§3 there).
 6. **Sabona:** the monitor (`ops/monitor/README.md`, Set-up), then the heartbeat URL (W3); the
    breach contacts and drill (W2); whether JetBackup covers PostgreSQL.
-7. **Sabona with counsel:** C-1 to C-8 (C-7, the Yegara server's location, first), legal v1, the
-   StartupET URL (A3, W6); then Sabona's sign-up switch (ACC-01, ACC-02 → 54 of 54).
+7. **Sabona with counsel:** C-1 to C-8 (C-7, the Yegara server's location, first), legal v1 (A3, W6); then Sabona's sign-up switch (ACC-01, ACC-02 → 54 of 54).
 8. **A tester:** NVDA, TalkBack, the two phones (A10, W4).
 9. **Sabona:** the usability sessions, last, on production with legal v1 (A4, W5); the
    kit is ready ([`usability.md`](usability.md)).

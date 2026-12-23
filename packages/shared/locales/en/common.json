@@ -191,11 +191,5 @@
     "label": "Announcement",
     "link": "See details",
     "dismiss": "Dismiss announcement"
-  },
-  "designation": {
-    "notice": "AyoungVest doesn’t grant startup designation.",
-    "source": "Designation comes only from the official StartupET platform.",
-    "projectNote": "Publishing a project on AyoungVest doesn’t make it a designated startup.",
-    "projectSource": "To apply for designation, use the official StartupET platform."
   }
 }

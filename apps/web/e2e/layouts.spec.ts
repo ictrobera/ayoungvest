@@ -201,22 +201,11 @@ test('public layout: Sign in but no Sign up, and a footer with no legal links ye
   // Sign up waits for the sign-up switch.
   await expect(banner.getByRole('link', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByRole('link', { name: /sign up/i })).toHaveCount(0);
-  // The footer holds the designation notice (LEG-03); the legal links wait for the legal review.
+  // No footer until the legal links are enabled (after the legal review; D-690).
   await expect(page.getByRole('contentinfo').getByRole('link')).toHaveCount(0);
 });
 
 test('admin layout: link back to the app', async ({ page }) => {
   await open(page, 'admin', '/admin');
   await expect(page.getByRole('link', { name: 'Back to app' })).toBeVisible();
-});
-
-// LEG-03 (PP1.14-S04, D-593): the designation notice closes public pages, both sizes; signed-in
-// pages no longer show it (Sabona, 2026-12-23, D-689).
-test('the designation notice closes a public page, not a signed-in page', async ({ page }) => {
-  const notice = 'AyoungVest doesn’t grant startup designation.';
-  await page.goto('/opportunities');
-  await expect(page.getByRole('contentinfo')).toContainText(notice);
-  await open(page, 'member', '/home');
-  await ready(page);
-  await expect(page.getByRole('main')).not.toContainText(notice);
 });
