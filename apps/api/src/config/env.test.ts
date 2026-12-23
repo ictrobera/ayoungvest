@@ -40,6 +40,7 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   MAIL_SMTP_PORT: '465',
   MAIL_SMTP_USER: 'no-reply@example.com',
   MAIL_SMTP_PASS: 'Mailb0xPassw0rdFromCpanel',
+  SIGN_UP_OPEN: 'false',
   SENTRY_DSN: 'https://publickey@o1.ingest.de.sentry.io/1', // gitleaks:allow fake DSN, only for config validation
   APP_ORIGIN: 'https://app.example.com',
   API_ORIGIN: 'https://api.example.com',
@@ -173,6 +174,14 @@ describe('loadConfig', () => {
   });
 
   describe('production requirements (PP1.14-S00b, D-592; D-661)', () => {
+    it('requires SIGN_UP_OPEN to be set in production only (R1c-F2)', () => {
+      expect(errorOf(omit(hosted('production'), 'SIGN_UP_OPEN')).message).toContain(
+        'SIGN_UP_OPEN — missing',
+      );
+      expect(loadConfig(hosted('production')).SIGN_UP_OPEN).toBe(false);
+      expect(loadConfig(omit(hosted('staging'), 'SIGN_UP_OPEN')).SIGN_UP_OPEN).toBe(true);
+    });
+
     it('requires SENTRY_DSN in production only', () => {
       expect(errorOf(omit(hosted('production'), 'SENTRY_DSN')).message).toContain(
         'SENTRY_DSN — missing',
