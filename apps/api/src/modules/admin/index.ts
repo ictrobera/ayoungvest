@@ -165,7 +165,7 @@ export function register(container: Container, router: Router): void {
       }),
       // Audited first; the error carries the admin's ID only (D-172).
       sendTestError: async (actor, requestId) => {
-        const reported = Boolean(container.config.SENTRY_DSN) && !container.config.PREVIEW_MODE;
+        const reported = Boolean(container.config.SENTRY_DSN);
         await container.tx.run((tx) =>
           audit.record(tx, {
             actor,

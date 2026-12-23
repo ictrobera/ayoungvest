@@ -4,7 +4,7 @@
 #   15 3 * * * bash /home/<cpanel-user>/ayoungvest-api/deploy/backup.sh
 # Cron starts without Node on the PATH, so the Node environment is loaded here: Setup Node.js
 # App's, or on Yegara our own Node.js 24 through the shim at ~/nodevenv/ayoungvest-api/24 (D-679).
-# backup.mjs picks pg_dump or mysqldump from MIGRATION_DATABASE_URL; Yegara's are in /usr/bin, on
+# backup.mjs runs pg_dump as MIGRATION_DATABASE_URL's login; Yegara's is in /usr/bin, on
 # cron's PATH. One line per night goes to ~/logs/ayoungvest-backup.log, moved aside at 1 MB (one
 # old file kept).
 set -uo pipefail

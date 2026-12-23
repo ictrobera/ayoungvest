@@ -31,11 +31,3 @@ export const encodeKey = (key: string) => key.split('/').map(encodeURIComponent)
 export function cacheControlFor(bucket: BucketKind): string | undefined {
   return bucket === 'public' ? 'public, max-age=31536000, immutable' : undefined;
 }
-
-/** Storage still has placeholder settings (no R2 account yet, or a preview): fail loudly (D-189). */
-export class StorageNotConfiguredError extends Error {
-  override readonly name = 'StorageNotConfiguredError';
-  constructor() {
-    super('storage not configured');
-  }
-}

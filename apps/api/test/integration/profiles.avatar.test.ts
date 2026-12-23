@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { buildDiskTestApp } from '../helpers/disk-storage.js';
 import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.3-S06 (PRF-07, SEC-04, PRIV-01): POST and DELETE /me/avatar against the real local storage.
-const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
+const { app, container, close } = await buildDiskTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let me: Client;
@@ -33,7 +33,7 @@ beforeEach(async () => {
   await clearCounters(prisma, 'rl:');
   me = await signInAs(app, container, await createVerifiedUser(container));
 });
-afterAll(() => prisma.$disconnect());
+afterAll(() => close());
 
 describe('POST /me/avatar (PRF-07)', () => {
   it('stores only a 512×512 WebP of at most 300 KB, readable at its public URL', async () => {

@@ -8,7 +8,7 @@ import { defaultClientConditions, defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import { htaccessFile, WEB_HEADERS_FILE, webHeadersJson } from './edge/htaccess';
-import { checkErrorReportingSource, headersFile, securityHeaders } from './edge/security-headers';
+import { checkErrorReportingSource, securityHeaders } from './edge/security-headers';
 
 // The release on browser error reports: the commit Cloudflare Pages builds (PP1.14-S09, D-602 Q-5).
 if (!process.env.VITE_APP_RELEASE && process.env.CF_PAGES_COMMIT_SHA) {
@@ -24,8 +24,8 @@ export default defineConfig(({ command }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    // The security headers for Cloudflare Pages' static files (PP1.14-S02, D-595 Q-1), and for
-    // LiteSpeed and the API's preview pages on Yegara (PP1.14-Y5, D-666).
+    // The security headers (PP1.14-S02, D-595 Q-1) for LiteSpeed and the API's own pages on Yegara
+    // (PP1.14-Y5, D-666).
     {
       name: 'av-security-headers',
       apply: 'build',
@@ -34,7 +34,6 @@ export default defineConfig(({ command }) => ({
         checkErrorReportingSource(config.env.VITE_SENTRY_DSN as string | undefined);
       },
       generateBundle() {
-        this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
         this.emitFile({ type: 'asset', fileName: '.htaccess', source: htaccessFile() });
         this.emitFile({ type: 'asset', fileName: WEB_HEADERS_FILE, source: webHeadersJson() });
       },
@@ -43,7 +42,7 @@ export default defineConfig(({ command }) => ({
     // never `/api/*` and no runtime caching, so no user data is ever cached. It registers only in
     // production builds (and in test builds when a test asks, `src/app/pwa/sw-policy.ts`); dev
     // builds have none. Kill switch: PWA_KILL_SWITCH=true at build time ships a self-unregistering
-    // worker that clears its caches (docs/runbooks/deploy.md §9).
+    // worker that clears its caches (docs/runbooks/deploy.md §4).
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,
@@ -95,15 +94,11 @@ export default defineConfig(({ command }) => ({
   },
   // Same-origin `/api/*` (PM0.3-S07): the dev and preview servers forward it to the local API.
   server: { port: 5173, strictPort: true, proxy: { '/api': 'http://localhost:3000' } },
-  // The preview (and so every browser test) runs under the enforced policy (D-595 Q-1), with the
-  // local storage (RustFS) as an image host: localhost here, the `rustfs` service in CI's browser
-  // job, whose signed links point there (D-603).
+  // The preview (and so every browser test) runs under the enforced policy (D-595 Q-1). Files come
+  // from the API on the same origin, as on Yegara (PP1.14-Y1).
   preview: {
     proxy: { '/api': 'http://localhost:3000' },
-    headers: securityHeaders({
-      mode: 'enforce',
-      extraImgSources: ['http://localhost:9000', 'http://rustfs:9000'],
-    }),
+    headers: securityHeaders({ mode: 'enforce' }),
   },
   build: {
     rollupOptions: {

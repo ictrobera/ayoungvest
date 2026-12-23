@@ -3,15 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { normalizeSearchText } from '@ayoungvest/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { Prisma } from '../../src/generated/prisma/client.js';
-import { keywordSql, searchIndexer } from '../../src/modules/search/index.js';
+import { searchIndexer } from '../../src/modules/search/index.js';
 import { reindexSearch } from '../../src/scripts/search-reindex.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser } from '../helpers/auth.js';
-import { isMysql, truncateAll } from '../helpers/db.js';
+import { truncateAll } from '../helpers/db.js';
 
-// PP1.9-S01 (NET-09, PRJ-09, SRS §7.2; D-f): the search index, in PostgreSQL with pg_trgm and in
-// MySQL with its FULLTEXT ngram indexes (PP1.14-Y3).
+// PP1.9-S01 (NET-09, PRJ-09, SRS §7.2; D-f): the search index in PostgreSQL.
 const { container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 const indexer = searchIndexer(container);
@@ -24,11 +22,8 @@ const row = async (type: 'profile' | 'project', id: string) =>
 /** Whether a word is found the way S03/S04 search: full text first, trigram for parts. */
 const finds = async (column: 'public' | 'member', word: string) => {
   const q = normalizeSearchText(word);
-  const text = column === 'public' ? Prisma.sql`public_text` : Prisma.sql`member_text`;
-  const rows = isMysql()
-    ? await prisma.$queryRaw<{ id: string }[]>`SELECT entity_id AS id FROM search_documents
-        WHERE ${keywordSql(q, text)!.matches}`
-    : column === 'public'
+  const rows =
+    column === 'public'
       ? await prisma.$queryRaw<{ id: string }[]>`SELECT entity_id AS id FROM search_documents
           WHERE tsv_public @@ plainto_tsquery('simple', ${q}) OR public_text ILIKE ${`%${q}%`}`
       : await prisma.$queryRaw<{ id: string }[]>`SELECT entity_id AS id FROM search_documents

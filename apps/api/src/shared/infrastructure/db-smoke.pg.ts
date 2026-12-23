@@ -1,7 +1,7 @@
 import type { PrismaClient } from './prisma.js';
 
-// Connection facts for the read-only smoke check (D-386, `scripts/remote-db.mjs smoke`). Raw SQL
-// for PostgreSQL system views (rule 4; MySQL form in db-smoke.mysql.ts).
+// Connection facts for the read-only smoke check (D-386, `npm run db:smoke` on Yegara). Raw SQL
+// for PostgreSQL system views (rule 4; MySQL note in db-smoke.mysql.md).
 
 /** The login in use and whether this connection is encrypted. */
 export async function connectionFacts(prisma: PrismaClient) {

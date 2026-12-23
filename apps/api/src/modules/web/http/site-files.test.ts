@@ -7,7 +7,7 @@ import request from 'supertest';
 import { afterAll, describe, expect, it } from 'vitest';
 
 // @ts-expect-error -- a plain .mjs script without types
-import { mysqlUrlFromParts, webAppEnv } from '../../../../scripts/start-webapp.mjs';
+import { webAppEnv } from '../../../../scripts/start-webapp.mjs';
 import { webDist } from '../infrastructure/web-dist.js';
 
 import { siteFiles } from './site-files.js';
@@ -87,36 +87,15 @@ describe('siteFiles', () => {
 });
 
 describe('start-webapp settings', () => {
-  it('builds the MySQL URL from cPanel DB_* values, percent-encoding the password', () => {
-    const url = mysqlUrlFromParts({
-      DB_HOST: 'localhost',
-      DB_PORT: '3306',
-      DB_NAME: 'acct_app',
-      DB_USER: 'acct_app',
-      DB_PASSWORD: 'p@ss:w/rd#%',
-    });
-    expect(url).toBe('mysql://acct_app:p%40ss%3Aw%2Frd%23%25@localhost:3306/acct_app');
-    expect(new URL(url).password).toBe('p%40ss%3Aw%2Frd%23%25');
-    expect(mysqlUrlFromParts({})).toBeNull();
-    // cPanel's PostgreSQL: a socket folder, and its own DATABASE_URL.
-    expect(
-      mysqlUrlFromParts({ DB_HOST: '/var/run/postgresql', DB_NAME: 'd', DB_USER: 'u' }),
-    ).toBeNull();
-  });
-
   it('fills only what .env left unset', () => {
-    const env = webAppEnv(
-      { DB_HOST: 'localhost', DB_NAME: 'd', DB_USER: 'u', DB_PASSWORD: 'p' },
-      '/srv/app/apps/api',
-    );
-    expect(env.DATABASE_URL).toBe('mysql://u:p@localhost/d');
-    expect(env.MIGRATION_DATABASE_URL).toBe(env.DATABASE_URL);
+    const pg = 'postgresql://u:p@localhost/d?host=/var/run/postgresql';
+    const env = webAppEnv({ DATABASE_URL: pg }, '/srv/app/apps/api');
+    expect(env.MIGRATION_DATABASE_URL).toBe(pg);
     expect(env.WEB_DIST_DIR).toBe('/srv/app/apps/web/dist');
     expect(env.WEB_SERVE_FILES).toBe('true');
-    expect(env.STORAGE_DRIVER).toBe('disk');
     expect(env.STORAGE_DIR).toBe('/srv/app/.storage');
-    const own = webAppEnv({ DATABASE_URL: 'mysql://a@localhost/x', WEB_SERVE_FILES: 'false' });
-    expect(own.DATABASE_URL).toBe('mysql://a@localhost/x');
+    const own = webAppEnv({ DATABASE_URL: 'postgresql://a@localhost/x', WEB_SERVE_FILES: 'false' });
+    expect(own.DATABASE_URL).toBe('postgresql://a@localhost/x');
     expect(own.WEB_SERVE_FILES).toBe('false');
     expect('DATABASE_URL' in webAppEnv({})).toBe(false);
   });

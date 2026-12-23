@@ -1,9 +1,8 @@
 import { normalizeSearchText } from '@ayoungvest/shared';
 
-// The query's words and pg_trgm's trigrams of them, shared by the MySQL keyword matching
-// (keyword.mysql.ts, PP1.14-Y3, D-656) and the PostgreSQL one (keyword.pg.ts, PP1.14-Y8, D-678):
-// neither database has pg_trgm where AyoungVest runs (Yegara's PostgreSQL has no contrib
-// package), so both count the trigrams themselves.
+// The query's words and pg_trgm's trigrams of them, for the keyword matching in keyword.pg.ts
+// (PP1.14-Y8, D-678): Yegara's PostgreSQL has no contrib package, so no pg_trgm, and the trigrams
+// are counted here (as the MySQL form did, PP1.14-Y3, D-656; keyword.mysql.md).
 
 /** Joiners kept inside a word by normalizeSearchText; split here, in the text and the query. */
 export const JOINER = /[-.'’]/gu;

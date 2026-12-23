@@ -1,6 +1,6 @@
 # Local backing services (PM0.1-S03). The apps run on the host with `npm run dev`.
 # All ports bind to 127.0.0.1 only; credentials are local-Docker-only values (D-151).
-# Object storage is RustFS (S3 API) because MinIO no longer publishes images (D-150).
+# Uploaded files go to a folder on disk (STORAGE_DIR), as on Yegara (PP1.14-Y1; Y11, D-684).
 name: ayoungvest
 
 services:
@@ -22,70 +22,6 @@ services:
       timeout: 5s
       retries: 20
 
-  # MySQL for the Yegara move (PP1.14-Y2, D-648): side by side with PostgreSQL until Y7. Pinned to
-  # the 8.0 line, the lowest Yegara may run; host port 3307 so a local MySQL on 3306 can stay.
-  mysql:
-    image: mysql:8.0.46
-    environment:
-      MYSQL_ROOT_PASSWORD: ayoungvest-root
-      MYSQL_DATABASE: ayoungvest
-      MYSQL_USER: ayoungvest
-      MYSQL_PASSWORD: ayoungvest
-    # No binary log, as on a shared server without replication: an owner without SUPER may then
-    # create the audit triggers (D-651; Robera checks Yegara's setting before Y6).
-    command:
-      ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_0900_ai_ci', '--skip-log-bin']
-    ports:
-      - '127.0.0.1:${MYSQL_PORT:-3307}:3306'
-    volumes:
-      - mysql-data:/var/lib/mysql
-      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
-    healthcheck:
-      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uayoungvest -payoungvest --silent']
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
-  rustfs:
-    image: rustfs/rustfs:1.0.1
-    environment:
-      RUSTFS_ACCESS_KEY: ayoungvest-local
-      RUSTFS_SECRET_KEY: ayoungvest-local-secret
-      RUSTFS_ADDRESS: ':9000'
-      RUSTFS_CONSOLE_ENABLE: 'true'
-      RUSTFS_CONSOLE_ADDRESS: ':9001'
-    ports:
-      - '127.0.0.1:${S3_PORT:-9000}:9000'
-      - '127.0.0.1:${S3_CONSOLE_PORT:-9001}:9001'
-    volumes:
-      - rustfs-data:/data
-    healthcheck:
-      test: ['CMD', 'curl', '-fsS', 'http://localhost:9000/health']
-      interval: 5s
-      timeout: 5s
-      retries: 20
-
-  # One-shot: creates both buckets (idempotent) and allows anonymous read on av-public only.
-  storage-init:
-    image: amazon/aws-cli:2.37.13
-    depends_on:
-      rustfs:
-        condition: service_healthy
-    environment:
-      AWS_ACCESS_KEY_ID: ayoungvest-local
-      AWS_SECRET_ACCESS_KEY: ayoungvest-local-secret
-      AWS_DEFAULT_REGION: us-east-1
-    entrypoint: ['/bin/sh', '-c']
-    command:
-      - |
-        set -e
-        s3="aws --endpoint-url http://rustfs:9000 s3api"
-        for b in av-public av-private; do
-          $$s3 head-bucket --bucket "$$b" 2>/dev/null || $$s3 create-bucket --bucket "$$b"
-        done
-        $$s3 put-bucket-policy --bucket av-public --policy '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::av-public/*"]}]}'
-        echo "buckets ready"
-
   mailpit:
     image: axllent/mailpit:v1.31.5
     ports:
@@ -99,5 +35,3 @@ services:
 
 volumes:
   postgres-data:
-  mysql-data:
-  rustfs-data:

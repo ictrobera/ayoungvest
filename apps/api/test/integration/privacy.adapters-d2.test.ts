@@ -11,7 +11,7 @@ import { pseudonymFor } from '../../src/modules/privacy/index.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs, type TestUser } from '../helpers/auth.js';
-import { isMysql, truncateAll } from '../helpers/db.js';
+import { truncateAll } from '../helpers/db.js';
 
 // PP1.12-S02d2 (PRF-08, PRF-09; D-532): the API registers every module's eraser and exporter (no
 // test registers them here); the privacy tables; and the whole-database check of the inherited
@@ -47,22 +47,14 @@ async function purge() {
 
 /** Every text column of every table where the value is the person's account ID. */
 async function whereIdRemains(id: string): Promise<string[]> {
-  // PostgreSQL's schema is `public`; MySQL's is the database itself, quoted with backticks (Y2).
-  const mysql = isMysql();
-  const columns = mysql
-    ? await prisma.$queryRaw<{ table_name: string; column_name: string }[]>`
-        SELECT table_name AS table_name, column_name AS column_name FROM information_schema.columns
-        WHERE table_schema = DATABASE() AND data_type IN ('text', 'varchar')
-          AND table_name NOT LIKE '\\_prisma%'`
-    : await prisma.$queryRaw<{ table_name: string; column_name: string }[]>`
-        SELECT table_name, column_name FROM information_schema.columns
-        WHERE table_schema = 'public' AND data_type IN ('text', 'character varying')
-          AND table_name NOT LIKE '\\_prisma%'`;
+  const columns = await prisma.$queryRaw<{ table_name: string; column_name: string }[]>`
+    SELECT table_name, column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND data_type IN ('text', 'character varying')
+      AND table_name NOT LIKE '\\_prisma%'`;
   const found: string[] = [];
-  const q = mysql ? '`' : '"';
   for (const { table_name: t, column_name: c } of columns) {
     const rows = await prisma.$queryRawUnsafe<{ n: bigint }[]>(
-      `SELECT count(*) AS n FROM ${q}${t}${q} WHERE ${q}${c}${q} = ${mysql ? '?' : '$1'}`,
+      `SELECT count(*) AS n FROM "${t}" WHERE "${c}" = $1`,
       id,
     );
     if (Number(rows[0]?.n ?? 0) > 0) found.push(`${t}.${c}`);

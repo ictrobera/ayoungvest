@@ -32,25 +32,22 @@ who (`actor_id`, `actor_role`), what (`action`, `target_type`, `target_id`, IDs 
   `audit_events`. The migration `0002_p1_2_audit` applies the same revoke when `app_user` already
   exists, so the order doesn't matter. The integration test "append-only at the database level"
   fails if the tests don't connect as `app_user`.
-- **Hosted (Render), one role for now (D-267, R-1 open):** P1.2 goes live with the single default
-  credential, so the audit log is protected by the hash chain plus nightly verification only. The
-  live database blocks outside traffic, so the check waits for the replacement database (before
-  2026-11-24): the founder checks that its owner may create a login role
-  (`SELECT rolcreaterole FROM pg_roles WHERE rolname = current_user;`). If it does: create
-  `app_user` with a generated password, run `node scripts/db-roles.mjs --allow-remote` once with
-  `MIGRATION_DATABASE_URL` (owner) and `DATABASE_URL` (app_user) set in a local shell, point the
-  services' `DATABASE_URL` at `app_user`, and give the API service `MIGRATION_DATABASE_URL`
-  (secret) for its start-time migrations (`scripts/start-release.mjs`). If it doesn't: production
-  keeps one role and relies on the hash chain plus nightly verification (as now, D-267).
+- **On Yegara, one role for now (D-267, D-251 open):** the app and migrations share the cPanel
+  login `youngvng_api`, so the audit log is protected by the hash chain plus nightly verification
+  only; `npm run db:smoke` says so by name. Whether cPanel lets the owner restrict a second login is
+  to be tested (`production-services.md` §4h, "Open"). If it does, a second login made in cPanel →
+  PostgreSQL Databases gets the app's grants (`db-grants-pg.mjs`, which `db:roles` uses; `db:roles`
+  itself creates a role named `app_user`, which a cPanel user can't), and `DATABASE_URL` in `.env`
+  points at it.
 - MySQL equivalent: `apps/api/prisma/migrations/0002_p1_2_audit/migration.mysql.md`.
 
 ## 3. When verification fails
 
 1. **Freeze staff actions:** tell admins and moderators to stop until the cause is known.
-2. **Snapshot** the database (Render backup, or `pg_dump` of `audit_events` and
-   `audit_chain_head`) before changing anything.
+2. **Snapshot** the database (`npm run backup` in `~/ayoungvest-api`, or `pg_dump` of `audit_events`
+   and `audit_chain_head`) before changing anything.
 3. **Investigate** from `firstBrokenSeq`: compare the row with backups; check who had owner
-   credentials and when (`pg_stat_activity` history, Render access logs). The app role can't
+   credentials and when (`pg_stat_activity`, the server's SSH and cPanel access logs). The app role can't
    change rows, so a break points to owner-level access or a bug.
 4. **Report:** if personal data may be affected, follow the PRIV-03 breach steps.
 5. **Never "repair" the chain** by recomputing hashes: keep the broken rows as evidence, and

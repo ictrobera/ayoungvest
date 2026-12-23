@@ -167,6 +167,6 @@ describe('monitor', () => {
         api: 'https://a.test/h?x=1',
       },
     );
-    assert.equal(Object.keys(checksFrom({})).length, 3);
+    assert.equal(Object.keys(checksFrom({})).length, 2);
   });
 });

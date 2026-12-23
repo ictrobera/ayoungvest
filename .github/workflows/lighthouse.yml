@@ -35,13 +35,6 @@ jobs:
       mailpit:
         image: axllent/mailpit:v1.31.5
         ports: ['1025:1025', '8025:8025']
-      rustfs:
-        image: rustfs/rustfs:1.0.1
-        env:
-          RUSTFS_ACCESS_KEY: ayoungvest-local
-          RUSTFS_SECRET_KEY: ayoungvest-local-secret
-          RUSTFS_ADDRESS: ':9000'
-        ports: ['9000:9000']
     env:
       NODE_ENV: test
       APP_ENV: test
@@ -49,7 +42,6 @@ jobs:
       DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
       MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
       MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
-      MAIL_PROVIDER: smtp
       MAIL_SMTP_HOST: localhost
       MAIL_SMTP_PORT: '1025'
       MAIL_FROM: AyoungVest <no-reply@localhost>
@@ -61,14 +53,9 @@ jobs:
       RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
       IP_HASH_SALT: change-me-ip-hash-salt
       PSEUDONYM_SECRET: change-me-pseudonym-secret
-      S3_ENDPOINT: http://localhost:9000
-      S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ayoungvest-local
-      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
-      S3_BUCKET_PUBLIC: av-public
-      S3_BUCKET_PRIVATE: av-private
-      S3_PUBLIC_BASE_URL: http://localhost:9000/av-public
-      S3_FORCE_PATH_STYLE: 'true'
+      # Uploaded files on disk, served by the API, as on Yegara (Y11, D-684).
+      STORAGE_DIR: /tmp/ayoungvest-ci-files
+      STORAGE_URL_SECRET: change-me-files-link-secret
       E2E_SKIP_BUILD: '1'
       # The browser tests' seeded accounts (apps/web/e2e/support/accounts.ts); local data only.
       E2E_PASSWORD: e2e correct horse battery
@@ -80,8 +67,6 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run build -w @ayoungvest/shared
-      - name: Create buckets
-        run: node tools/ci/ensure-buckets.mjs
       - run: npm run db:roles -w @ayoungvest/api
       - run: npm run db:deploy -w @ayoungvest/api
       - run: npm run build -w @ayoungvest/api

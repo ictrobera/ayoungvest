@@ -10,13 +10,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startJobs } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { newId } from '../../src/shared/domain/ids.js';
-import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
 import { buildDiskTestApp } from '../helpers/disk-storage.js';
 import { clearCounters } from '../helpers/rate-limit.js';
 
-// The whole API on STORAGE_DRIVER=disk (PP1.14-Y1, D-646): the /files routes, an avatar
+// The whole API on disk storage (PP1.14-Y1, D-646; the only adapter since Y11, D-684): the /files routes, an avatar
 // upload with its size and type limits, and the data export built from files on disk and
 // downloaded through a signed link, as on Yegara.
 const PASSWORD = 'correct horse battery';
@@ -108,13 +107,6 @@ describe('GET /files (disk storage)', () => {
     ]) {
       await request(disk.app).get(p).expect(404);
     }
-  });
-
-  it('answers 404 when storage is S3', async () => {
-    const { app, container } = buildTestApp();
-    await request(app).get('/api/v1/files/public/avatars/x.webp').expect(404);
-    await request(app).get('/api/v1/files/private/posts/x.webp?exp=1&sig=x').expect(404);
-    await container.lifecycle.shutdown();
   });
 });
 

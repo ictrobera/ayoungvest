@@ -7,13 +7,13 @@
 // `.env.drill` as restore.md A5 does it (Y9, D-681), and a second activation (nothing to install,
 // nothing to migrate).
 //
-// The database is PostgreSQL 13.23 without pg_trgm with one login, as on Yegara (the default,
-// D-678, D-681; a throwaway container), or the local Docker MySQL (`--db mysql`, Y6a).
+// The database is PostgreSQL 13.23 without pg_trgm with one login, as on Yegara (D-678, D-681; a
+// throwaway container).
 //
 //   node tools/release/release.mjs --out .release      (prints the archive's path)
-//   node tools/release/rehearse.mjs .release/ayoungvest-<sha>.tar.gz [--db mysql] [--keep]
+//   node tools/release/rehearse.mjs .release/ayoungvest-<sha>.tar.gz [--keep]
 //
-// Needs Docker, Mailpit, apps/api/.env and the npm registry (MySQL: npm run infra:up).
+// Needs Docker, Mailpit, apps/api/.env and the npm registry.
 // What it can't show: Passenger and LiteSpeed themselves, Setup Node.js App's environment, the
 // FTPS upload, Yegara's limits.
 
@@ -38,7 +38,6 @@ import { generateBackupKeys } from '../../apps/api/scripts/backup-crypt.mjs';
 import { openBackup } from '../../apps/api/scripts/backup-keys.mjs';
 import { PG_DUMP_END } from '../../apps/api/scripts/backup.mjs';
 
-import { writeMysqlClients } from './docker-mysql.mjs';
 import { startPostgres13, writePgClients } from './docker-postgres.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -60,17 +59,6 @@ function sh(command, args, opts = {}) {
   };
 }
 
-function mysqlRoot(sql) {
-  const run = sh(
-    'docker',
-    ['compose', 'exec', '-T', 'mysql', 'mysql', '-uroot', '-payoungvest-root', '-e', sql],
-    {
-      cwd: ROOT,
-    },
-  );
-  if (run.status !== 0) throw new Error(`mysql: ${run.out.trim()}`);
-}
-
 function localEnv() {
   const env = {};
   for (const line of readFileSync(join(ROOT, 'apps/api/.env'), 'utf8').split('\n')) {
@@ -78,33 +66,6 @@ function localEnv() {
     if (m) env[m[1]] = m[2];
   }
   return env;
-}
-
-/** The local Docker MySQL (Y6a): a database each for the release and the drill, two logins. */
-function mysqlEngine(local, home) {
-  const appUrl = new URL(local.MYSQL_DATABASE_URL_TEST);
-  const ownerUrl = new URL(local.MYSQL_MIGRATION_DATABASE_URL_TEST);
-  for (const db of [DB, DRILL_DB]) {
-    mysqlRoot(
-      `DROP DATABASE IF EXISTS ${db}; CREATE DATABASE ${db} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;` +
-        ` GRANT ALL PRIVILEGES ON ${db}.* TO '${decodeURIComponent(ownerUrl.username)}'@'%';` +
-        ` GRANT SELECT, INSERT, UPDATE, DELETE ON ${db}.* TO '${decodeURIComponent(appUrl.username)}'@'%';`,
-    );
-  }
-  const at = (base, db) => Object.assign(new URL(base.href), { pathname: `/${db}` }).href;
-  const { mysqldump, mysql } = writeMysqlClients(join(home, 'bin'));
-  return {
-    label: 'MySQL',
-    urls: (db) => ({ DATABASE_URL: at(appUrl, db), MIGRATION_DATABASE_URL: at(ownerUrl, db) }),
-    clientEnv: { AV_MYSQLDUMP: mysqldump, AV_MYSQL: mysql },
-    triggers: (out) => /4 audit triggers in place \(4 created\)/.test(out),
-    triggersName: 'the triggers are created',
-    dumpLooksRight: (sql) =>
-      sql.includes('CREATE TABLE `audit_events`') &&
-      sql.includes('audit_events_no_update') &&
-      sql.includes('-- Dump completed'),
-    stop: () => mysqlRoot(`DROP DATABASE IF EXISTS ${DB}; DROP DATABASE IF EXISTS ${DRILL_DB};`),
-  };
 }
 
 /** PostgreSQL 13.23 without pg_trgm (D-678), one login owning both databases, as on Yegara. */
@@ -120,8 +81,6 @@ async function postgresEngine(_local, home) {
     label: `PostgreSQL ${pg.sql('SHOW server_version;').trim().split(' ')[0]}`,
     urls: (db) => ({ DATABASE_URL: at(db), MIGRATION_DATABASE_URL: at(db) }),
     clientEnv: { AV_PG_DUMP: clients.pg_dump, AV_PSQL: clients.psql },
-    triggers: (out) => out.includes('db-audit-triggers: not a MySQL database'),
-    triggersName: 'no MySQL triggers on PostgreSQL (the grants guard the audit log)',
     dumpLooksRight: (sql) =>
       sql.includes('CREATE TABLE public.audit_events') &&
       !sql.includes('OWNER TO') &&
@@ -134,9 +93,8 @@ async function postgresEngine(_local, home) {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { keep: { type: 'boolean' }, db: { type: 'string', default: 'postgresql' } },
+    options: { keep: { type: 'boolean' } },
   });
-  if (!['postgresql', 'mysql'].includes(values.db)) throw new Error('--db postgresql or mysql');
   const archive = resolve(positionals[0] ?? '');
   if (!existsSync(archive) || !existsSync(`${archive}.sha256`)) {
     throw new Error('give the release archive (with its .sha256 next to it)');
@@ -152,7 +110,7 @@ async function main() {
 
   // A fresh database and its logins, as cPanel's database pages make them.
   const local = localEnv();
-  const engine = await (values.db === 'mysql' ? mysqlEngine : postgresEngine)(local, home);
+  const engine = await postgresEngine(local, home);
   console.log(`rehearse: on ${engine.label}`);
   const origin = `http://127.0.0.1:${PORT}`;
   const backupKeys = generateBackupKeys('rehearsal passphrase only');
@@ -160,7 +118,6 @@ async function main() {
     ...Object.fromEntries(Object.entries(local).filter(([name]) => !name.includes('_TEST'))),
     NODE_ENV: 'production',
     ...engine.urls(DB),
-    STORAGE_DRIVER: 'disk',
     STORAGE_DIR: join(home, 'ayoungvest-files'),
     STORAGE_URL_SECRET: randomBytes(24).toString('hex'),
     APP_ORIGIN: origin,
@@ -190,7 +147,7 @@ async function main() {
   try {
     const first = sh('bash', ['-c', command], { env: serverEnv });
     check(
-      'first activation (install, migrate, triggers, seed, site)',
+      'first activation (install, migrate, seed, site)',
       first.status === 0,
       `${first.seconds.toFixed(0)} s`,
     );
@@ -199,7 +156,6 @@ async function main() {
       'the cron line is printed on the first release',
       first.out.includes('deploy/cron-tick.sh'),
     );
-    check(engine.triggersName, engine.triggers(first.out));
     check(
       "the site is in public_html, cPanel's api/ folder kept",
       ['.htaccess', 'index.html', 'landing.html', 'web-headers.json'].every((f) =>
@@ -242,26 +198,16 @@ async function main() {
     );
     for (const script of ['db:smoke', 'db:activity']) {
       const run = sh('npm', ['run', '--silent', script], { cwd: app, env: serverEnv });
-      // Docker's port forwarding shows MySQL the client as the bridge gateway, never localhost,
-      // so the smoke check stops at its locality test here (after the login test passed); on
-      // Yegara the client is localhost (D-653). The steps after it run in
-      // test/integration/db-smoke.test.ts on MySQL.
-      const dockerOnly =
-        script === 'db:smoke' && run.out.includes('the connection is neither encrypted nor local');
-      // PostgreSQL with one login, as on Yegara today: db:smoke refuses it by name, as it does
-      // there (D-251 open, production-services.md §4h), so that refusal is the expected answer.
+      // One login, as on Yegara today: db:smoke refuses it by name, as it does there (D-251
+      // open, production-services.md §4h), so that refusal is the expected answer.
       const oneLogin =
-        script === 'db:smoke' &&
-        values.db === 'postgresql' &&
-        run.out.includes('connected as "youngvng_api", expected app_user');
+        script === 'db:smoke' && run.out.includes('connected as "youngvng_api", expected app_user');
       check(
         `npm run ${script} on the server`,
-        run.status === 0 || dockerOnly || oneLogin,
-        dockerOnly
-          ? 'login ok; stops at the locality test, as expected through Docker (not on Yegara)'
-          : oneLogin
-            ? 'refuses the single login by name, as on Yegara (D-251 open)'
-            : run.out.trim().split('\n').slice(-3).join(' | '),
+        run.status === 0 || oneLogin,
+        oneLogin
+          ? 'refuses the single login by name, as on Yegara (D-251 open)'
+          : run.out.trim().split('\n').slice(-3).join(' | '),
       );
     }
 

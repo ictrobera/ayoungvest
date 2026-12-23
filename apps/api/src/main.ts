@@ -30,16 +30,11 @@ function main(): void {
     logger.warn('error tracking is off (SENTRY_DSN=off): errors are only in this log');
   }
 
-  if (config.PREVIEW_MODE) {
-    // Render PR preview: live credentials replaced, no database, storage or email (D-189).
-    logger.info({ previewMode: true }, 'preview mode: data services disabled');
-  } else {
-    // Audit-logs changed opportunity report settings (PP1.11-S01a, D-447); never stops the start.
-    recordModerationSettings(container).then(
-      (written) => logger.info({ written }, 'moderation settings checked'),
-      (error: unknown) => logger.error({ err: error }, 'moderation settings check failed'),
-    );
-  }
+  // Audit-logs changed opportunity report settings (PP1.11-S01a, D-447); never stops the start.
+  recordModerationSettings(container).then(
+    (written) => logger.info({ written }, 'moderation settings checked'),
+    (error: unknown) => logger.error({ err: error }, 'moderation settings check failed'),
+  );
 
   // Background jobs run as ticks over the database (PP1.14-H1, D-618): after requests that queued
   // work, and every minute with JOB_TICK=timer; with JOB_TICK=cron, cron runs `npm run tick`.

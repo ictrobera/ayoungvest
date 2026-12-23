@@ -11,12 +11,14 @@ import type { PlatformRole } from '../../src/shared/http/middleware/require-role
 // - `ownerOnly`: also limited to the resource's owner, author or team (checked by the feature tests,
 //   not here: random IDs answer 404). R1 checks these by hand (D-594 Q-2);
 // - `selfOnly`: the ID in the path must be the caller's own (their notification, invitation, entry
-//   or export). Also checked by the feature tests and listed for R1.
+//   or export). Also checked by the feature tests and listed for R1;
+// - `signedLink`: only with a valid signed link, whoever asks (private files on disk, PP1.14-Y1):
+//   the probe has none, so everyone gets 403 FORBIDDEN (files.disk.test.ts checks real links).
 //
 // Adding a route: add its line here (and its policy in rate-limit-attachment.test.ts if it has a
 // rate limit). See docs/launch/security-automation.md.
 
-export type Flag = 'recentAuth' | 'session' | 'ownerOnly' | 'selfOnly';
+export type Flag = 'recentAuth' | 'session' | 'ownerOnly' | 'selfOnly' | 'signedLink';
 export type Role = Exclude<PlatformRole, 'member'>;
 export type Access = 'public' | 'member' | 'verified' | readonly Role[];
 export type Entry = { access: Access; flags: readonly Flag[] };
@@ -29,7 +31,7 @@ const roles = (list: readonly Role[], ...flags: Flag[]): Entry => ({ access: lis
 export const authzMatrix: Readonly<Record<string, Entry>> = {
   // files on disk (PP1.14-Y1): public files, and private ones behind a signed link (not a session)
   'GET /files/public/:prefix/:name': pub(),
-  'GET /files/private/:prefix/:name': pub(),
+  'GET /files/private/:prefix/:name': pub('signedLink'),
 
   // identity
   'GET /auth/session': pub(),

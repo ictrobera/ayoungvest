@@ -96,18 +96,15 @@ jobs:
             exit 1
           fi
           echo "Self-test passed: planted fake keys were detected."
-      - name: 'gitleaks: self-test (project config still scans .env.example and render.yaml)'
+      - name: 'gitleaks: self-test (project config still scans .env.example)'
         run: |
           probe=$(mktemp -d)
           cp tools/gitleaks-fixtures/planted-key.txt "$probe/.env.example"
-          cp tools/gitleaks-fixtures/planted-key.txt "$probe/render.yaml"
-          for file in .env.example render.yaml; do
-            if gitleaks dir "$probe/$file" --config .gitleaks.toml --redact --no-banner; then
-              echo "::error::.gitleaks.toml lets a fake secret in $file through (allow-lists must not skip whole files)"
-              exit 1
-            fi
-          done
-          echo "Self-test passed: fake secrets in .env.example and render.yaml are caught."
+          if gitleaks dir "$probe/.env.example" --config .gitleaks.toml --redact --no-banner; then
+            echo "::error::.gitleaks.toml lets a fake secret in .env.example through (allow-lists must not skip whole files)"
+            exit 1
+          fi
+          echo "Self-test passed: a fake secret in .env.example is caught."
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -128,10 +125,6 @@ jobs:
       - name: depcruise
         if: needs.changes.outputs.code == 'true'
         run: npm run depcruise
-      # PORT-01: the schema stays portable to MySQL, except allowed items with notes (D-597).
-      - name: 'portability: MySQL schema check'
-        if: needs.changes.outputs.code == 'true'
-        run: node tools/ci/check-mysql-schema.mjs
       # PRIV-01: docs/privacy/data-inventory.md lists every column of the schema (D-597).
       - name: 'privacy: data inventory up to date'
         if: needs.changes.outputs.code == 'true'
@@ -174,19 +167,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.integration == 'true'
     runs-on: ubuntu-latest
-    # PostgreSQL and MySQL side by side until the move to Yegara is finished (PP1.14-Y2, D-648,
-    # D-654). On MySQL the files in apps/api/test/mysql-pending.json are left out until Y3.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - db: postgresql
-            app: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
-            owner: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
-          - db: mysql
-            app: mysql://app_user:ayoungvest@127.0.0.1:3306/ayoungvest_test
-            owner: mysql://ayoungvest:ayoungvest@127.0.0.1:3306/ayoungvest_test
-    name: integration (${{ matrix.db }})
     # Mirrors docker-compose.yml (PM0.1-S03): local-only CI credentials, never real secrets.
     services:
       postgres:
@@ -206,20 +186,13 @@ jobs:
     env:
       NODE_ENV: test
       # Two roles (PP1.2-S01, D-251): the app and tests as the restricted app_user, migrations as the owner.
-      DATABASE_URL: ${{ matrix.app }}
-      DATABASE_URL_TEST: ${{ matrix.app }}
-      MIGRATION_DATABASE_URL: ${{ matrix.owner }}
-      MIGRATION_DATABASE_URL_TEST: ${{ matrix.owner }}
-      S3_ENDPOINT: http://localhost:9000
-      S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ayoungvest-local
-      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
-      S3_BUCKET_PUBLIC: av-public
-      S3_BUCKET_PRIVATE: av-private
-      S3_PUBLIC_BASE_URL: http://localhost:9000/av-public
-      S3_FORCE_PATH_STYLE: 'true'
-      # App config needed by loadConfig() in the integration harness (PM0.2-S05); same placeholders as .env.example.
-      MAIL_PROVIDER: smtp
+      DATABASE_URL: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      DATABASE_URL_TEST: postgresql://app_user:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test
+      # App config needed by loadConfig() in the integration harness (PM0.2-S05); same placeholders as
+      # .env.example. Each test file gets its own files folder (test/setup.ts).
+      STORAGE_URL_SECRET: change-me-files-link-secret
       MAIL_SMTP_HOST: localhost
       MAIL_SMTP_PORT: '1025'
       MAIL_FROM: AyoungVest <no-reply@localhost>
@@ -238,46 +211,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
-      # As docker-compose.yml: no binary log, so the owner (no SUPER, like a cPanel user) may
-      # create the audit triggers (D-651); the init script makes the owner's rights.
-      - name: Start MySQL
-        if: matrix.db == 'mysql'
-        run: |
-          docker run -d --name mysql -p 3306:3306 \
-            -e MYSQL_ROOT_PASSWORD=ayoungvest-root -e MYSQL_DATABASE=ayoungvest \
-            -e MYSQL_USER=ayoungvest -e MYSQL_PASSWORD=ayoungvest \
-            -v "$PWD/docker/mysql/init:/docker-entrypoint-initdb.d:ro" mysql:8.0.46 \
-            --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci --skip-log-bin
-          for i in $(seq 1 90); do
-            docker exec mysql mysql -uayoungvest -payoungvest -h127.0.0.1 ayoungvest_test \
-              -e 'SELECT 1' >/dev/null 2>&1 && echo "MySQL ready" && exit 0
-            sleep 2
-          done
-          docker logs mysql; exit 1
-      # RustFS replaces MinIO (D-150); started with docker run because service containers
-      # can't set the server command and environment the same way as compose.
-      - name: Start RustFS (S3)
-        run: |
-          docker run -d --name rustfs -p 9000:9000 \
-            -e RUSTFS_ACCESS_KEY="$S3_ACCESS_KEY_ID" -e RUSTFS_SECRET_KEY="$S3_SECRET_ACCESS_KEY" \
-            -e RUSTFS_ADDRESS=:9000 rustfs/rustfs:1.0.1
-          for i in $(seq 1 60); do
-            curl -fsS http://localhost:9000/health >/dev/null && echo "RustFS healthy" && exit 0
-            sleep 1
-          done
-          docker logs rustfs; exit 1
-      - name: Create buckets
-        run: |
-          docker run --rm --network host \
-            -e AWS_ACCESS_KEY_ID="$S3_ACCESS_KEY_ID" -e AWS_SECRET_ACCESS_KEY="$S3_SECRET_ACCESS_KEY" \
-            -e AWS_DEFAULT_REGION="$S3_REGION" --entrypoint /bin/sh amazon/aws-cli:2.37.13 -c '
-              set -e
-              s3="aws --endpoint-url http://localhost:9000 s3api"
-              for b in av-public av-private; do
-                $s3 head-bucket --bucket "$b" 2>/dev/null || $s3 create-bucket --bucket "$b"
-              done
-              $s3 put-bucket-policy --bucket av-public --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::av-public/*\"]}]}"
-              aws --endpoint-url http://localhost:9000 s3 ls'
       # PM0.2-S05 (T13): apply migrations to the service database, then run the integration tests.
       - name: Create the restricted app role (D-251)
         run: npm run db:roles -w @ayoungvest/api
@@ -315,16 +248,6 @@ jobs:
       mailpit:
         image: axllent/mailpit:v1.31.5
         ports: ['1025:1025', '8025:8025']
-      # Object storage for the project file tests (D-319); same image and keys as docker-compose.
-      # The image starts the server on its own, so a service container works here; the buckets are
-      # created by tools/ci/ensure-buckets.mjs because this container has no Docker CLI.
-      rustfs:
-        image: rustfs/rustfs:1.0.1
-        env:
-          RUSTFS_ACCESS_KEY: ayoungvest-local
-          RUSTFS_SECRET_KEY: ayoungvest-local-secret
-          RUSTFS_ADDRESS: ':9000'
-        ports: ['9000:9000']
     env:
       NODE_ENV: test
       APP_ENV: test
@@ -333,7 +256,6 @@ jobs:
       DATABASE_URL_TEST: postgresql://app_user:ayoungvest@postgres:5432/ayoungvest_test
       MIGRATION_DATABASE_URL: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
       MIGRATION_DATABASE_URL_TEST: postgresql://ayoungvest:ayoungvest@postgres:5432/ayoungvest_test
-      MAIL_PROVIDER: smtp
       MAIL_SMTP_HOST: mailpit
       MAIL_SMTP_PORT: '1025'
       MAIL_FROM: AyoungVest <no-reply@localhost>
@@ -345,14 +267,9 @@ jobs:
       RATE_LIMIT_PEPPER: change-me-rate-limit-pepper
       IP_HASH_SALT: change-me-ip-hash-salt
       PSEUDONYM_SECRET: change-me-pseudonym-secret
-      S3_ENDPOINT: http://rustfs:9000
-      S3_REGION: us-east-1
-      S3_ACCESS_KEY_ID: ayoungvest-local
-      S3_SECRET_ACCESS_KEY: ayoungvest-local-secret
-      S3_BUCKET_PUBLIC: av-public
-      S3_BUCKET_PRIVATE: av-private
-      S3_PUBLIC_BASE_URL: http://rustfs:9000/av-public
-      S3_FORCE_PATH_STYLE: 'true'
+      # Uploaded files on disk, served by the API on the preview's origin, as on Yegara (Y11, D-684).
+      STORAGE_DIR: /tmp/ayoungvest-e2e-files
+      STORAGE_URL_SECRET: change-me-files-link-secret
       # The browser tests read emails from Mailpit by its service name (e2e/support/mailpit.ts).
       MAILPIT_URL: http://mailpit:8025
       # The API is built in a step below, so Playwright's start script doesn't build it again.
@@ -367,8 +284,6 @@ jobs:
       # Playwright's own webServer builds the web app in test mode (dev/test overrides compile only
       # into test builds, PM0.3-S06); the shared package must be built first.
       - run: npm run build -w @ayoungvest/shared
-      - name: Create buckets
-        run: node tools/ci/ensure-buckets.mjs
       - run: npm run db:roles -w @ayoungvest/api
       - run: npm run db:deploy -w @ayoungvest/api
       - run: npm run build -w @ayoungvest/api

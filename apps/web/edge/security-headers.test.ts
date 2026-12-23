@@ -6,11 +6,8 @@ import {
   contentSecurityPolicy,
   dsnOrigin,
   ERROR_REPORTING_SOURCES,
-  DETACHED_HEADERS,
-  headersFile,
   INLINE_SCRIPT_HASHES,
   securityHeaders,
-  withSecurityHeaders,
 } from './security-headers';
 
 // PP1.14-S02 (SEC-04, D-595).
@@ -43,10 +40,8 @@ describe('security headers', () => {
     expect(directive(csp, 'connect-src')).toEqual(["'self'"]);
   });
 
-  it('allows images from the site itself, plus extra sources only when given (D-668)', () => {
+  it('allows images from the site itself only (D-668)', () => {
     expect(directive(contentSecurityPolicy(), 'img-src')).toEqual(["'self'", 'data:', 'blob:']);
-    const local = contentSecurityPolicy({ extraImgSources: ['http://localhost:9000'] });
-    expect(directive(local, 'img-src')).toContain('http://localhost:9000');
   });
 
   it('sends error reports only where ERROR_REPORTING_SOURCES allows (PP1.14-S09, D-602 Q-4)', () => {
@@ -73,7 +68,7 @@ describe('security headers', () => {
     expect(() => checkErrorReportingSource(dsn, [])).toThrow(/^(?!.*key123)/);
   });
 
-  it('reports to the API through the relay, by report-uri only', () => {
+  it('reports to the API on the same origin, by report-uri only', () => {
     expect(directive(contentSecurityPolicy(), 'report-uri')).toEqual(['/api/v1/csp-reports']);
     // With report-to, Chrome would ignore report-uri (see security-headers.ts).
     expect(directive(contentSecurityPolicy(), 'report-to')).toBeUndefined();
@@ -89,40 +84,5 @@ describe('security headers', () => {
       'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
     });
     expect(securityHeaders()['Permissions-Policy']).toContain('camera=()');
-  });
-
-  it('writes a _headers file that applies every header to every path', () => {
-    const lines = headersFile().split('\n');
-    const start = lines.indexOf('/*');
-    expect(start).toBeGreaterThan(-1);
-    const rules = lines.slice(start + 1).filter(Boolean);
-    const set = rules.filter((line) => !line.startsWith('  ! '));
-    expect(set).toHaveLength(Object.keys(securityHeaders()).length);
-    expect(set.every((line) => /^ {2}[A-Za-z-]+: \S/.test(line))).toBe(true);
-  });
-
-  it('detaches Cloudflare Pages’ Access-Control-Allow-Origin: * (A7-F1, D-632)', () => {
-    expect(DETACHED_HEADERS).toEqual(['Access-Control-Allow-Origin']);
-    expect(headersFile().split('\n')).toContain('  ! Access-Control-Allow-Origin');
-  });
-
-  it('adds the headers to a response, replacing any of the same name, removing the detached ones and keeping the rest', async () => {
-    const original = new Response('<html></html>', {
-      status: 404,
-      headers: {
-        'Content-Type': 'text/html',
-        'X-Frame-Options': 'SAMEORIGIN',
-        'Access-Control-Allow-Origin': '*',
-      },
-    });
-    const response = withSecurityHeaders(original);
-    expect(response.headers.get('Access-Control-Allow-Origin')).toBeNull();
-    expect(response.status).toBe(404);
-    expect(response.headers.get('Content-Type')).toBe('text/html');
-    expect(response.headers.get('X-Frame-Options')).toBe('DENY');
-    expect(response.headers.get('Content-Security-Policy-Report-Only')).toContain(
-      "default-src 'self'",
-    );
-    expect(await response.text()).toBe('<html></html>');
   });
 });

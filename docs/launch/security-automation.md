@@ -90,12 +90,13 @@ removed failed the second (200 for visitor, unverified, member, curator and mode
 ## Web security headers and CSP (SEC-04)
 
 One module, `apps/web/edge/security-headers.ts`, defines the headers (D-595 Q-1). They go out in
-three ways:
+three ways (Cloudflare Pages' `_headers` and Functions middleware until Y5, removed in Y11, D-684):
 
-- **Static files:** the Vite build writes them to `dist/_headers`, which Cloudflare Pages applies.
-- **Function responses:** `functions/_middleware.ts` adds them, because Pages doesn't apply
-  `_headers` to Functions. That covers the link-preview pages, `robots.txt` and the sitemaps. The
-  `/api/*` relay keeps the API's own, stricter headers.
+- **Static files on Yegara:** the Vite build writes them into the site's `.htaccess`, which
+  LiteSpeed applies to everything outside `/api` (PP1.14-Y5, D-666).
+- **The API's own pages:** the link-preview pages it renders carry them from `web-headers.json`;
+  `robots.txt` and the sitemaps too. Everything else under `/api` keeps the API's own, stricter
+  headers.
 - **Browser tests:** `vite preview` sends them with the policy **enforced**, and the shared fixture
   fails any test that causes a CSP violation. The whole suite (200 tests on 2026-12-03) runs under
   the policy.
@@ -104,15 +105,15 @@ The policy:
 
 ```
 default-src 'self'; script-src 'self' '<theme script hash>'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob: https://*.eu.r2.cloudflarestorage.com; font-src 'self';
+img-src 'self' data: blob:; font-src 'self';
 connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self';
 form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-reports
 ```
 
 - `style-src 'unsafe-inline'`: toasts and the dialog scroll lock add `<style>` elements at run time.
   A static site can't use nonces, and styles can't run script.
-- `img-src`: R2's signed links (private media). The public files domain is added with the domain
-  (`production-services.md` §6.2); the smoke check fails until it is.
+- `img-src`: `'self'` covers every file: the API serves them under the site's own
+  `/api/v1/files/` (Y1, D-668).
 - No `upgrade-insecure-requests`: it's ignored while report-only, and every allowed source is https
   anyway.
 - **`report-uri` only, no `report-to`.** Chrome ignores `report-uri` when `report-to` is set. In
@@ -182,25 +183,21 @@ spreadsheet of data can be refused.
 
 ## Transport (SEC-06, D-596 Q-3, Q-4)
 
-- **Database:** in `preview`, `staging` and `production`, `DATABASE_URL` must have
-  `sslmode=verify-full`, or the API refuses to start, naming the variable but never its value.
-  Render then keeps the previous version serving. The certificate is checked against the committed
-  Supabase CA (`NODE_EXTRA_CA_CERTS`, D-400). Prisma's migration engine and the backup's `pg_dump`
-  still use `require`, because they don't understand `verify-full`. Checking their certificates is
-  D-400's open follow-up and needs a test against Supabase with the founder.
-- **Redis:** removed in PP1.14-H2 (D-618): counters, the cache and jobs are in the database, over
-  the same verified TLS connection.
+- **Database:** in `staging` and `production`, `DATABASE_URL` must have `sslmode=verify-full`, or be
+  a server on the same machine (Yegara's PostgreSQL on `localhost`, D-678, where nothing crosses a
+  network), or the API refuses to start, naming the variable but never its value.
+- **Redis:** removed in PP1.14-H2 (D-618): counters, the cache and jobs are in the database.
 - **HTTPS:** the API sends HSTS for 1 year with `includeSubDomains` (helmet), and the web the same
-  (S02). Render and Cloudflare Pages serve only HTTPS.
-- **`TRUST_PROXY=1`:** rechecked after the S03 deploy with two requests, one with a made-up
-  `X-Forwarded-For` (`deploy.md` §6). The result is recorded as a D-number.
+  (S02). LiteSpeed forces HTTPS with AutoSSL's certificate.
+- **`TRUST_PROXY=1`:** rechecked on Yegara with two requests, one with a made-up
+  `X-Forwarded-For` (`deploy.md` §3; right on 2026-12-22, D-683).
 
 ## ZAP baseline (SEC-04, D-596 Q-5, Q-6)
 
 `.github/workflows/zap-baseline.yml` runs on Mondays at 07:00 UTC and by hand, never on pull
-requests (D-519). It starts the browser tests' stack on the runner (Postgres, Mailpit,
-RustFS, the seeded test database, the API), builds the web for production and serves it
-with `vite preview`, which sends the enforced S02 headers and relays `/api`. ZAP 2.17.0 (pinned by
+requests (D-519). It starts the browser tests' stack on the runner (Postgres, Mailpit, the seeded
+test database, the API with files on disk), builds the web for production and serves it with
+`vite preview`, which sends the enforced S02 headers and proxies `/api`. ZAP 2.17.0 (pinned by
 digest) then runs `zap-baseline.py` against `http://localhost:4173`, not signed in, with the AJAX
 spider for 3 minutes, so it finds the app's routes. The signed-in full scan is Gate B.
 
@@ -256,3 +253,11 @@ The three mediums:
 `script-src 'unsafe-inline'`. A rule's id may now be an alert reference (`10055-6`) for one alert
 only (D-631). ZAP itself reads plugin ids only (it fails on any other id), so the workflow gives ZAP
 a copy of the rules without those lines.
+
+### From Actions on `main` (2026-12-23, Y11, D-684)
+
+The free minutes reset (D-644), so the workflow ran by hand from Actions on `main` (`72e35f3`,
+run 51323709159): **no high alert**. One medium, `10055-6` CSP `style-src 'unsafe-inline'`, the
+one above that waits for Robera's acceptance line in `.zap/rules.tsv`; until then the gate fails
+and the run comments on the open `security` issue (#181). Lows: CSP notices, a Unix timestamp in
+a response, CORP and COEP not set (as above). This confirms A7's hand run.

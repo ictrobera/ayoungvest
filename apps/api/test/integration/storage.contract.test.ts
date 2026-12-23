@@ -6,23 +6,15 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Storage } from '../../src/shared/application/ports.js';
-import { buildTestApp } from '../helpers/app.js';
 import { buildDiskTestApp } from '../helpers/disk-storage.js';
 
-// One storage contract, two adapters (PP1.14-Y1, D-646): the S3 adapter on the local RustFS and
-// the disk adapter served by the API's /files routes must behave the same for every caller:
-// public URLs, signed links that expire, download names, streamed files, copies and deletion.
+// The storage contract (PP1.14-Y1, D-646): the disk adapter served by the API's /files routes
+// (the only adapter since Y11, D-684) must keep it for every caller: public URLs, signed links
+// that expire, download names, streamed files, copies and deletion.
 
 type Setup = { storage: Storage; close: () => Promise<void> };
 
 const adapters: [string, () => Promise<Setup>][] = [
-  [
-    's3 (RustFS)',
-    async () => {
-      const { container } = buildTestApp();
-      return { storage: container.storage, close: () => container.lifecycle.shutdown() };
-    },
-  ],
   [
     'disk',
     async () => {

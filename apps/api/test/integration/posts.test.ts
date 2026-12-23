@@ -4,16 +4,16 @@ import { formatMention } from '@ayoungvest/shared';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { buildDiskTestApp, linkSecondsLeft } from '../helpers/disk-storage.js';
 import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.8-S03 (NET-05, NET-07, NET-14, TRS-02; D-339 A-1, A-2; D-345): posts against PostgreSQL and
 // the local object store. Small mention caps so the limits can be reached.
 process.env.MENTIONS_PER_ITEM = '2';
 process.env.MENTIONS_PER_DAY = '3';
-const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
+const { app, container, close } = await buildDiskTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let author: Client;
@@ -45,12 +45,13 @@ beforeEach(async () => {
   author = await signInAs(app, container, await createVerifiedUser(container));
   reader = await signInAs(app, container, await createVerifiedUser(container));
 });
-afterAll(() => container.lifecycle.shutdown());
+afterAll(() => close());
 
 describe('[NET-05] publishing', () => {
   it('a post with a category, checked links and its own images', async () => {
     const image = (await upload().expect(201)).body.data;
-    expect(image.previewUrl).toContain('X-Amz-Expires=600');
+    expect(linkSecondsLeft(image.previewUrl)).toBeGreaterThan(590);
+    expect(linkSecondsLeft(image.previewUrl)).toBeLessThanOrEqual(600);
     const res = await post({
       ...base,
       links: [' https://Example.com/plan '],

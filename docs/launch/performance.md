@@ -84,25 +84,30 @@ the database URLs from `apps/api/.env` instead of the workflow's. These are loca
 baseline above, not field data. The first `lighthouse.yml` run after billing is fixed confirms
 them.
 
+## From Actions on `main` (2026-12-23, Y11, D-684)
+
+`lighthouse.yml` by hand from Actions on `main` (`72e35f3`, run 51323717092), after the free
+minutes reset (D-644): the assertions pass. Median of 3 runs: LCP 0.76 s and CLS 0 on `/`,
+`/home` and `/opportunities`. This confirms A9's hand run.
+
 ## The prerendered landing (S05b, D-599)
 
-`npm run build -w @ayoungvest/web` (Cloudflare Pages' build command) runs
+`npm run build -w @ayoungvest/web` runs
 `scripts/prerender-landing.ts` after `vite build`. It renders the public layout with the landing
-page (`src/prerender/landing.tsx`) in English, light theme, as a visitor, to
-`dist/prerender/landing.html` (about 13 KB). `functions/index.ts` serves `/`. For visitors it puts
-that HTML into the shell's `<div id="root">`; for members (a session cookie) it serves the plain
-shell, because the app sends them to `/home`. Every other path, and the service worker, keep the
+page (`src/prerender/landing.tsx`) in English, light theme, as a visitor, into the shell's
+`<div id="root">` as `dist/landing.html` (the landing about 13 KB). The site's `.htaccess` serves
+it for `/` to visitors (Y5, D-666; Cloudflare Pages' `functions/index.ts` did until Y11); members
+(a session cookie) get the plain shell, because the app sends them to `/home`. Every other path, and the service worker, keep the
 plain shell. The app renders over the prerendered HTML only once its router, the session and the
 English strings are ready (three seconds at most), so the page doesn't flash a loading state.
 Crawlers and link previews now see the landing's text at `/`.
 
 ## Public objects (PERF-04)
 
-Objects in the public bucket (profile photos) are stored with
-`Cache-Control: public, max-age=31536000, immutable`. Every upload gets a new key, so nothing is
-ever replaced under the same name. Private files keep their 10-minute signed links and no shared
-caching (`cacheControlFor` in `storage.s3.ts`; checked against RustFS in `storage.s3.test.ts`).
-Objects uploaded before this change keep no header until they're replaced by a new upload.
+Public files (profile photos) are served with `Cache-Control: public, max-age=31536000, immutable`.
+Every upload gets a new key, so nothing is ever replaced under the same name. Private files keep
+their 10-minute signed links and no shared caching (`cacheControlFor` in `storage.common.ts`, used
+by the disk adapter and its /files route; checked in `storage.contract.test.ts`).
 
 The initial JavaScript budget (≤ 250 KB gzip) has been checked by `size-limit` on every PR since
 PM0.3-S02.

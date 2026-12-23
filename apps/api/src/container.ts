@@ -64,12 +64,11 @@ export type Container = {
   readonly events: EventPublisher;
   /** Outbox event handlers; the dispatcher runs where the job workers run (D-180). */
   readonly outboxHandlers: OutboxHandlerRegistry;
-  /** Uploaded files, from STORAGE_DRIVER: S3-compatible (RustFS locally, R2 when hosted,
-   *  PM0.2-S09) or the server's disk (Yegara, PP1.14-Y1). */
+  /** Uploaded files on the server's disk (PP1.14-Y1, D-646). */
   readonly storage: Storage;
-  /** The disk adapter's reader for the /files routes; null with S3 (PP1.14-Y1). */
-  readonly localFiles: LocalFiles | null;
-  /** SMTP (Mailpit locally) or Resend, from MAIL_PROVIDER (PM0.2-S10). */
+  /** The disk adapter's reader for the /files routes (PP1.14-Y1). */
+  readonly localFiles: LocalFiles;
+  /** SMTP: Mailpit locally, the Yegara mailbox in production (PM0.2-S10, PP1.14-Y4). */
   readonly mailer: Mailer;
   readonly emailTemplates: EmailTemplateRegistry;
   /** At most MAIL_HOURLY_LIMIT emails in any hour, across processes (PP1.14-Y4, D-662). */

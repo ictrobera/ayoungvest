@@ -1,9 +1,8 @@
-// Hosted start (PM0.2-S12, D-189): apply pending migrations, then start the API in this process.
-// Render's free plan has no pre-deploy step, so migrations run here, before the server listens.
-// A failed migration exits 1 (never serve a half-migrated database); Render then keeps the
-// previous version serving. Migrations must therefore be backward-compatible (add first, remove
-// later). Previews (IS_PULL_REQUEST=true) have no database and skip this step entirely.
-// Logs carry migration names only: Prisma's raw output can include the database host.
+// Applies pending migrations (PM0.2-S12, D-189); on Yegara the release runs it with --migrate-only
+// before the new code is swapped in (PP1.14-Y6, activate.sh). A failed migration exits 1 (never
+// serve a half-migrated database), and the previous release keeps serving. Migrations must
+// therefore be backward-compatible (add first, remove later). Logs carry migration names and the
+// Prisma error code only: Prisma's raw output can include the database host.
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,11 +12,6 @@ const log = (level, msg, extra = {}) =>
   console.log(
     JSON.stringify({ level, time: new Date().toISOString(), service: 'api', msg, ...extra }),
   );
-
-/** Previews never keep the owner login (D-386); the live service keeps it for migrations. */
-export function dropOwnerLoginInPreview(env = process.env) {
-  if (env.IS_PULL_REQUEST === 'true') delete env.MIGRATION_DATABASE_URL;
-}
 
 export function summarizeMigrateOutput(output) {
   const names = (pattern) => [...new Set([...output.matchAll(pattern)].map((m) => m[1]))];
@@ -34,32 +28,50 @@ export function summarizeMigrateOutput(output) {
   };
 }
 
-function migrate() {
-  if (process.env.IS_PULL_REQUEST === 'true') {
-    // Previews copy every variable of the live service. The owner login must never reach preview
-    // code: the database is reachable from the internet since the move to Supabase (D-386).
-    dropOwnerLoginInPreview();
-    log(30, 'migrations skipped: preview mode (no database)');
-    return;
-  }
+function runMigrate() {
   const result = spawnSync('npx', ['--no-install', 'prisma', 'migrate', 'deploy'], {
     cwd: root,
     encoding: 'utf8',
     shell: process.platform === 'win32',
   });
   const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
-  const summary = summarizeMigrateOutput(output);
-  if (result.status !== 0) {
-    const code = output.match(/\b(P\d{4})\b/)?.[1];
-    log(60, 'migration failed; not starting the API', {
-      failed: summary.failed,
-      applied: summary.applied,
-      ...(code ? { prismaCode: code } : {}),
-    });
+  return {
+    result,
+    summary: summarizeMigrateOutput(output),
+    code: output.match(/\b(P\d{4})\b/)?.[1],
+  };
+}
+
+/**
+ * How a failed run ended, without Prisma's text (it can name the host): the exit status, the
+ * signal, or the spawn error's code (EAGAIN when the account's process limit is reached).
+ */
+export function failureFacts({ result, summary, code }) {
+  return {
+    failed: summary.failed,
+    applied: summary.applied,
+    ...(code ? { prismaCode: code } : {}),
+    ...(result.status !== null ? { status: result.status } : {}),
+    ...(result.signal ? { signal: result.signal } : {}),
+    ...(result.error ? { spawnError: result.error.code ?? result.error.name } : {}),
+  };
+}
+
+function migrate() {
+  let run = runMigrate();
+  // A failure with no Prisma error and no migration named never reached the database (on
+  // 2026-12-23 one such run on Yegara passed when repeated, Y11): try once more. `migrate deploy`
+  // is safe to repeat.
+  if (run.result.status !== 0 && !run.code && run.summary.failed.length === 0) {
+    log(40, 'migration run failed without a Prisma error; trying once more', failureFacts(run));
+    run = runMigrate();
+  }
+  if (run.result.status !== 0) {
+    log(60, 'migration failed; not starting the API', failureFacts(run));
     process.exit(1);
   }
-  log(30, summary.upToDate ? 'migrations up to date' : 'migrations applied', {
-    applied: summary.applied,
+  log(30, run.summary.upToDate ? 'migrations up to date' : 'migrations applied', {
+    applied: run.summary.applied,
   });
 }
 

@@ -35,17 +35,17 @@ describe('analytics paths', () => {
   });
 
   it('keeps an absolute URL to its origin and clean path: no query, fragment or ID', () => {
-    expect(cleanUrl(`https://ayoungvest.pages.dev/verify-email?token=secret#x`)).toBe(
-      'https://ayoungvest.pages.dev/verify-email',
+    expect(cleanUrl(`https://ayoungvest.youngvest.net/verify-email?token=secret#x`)).toBe(
+      'https://ayoungvest.youngvest.net/verify-email',
     );
-    expect(cleanUrl(`https://ayoungvest.pages.dev/projects/${ID}/edit?step=2`)).toBe(
-      'https://ayoungvest.pages.dev/projects/:id/edit',
+    expect(cleanUrl(`https://ayoungvest.youngvest.net/projects/${ID}/edit?step=2`)).toBe(
+      'https://ayoungvest.youngvest.net/projects/:id/edit',
     );
     expect(cleanPath(`/account/delete-confirm`)).toBe('/account/delete-confirm');
   });
 
   it('keeps only another site’s origin as the referrer', () => {
-    const origin = 'https://ayoungvest.pages.dev';
+    const origin = 'https://ayoungvest.youngvest.net';
     expect(cleanReferrer('https://www.google.com/search?q=ayoungvest', origin)).toBe(
       'https://www.google.com',
     );

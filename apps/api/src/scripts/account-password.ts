@@ -5,15 +5,15 @@ import { asPrismaTx } from '../shared/infrastructure/prisma.js';
 
 import { argValue, isMain, runCli, UsageError, type CliDeps } from './cli.js';
 
-// An account's state, and a new password for it, on a hosted database (D-403). Run only through
-// `node scripts/remote-db.mjs account-check` or `account-password`, which ask for the email and
-// the password without showing the password, and pass it in ACCOUNT_PASSWORD (never on the
-// command line, never logged). Reports only what sign-in looks at: whether the account exists,
+// An account's state, and a new password for it, on the live database (D-403). On Yegara, over
+// SSH in ~/ayoungvest-api: `node --env-file=.env dist/scripts/account-password.js --email <email>
+// [--check]`, the new password in ACCOUNT_PASSWORD (read with `read -s`, never on the command line,
+// never logged; Y11, D-684). Reports only what sign-in looks at: whether the account exists,
 // its status, whether the email is confirmed, and its roles. A new password signs the account
 // out everywhere. Never for the e2e test accounts (D-387).
 
 const USAGE =
-  'usage: node scripts/remote-db.mjs account-check | account-password  (asks for the email)';
+  'usage: account-password.js --email <email> [--check]  (the new password in ACCOUNT_PASSWORD)';
 
 async function findAccount(deps: CliDeps, args: readonly string[]) {
   const email = argValue(args, 'email');

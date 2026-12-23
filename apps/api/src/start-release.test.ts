@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error -- plain .mjs script without type declarations
-import { dropOwnerLoginInPreview, summarizeMigrateOutput } from '../scripts/start-release.mjs';
+import { failureFacts, summarizeMigrateOutput } from '../scripts/start-release.mjs';
 
 // The hosted start script logs migration names only, never Prisma's raw output (D-189).
 describe('summarizeMigrateOutput', () => {
   it('lists applied migrations', () => {
-    const out = `Datasource "db": PostgreSQL database "ayoungvest" at "dpg-x.frankfurt-postgres.render.com"
+    const out = `Datasource "db": PostgreSQL database "ayoungvest" at "db.example.test"
 Applying migration \`0000_init\`
 Applying migration \`0001_users\`
 The following migration(s) have been applied:`;
@@ -39,14 +39,27 @@ Database error code: 42P07`;
   });
 });
 
-// Previews copy the live variables; the owner login never stays in one (D-386).
-describe('dropOwnerLoginInPreview', () => {
-  it('removes MIGRATION_DATABASE_URL in a preview only', () => {
-    const preview = { IS_PULL_REQUEST: 'true', MIGRATION_DATABASE_URL: 'postgresql://owner@x/y' };
-    dropOwnerLoginInPreview(preview);
-    expect(preview).not.toHaveProperty('MIGRATION_DATABASE_URL');
-    const live = { MIGRATION_DATABASE_URL: 'postgresql://owner@x/y' };
-    dropOwnerLoginInPreview(live);
-    expect(live.MIGRATION_DATABASE_URL).toBe('postgresql://owner@x/y');
+// A failed run is described without Prisma's text (Y11, D-684).
+describe('failureFacts', () => {
+  const summary = { applied: [], failed: [], upToDate: false };
+  it('reports the exit status and the Prisma code', () => {
+    expect(failureFacts({ result: { status: 1, signal: null }, summary, code: 'P1001' })).toEqual({
+      applied: [],
+      failed: [],
+      prismaCode: 'P1001',
+      status: 1,
+    });
+  });
+
+  it('reports a signal or a spawn error instead', () => {
+    expect(failureFacts({ result: { status: null, signal: 'SIGKILL' }, summary })).toEqual({
+      applied: [],
+      failed: [],
+      signal: 'SIGKILL',
+    });
+    const error = Object.assign(new Error('spawn npx EAGAIN'), { code: 'EAGAIN' });
+    expect(failureFacts({ result: { status: null, signal: null, error }, summary })).toMatchObject({
+      spawnError: 'EAGAIN',
+    });
   });
 });

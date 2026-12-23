@@ -3,13 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { newId } from '../../src/shared/domain/ids.js';
-import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { buildDiskTestApp, linkSecondsLeft } from '../helpers/disk-storage.js';
 import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.11-S04b: the queues and the case view (TRS-04, D-g, D-480).
-const { app, container, clock } = buildTestApp({ jobScope: `test-${randomUUID()}` });
+const { app, container, clock, close } = await buildDiskTestApp({
+  jobScope: `test-${randomUUID()}`,
+});
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 type Role = 'member' | 'curator' | 'moderator' | 'admin';
@@ -68,7 +70,7 @@ beforeEach(async () => {
   await clearCounters(container.prisma, 'rl');
   clock.set(new Date());
 });
-afterAll(() => container.lifecycle.shutdown());
+afterAll(() => close());
 
 describe('[TRS-04] the queues', () => {
   it('members get 403; a curator may not open the moderation queue', async () => {
@@ -146,7 +148,9 @@ describe('[TRS-04] the case view', () => {
     });
     expect(detail.body.data.history[0].actions).toHaveLength(3);
     const [snapshot] = detail.body.data.snapshots;
-    expect(snapshot.images[0]).toMatch(/evidence.*X-Amz-Expires=300/);
+    expect(snapshot.images[0]).toContain('/files/private/evidence/');
+    expect(linkSecondsLeft(snapshot.images[0]!)).toBeGreaterThan(290);
+    expect(linkSecondsLeft(snapshot.images[0]!)).toBeLessThanOrEqual(300);
     expect(await prisma.auditEvent.count({ where: { action: 'moderation.case.view' } })).toBe(1);
     const curator = await client('curator');
     await curator.agent.get(`/api/v1/moderation/cases/${open.id}`).expect(404);

@@ -2,7 +2,7 @@
 # Activates a release on Yegara (PP1.14-Y6, D-670, D-671), pasted into cPanel → Terminal from the
 # release's folder in ~/ayoungvest-releases (tools/release/release.mjs prints the command):
 #   1. the runtime packages, only when the lockfile changed (npm, inside Setup Node.js App's env);
-#   2. the migrations as the owner (MIGRATION_DATABASE_URL), then the MySQL audit triggers;
+#   2. the migrations as the owner (MIGRATION_DATABASE_URL);
 #   3. the API's code swapped in (the old one kept as dist.prev), the reference data;
 #   4. the site copied into public_html (assets first, .htaccess and the pages last);
 #   5. Passenger restarted (tmp/restart.txt), and /api/v1/health asked for the new version.
@@ -63,7 +63,6 @@ if [ "${AV_SKIP_MIGRATIONS:-0}" = 1 ]; then
 else
   node scripts/start-release.mjs --migrate-only
 fi
-node scripts/db-audit-triggers.mjs
 
 say "3/5 API code"
 rm -rf dist.new dist.prev

@@ -1,9 +1,5 @@
 import type { Tx } from '../../../shared/application/ports.js';
-import {
-  asPrismaTx,
-  insensitive,
-  type PrismaClient,
-} from '../../../shared/infrastructure/prisma.js';
+import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type {
   AdminUserQuery,
   AdminUserRow,
@@ -48,7 +44,7 @@ function matchWhere(match: UserMatch) {
   if (match.kind === 'id') return { id: match.value };
   if (match.kind === 'email') return { emailNormalized: { startsWith: match.value } };
   return {
-    profile: { is: { displayName: { contains: match.value, ...insensitive() } } },
+    profile: { is: { displayName: { contains: match.value, mode: 'insensitive' as const } } },
   };
 }
 

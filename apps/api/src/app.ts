@@ -7,7 +7,6 @@ import { errorHandler } from './shared/http/middleware/error-handler.js';
 import { httpLogger } from './shared/http/middleware/http-logger.js';
 import { notFound } from './shared/http/middleware/not-found.js';
 import { requestId } from './shared/http/middleware/request-id.js';
-import { webProxyClientIp } from './shared/http/middleware/web-proxy.js';
 import { securityMiddleware } from './shared/http/security.js';
 
 // Receives the composition root (PM0.2-S01); later slices add middleware and routes from it.
@@ -37,8 +36,6 @@ export function createApp(container: Container): Express {
     res.on('finish', () => container.jobTicker.flush());
     next();
   });
-  // The web relay's visitor IP (D-416), before anything reads req.ip or logs the headers.
-  app.use(webProxyClientIp(container.config.WEB_PROXY_SECRETS));
   app.use(httpLogger(container.logger));
   // helmet, CORS and the JSON body limit; body parsing runs before routing (400/413).
   app.use(securityMiddleware(container.config));

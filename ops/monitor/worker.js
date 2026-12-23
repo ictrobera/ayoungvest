@@ -1,15 +1,13 @@
 // Uptime and backup monitor (R3, D-615, D-617; AVL-01, AVL-02). A Cloudflare Worker (free plan)
-// with a Cron Trigger every 5 minutes, set up from ops/monitor/README.md. It replaces the
-// keep-alive (D-421): calling the API's health every 5 minutes also keeps Render's free instance
-// awake. It checks addresses only, so it keeps working when the hosting moves to Yegara (D-616):
-// only CHECK_URLS changes.
+// with a Cron Trigger every 5 minutes, set up from ops/monitor/README.md. It runs outside Yegara on
+// purpose, so it sees the server down (D-616, D-617), and checks addresses only.
 //
 // - Each address must answer 200 (the API's health answers 503 when the database is down). Two
 //   failures in a row send one alert to the Telegram group; the first success after that sends a
 //   recovery message.
-// - The backup calls GET /heartbeat/backup?key=… after a good restore check (db-backup.yml's
-//   BACKUP_HEARTBEAT_URL), or after a good night on Yegara (scripts/backup.mjs, with the backup's
-//   `name` and `bytes`, PP1.14-Y6b, D-673). No call for 24 hours sends an alert.
+// - The server's nightly backup calls GET /heartbeat/backup?key=… after a good night
+//   (scripts/backup.mjs, BACKUP_HEARTBEAT_URL, with the backup's `name` and `bytes`, PP1.14-Y6b,
+//   D-673). No call for 24 hours sends an alert.
 // - Mondays at 06:00 UTC: a short "monitor running" message, so a silent monitor is noticed; with
 //   BACKUP_DOWNLOAD_URL it also reminds Robera to download the newest backup (Q-4, D-647).
 //
@@ -18,13 +16,12 @@
 // (cPanel's address, where the backups are downloaded).
 
 export const DEFAULT_CHECKS = Object.freeze({
-  api: 'https://ayoungvest-api.onrender.com/api/v1/health',
-  web: 'https://ayoungvest.pages.dev/',
-  relay: 'https://ayoungvest.pages.dev/api/v1/health',
+  api: 'https://ayoungvest.youngvest.net/api/v1/health',
+  web: 'https://ayoungvest.youngvest.net/',
 });
 const FAILS_TO_ALERT = 2;
 const BACKUP_MAX_MS = 24 * 3_600_000;
-const TIMEOUT_MS = 60_000; // a cold start on Render's free plan takes up to about a minute
+const TIMEOUT_MS = 60_000; // LiteSpeed starts the API again after idle minutes (lsnode, D-679)
 
 export default {
   async scheduled(controller, env, ctx) {

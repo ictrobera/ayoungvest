@@ -16,8 +16,6 @@ import {
 
 export type CliDeps = {
   prisma: PrismaClient;
-  /** Settings a command reads (the smoke check: MYSQL_AUDIT_TRIGGERS). */
-  config?: Pick<Config, 'MYSQL_AUDIT_TRIGGERS'>;
   tx: PrismaTransactionRunner;
   displayNames: PrismaDisplayNames;
   clock: typeof systemClock;
@@ -39,7 +37,7 @@ export class UsageError extends Error {
 
 /**
  * The config for a command run from a shell (PP1.14-Y8). A command serves nothing, so it has no
- * port; Render injects PORT and the Yegara .env doesn't list it (app.cjs and tick.ts default it).
+ * port; the Yegara .env doesn't list it (app.cjs and tick.ts default it).
  * Without this the first Yegara release stopped at `db-seed` with "PORT — missing".
  */
 export function loadCliConfig(): Config {
@@ -53,7 +51,6 @@ export async function runCli(command: string, run: (deps: CliDeps) => Promise<st
   try {
     const message = await run({
       prisma,
-      config,
       tx: new PrismaTransactionRunner(prisma),
       displayNames: new PrismaDisplayNames(prisma),
       clock: systemClock,

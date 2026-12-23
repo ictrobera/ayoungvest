@@ -1,6 +1,7 @@
 # Quarterly restore drill reminder (R3, D-615; AVL-02): opens a "Restore drill due" issue on the
 # first day of each quarter, unless one is already open. The drill itself is run by people
-# (docs/runbooks/restore.md A5 on Yegara, B2 until the cut-over), so this only makes sure it isn't forgotten. A few seconds a quarter.
+# (docs/runbooks/restore.md A5 on Yegara), so this only makes sure it isn't forgotten. A few
+# seconds a quarter.
 name: restore-reminder
 
 on:
@@ -32,8 +33,7 @@ jobs:
           cat > body.md <<'EOF'
           Time for the quarterly restore drill (AVL-02: RPO < 24 h, RTO < 8 h).
 
-          Follow `docs/runbooks/restore.md` A5 (Yegara, a scratch database), or B2 (a scratch Supabase
-          project) until the cut-over; write the timings in `docs/launch/availability.md`, delete
-          the scratch copies and close this issue.
+          Follow `docs/runbooks/restore.md` A5 (Yegara, a scratch database); write the timings in
+          `docs/launch/availability.md`, delete the scratch copies and close this issue.
           EOF
           gh issue create --title "$title" --body-file body.md

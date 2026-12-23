@@ -7,16 +7,19 @@ import { registerOutboxHandlers } from '../../src/jobs/index.js';
 import { projectMetaKey } from '../../src/modules/projects/application/project-meta.service.js';
 import { newId } from '../../src/shared/domain/ids.js';
 import { OutboxDispatcher, OutboxHandlerRegistry } from '../../src/shared/infrastructure/outbox.js';
-import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { buildDiskTestApp, linkSecondsLeft } from '../helpers/disk-storage.js';
 import { clearCacheEntries, clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.6-S08 (SI-03, D-f, D-305 A-9, A-10): link previews of projects: one generic answer for
 // everything not previewable, English labels, the stable image link and cache clearing.
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
+const { app, container, close } = await buildDiskTestApp({
+  clock,
+  jobScope: `test-${randomUUID()}`,
+});
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;
@@ -88,7 +91,7 @@ beforeEach(async () => {
       .expect(201)
   ).body.data.id;
 });
-afterAll(() => container.lifecycle.shutdown());
+afterAll(() => close());
 
 describe('[SI-03] preview meta', () => {
   it('identical generic answers for drafts, other levels, unknown and malformed ids', async () => {
@@ -183,7 +186,8 @@ describe('[A-10] preview image', () => {
       ipNoticeAcknowledged: true,
     }).expect(200);
     const location = (await ogImage()).headers.location as string;
-    expect(new URL(location).searchParams.get('X-Amz-Expires')).toBe('600');
+    expect(linkSecondsLeft(location)).toBeGreaterThan(590);
+    expect(linkSecondsLeft(location)).toBeLessThanOrEqual(600);
     const image = await fetch(location);
     expect(image.status).toBe(200);
     expect((await sharp(Buffer.from(await image.arrayBuffer())).metadata()).format).toBe('webp');

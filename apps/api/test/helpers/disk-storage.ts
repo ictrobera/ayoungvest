@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { buildTestApp } from './app.js';
 
 // A test app on STORAGE_DRIVER=disk (PP1.14-Y1), listening on a free port so the links it hands
-// out (API_ORIGIN/api/v1/files/...) can be fetched like R2's. Files go to a fresh temp folder.
+// out (API_ORIGIN/api/v1/files/...) can be fetched, as on Yegara. Files go to a fresh temp folder.
 export const DISK_TEST_SECRET = 'disk-storage-test-secret-0123456789';
 
 export async function buildDiskTestApp(overrides: Parameters<typeof buildTestApp>[0] = {}) {
@@ -37,3 +37,7 @@ export async function buildDiskTestApp(overrides: Parameters<typeof buildTestApp
     },
   };
 }
+
+/** Seconds a signed file link has left (its `exp`), to check a link's lifetime. */
+export const linkSecondsLeft = (url: string): number =>
+  Number(new URL(url).searchParams.get('exp')) - Math.floor(Date.now() / 1000);

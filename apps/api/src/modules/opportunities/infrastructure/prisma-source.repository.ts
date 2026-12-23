@@ -1,9 +1,5 @@
 import type { Tx } from '../../../shared/application/ports.js';
-import {
-  asPrismaTx,
-  insensitive,
-  type PrismaClient,
-} from '../../../shared/infrastructure/prisma.js';
+import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { SourceData, SourceRecord, SourceRepository } from '../application/sources.service.js';
 
 // Sources in Prisma (PP1.10-S03a). Domains are their own rows (the domain is the key, A-3);
@@ -46,7 +42,7 @@ export class PrismaSourceRepository implements SourceRepository {
       where: q
         ? {
             OR: [
-              { name: { contains: q, ...insensitive() } },
+              { name: { contains: q, mode: 'insensitive' as const } },
               { domains: { some: { domain: { contains: q.toLowerCase() } } } },
             ],
           }

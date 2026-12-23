@@ -1,8 +1,7 @@
-// Renders the landing page to dist/prerender/landing.html after `vite build` (PP1.14-S05b, D-599).
-// Vite loads the page with the app's own aliases and transforms; the HTML is the inside of
-// <div id="root">, put there for visitors by functions/index.ts on Cloudflare Pages. For LiteSpeed
-// (PP1.14-Y5, D-666) the whole page is written too, as dist/landing.html, the same way.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Renders the landing page after `vite build` (PP1.14-S05b, D-599) as dist/landing.html, which
+// LiteSpeed serves for `/` to visitors without a session (PP1.14-Y5, D-666). Vite loads the page with
+// the app's own aliases and transforms; the HTML goes inside the shell's <div id="root">.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,7 +9,6 @@ import { createServer } from 'vite';
 
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const localesDir = resolve(webDir, '../../packages/shared/locales/en');
-const out = join(webDir, 'dist/prerender/landing.html');
 const page = join(webDir, 'dist/landing.html');
 const ROOT = '<div id="root"></div>';
 
@@ -46,16 +44,13 @@ try {
   };
   const html = renderLanding(resources);
   if (!html.includes('<h1')) throw new Error('the landing rendered without its heading');
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, html);
   const shell = readFileSync(join(webDir, 'dist/index.html'), 'utf8');
   if (!shell.includes(ROOT)) throw new Error('dist/index.html has no empty <div id="root">');
   writeFileSync(
     page,
     shell.replace(ROOT, `<div id="root" data-prerendered="landing">${html}</div>`),
   );
-  console.log(`prerender-landing: wrote dist/prerender/landing.html (${html.length} bytes).`);
-  console.log('prerender-landing: wrote dist/landing.html (the page for LiteSpeed).');
+  console.log(`prerender-landing: wrote dist/landing.html (landing ${html.length} bytes).`);
 } finally {
   await server.close();
 }
