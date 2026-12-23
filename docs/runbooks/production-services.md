@@ -320,7 +320,7 @@ how each is met:
 | PostgreSQL over TLS with `verify-full`, unless on the same machine | `localhost` (D-678) |
 | `SENTRY_DSN` | `off` until the account exists (§5); a warning at each start |
 | SMTP with TLS and the login, at most 150 an hour | §4c: implicit TLS on 465, `no-reply@youngvest.net`, 120 an hour |
-| (new) Sign-up closed until legal v1 | `SIGN_UP_OPEN=false`: the API's sign-up is a 404; the web's production build shows "Coming soon" |
+| (new) Sign-up closed until legal v1 | `SIGN_UP_OPEN=false`: the API's sign-up is a 404; the web's production build shows "Coming soon". Production refuses to start without the line, `true` or `false` (R1c-F2, D-688) |
 | (new) A log that survives | `LOG_FILE` (lsnode drops stdout) |
 
 The order that keeps the site up: activate the release first (old settings), then change `.env`,

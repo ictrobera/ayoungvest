@@ -454,6 +454,11 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
         problems.push(`${name} — missing (expected the mailbox login in production)`);
       }
     }
+    // Whether sign-up is open is a decision (legal v1, A3), not a default: a .env that lost the
+    // line would otherwise open sign-up (R1c-F2, D-688).
+    if (!raw.SIGN_UP_OPEN) {
+      problems.push(`SIGN_UP_OPEN — missing (expected true or false in production)`);
+    }
   }
   if (HOSTED.has(appEnv)) {
     for (const name of ['APP_ORIGIN', 'API_ORIGIN'] as const) {
