@@ -52,8 +52,8 @@ const allGood = () =>
     ['api.test/api/v1/health', () => healthy()],
     ['files.example.org', () => new Response(null, { status: 404 })],
     ['_dmarc.example.org', () => dnsAnswer('"v=DMARC1; p=none; rua=mailto:x@example.org"')],
-    ['send.mail.example.org', () => dnsAnswer('"v=spf1 include:amazonses.com ~all"')],
-    ['resend._domainkey.mail.example.org', () => dnsAnswer('"p=MIGf" "MA0GCSq"')],
+    ['default._domainkey.mail.example.org', () => dnsAnswer('"p=MIGf" "MA0GCSq"')],
+    ['name=mail.example.org', () => dnsAnswer('"v=spf1 ip4:192.0.2.1 -all"')],
   ]);
 
 describe('smoke-production', () => {
@@ -88,11 +88,21 @@ describe('smoke-production', () => {
     );
   });
 
-  it('refuses an r2.dev or http files address', async () => {
-    for (const files of ['https://pub-1.r2.dev', 'http://files.example.org']) {
-      const checks = await runChecks({ ...full, files }, allGood());
-      assert.equal(checks.find(([name]) => name.startsWith('Public files'))[1], false);
-    }
+  it('refuses an http files address', async () => {
+    const checks = await runChecks({ ...full, files: 'http://files.example.org' }, allGood());
+    assert.equal(checks.find(([name]) => name.startsWith('Public files'))[1], false);
+  });
+
+  it('takes the full commit or its first 7 or more characters as the version (Y11)', async () => {
+    const at = (version) =>
+      runChecks(
+        { api: 'https://api.test', version },
+        fakeFetch([['api.test', () => healthy('72e35f3093ec')]]),
+      );
+    assert.equal((await at('72e35f3093ec'))[0][1], true);
+    assert.equal((await at('72e35f3'))[0][1], true);
+    assert.equal((await at('72e35'))[0][1], false);
+    assert.equal((await at('72e35f4'))[0][1], false);
   });
 
   it('joins split TXT strings and ignores other record types', async () => {

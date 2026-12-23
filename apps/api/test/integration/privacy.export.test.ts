@@ -7,14 +7,16 @@ import { startJobs } from '../../src/jobs/runner.js';
 import { Argon2PasswordHasher } from '../../src/modules/identity/infrastructure/argon2.hasher.js';
 import { dataExportService, registerExporter } from '../../src/modules/privacy/index.js';
 import { newId } from '../../src/shared/domain/ids.js';
-import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { buildDiskTestApp, linkSecondsLeft } from '../helpers/disk-storage.js';
 
 // PP1.12-S04a (PRF-09; SRS §5.3; D-540): asking for a data export after re-authentication (one at a
 // time, one a day), the job building the ZIP (data.json with every section, CSV tables, README),
 // the ready email, the owner-only download through a short-lived link, the audit and the log.
-const { app, container, clock, mailer } = buildTestApp({ jobScope: `test-${randomUUID()}` });
+const { app, container, clock, mailer, close } = await buildDiskTestApp({
+  jobScope: `test-${randomUUID()}`,
+});
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 const PASSWORD = 'correct horse battery';
@@ -54,7 +56,7 @@ beforeEach(async () => {
   clock.set(new Date());
   mailer.clear();
 });
-afterAll(() => container.lifecycle.shutdown());
+afterAll(() => close());
 
 describe('[PRF-09] data export', () => {
   it('builds a ZIP with every section, CSV tables and a README; only the owner downloads it', async () => {
@@ -103,7 +105,8 @@ describe('[PRF-09] data export', () => {
     const link = await a.client.agent
       .get(`/api/v1/me/data-exports/${exportId}/download`)
       .expect(302);
-    expect(link.headers.location).toContain('X-Amz-Expires=300');
+    expect(linkSecondsLeft(link.headers.location!)).toBeGreaterThan(290);
+    expect(linkSecondsLeft(link.headers.location!)).toBeLessThanOrEqual(300);
     const file = await fetch(link.headers.location!);
     // A download with the export's name (R1-F3, D-604).
     expect(file.headers.get('content-disposition')).toMatch(

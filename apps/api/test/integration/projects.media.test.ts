@@ -4,15 +4,15 @@ import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { newId } from '../../src/shared/domain/ids.js';
-import { buildTestApp } from '../helpers/app.js';
 import { asVisitor, createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { truncateAll } from '../helpers/db.js';
+import { buildDiskTestApp, linkSecondsLeft } from '../helpers/disk-storage.js';
 import { exe, office, pdf } from '../helpers/office.js';
 import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.6-S07 (PRJ-04, PRJ-06, SI-03, PRIV-01, A-8): project files against PostgreSQL and the
 // local object store: limits, types, re-encoding, order, cover, deletion and 10-minute links.
-const { app, container } = buildTestApp({ jobScope: `test-${randomUUID()}` });
+const { app, container, close } = await buildDiskTestApp({ jobScope: `test-${randomUUID()}` });
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let owner: Client;
@@ -77,7 +77,7 @@ beforeEach(async () => {
       .expect(201)
   ).body.data.id;
 });
-afterAll(() => container.lifecycle.shutdown());
+afterAll(() => close());
 
 describe('[PRJ-04] limits and types', () => {
   it('the 11th image → 409; the 4th document → 409', async () => {
@@ -171,7 +171,8 @@ describe('[PRJ-06] links', () => {
     await put('cover', { mediaId: cover }).expect(204);
     const signed = (await link(doc).expect(200)).body.data;
     expect(new Date(signed.expiresAt).getTime() - Date.now()).toBeLessThanOrEqual(600_000);
-    expect(new URL(signed.url).searchParams.get('X-Amz-Expires')).toBe('600');
+    expect(linkSecondsLeft(signed.url)).toBeGreaterThan(590);
+    expect(linkSecondsLeft(signed.url)).toBeLessThanOrEqual(600);
     const download = await fetch(signed.url);
     expect(download.headers.get('content-disposition')).toMatch(
       /^attachment; filename="Plan _.pdf"/,

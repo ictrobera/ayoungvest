@@ -7,6 +7,17 @@ prepared_by: Claude (product facts only; contains no legal conclusions)
 
 # Brief for counsel: hosting Ethiopian users' personal data outside Ethiopia
 
+> **Update, 2026-12-23 (PP1.14-Y11, D-684; the text below is unchanged as sent).** The §5 table
+> and the 2026-12-05 corrections below are out of date: since 2026-12-17 the site, the database
+> and the uploaded files are on **one Yegara shared hosting server** (chosen for cost and local
+> billing, D-616; where the server is located is not yet confirmed, C-7), email goes out through that
+> server's own mail service (since 2026-12-22), and the nightly backups are encrypted on that
+> server. Render, Cloudflare Pages and R2, Supabase and Resend are no longer used. The other
+> services: Sentry (EU, error reports scrubbed of personal data, once its account exists) and an
+> uptime monitor on Cloudflare Workers (checks addresses, holds no personal data). Questions 4 and
+> 5 lapse with Cloudflare Pages and Resend; question 1 (Article 22) now turns on the Yegara
+> server's location.
+>
 > **Update, 2026-12-05 (P1.14 R2, D-606; the text below is unchanged as sent).** Corrections from
 > the check against the code (`docs/privacy/notice-check.md`):
 > - **§4, gender:** R1 has **no gender field**; it's a later (R2) backlog item. Question 7 still

@@ -7,16 +7,17 @@ import { asPrismaTx } from '../shared/infrastructure/prisma.js';
 
 import { argValue, isMain, runCli, UsageError, type CliDeps } from './cli.js';
 
-// A verified account on a hosted database, for the founder and the team (D-387). Run only through
-// `node scripts/remote-db.mjs account [--admin]`, which asks for the password without showing it
-// and passes it in ACCOUNT_PASSWORD (never on the command line, never logged). The account is
+// A verified account on the live database, for the founder, the team and testers (D-387). On
+// Yegara, over SSH in ~/ayoungvest-api: `node --env-file=.env dist/scripts/create-account.js
+// --email <email> --name <name> [--admin]`, the password in ACCOUNT_PASSWORD (read with `read -s`,
+// never on the command line, never logged; Y11, D-684). The account is
 // what a sign-up would create (name, email, Argon2 hash, member role, profile, the consents to the
 // current legal documents), with the email already confirmed. `--admin` then makes it an admin
 // the audited bootstrap way (`admin:create`). Never for the e2e test accounts (D-387).
 
 const LOCALE = 'en';
 const USAGE =
-  'usage: node scripts/remote-db.mjs account [--admin]  (asks for email, name and password)';
+  'usage: create-account.js --email <email> --name <name> [--admin]  (the password in ACCOUNT_PASSWORD)';
 
 export async function createAccount(
   deps: CliDeps,
@@ -49,7 +50,7 @@ export async function createAccount(
   });
   const version = (type: string) => documents.find((d) => d.type === type)?.version;
   if (signUpDocumentTypes.some((type) => !version(type))) {
-    throw new UsageError('the legal documents are missing; run `remote-db.mjs seed` first.');
+    throw new UsageError('the legal documents are missing; run the seed (db-seed.js) first.');
   }
   const passwordHash = await new Argon2PasswordHasher().hash(password);
   const id = newId();

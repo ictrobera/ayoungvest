@@ -1,51 +1,18 @@
-// Who is using the hosted database, without any secret (D-404): run only through
-// `node scripts/remote-db.mjs db-check`, which passes the owner URL in DATABASE_URL. Prints the
-// open connections by login, how often the users table has been read, and the number of
-// accounts and sessions. If the live API reads this database, app_user connections show up and
-// the users counters rise when the API is used.
-// On Yegara (PP1.14-Y6, D-670), in the app folder: `npm run db:activity` (the app login from
-// .env): this login's connections (MySQL shows a login only its own without PROCESS) against the
-// server's limits, to check the pool sizes stay under the account's 20.
+// Who is using the database, without any secret (D-404): on Yegara (PP1.14-Y6, D-670), in the app
+// folder, `node scripts/db-activity.mjs` (the app login from .env). Prints the open connections by
+// login, how often the users table has been read, and the number of accounts and sessions, to
+// check the pool sizes stay under the account's 20.
 import pg from 'pg';
 
 try {
   process.loadEnvFile('.env');
 } catch {
-  // remote-db.mjs passes DATABASE_URL directly.
+  // The variables come from the environment.
 }
 const url = process.env.DATABASE_URL;
 if (!url) {
-  console.error('db-activity: DATABASE_URL must be set (use remote-db.mjs db-check).');
+  console.error('db-activity: DATABASE_URL must be set.');
   process.exit(2);
-}
-if (url.startsWith('mysql:')) {
-  const { connect } = await import('./db-audit-triggers.mjs');
-  const conn = await connect(url);
-  try {
-    const rows = await conn.query(
-      `SELECT command, coalesce(nullif(state, ''), '-') AS state, count(*) AS n
-         FROM information_schema.processlist WHERE id <> CONNECTION_ID()
-        GROUP BY 1, 2 ORDER BY 1, 2`,
-    );
-    const [limits] = await conn.query(
-      'SELECT @@max_user_connections AS perLogin, @@max_connections AS server',
-    );
-    const [counts] = await conn.query(
-      'SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM sessions) AS sessions',
-    );
-    const total = rows.reduce((sum, row) => sum + Number(row.n), 0);
-    console.log(`  at ${new Date().toISOString()}`);
-    console.log(`  this login's other connections: ${total}`);
-    for (const row of rows)
-      console.log(`    ${row.command.padEnd(12)} ${row.state.padEnd(24)} ${row.n}`);
-    console.log(
-      `  limits: ${Number(limits.perLogin) || 'none'} per login, ${limits.server} on the server`,
-    );
-    console.log(`  accounts: ${counts.users}; sessions: ${counts.sessions}`);
-  } finally {
-    await conn.end();
-  }
-  process.exit(0);
 }
 const client = new pg.Client({ connectionString: url });
 await client.connect();

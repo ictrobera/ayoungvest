@@ -8,7 +8,7 @@ import {
 import { newId } from '../../src/shared/domain/ids.js';
 import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser } from '../helpers/auth.js';
-import { isMysql, truncateAll } from '../helpers/db.js';
+import { truncateAll } from '../helpers/db.js';
 
 // PP1.11-S01a: the moderation tables against PostgreSQL — one open case per item (activeKey), one
 // report per reporter and item, one appeal per action, IP blocks per hash and scope (D-447) — and
@@ -132,15 +132,9 @@ describe('moderation tables', () => {
   });
 
   it('content rows and profiles have a "hidden by" column (A-7, D-455)', async () => {
-    // The enum type on PostgreSQL; on MySQL (Y2) an inline ENUM column of the same values.
-    const columns = isMysql()
-      ? await prisma.$queryRaw<{ table_name: string }[]>`
-          SELECT table_name AS table_name FROM information_schema.columns
-          WHERE table_schema = DATABASE() AND column_name = 'hidden_by' AND data_type = 'enum'
-          ORDER BY table_name`
-      : await prisma.$queryRaw<{ table_name: string }[]>`
-          SELECT table_name FROM information_schema.columns
-          WHERE column_name = 'hidden_by' AND udt_name = 'ModerationHiddenBy' ORDER BY table_name`;
+    const columns = await prisma.$queryRaw<{ table_name: string }[]>`
+      SELECT table_name FROM information_schema.columns
+      WHERE column_name = 'hidden_by' AND udt_name = 'ModerationHiddenBy' ORDER BY table_name`;
     // Profiles too since S02b (D-455).
     expect(columns.map((c) => c.table_name)).toEqual([
       'comments',

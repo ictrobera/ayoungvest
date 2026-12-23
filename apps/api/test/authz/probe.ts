@@ -65,6 +65,7 @@ export type Expected =
 export function expectedFor(entry: Entry, actor: Actor): Expected {
   const { access, flags } = entry;
   const reauth = flags.includes('recentAuth');
+  if (flags.includes('signedLink')) return { allowed: false, status: 403, code: 'FORBIDDEN' };
   if (access === 'public') return { allowed: true, reauth: false };
   if (!actor.session) return { allowed: false, status: 401, code: 'UNAUTHENTICATED' };
   if (access === 'member') return { allowed: true, reauth };

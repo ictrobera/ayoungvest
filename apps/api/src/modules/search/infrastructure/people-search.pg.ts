@@ -9,7 +9,7 @@ import type {
 import { typoSqlPg } from './keyword.pg.js';
 
 // People search in PostgreSQL (PP1.9-S03, NET-09, SRS §7.2). Raw SQL for the tsvector and the
-// trigram count (keyword.pg.ts, no pg_trgm: D-678) (rule 4; MySQL form in people-search.mysql.ts). Every value is a bound parameter;
+// trigram count (keyword.pg.ts, no pg_trgm: D-678) (rule 4; MySQL note in people-search.mysql.md). Every value is a bound parameter;
 // only fixed SQL pieces are joined.
 // - Eligible: a profile document whose account is active and verified and whose profile isn't
 //   deleted (checked again here, A-2); never the searcher or anyone in a block with them.

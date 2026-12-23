@@ -22,7 +22,7 @@ export const TEST_EMAIL = {
 type Deps = CliDeps & {
   mailer: Mailer;
   limit: Pick<MailSendLimit, 'take' | 'used' | 'limit'>;
-  config: Pick<Config, 'MAIL_PROVIDER' | 'MAIL_SMTP_TLS' | 'MAIL_SMTP_PORT' | 'MAIL_SMTP_USER'>;
+  config: Pick<Config, 'MAIL_SMTP_TLS' | 'MAIL_SMTP_PORT' | 'MAIL_SMTP_USER'>;
 };
 
 export async function mailTest(deps: Deps, args: readonly string[]): Promise<string> {
@@ -43,16 +43,10 @@ export async function mailTest(deps: Deps, args: readonly string[]): Promise<str
     html: `<p>${TEST_EMAIL.text}</p>`,
   });
   const { config } = deps;
-  const how =
-    config.MAIL_PROVIDER === 'smtp'
-      ? `smtp, ${
-          {
-            implicit: 'TLS',
-            starttls: 'STARTTLS',
-            off: 'no TLS',
-          }[smtpTls(config.MAIL_SMTP_TLS, config.MAIL_SMTP_PORT)]
-        }, ${config.MAIL_SMTP_USER ? 'signed in' : 'no login'}`
-      : config.MAIL_PROVIDER;
+  const tls = { implicit: 'TLS', starttls: 'STARTTLS', off: 'no TLS' }[
+    smtpTls(config.MAIL_SMTP_TLS, config.MAIL_SMTP_PORT)
+  ];
+  const how = `smtp, ${tls}, ${config.MAIL_SMTP_USER ? 'signed in' : 'no login'}`;
   return `sent (${how}); ${await deps.limit.used()} of ${deps.limit.limit} emails this hour.`;
 }
 

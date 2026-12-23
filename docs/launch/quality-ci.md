@@ -4,26 +4,18 @@ Decision: D-597. Requirements: PORT-01, L10N-01 (R1), UI-06, SRS 2.3 (browsers),
 
 ## MySQL portability (PORT-01)
 
-PostgreSQL now, MySQL possible later. Two checks keep that true:
+PostgreSQL now (production too, D-678), MySQL possible later. Y2 and Y3 built and tested a full
+MySQL form; Y11 (D-684) removed it, since Yegara runs PostgreSQL and its MariaDB can't run that
+form anyway (Sabona chose, 2026-12-23). What keeps a later move possible:
 
-- **Raw SQL** only in `infrastructure/*.pg.ts` and `*.mysql.ts`; each `*.pg.ts` has its `*.mysql.ts`
-  form (or a `*.mysql.md` note) (`tools/ci/check-raw-sql.mjs`, run with `npm run depcruise`, since
-  PM0.1; MySQL forms since Y3).
-- **The schema** (`tools/ci/check-mysql-schema.mjs`, CI build job, every PR, a few seconds, no
-  database). It copies `schema.prisma` with `provider = "mysql"`, runs `prisma validate`, and fails
-  on any error that `apps/api/prisma/mysql-allow.json` doesn't list. Each listed item names its
-  model and line, gives a reason, and points to the `*.mysql.ts` or `*.mysql.md` file with the MySQL
-  alternative. An item that no longer fails must be removed, so the list stays exact.
-
-Allowed on 2026-12-03 (5):
-
-| Model | What | MySQL alternative |
-|---|---|---|
-| `SearchDocument` | 2 GIN indexes on `tsvector` columns | FULLTEXT ngram indexes (`search-documents.mysql.ts`) |
-| `SearchDocument` | 2 GIN `pg_trgm` indexes | binary word and trigram matching (`keyword.mysql.ts`, D-656) |
-| `AccountDeletion` | `purgedModules String[]` | a JSON column (`prisma-deletion.mysql.md`) |
-
-Checked: a field with `@db.Uuid` planted in `AccountDeletion` fails the check (its test).
+- **Raw SQL** only in `infrastructure/*.pg.ts`; each has a `*.mysql.md` note on its MySQL form,
+  which points to the removed code in git (`git show 72e35f3:<path>.mysql.ts`)
+  (`tools/ci/check-raw-sql.mjs`, run with `npm run depcruise`, since PM0.1).
+- **Database access behind ports** (depcruise, R1 to R4); the business logic uses no
+  PostgreSQL-only feature.
+- **The schema notes:** `prisma-deletion.mysql.md` (`purgedModules String[]` → a JSON column) and
+  `migrations/0002_p1_2_audit/migration.mysql.md` (the audit triggers). The CI schema check
+  (`check-mysql-schema.mjs`) went with the MySQL schema; the last MySQL schema is at `72e35f3`.
 
 ## en-XA on every page (L10N-01, UI-06)
 

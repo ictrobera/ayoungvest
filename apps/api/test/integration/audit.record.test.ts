@@ -5,7 +5,7 @@ import type { Actor } from '../../src/shared/application/actor.js';
 import type { TransactionRunner } from '../../src/shared/application/ports.js';
 import { buildTestApp } from '../helpers/app.js';
 import { expectAudited } from '../helpers/audit.js';
-import { ownerDb, truncateAll, withoutAuditGuard } from '../helpers/db.js';
+import { ownerDb, truncateAll } from '../helpers/db.js';
 
 // PP1.2-S01 (TRS-06): the hash-chained audit log, written inside the caller's transaction and
 // protected at the database level (D-251: the app role can't update or delete audit rows).
@@ -143,9 +143,7 @@ describe('verifyChain detects tampering (TRS-06)', () => {
   });
 
   it('an edited row', async () => {
-    await withoutAuditGuard(async () => {
-      await owner().query(`UPDATE audit_events SET reason = 'rewritten' WHERE seq = 5`);
-    });
+    await owner().query(`UPDATE audit_events SET reason = 'rewritten' WHERE seq = 5`);
     expect(await audit.verifyChain()).toEqual({
       valid: false,
       firstBrokenSeq: '5',
@@ -154,16 +152,12 @@ describe('verifyChain detects tampering (TRS-06)', () => {
   });
 
   it('a deleted middle row (gap)', async () => {
-    await withoutAuditGuard(async () => {
-      await owner().query('DELETE FROM audit_events WHERE seq = 7');
-    });
+    await owner().query('DELETE FROM audit_events WHERE seq = 7');
     expect((await audit.verifyChain()).firstBrokenSeq).toBe('8');
   });
 
   it('a deleted newest row (head mismatch)', async () => {
-    await withoutAuditGuard(async () => {
-      await owner().query('DELETE FROM audit_events WHERE seq = 10');
-    });
+    await owner().query('DELETE FROM audit_events WHERE seq = 10');
     expect(await audit.verifyChain()).toEqual({
       valid: false,
       firstBrokenSeq: '10',
@@ -172,13 +166,10 @@ describe('verifyChain detects tampering (TRS-06)', () => {
   });
 });
 
-describe('append-only at the database level (D-251, D-651)', () => {
+describe('append-only at the database level (D-251)', () => {
   it('the app role can insert but not update, delete or truncate audit rows', async () => {
     const [{ who }] = await prisma.$queryRawUnsafe<{ who: string }[]>('SELECT current_user AS who');
-    // MySQL reports user@host (Y2).
-    expect(who.split('@')[0], 'integration tests must connect as app_user (see .env.example)').toBe(
-      'app_user',
-    );
+    expect(who, 'integration tests must connect as app_user (see .env.example)').toBe('app_user');
     await record('u-1');
     for (const sql of [
       "UPDATE audit_events SET reason = 'x'",
@@ -187,7 +178,7 @@ describe('append-only at the database level (D-251, D-651)', () => {
       'DELETE FROM audit_chain_head',
       "INSERT INTO audit_chain_head (id, last_seq, last_hash) VALUES (2, 0, 'x')",
     ]) {
-      // PostgreSQL: revoked privileges. MySQL (D-651): the triggers, and no DROP for TRUNCATE.
+      // Revoked privileges (D-251).
       await expect(prisma.$executeRawUnsafe(sql), sql).rejects.toThrow(
         /permission denied|append-only|has one row|command denied/,
       );

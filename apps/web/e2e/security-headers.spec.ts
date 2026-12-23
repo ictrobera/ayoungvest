@@ -4,7 +4,7 @@ import { test } from './fixtures';
 
 // The web's security headers (PP1.14-S02, SEC-04, D-595). The preview sends them as
 // apps/web/edge/security-headers.ts defines them, with the policy enforced; production gets the
-// same set from `_headers` and the Functions middleware (report-only for the first week).
+// same set from the generated `.htaccess` and the API's own pages (report-only until A6).
 
 test.describe('security headers', () => {
   test.skip(({ isMobile }) => isMobile, 'headers are the same on every viewport');

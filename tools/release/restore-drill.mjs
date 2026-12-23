@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 // The restore drill rehearsed on this machine (PP1.14-Y7, D-675; PostgreSQL: Y9, D-681), timed
-// against AVL-02's targets (RPO < 24 h, RTO < 8 h). It runs the real scripts of a Yegara restore:
-// on PostgreSQL 13.23 without pg_trgm in a throwaway container, as Yegara runs (the default), or
-// on the local Docker MySQL (`--db mysql`):
+// against AVL-02's targets (RPO < 24 h, RTO < 8 h). It runs the real scripts of a Yegara restore
+// on PostgreSQL 13.23 without pg_trgm in a throwaway container, as Yegara runs:
 //
 //   1. a source database at the load-test size (scripts/load-seed.ts: 10,000 accounts, 200,000
-//      posts, 500,000 likes …) and a files folder (FILES × 200 kB); on MySQL its audit triggers;
-//   2. the nightly backup (scripts/backup.mjs; pg_dump or mysqldump through Docker), encrypted;
+//      posts, 500,000 likes …) and a files folder (FILES × 200 kB);
+//   2. the nightly backup (scripts/backup.mjs; pg_dump through Docker), encrypted;
 //   3. both files opened with the private key (backup-keys.mjs, as on Robera's computer);
 //   4. the restore into a new, empty database and files folder (backup-restore.mjs);
-//   5. every table compared (PostgreSQL: an md5 of the sorted rows; MySQL: CHECKSUM TABLE), the
-//      app login's grants (PostgreSQL) or the triggers (MySQL) checked, every file hashed;
+//   5. every table compared (an md5 of the sorted rows), the app login's grants checked, every
+//      file hashed;
 //   6. the API started on the restored database as the app login: health must say `db: ok`.
 //
-//   npm run build -w @ayoungvest/shared -w @ayoungvest/api   (and npm run infra:up for MySQL)
-//   node tools/release/restore-drill.mjs [--db postgresql|mysql] [--keep] [--files 500]
+//   npm run build -w @ayoungvest/shared -w @ayoungvest/api
+//   node tools/release/restore-drill.mjs [--keep] [--files 500]
 //
 // What it can't time: the downloads and uploads over Yegara's network, cPanel's pages, people.
 // The runbook (restore.md) adds those as estimates.
@@ -39,7 +38,6 @@ import { generateBackupKeys } from '../../apps/api/scripts/backup-crypt.mjs';
 import { openBackup } from '../../apps/api/scripts/backup-keys.mjs';
 import { appGrantStatements } from '../../apps/api/scripts/db-grants-pg.mjs';
 
-import { writeMysqlClients } from './docker-mysql.mjs';
 import { startPostgres13, writePgClients } from './docker-postgres.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -59,15 +57,6 @@ function sh(command, args, opts = {}) {
     throw new Error(`${[command, ...args].join(' ').slice(0, 120)}: ${out.trim().slice(-1500)}`);
   return run.stdout ?? '';
 }
-
-const mysqlRoot = (sql) =>
-  sh(
-    'docker',
-    ['compose', 'exec', '-T', 'mysql', 'mysql', '-uroot', '-payoungvest-root', '-N', '-e', sql],
-    {
-      cwd: ROOT,
-    },
-  );
 
 async function timed(name, work) {
   const started = Date.now();
@@ -111,58 +100,6 @@ function hashes(dir) {
   };
   walk(dir);
   return found;
-}
-
-function mysqlChecksums(database) {
-  const tables = mysqlRoot(
-    `SELECT table_name FROM information_schema.tables WHERE table_schema = '${database}' ORDER BY 1`,
-  )
-    .trim()
-    .split('\n')
-    .filter(Boolean);
-  const sums = mysqlRoot(
-    `CHECKSUM TABLE ${tables.map((t) => `\`${database}\`.\`${t}\``).join(', ')}`,
-  );
-  return Object.fromEntries(
-    sums
-      .trim()
-      .split('\n')
-      .map((line) => line.split('\t'))
-      .map(([name, sum]) => [name.slice(database.length + 1), sum]),
-  );
-}
-
-/** The local Docker MySQL (Y7): the test logins from apps/api/.env. */
-async function mysqlEngine(local, work) {
-  const app = new URL(local.MYSQL_DATABASE_URL_TEST);
-  const owner = new URL(local.MYSQL_MIGRATION_DATABASE_URL_TEST);
-  const url = (base, database) =>
-    Object.assign(new URL(base.href), { pathname: `/${database}` }).href;
-  const clients = writeMysqlClients(join(work, 'bin'));
-  for (const db of [SOURCE, TARGET]) {
-    mysqlRoot(
-      `DROP DATABASE IF EXISTS ${db}; CREATE DATABASE ${db} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;` +
-        ` GRANT ALL PRIVILEGES ON ${db}.* TO '${decodeURIComponent(owner.username)}'@'%';` +
-        ` GRANT SELECT, INSERT, UPDATE, DELETE ON ${db}.* TO '${decodeURIComponent(app.username)}'@'%';`,
-    );
-  }
-  return {
-    label: 'MySQL 8.0 (local Docker)',
-    urls: (db) => ({ DATABASE_URL: url(app, db), MIGRATION_DATABASE_URL: url(owner, db) }),
-    afterMigrations: (env) => sh('node', ['scripts/db-audit-triggers.mjs'], { cwd: API, env }),
-    clientEnv: { AV_MYSQLDUMP: clients.mysqldump, AV_MYSQL: clients.mysql },
-    checksums: mysqlChecksums,
-    checksumName: 'CHECKSUM TABLE',
-    guard: () => {
-      const n = Number(
-        mysqlRoot(
-          `SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = '${TARGET}'`,
-        ).trim(),
-      );
-      return ['4 audit triggers on the restored database', n === 4, String(n)];
-    },
-    stop: () => mysqlRoot(`DROP DATABASE IF EXISTS ${SOURCE}; DROP DATABASE IF EXISTS ${TARGET};`),
-  };
 }
 
 /**
@@ -250,13 +187,11 @@ async function main() {
     options: {
       keep: { type: 'boolean' },
       files: { type: 'string', default: '500' },
-      db: { type: 'string', default: 'postgresql' },
     },
   });
-  if (!['postgresql', 'mysql'].includes(values.db)) throw new Error('--db postgresql or mysql');
   const work = mkdtempSync(join(tmpdir(), 'av-drill-'));
   const local = localEnv();
-  const engine = await (values.db === 'mysql' ? mysqlEngine : postgresEngine)(local, work);
+  const engine = await postgresEngine(local, work);
   console.log(`drill: on ${engine.label}`);
   const keys = generateBackupKeys(PASSPHRASE);
   const sourceFiles = join(work, 'files');
@@ -264,7 +199,7 @@ async function main() {
   let api = null;
   const sourceEnv = scriptEnv(local, engine.urls(SOURCE));
   try {
-    await timed('setup: migrations, grants or triggers (not part of the RTO)', () => {
+    await timed('setup: migrations and grants (not part of the RTO)', () => {
       sh('node', ['scripts/start-release.mjs', '--migrate-only'], { cwd: API, env: sourceEnv });
       engine.afterMigrations(sourceEnv);
     });
@@ -317,7 +252,7 @@ async function main() {
       await openBackup(join(backups, `${stem}.db.sql.gz.avb`), dump, key, PASSPHRASE);
       await openBackup(join(backups, `${stem}.files.tar.gz.avb`), archive, key, PASSPHRASE);
     });
-    const restored = await timed('restore: database, migrations, grants or triggers, files', () =>
+    const restored = await timed('restore: database, migrations, grants, files', () =>
       sh('node', ['scripts/backup-restore.mjs', dump, '--files', archive], {
         cwd: API,
         env: scriptEnv(local, {
@@ -347,7 +282,6 @@ async function main() {
         env: scriptEnv(local, {
           NODE_ENV: 'development',
           ...engine.urls(TARGET),
-          STORAGE_DRIVER: 'disk',
           STORAGE_DIR: restoredFiles,
           STORAGE_URL_SECRET: randomBytes(24).toString('hex'),
           JOB_TICK: 'off',

@@ -22,18 +22,11 @@ import {
   publicKeyFrom,
 } from '../scripts/backup-crypt.mjs';
 import { openBackup } from '../scripts/backup-keys.mjs';
-import {
-  backup,
-  backupName,
-  engineOf,
-  expiredBackups,
-  optionFile,
-  pgDumpArgs,
-} from '../scripts/backup.mjs';
+import { backup, backupName, expiredBackups, ownerUrl, pgDumpArgs } from '../scripts/backup.mjs';
 import { passLine, pgTarget, withPgConnection } from '../scripts/pg-client.mjs';
 
 // The Yegara backup (PP1.14-Y6b, D-672, D-673; PostgreSQL: Y9, D-681): encryption, names and
-// expiry, and runs of the backup with stand-ins for pg_dump and mysqldump.
+// expiry, and runs of the backup with a stand-in for pg_dump.
 const PASSPHRASE = 'correct horse battery staple';
 let keys: { publicLine: string; privatePem: string };
 beforeAll(() => {
@@ -100,29 +93,21 @@ describe('backup names and expiry', () => {
     ];
     expect(expiredBackups(names, 30, now)).toEqual(names.slice(0, 2));
   });
-
-  it("writes mysqldump's option file with the values quoted", () => {
-    const file = optionFile('mysql://ac_owner:p%22a%5Css@localhost:3306/ac_ayoungvest');
-    expect(file).toContain('user="ac_owner"');
-    expect(file).toContain('password="p\\"a\\\\ss"');
-    expect(file).toContain('host="localhost"');
-    expect(file).toContain('port=3306');
-  });
 });
 
 describe('a backup run', () => {
-  /** A stand-in for mysqldump that records its arguments; `complete` adds the closing line. */
+  /** A stand-in for pg_dump that records its arguments; `complete` adds the closing line. */
   function fakeDump(dir: string, complete = true) {
-    const bin = join(dir, 'mysqldump');
+    const bin = join(dir, 'pg_dump');
     writeFileSync(
       bin,
       [
         '#!/bin/sh',
-        'if [ "$1" = "--help" ]; then echo "  --set-gtid-purged=name"; exit 0; fi',
+        'if [ "$1" = "--version" ]; then echo "pg_dump (PostgreSQL) 13.23"; exit 0; fi',
         `printf '%s\\n' "$@" > "${dir}/args"`,
-        'echo "CREATE TABLE users (id CHAR(36));"',
-        'echo "INSERT INTO users VALUES (\'a\');"',
-        complete ? 'echo "-- Dump completed on 2026-12-14  2:15:43"' : 'exit 0',
+        'echo "CREATE TABLE public.users (id uuid);"',
+        'echo "INSERT INTO public.users VALUES (\'a\');"',
+        complete ? 'echo "-- PostgreSQL database dump complete"' : 'exit 0',
       ].join('\n'),
     );
     chmodSync(bin, 0o755);
@@ -137,9 +122,9 @@ describe('a backup run', () => {
     const env = {
       BACKUP_PUBLIC_KEY: keys.publicLine,
       BACKUP_DIR: join(dir, 'backups'),
-      MIGRATION_DATABASE_URL: 'mysql://ac_owner:s3cret@localhost:3306/ac_ayoungvest',
+      MIGRATION_DATABASE_URL: 'postgresql://ac_owner:s3cret@localhost:5432/ac_ayoungvest',
       STORAGE_DIR: storage,
-      AV_MYSQLDUMP: fakeDump(dir, complete),
+      AV_PG_DUMP: fakeDump(dir, complete),
     };
     return { dir, env };
   }
@@ -178,11 +163,12 @@ describe('a backup run', () => {
       keys.privatePem,
       PASSPHRASE,
     );
-    expect(gunzipSync(readFileSync(sql)).toString()).toContain("INSERT INTO users VALUES ('a');");
+    expect(gunzipSync(readFileSync(sql)).toString()).toContain(
+      "INSERT INTO public.users VALUES ('a');",
+    );
     const args = readFileSync(join(dir, 'args'), 'utf8');
-    expect(args).toContain('--single-transaction\n');
-    expect(args).toContain('--set-gtid-purged=OFF\n');
-    expect(args).toMatch(/ac_ayoungvest\n$/);
+    expect(args).toContain('--no-owner\n');
+    expect(args).toMatch(/--dbname=ac_ayoungvest\n$/);
     expect(args).not.toContain('s3cret');
 
     const tar = join(dir, 'files.tar.gz');
@@ -201,21 +187,26 @@ describe('a backup run', () => {
     expect(readdirSync(env.BACKUP_DIR)).toEqual([]);
   });
 
-  it('needs the public key and a PostgreSQL or MySQL owner URL', async () => {
+  it('needs the public key and a PostgreSQL owner URL', async () => {
     const { env } = setUp();
     await expect(backup({ ...env, BACKUP_PUBLIC_KEY: '' })).rejects.toThrow('BACKUP_PUBLIC_KEY');
-    await expect(backup({ ...env, MIGRATION_DATABASE_URL: 'sqlite:///tmp/db' })).rejects.toThrow(
-      'postgresql:// or mysql://',
-    );
+    for (const url of ['sqlite:///tmp/db', 'mysql://o:p@localhost:3306/db']) {
+      await expect(backup({ ...env, MIGRATION_DATABASE_URL: url })).rejects.toThrow(
+        'MIGRATION_DATABASE_URL must be a postgresql:// URL',
+      );
+    }
   });
 });
 
 describe('PostgreSQL connection for pg_dump and psql (D-681)', () => {
-  it('picks the engine from the URL as the app does', () => {
-    expect(engineOf('postgresql://o@localhost/db')).toBe('postgresql');
-    expect(engineOf('postgres://o@localhost/db')).toBe('postgresql');
-    expect(engineOf('mysql://o@localhost/db')).toBe('mysql');
-    expect(() => engineOf('')).toThrow('postgresql:// or mysql://');
+  it('takes a postgresql:// or postgres:// owner URL only', () => {
+    expect(ownerUrl({ MIGRATION_DATABASE_URL: 'postgresql://o@localhost/db' })).toBe(
+      'postgresql://o@localhost/db',
+    );
+    expect(ownerUrl({ MIGRATION_DATABASE_URL: 'postgres://o@localhost/db' })).toBe(
+      'postgres://o@localhost/db',
+    );
+    expect(() => ownerUrl({})).toThrow('postgresql://');
   });
 
   it('escapes the password file and reads the socket and TLS settings from the URL', () => {

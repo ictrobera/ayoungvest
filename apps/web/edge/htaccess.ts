@@ -1,8 +1,7 @@
 import { securityHeaders, type SecurityHeaderOptions } from './security-headers';
 
-// `public_html/.htaccess` for Yegara's LiteSpeed (PP1.14-Y5, D-666), written by the Vite build next
-// to `_headers` and checked against this file by `tools/ci/check-htaccess.mjs`. What Cloudflare
-// Pages does with `_headers` and `functions/`, LiteSpeed does here:
+// The site's `.htaccess` for Yegara's LiteSpeed (PP1.14-Y5, D-666), written by the Vite build and
+// checked against this file by `tools/ci/check-htaccess.mjs`:
 // - the web's security headers on everything outside /api (the API sends its own, and the link
 //   previews it renders carry the web's, from web-headers.json);
 // - /api/* goes untouched to the API (Setup Node.js App's application URL);
@@ -19,7 +18,8 @@ export const SESSION_COOKIE = 'av_sid';
 /** Written next to index.html for the API's link-preview pages (D-666). */
 export const WEB_HEADERS_FILE = 'web-headers.json';
 
-/** Build files that are never served. */
+/** Build files that are never served (`_headers`, `_routes.json` and `prerender/` are left on the
+ * server by releases before Y11, D-684). */
 const PRIVATE_FILES = ['_headers', '_routes.json', WEB_HEADERS_FILE, 'prerender/'];
 
 /**

@@ -14,7 +14,6 @@
     "pwa-assets.config.ts",
     "playwright.config.ts",
     "edge/**/*.ts",
-    "../../functions/**/*.ts",
     "e2e/**/*.ts",
     "scripts/**/*.ts"
   ]

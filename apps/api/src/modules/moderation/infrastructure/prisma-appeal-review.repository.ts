@@ -1,5 +1,5 @@
 import type { Tx } from '../../../shared/application/ports.js';
-import { asPrismaTx, jsonPath, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
+import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { AppealReviewRepository, AppealRow } from '../application/appeal-review.service.js';
 
 // Appeals for reviewers (PP1.11-S06b, D-493): open ones by review target, decided ones newest
@@ -103,8 +103,8 @@ export class PrismaAppealReviews implements AppealReviewRepository {
         action: 'project.ownership.transferred',
         createdAt: { gte: since },
         AND: [
-          { metadata: { path: jsonPath('from'), equals: userId } },
-          { metadata: { path: jsonPath('reason'), equals: 'account_ban' } },
+          { metadata: { path: ['from'], equals: userId } },
+          { metadata: { path: ['reason'], equals: 'account_ban' } },
         ],
       },
     });

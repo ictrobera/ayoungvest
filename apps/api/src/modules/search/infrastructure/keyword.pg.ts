@@ -4,7 +4,7 @@ import { JOINER_CHARS, queryPieces, TYPO_THRESHOLD, wordsOf } from './keyword-te
 
 // Typo matching on PostgreSQL without pg_trgm (PP1.14-Y8, D-678): Yegara's PostgreSQL 13 has no
 // contrib package, so `<%` and word_similarity() don't exist there. The same count the MySQL
-// matching does (keyword.mysql.ts): the share of the query's trigrams, padded as pg_trgm pads
+// matching did (keyword.mysql.md): the share of the query's trigrams, padded as pg_trgm pads
 // words, found in the text. Word matches stay with the tsvector (`'word':*`), which is core.
 // - The text is compared as stored (search-documents.pg.ts writes it through
 //   normalizeSearchText), with joiners turned into spaces and a space at both ends, so a word

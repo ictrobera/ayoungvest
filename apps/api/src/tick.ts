@@ -10,8 +10,6 @@ import { cronTickBudgetMs, tickOnce } from './jobs/runner.js';
 function main(): void {
   // The tick serves nothing, and a cron job has no port; any valid one satisfies the config.
   process.env.PORT ??= '3000';
-  // Two connections are enough for one tick; Yegara's 20 are shared with the API (D-670).
-  process.env.DATABASE_POOL_SIZE ||= '2';
   const config = loadConfig();
   const container = buildContainer(config, { service: 'tick' });
   tickOnce(container, cronTickBudgetMs(config.CRON_TICK_MINUTES))

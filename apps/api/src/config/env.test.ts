@@ -10,15 +10,8 @@ const valid = (): Record<string, string | undefined> => ({
   NODE_ENV: 'development',
   DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest',
   DATABASE_URL_TEST: 'postgresql://ayoungvest:ayoungvest@localhost:5432/ayoungvest_test',
-  S3_ENDPOINT: 'http://localhost:9000',
-  S3_REGION: 'us-east-1',
-  S3_ACCESS_KEY_ID: 'ayoungvest-local',
-  S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret',
-  S3_BUCKET_PUBLIC: 'av-public',
-  S3_BUCKET_PRIVATE: 'av-private',
-  S3_PUBLIC_BASE_URL: 'http://localhost:9000/av-public',
-  S3_FORCE_PATH_STYLE: 'true',
-  MAIL_PROVIDER: 'smtp',
+  STORAGE_DIR: '/tmp/ayoungvest-files',
+  STORAGE_URL_SECRET: 'change-me-files-link-secret',
   MAIL_SMTP_HOST: 'localhost',
   MAIL_SMTP_PORT: '1025',
   MAIL_FROM: 'AyoungVest <no-reply@localhost>',
@@ -40,15 +33,13 @@ const hosted = (appEnv: string): Record<string, string | undefined> => ({
   NODE_ENV: 'production',
   DATABASE_URL: 'postgresql://app:Str0ngDbPassw0rd@db.internal:5432/ayoungvest?sslmode=verify-full',
   DATABASE_URL_TEST: undefined,
-  S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
-  S3_ACCESS_KEY_ID: 'AKIDREALLOOKINGKEY01',
-  S3_SECRET_ACCESS_KEY: 'realLookingSecretKeyValue0123456789abcd',
-  S3_PUBLIC_BASE_URL: 'https://media.example.com',
-  // Production needs Resend and Sentry (D-592); no SMTP settings with Resend.
-  MAIL_PROVIDER: 'resend',
-  MAIL_SMTP_HOST: undefined,
-  MAIL_SMTP_PORT: undefined,
-  RESEND_API_KEY: 're_hosted_test_key', // gitleaks:allow fake Resend key, only for config validation
+  STORAGE_DIR: '/home/acct/ayoungvest-files',
+  STORAGE_URL_SECRET: `${SECRET}-files`,
+  // Production needs SMTP with TLS and the mailbox login (D-661), and Sentry or `off` (D-683).
+  MAIL_SMTP_HOST: 'mail.example.com',
+  MAIL_SMTP_PORT: '465',
+  MAIL_SMTP_USER: 'no-reply@example.com',
+  MAIL_SMTP_PASS: 'Mailb0xPassw0rdFromCpanel',
   SENTRY_DSN: 'https://publickey@o1.ingest.de.sentry.io/1', // gitleaks:allow fake DSN, only for config validation
   APP_ORIGIN: 'https://app.example.com',
   API_ORIGIN: 'https://api.example.com',
@@ -75,7 +66,6 @@ describe('loadConfig', () => {
   it('returns a typed config for a complete valid source', () => {
     const config = loadConfig(valid());
     expect(config.PORT).toBe(3000);
-    expect(config.S3_FORCE_PATH_STYLE).toBe(true);
     expect(config.MAIL_SMTP_PORT).toBe(1025);
     expect(config.APP_ENV).toBe('development');
     expect(config.LOG_LEVEL).toBe('info');
@@ -87,10 +77,10 @@ describe('loadConfig', () => {
   });
 
   it('lists every invalid variable in one message', () => {
-    const source = omit(valid(), 'DATABASE_URL', 'S3_ENDPOINT');
+    const source = omit(valid(), 'DATABASE_URL', 'STORAGE_DIR');
     const message = errorOf(source).message;
     expect(message).toContain('DATABASE_URL');
-    expect(message).toContain('S3_ENDPOINT');
+    expect(message).toContain('STORAGE_DIR');
   });
 
   it('includes the expected format for invalid values', () => {
@@ -98,22 +88,8 @@ describe('loadConfig', () => {
   });
 
   it('parses "false" as false (not truthy)', () => {
-    expect(loadConfig({ ...valid(), S3_FORCE_PATH_STYLE: 'false' }).S3_FORCE_PATH_STYLE).toBe(
-      false,
-    );
-    expect(loadConfig({ ...valid(), S3_FORCE_PATH_STYLE: '0' }).S3_FORCE_PATH_STYLE).toBe(false);
-  });
-
-  it('[D-416] WEB_PROXY_SECRETS: empty by default, a comma list, each at least 32 characters', () => {
-    expect(loadConfig(valid()).WEB_PROXY_SECRETS).toEqual([]);
-    const two = `${'a'.repeat(32)}, ${'b'.repeat(40)}`;
-    expect(loadConfig({ ...valid(), WEB_PROXY_SECRETS: two }).WEB_PROXY_SECRETS).toEqual([
-      'a'.repeat(32),
-      'b'.repeat(40),
-    ]);
-    const short = errorOf({ ...valid(), WEB_PROXY_SECRETS: 'too-short' }).message;
-    expect(short).toContain('WEB_PROXY_SECRETS');
-    expect(short).not.toContain('too-short');
+    expect(loadConfig({ ...valid(), SIGN_UP_OPEN: 'false' }).SIGN_UP_OPEN).toBe(false);
+    expect(loadConfig({ ...valid(), SIGN_UP_OPEN: '0' }).SIGN_UP_OPEN).toBe(false);
   });
 
   it('defaults JOB_TICK to timer and accepts cron and off (PP1.14-H1)', () => {
@@ -123,55 +99,26 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...valid(), JOB_TICK: 'worker' })).toThrow('JOB_TICK');
   });
 
-  it('STORAGE_DRIVER=disk needs an absolute STORAGE_DIR and a link secret, not the S3 settings (PP1.14-Y1)', () => {
-    expect(loadConfig(valid()).STORAGE_DRIVER).toBe('s3');
-    const s3Vars = Object.keys(valid()).filter((name) => name.startsWith('S3_'));
-    const disk = {
-      ...omit(valid(), ...s3Vars),
-      STORAGE_DRIVER: 'disk',
-      STORAGE_DIR: '/home/acct/ayoungvest-files',
-      STORAGE_URL_SECRET: 'local-link-secret',
-    };
-    expect(loadConfig(disk)).toMatchObject({
-      STORAGE_DRIVER: 'disk',
-      STORAGE_DIR: '/home/acct/ayoungvest-files',
-    });
-    expect(() => loadConfig(omit(disk, 'STORAGE_DIR', 'STORAGE_URL_SECRET'))).toThrow(
+  it('needs STORAGE_DIR and a link secret; STORAGE_DIR absolute when hosted (PP1.14-Y1, Y11)', () => {
+    expect(loadConfig(valid()).STORAGE_DIR).toBe('/tmp/ayoungvest-files');
+    expect(() => loadConfig(omit(valid(), 'STORAGE_DIR', 'STORAGE_URL_SECRET'))).toThrow(
       /STORAGE_DIR — missing[\s\S]*STORAGE_URL_SECRET — missing/,
     );
-    expect(() => loadConfig({ ...disk, STORAGE_DIR: 'files' })).toThrow('STORAGE_DIR — invalid');
-    expect(() => loadConfig({ ...disk, STORAGE_DRIVER: 'ftp' })).toThrow('STORAGE_DRIVER');
-    // With S3 (the default) the disk settings aren't needed, and each S3 one is.
-    expect(() => loadConfig(omit(valid(), 'S3_BUCKET_PRIVATE'))).toThrow(
-      'S3_BUCKET_PRIVATE — missing',
+    // Locally a relative folder is resolved from the working folder; hosted, it must be absolute.
+    expect(loadConfig({ ...valid(), STORAGE_DIR: '.storage' }).STORAGE_DIR).toBe(
+      `${process.cwd()}/.storage`,
     );
-    const hostedDisk = {
-      ...omit(hosted('production'), ...s3Vars),
-      STORAGE_DRIVER: 'disk',
-      STORAGE_DIR: '/home/acct/ayoungvest-files',
-    };
-    expect(() => loadConfig({ ...hostedDisk, STORAGE_URL_SECRET: 'too-short' })).toThrow(
+    expect(() => loadConfig({ ...hosted('production'), STORAGE_DIR: 'files' })).toThrow(
+      'STORAGE_DIR — invalid (expected an absolute folder path in production)',
+    );
+    expect(() => loadConfig({ ...hosted('production'), STORAGE_URL_SECRET: 'too-short' })).toThrow(
       'STORAGE_URL_SECRET — invalid (expected at least 32 characters in production)',
     );
-    expect(
-      loadConfig({ ...hostedDisk, STORAGE_URL_SECRET: `${SECRET}-files` }).STORAGE_DRIVER,
-    ).toBe('disk');
-  });
-
-  it('requires S3_PUBLIC_BASE_URL, strips a trailing slash and needs https in hosted environments', () => {
-    expect(() => loadConfig(omit(valid(), 'S3_PUBLIC_BASE_URL'))).toThrow('S3_PUBLIC_BASE_URL');
-    expect(
-      loadConfig({ ...valid(), S3_PUBLIC_BASE_URL: 'http://localhost:9000/av-public/' })
-        .S3_PUBLIC_BASE_URL,
-    ).toBe('http://localhost:9000/av-public');
-    expect(() =>
-      loadConfig({ ...hosted('preview'), S3_PUBLIC_BASE_URL: 'http://media.example.com' }),
-    ).toThrow('S3_PUBLIC_BASE_URL — invalid (expected an https:// URL in preview)');
   });
 
   it('[SEC-06] requires a database URL with sslmode=verify-full when hosted, without echoing it (D-596)', () => {
     const url = 'postgresql://app:Str0ngDbPassw0rd@db.internal:5432/ayoungvest';
-    for (const env of ['preview', 'production'] as const) {
+    for (const env of ['staging', 'production'] as const) {
       for (const weak of [url, `${url}?sslmode=require`, `${url}?sslmode=disable`]) {
         let message = '';
         try {
@@ -214,67 +161,18 @@ describe('loadConfig', () => {
     );
   });
 
-  it('accepts MySQL on localhost when hosted, and nowhere else, without echoing it (Y2, D-653)', () => {
-    const local = 'mysql://cp_app:Str0ngDbPassw0rd@localhost:3306/cp_ayoungvest';
-    expect(loadConfig({ ...hosted('production'), DATABASE_URL: local }).DATABASE_URL).toBe(local);
-    expect(() =>
-      loadConfig({
-        ...hosted('production'),
-        DATABASE_URL: local.replace('localhost', '127.0.0.1'),
-      }),
-    ).not.toThrow();
-    let message = '';
-    try {
-      loadConfig({
-        ...hosted('production'),
-        DATABASE_URL: local.replace('localhost', 'db.example.com'),
-      });
-    } catch (error) {
-      message = (error as Error).message;
+  it('accepts PostgreSQL URLs only (MySQL support removed, Y11, D-684)', () => {
+    for (const url of ['mysql://app_user:x@localhost:3306/a', 'mariadb://app_user:x@localhost/a']) {
+      expect(() => loadConfig({ ...valid(), DATABASE_URL: url })).toThrow('DATABASE_URL — invalid');
     }
-    expect(message).toContain(
-      'DATABASE_URL — invalid (expected a mysql:// URL on localhost in production)',
-    );
-    expect(message).not.toContain('Str0ngDbPassw0rd');
-    // Local runs may use the Docker MySQL on any host name.
-    expect(() =>
-      loadConfig({ ...valid(), DATABASE_URL: 'mysql://app_user:x@mysql:3306/ayoungvest' }),
-    ).not.toThrow();
-    expect(() =>
-      loadConfig({ ...valid(), DATABASE_URL: 'mariadb://app_user:x@localhost/a' }),
-    ).toThrow('DATABASE_URL — invalid');
   });
 
-  it('requires RESEND_API_KEY only when MAIL_PROVIDER=resend, without echoing values', () => {
-    expect(loadConfig(valid()).RESEND_API_KEY).toBeUndefined();
-    expect(() => loadConfig({ ...valid(), MAIL_PROVIDER: 'resend' })).toThrow(
-      'RESEND_API_KEY — missing',
-    );
-    const config = loadConfig({
-      ...valid(),
-      MAIL_PROVIDER: 'resend',
-      RESEND_API_KEY: 're_test_123',
-    }); // gitleaks:allow fake Resend key, only for config validation
-    expect(config.RESEND_API_KEY).toBe('re_test_123');
-  });
-
-  it('requires the SMTP host and port only for MAIL_PROVIDER=smtp (PP1.14-S00b, D-592)', () => {
+  it('requires the SMTP host and port (PP1.14-S00b, D-592)', () => {
     expect(errorOf(omit(valid(), 'MAIL_SMTP_HOST')).message).toContain('MAIL_SMTP_HOST — missing');
     expect(errorOf(omit(valid(), 'MAIL_SMTP_PORT')).message).toContain('MAIL_SMTP_PORT — missing');
-    const config = loadConfig({
-      ...omit(valid(), 'MAIL_SMTP_HOST', 'MAIL_SMTP_PORT'),
-      MAIL_PROVIDER: 'resend',
-      RESEND_API_KEY: 're_test_123',
-    }); // gitleaks:allow fake Resend key, only for config validation
-    expect(config.MAIL_SMTP_HOST).toBeUndefined();
-    expect(config.MAIL_SMTP_PORT).toBeUndefined();
   });
 
   describe('production requirements (PP1.14-S00b, D-592; D-661)', () => {
-    it('accepts Resend without SMTP settings', () => {
-      expect(loadConfig(hosted('production')).MAIL_PROVIDER).toBe('resend');
-    });
-
     it('requires SENTRY_DSN in production only', () => {
       expect(errorOf(omit(hosted('production'), 'SENTRY_DSN')).message).toContain(
         'SENTRY_DSN — missing',
@@ -292,7 +190,6 @@ describe('loadConfig', () => {
     describe('SMTP in production: TLS and a login (PP1.14-Y4, D-661)', () => {
       const PASS = 'Mailb0xPassw0rdFromCpanel';
       const smtp = {
-        MAIL_PROVIDER: 'smtp',
         MAIL_SMTP_HOST: 'mail.example.com',
         MAIL_SMTP_PORT: '465',
         MAIL_SMTP_USER: 'no-reply@example.com',
@@ -300,7 +197,7 @@ describe('loadConfig', () => {
       };
 
       it('accepts implicit TLS on 465 (set or by default) and STARTTLS, with a login', () => {
-        expect(loadConfig({ ...hosted('production'), ...smtp }).MAIL_PROVIDER).toBe('smtp');
+        expect(loadConfig({ ...hosted('production'), ...smtp }).MAIL_SMTP_PORT).toBe(465);
         expect(
           loadConfig({ ...hosted('production'), ...smtp, MAIL_SMTP_TLS: 'implicit' }).MAIL_SMTP_TLS,
         ).toBe('implicit');
@@ -321,17 +218,16 @@ describe('loadConfig', () => {
       });
 
       it('refuses SMTP without the mailbox login', () => {
-        const message = errorOf({
-          ...hosted('production'),
-          ...omit(smtp, 'MAIL_SMTP_USER', 'MAIL_SMTP_PASS'),
-        }).message;
+        const message = errorOf(
+          omit({ ...hosted('production'), ...smtp }, 'MAIL_SMTP_USER', 'MAIL_SMTP_PASS'),
+        ).message;
         expect(message).toContain('MAIL_SMTP_USER — missing (expected the mailbox login');
         expect(message).toContain('MAIL_SMTP_PASS — missing (expected the mailbox login');
       });
 
       it('keeps the TLS and login rules to production', () => {
         const local = { ...smtp, MAIL_SMTP_TLS: 'off', MAIL_SMTP_USER: undefined };
-        expect(loadConfig({ ...hosted('staging'), ...local }).MAIL_PROVIDER).toBe('smtp');
+        expect(loadConfig({ ...hosted('staging'), ...local }).MAIL_SMTP_TLS).toBe('off');
         expect(loadConfig(valid()).MAIL_SMTP_TLS).toBeUndefined();
       });
 
@@ -340,7 +236,7 @@ describe('loadConfig', () => {
           errorOf({ ...hosted('production'), ...smtp, MAIL_HOURLY_LIMIT: '151' }).message,
         ).toContain('MAIL_HOURLY_LIMIT — invalid (expected at most 150 in production)');
         expect(loadConfig({ ...hosted('production'), ...smtp }).MAIL_HOURLY_LIMIT).toBe(120);
-        expect(loadConfig(hosted('preview')).MAIL_HOURLY_LIMIT).toBe(120);
+        expect(loadConfig(hosted('staging')).MAIL_HOURLY_LIMIT).toBe(120);
         expect(loadConfig(valid()).MAIL_HOURLY_LIMIT).toBe(10_000);
         expect(loadConfig({ ...valid(), MAIL_HOURLY_LIMIT: '30' }).MAIL_HOURLY_LIMIT).toBe(30);
         expect(errorOf({ ...valid(), MAIL_HOURLY_LIMIT: '0' }).message).toContain(
@@ -348,21 +244,14 @@ describe('loadConfig', () => {
         );
       });
     });
-
-    it('refuses the placeholder SMTP host left over from preview mode', () => {
-      const leftover = { MAIL_SMTP_HOST: 'preview-placeholder.invalid', MAIL_SMTP_PORT: '1025' };
-      expect(errorOf({ ...hosted('production'), ...leftover }).message).toContain(
-        'MAIL_SMTP_HOST — refused',
-      );
-    });
   });
 
   it('requires PSEUDONYM_SECRET (32+ characters when hosted; PP1.12-S01, D-517)', () => {
     expect(() => loadConfig(omit(valid(), 'PSEUDONYM_SECRET'))).toThrow(
       'PSEUDONYM_SECRET — missing',
     );
-    expect(() => loadConfig({ ...hosted('preview'), PSEUDONYM_SECRET: 'short' })).toThrow(
-      'PSEUDONYM_SECRET — invalid (expected at least 32 characters in preview)',
+    expect(() => loadConfig({ ...hosted('staging'), PSEUDONYM_SECRET: 'short' })).toThrow(
+      'PSEUDONYM_SECRET — invalid (expected at least 32 characters in staging)',
     );
   });
 
@@ -375,15 +264,15 @@ describe('loadConfig', () => {
 
   it('requires IP_HASH_SALT (32+ characters when hosted)', () => {
     expect(() => loadConfig(omit(valid(), 'IP_HASH_SALT'))).toThrow('IP_HASH_SALT — missing');
-    expect(() => loadConfig({ ...hosted('preview'), IP_HASH_SALT: 'short' })).toThrow(
-      'IP_HASH_SALT — invalid (expected at least 32 characters in preview)',
+    expect(() => loadConfig({ ...hosted('staging'), IP_HASH_SALT: 'short' })).toThrow(
+      'IP_HASH_SALT — invalid (expected at least 32 characters in staging)',
     );
   });
 
   it('requires RATE_LIMIT_PEPPER (32+ characters when hosted) and parses RATE_LIMIT_OVERRIDES', () => {
     expect(() => loadConfig(omit(valid(), 'RATE_LIMIT_PEPPER'))).toThrow('RATE_LIMIT_PEPPER');
-    expect(() => loadConfig({ ...hosted('preview'), RATE_LIMIT_PEPPER: 'short' })).toThrow(
-      'RATE_LIMIT_PEPPER — invalid (expected at least 32 characters in preview)',
+    expect(() => loadConfig({ ...hosted('staging'), RATE_LIMIT_PEPPER: 'short' })).toThrow(
+      'RATE_LIMIT_PEPPER — invalid (expected at least 32 characters in staging)',
     );
     expect(loadConfig(valid()).RATE_LIMIT_OVERRIDES).toBeUndefined();
     expect(
@@ -419,11 +308,8 @@ describe('loadConfig', () => {
     expect(errorOf({ ...source, APP_ENV: 'test' }).message).toContain('DATABASE_URL_TEST');
   });
 
-  it('resolves APP_VERSION from APP_VERSION, then RENDER_GIT_COMMIT, then "dev"', () => {
-    expect(
-      loadConfig({ ...valid(), APP_VERSION: '1.2.3', RENDER_GIT_COMMIT: 'abc' }).APP_VERSION,
-    ).toBe('1.2.3');
-    expect(loadConfig({ ...valid(), RENDER_GIT_COMMIT: 'abc123' }).APP_VERSION).toBe('abc123');
+  it('resolves APP_VERSION from APP_VERSION, then "dev"', () => {
+    expect(loadConfig({ ...valid(), APP_VERSION: '1.2.3' }).APP_VERSION).toBe('1.2.3');
     expect(loadConfig(valid()).APP_VERSION).toBe('dev');
   });
 
@@ -445,43 +331,27 @@ describe('loadConfig', () => {
   });
 
   describe('hosted environments (D-161)', () => {
-    it.each(['preview', 'staging', 'production'])('%s requires https origins', (appEnv) => {
+    it.each(['staging', 'production'])('%s requires https origins', (appEnv) => {
       const message = errorOf({ ...hosted(appEnv), APP_ORIGIN: 'http://app.example.com' }).message;
       expect(message).toContain('APP_ORIGIN');
     });
 
-    it.each(['preview', 'staging', 'production'])(
-      '%s requires a 32+ char SESSION_SECRET',
-      (appEnv) => {
-        const message = errorOf({ ...hosted(appEnv), SESSION_SECRET: 'short-secret' }).message;
-        expect(message).toContain('SESSION_SECRET');
-        expect(message).not.toContain('short-secret');
-      },
-    );
+    it.each(['staging', 'production'])('%s requires a 32+ char SESSION_SECRET', (appEnv) => {
+      const message = errorOf({ ...hosted(appEnv), SESSION_SECRET: 'short-secret' }).message;
+      expect(message).toContain('SESSION_SECRET');
+      expect(message).not.toContain('short-secret');
+    });
 
     it.each(['staging', 'production'])('%s accepts real-looking values', (appEnv) => {
       expect(loadConfig(hosted(appEnv)).APP_ENV).toBe(appEnv);
-    });
-
-    it('preview accepts obviously fake placeholders', () => {
-      const config = loadConfig({
-        ...hosted('preview'),
-        DATABASE_URL:
-          'postgresql://preview-placeholder:preview-placeholder@preview-placeholder.invalid:5432/preview-placeholder?sslmode=verify-full',
-        S3_ACCESS_KEY_ID: 'preview-placeholder',
-        S3_SECRET_ACCESS_KEY: 'preview-placeholder',
-      });
-      expect(config.APP_ENV).toBe('preview');
     });
   });
 
   describe('local values refused in staging and production (D-151)', () => {
     const cases: [string, Record<string, string>][] = [
-      ['S3_ACCESS_KEY_ID', { S3_ACCESS_KEY_ID: 'ayoungvest-local' }],
-      ['S3_SECRET_ACCESS_KEY', { S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret' }],
+      ['STORAGE_URL_SECRET', { STORAGE_URL_SECRET: 'change-me-files-link-secret-0123456' }],
       ['DATABASE_URL', { DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@db.internal:5432/x' }],
       ['SESSION_SECRET', { SESSION_SECRET: 'change-me-change-me-change-me-change-me' }],
-      ['S3_ACCESS_KEY_ID', { S3_ACCESS_KEY_ID: 'preview-placeholder' }],
     ];
     for (const appEnv of ['staging', 'production']) {
       it.each(cases)(`${appEnv} refuses a local value in %s`, (name, override) => {
@@ -492,7 +362,7 @@ describe('loadConfig', () => {
     }
 
     it('development and test accept the local values', () => {
-      expect(loadConfig(valid()).S3_ACCESS_KEY_ID).toBe('ayoungvest-local');
+      expect(loadConfig(valid()).STORAGE_URL_SECRET).toBe('change-me-files-link-secret');
       expect(loadConfig({ ...valid(), APP_ENV: 'test' }).SESSION_SECRET).toBe('change-me');
     });
   });
@@ -501,12 +371,12 @@ describe('loadConfig', () => {
     // Unique, random-looking values so any leaked fragment is detectable.
     const leaky = {
       SESSION_SECRET: 'Qz7Wv', // too short for production
-      S3_SECRET_ACCESS_KEY: 'ayoungvest-local-secret', // refused local value
+      MAIL_SMTP_PASS: 'ayoungvest-local-secret', // refused local value
       DATABASE_URL: 'postgresql://ayoungvest:ayoungvest@Kx3Pm9.internal:5432/Hj4Lt8', // local password
       PORT: 'Rb6Nc2', // not an integer
-      MAIL_PROVIDER: 'Vf8Gd1', // not an allowed value
+      MAIL_SMTP_TLS: 'Vf8Gd1', // not an allowed value
       APP_ORIGIN: 'http://Mw2Xs5.example', // not https
-      S3_ENDPOINT: 'Tg9Ya4', // not a URL
+      SENTRY_DSN: 'Tg9Ya4', // not a URL
     };
     const message = errorOf({ ...hosted('production'), ...leaky }).message;
     for (const name of Object.keys(leaky)) expect(message).toContain(name);
@@ -572,9 +442,8 @@ describe('moderation settings (PP1.11-S01a, D-447)', () => {
 });
 
 describe('Yegara release settings (PP1.14-Y6, D-669, D-670)', () => {
-  it('pools 3 connections per hosted process by default, none set locally', () => {
-    expect(loadConfig(hosted('staging')).DATABASE_POOL_SIZE).toBe(3);
-    expect(loadConfig(valid()).DATABASE_POOL_SIZE).toBeUndefined();
+  it('leaves the pool at the driver default unless DATABASE_POOL_SIZE is set (Y11)', () => {
+    expect(loadConfig(hosted('staging')).DATABASE_POOL_SIZE).toBeUndefined();
     expect(loadConfig({ ...hosted('staging'), DATABASE_POOL_SIZE: '5' }).DATABASE_POOL_SIZE).toBe(
       5,
     );
@@ -588,16 +457,6 @@ describe('Yegara release settings (PP1.14-Y6, D-669, D-670)', () => {
     expect(loadConfig({ ...valid(), CRON_TICK_MINUTES: '15' }).CRON_TICK_MINUTES).toBe(15);
     expect(errorOf({ ...valid(), CRON_TICK_MINUTES: '0' }).message).toContain(
       'CRON_TICK_MINUTES — invalid',
-    );
-  });
-
-  it('keeps the MySQL audit triggers on unless set off', () => {
-    expect(loadConfig(valid()).MYSQL_AUDIT_TRIGGERS).toBe('on');
-    expect(loadConfig({ ...valid(), MYSQL_AUDIT_TRIGGERS: 'off' }).MYSQL_AUDIT_TRIGGERS).toBe(
-      'off',
-    );
-    expect(errorOf({ ...valid(), MYSQL_AUDIT_TRIGGERS: 'no' }).message).toContain(
-      'MYSQL_AUDIT_TRIGGERS — invalid (expected on or off)',
     );
   });
 });

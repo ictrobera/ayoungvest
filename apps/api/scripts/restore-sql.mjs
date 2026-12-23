@@ -1,13 +1,8 @@
 // The SQL of a backup, made fit to restore into a PostgreSQL that already has the public schema
-// (R3, D-615). Shared by the nightly restore check (db-backup.yml) and `remote-db restore`, so the
-// drill tests the same code as the nightly check.
-//
-//   pg_restore --no-owner --no-privileges -f - backup.dump | node restore-sql.mjs | psql …
-//
-// Supabase's PostgreSQL adds a column option standard PostgreSQL doesn't know
-// ("ALTER TABLE ONLY … ALTER COLUMN … SET (pg_attver=…)"), which made pg_restore skip whole
-// tables (D-412): those lines are dropped. The public schema exists in every target, so its
-// CREATE becomes IF NOT EXISTS. Anything else passes unchanged.
+// (R3, D-615; on Yegara through backup-restore.mjs, PP1.14-Y9, D-681). The public schema exists in
+// every target, so its CREATE becomes IF NOT EXISTS. Lines with the column option
+// `SET (pg_attver=…)`, which standard PostgreSQL doesn't know (it came from an older host's dumps,
+// D-412), are dropped. Anything else passes unchanged.
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { StringDecoder } from 'node:string_decoder';

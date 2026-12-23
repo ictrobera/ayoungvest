@@ -10,17 +10,20 @@ import {
 import { registerOutboxHandlers } from '../../src/jobs/index.js';
 import { contentRepository, revisionService } from '../../src/modules/content/index.js';
 import { OutboxDispatcher, OutboxHandlerRegistry } from '../../src/shared/infrastructure/outbox.js';
-import { buildTestApp } from '../helpers/app.js';
 import { createVerifiedUser, signInAs } from '../helpers/auth.js';
 import { FakeClock } from '../helpers/clock.js';
 import { truncateAll } from '../helpers/db.js';
+import { buildDiskTestApp } from '../helpers/disk-storage.js';
 import { clearCounters } from '../helpers/rate-limit.js';
 
 // PP1.8-S04 (TRS-03, NET-07; D-339, D-345): moderators read earlier versions (audited), versions
 // frozen as evidence, the daily cleanup and mention notifications.
 const DAY = 86_400_000;
 const clock = new FakeClock(new Date());
-const { app, container } = buildTestApp({ clock, jobScope: `test-${randomUUID()}` });
+const { app, container, close } = await buildDiskTestApp({
+  clock,
+  jobScope: `test-${randomUUID()}`,
+});
 const { prisma } = container;
 type Client = Awaited<ReturnType<typeof signInAs>>;
 let author: Client;
@@ -59,7 +62,7 @@ beforeEach(async () => {
   );
   reader = await signInAs(app, container, await createVerifiedUser(container));
 });
-afterAll(() => container.lifecycle.shutdown());
+afterAll(() => close());
 
 describe('[TRS-03] earlier versions', () => {
   it('moderators read every version, oldest first; each read is audited; members may not', async () => {

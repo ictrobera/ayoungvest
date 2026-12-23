@@ -39,7 +39,6 @@ const SERVER = join(import.meta.dirname, 'server');
 /** The API scripts the server runs (the rest of apps/api/scripts is for development). */
 export const SERVER_SCRIPTS = [
   'start-release.mjs',
-  'db-audit-triggers.mjs',
   'db-activity.mjs',
   'backup.mjs',
   'backup-crypt.mjs',
@@ -84,7 +83,6 @@ export function serverPackageJson(api, sha, overrides = {}) {
       'db:activity': `node ${node} scripts/db-activity.mjs`,
       'db:seed': `node ${node} dist/scripts/db-seed.js`,
       'db:migrate': `node ${node} scripts/start-release.mjs --migrate-only`,
-      'db:audit-triggers': `node ${node} scripts/db-audit-triggers.mjs`,
       backup: `node ${node} scripts/backup.mjs`,
       restore: `node ${node} scripts/backup-restore.mjs`,
       'admin:create': `node ${node} dist/scripts/create-admin.js`,

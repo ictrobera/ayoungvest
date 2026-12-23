@@ -1,10 +1,5 @@
 import type { Tx } from '../../../shared/application/ports.js';
-import {
-  asPrismaTx,
-  insensitive,
-  jsonPath,
-  type PrismaClient,
-} from '../../../shared/infrastructure/prisma.js';
+import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type {
   AuthorRecord,
   MentionStore,
@@ -232,7 +227,7 @@ export class PrismaContentRepository
     const find = (ids: { in: string[] } | { notIn: string[] }, take: number) =>
       this.prisma.profile.findMany({
         where: {
-          displayName: { startsWith: prefix, ...insensitive() },
+          displayName: { startsWith: prefix, mode: 'insensitive' as const },
           deletedAt: null,
           user: { status: 'active' },
           AND: [{ userId: { notIn: [...exclude] } }, { userId: ids }],
@@ -285,7 +280,7 @@ export class PrismaContentRepository
     const [restricted, optedOut] = await Promise.all([
       this.prisma.userProcessingRestriction.findMany({ select: { userId: true } }),
       this.prisma.userPreference.findMany({
-        where: { settings: { path: jsonPath('showInSuggestions'), equals: false } },
+        where: { settings: { path: ['showInSuggestions'], equals: false } },
         select: { userId: true },
       }),
     ]);

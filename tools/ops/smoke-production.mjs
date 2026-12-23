@@ -1,20 +1,17 @@
 #!/usr/bin/env node
-// Read-only production smoke check (PP1.14-S00b, D-592; docs/runbooks/production-services.md §5).
+// Read-only production smoke check (PP1.14-S00b, D-592; docs/runbooks/production-services.md §6).
 // Uses only public URLs and public DNS: no account, no secret, nothing written. The founder's
 // browser steps (upload, download, email, Sentry test event) are in the runbook.
-//
-//   node tools/ops/smoke-production.mjs --api https://ayoungvest-api.onrender.com \
-//     --web https://<domain> --domain <domain> --mail-domain <sending domain> \
-//     --files https://<public files domain> [--file-url <a public image URL>] [--version <sha>]
 // On Yegara (PP1.14-Y5) the web, the API and the files share one origin: --api, --web and
-// --files are all https://<domain>. Its mail records are cPanel's (PP1.14-Y10, D-683):
-// --mail-dns cpanel looks for SPF on the domain itself and DKIM at default._domainkey; and
-// --sign-up closed checks that the API takes no new accounts before legal v1 (an empty POST,
-// refused before anything is read):
+// --files are all https://<site>. The mail records are cPanel's (PP1.14-Y10, D-683): SPF on the
+// mail domain itself and DKIM at default._domainkey (--spf-name and --dkim-name override them;
+// --mail-dns cpanel is still accepted). --sign-up closed checks that the API takes no new
+// accounts before legal v1 (an empty POST, refused before anything is read). --version takes the
+// full commit or its first 7 or more characters:
 //
 //   node tools/ops/smoke-production.mjs --api https://<site> --web https://<site> \
 //     --files https://<site> --domain <mail domain> --mail-domain <mail domain> \
-//     --mail-dns cpanel --sign-up closed [--version <sha>]
+//     --sign-up closed [--version <commit>] [--file-url <a public image URL>]
 
 import { parseArgs } from 'node:util';
 
@@ -50,14 +47,17 @@ export async function runChecks(opts, fetchImpl = fetch) {
     const { status, body } = await getJson(fetchImpl, `${base}/api/v1/health`);
     const d = body?.data;
     const ok = status === 200 && d?.checks?.db === 'ok';
-    const versionOk = !opts.version || d?.version === opts.version;
+    const versionOk =
+      !opts.version ||
+      d?.version === opts.version ||
+      (opts.version.length >= 7 && String(d?.version ?? '').startsWith(opts.version));
     return [ok && versionOk, `HTTP ${status}, version ${d?.version ?? '?'}`];
   };
   await add('API health (db, version)', health(opts.api));
-  if (opts.web) await add('Web relay to the API', health(opts.web));
-  // The web's security headers (PP1.14-S02, D-595): on a static page (`_headers`) and on a
-  // Function response (the middleware), without Pages' `Access-Control-Allow-Origin: *` (A7-F1,
-  // D-632); and the public files domain in the policy's img-src.
+  if (opts.web) await add('API health through the web origin', health(opts.web));
+  // The web's security headers (PP1.14-S02, D-595): on a static page (the generated .htaccess) and
+  // on a page the API answers (robots.txt), without `Access-Control-Allow-Origin: *` (A7-F1,
+  // D-632); and the files' origin in the policy's img-src.
   const policyOf = (res) =>
     res.headers.get('content-security-policy') ??
     res.headers.get('content-security-policy-report-only') ??
@@ -80,7 +80,7 @@ export async function runChecks(opts, fetchImpl = fetch) {
       });
     }
     // A link preview for an id that doesn't exist: the app's page under the web's policy, never
-    // indexed (Pages' edge, or the API on Yegara, PP1.14-Y5, D-666).
+    // indexed (the API on Yegara, PP1.14-Y5, D-666).
     await add('Link preview page (web headers, noindex)', async () => {
       const res = await fetchImpl(`${opts.web}/u/00000000-0000-4000-8000-000000000000`);
       const ok =
@@ -114,7 +114,6 @@ export async function runChecks(opts, fetchImpl = fetch) {
     await add('Public files domain over HTTPS', async () => {
       const url = new URL(opts.files);
       if (url.protocol !== 'https:') return [false, 'not https'];
-      if (url.hostname.endsWith('.r2.dev')) return [false, 'r2.dev is for development only'];
       const res = await fetchImpl(url, { method: 'HEAD' });
       return [res.status < 500, `HTTP ${res.status}`];
     });
@@ -150,11 +149,9 @@ export async function runChecks(opts, fetchImpl = fetch) {
   } else checks.push(['DMARC record', false, '--domain not given']);
   if (opts['mail-domain']) {
     const mail = opts['mail-domain'];
-    // The names Resend showed when the domain was added (runbook step 1) are its defaults;
     // cPanel's Email Deliverability puts SPF on the domain and DKIM under `default` (D-683).
-    const cpanel = opts['mail-dns'] === 'cpanel';
-    const spfName = opts['spf-name'] ?? (cpanel ? mail : `send.${mail}`);
-    const dkimName = opts['dkim-name'] ?? `${cpanel ? 'default' : 'resend'}._domainkey.${mail}`;
+    const spfName = opts['spf-name'] ?? mail;
+    const dkimName = opts['dkim-name'] ?? `default._domainkey.${mail}`;
     await dns(spfName, 'SPF record', (r) => r.startsWith('v=spf1'));
     await dns(dkimName, 'DKIM record', (r) => r.includes('p='));
   } else checks.push(['SPF and DKIM records', false, '--mail-domain not given']);

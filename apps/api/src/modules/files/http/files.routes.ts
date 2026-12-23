@@ -30,14 +30,13 @@ async function send(res: Response, file: LocalFile): Promise<void> {
   }
 }
 
-export function filesRoutes(localFiles: LocalFiles | null): Router {
+export function filesRoutes(localFiles: LocalFiles): Router {
   const router = Router();
   const serve = (bucket: BucketKind) =>
     async function serveFile(
       req: { params: Record<string, string>; query: Record<string, unknown> },
       res: Response,
     ): Promise<void> {
-      if (!localFiles) throw new NotFoundError();
       const key = `${req.params.prefix}/${req.params.name}`;
       if (bucket === 'private') {
         const exp = one(req.query.exp);

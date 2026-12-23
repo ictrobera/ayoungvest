@@ -13,8 +13,8 @@ access to, personal data transmitted, stored or otherwise processed". Examples:
 - a secret (database password, storage key, API key) seen by someone who shouldn't have it;
 - a bug that shows one member's private data to another (a private project, an email address);
 - a lost or stolen laptop with a backup, an export or a `.env` file;
-- a provider telling us about an incident on their side (Render, Supabase, Cloudflare, Sentry,
-  Resend, GitHub);
+- a provider telling us about an incident on their side (Yegara, Sentry, Cloudflare for the
+  monitor, GitHub);
 - a database dump or backup in the wrong place.
 
 What personal data we hold, where, and why: `docs/privacy/data-inventory.md`. Where it is stored and
@@ -33,16 +33,17 @@ first knew, not from when we decided it was a breach.
 
 | What leaked or broke | Containment |
 |---|---|
-| Database password | Supabase → Project Settings → Database → reset the password; then `node scripts/remote-db.mjs roles` and update `DATABASE_URL` / `MIGRATION_DATABASE_URL` in Render; redeploy |
-| R2 access key | Cloudflare → R2 → Manage API tokens → roll the key; update `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` in Render |
-| Resend or Sentry key | Revoke in the provider; new key in Render |
-| `WEB_PROXY_SECRETS` | Add a new secret first, then remove the old one (comma list, D-416) |
-| `IP_HASH_SALT`, `RATE_LIMIT_PEPPER` | Rotate in Render; old IP hashes and counters just stop matching |
+| Database password | cPanel → PostgreSQL Databases → the login → Change Password; then the new password in `DATABASE_URL` and `MIGRATION_DATABASE_URL` in `~/ayoungvest-api/.env` (over SSH) and `touch tmp/restart.txt` |
+| `STORAGE_URL_SECRET` (signs private file links) | A new random value in `.env`, restart: every open private link stops working, nothing else changes |
+| Mailbox password (`no-reply@youngvest.net`) | cPanel → Email Accounts → Manage → new password; the same in `MAIL_SMTP_PASS`, restart |
+| Sentry DSN | Revoke the key in Sentry; the new DSN in `SENTRY_DSN`, restart |
+| SSH deploy key | cPanel → SSH Access → delete the key; make and authorize a new one |
+| `IP_HASH_SALT`, `RATE_LIMIT_PEPPER` | Rotate in `.env`, restart; old IP hashes and counters just stop matching |
 | `PSEUDONYM_SECRET` | **Don't rotate** without Claude: deleted people's pseudonymous IDs depend on it (D-517) |
-| Sessions (a session cookie or the sessions table leaked) | Supabase SQL editor: `delete from sessions;` ends every session (everyone signs in again) |
-| One member's account | `node scripts/remote-db.mjs account-password` (from `apps/api`): a new password ends their sessions; or suspend through moderation |
-| A bug exposing data | Turn the feature off (revert the deploy in Render / Pages), then fix in a PR |
-| Backup passphrase | New `BACKUP_PASSPHRASE` (`remote-db.mjs secrets`); delete older artifacts in GitHub → Actions |
+| Sessions (a session cookie or the sessions table leaked) | A new `SESSION_SECRET` in `.env` and restart, or over SSH `psql` as the owner: `delete from sessions;` (everyone signs in again) |
+| One member's account | Over SSH, `node --env-file=.env dist/scripts/account-password.js` in `~/ayoungvest-api` (asks for the email): a new password ends their sessions; or suspend through moderation |
+| A bug exposing data | Roll back to the previous release (`deploy.md` §2), then fix in a PR |
+| Backup private key or passphrase | A new key pair (`backup-keys.mjs`), the new public key in `BACKUP_PUBLIC_KEY`; old backups stay readable only with the old key (`production-services.md` §4f) |
 
 4. **Keep the evidence:** don't delete logs, rows or files. Note the deploy (commit) that was live.
    The audit log is append-only and hash-chained (`docs/runbooks/audit-log.md`); check
@@ -124,10 +125,8 @@ record: counts and IDs only.
 | Technical lead (contains, assesses) | Sabona | `<phone>`, `<email>` | Robera |
 | Legal counsel | `<name, firm>` | `<phone>`, `<email>` | — |
 | Authority | Ethiopian Communications Authority | consultation@eca.et (counsel to confirm the breach channel) | — |
-| Render | support | dashboard → Help | — |
-| Supabase | support | dashboard → Support | — |
-| Cloudflare | support | dashboard → Support | — |
-| Sentry, Resend, GitHub | support | their dashboards | — |
+| Yegara | support | my.yegara.com → Support | — |
+| Sentry, Cloudflare (the monitor), GitHub | support | their dashboards | — |
 
 The placeholders are filled by the founder; keep phone numbers out of Git if preferred (then the
 table says "in Bitwarden").
@@ -140,14 +139,14 @@ real is rotated or sent.
 - **When and who:** one session of about 90 minutes; Robera (incident lead), Sabona (technical
   lead), Claude as a note-taker if wanted. Counsel optional.
 - **Scenario (read out at the start):** "Saturday 10:00. A member emails that a screenshot posted in
-  a public Telegram group shows our Render environment page, with `S3_SECRET_ACCESS_KEY` and
-  `DATABASE_URL` readable. The screenshot is from Thursday."
+  a public Telegram group shows our server's `.env` open in cPanel's File Manager, with
+  `STORAGE_URL_SECRET` and `DATABASE_URL` readable. The screenshot is from Thursday."
 - **Steps and what to time:**
   1. Record the entry (§2.1). *Time to first record.*
   2. Say the containment steps for both secrets and in what order (§2.3), without doing them;
      check that each dashboard path in the table still exists. *Note any outdated step.*
   3. The assessment (§3): which data the key and the database URL reach (inventory); what the
-     audit log and Supabase's logs could show; who might have seen it; risk; decision. *Time to a
+     audit log and the server's logs could show; who might have seen it; risk; decision. *Time to a
      signed assessment.*
   4. Draft the Authority notification with items a) to d) (§4) and the members' email, or the
      exception that applies.

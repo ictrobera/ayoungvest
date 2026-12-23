@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 
-// The prerendered landing (PP1.14-S05b, D-599). The preview has no Pages Functions, so this test
-// plays functions/index.ts: `/` arrives with HTML already in #root. The app must wait until it can
+// The prerendered landing (PP1.14-S05b, D-599). The preview doesn't serve `landing.html` for `/` as
+// LiteSpeed does on Yegara (PP1.14-Y5), so this test plays that part: `/` arrives with HTML already in #root. The app must wait until it can
 // show the page, then render over it: the real landing, no errors, and nothing left of the old HTML.
 
 test.describe('prerendered landing', () => {

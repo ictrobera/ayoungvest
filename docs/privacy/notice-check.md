@@ -55,9 +55,11 @@ the code does, and the result: **match**, **fixed** (a code or doc bug, fixed he
   yet); the 30-day deadline for requests (D-7); Art. 15 (storage limitation) and Art. 50 (duty to
   destroy).
 - **C-3 Withdrawing the hosting consent.** Today the only way is deleting the account (brief Q3).
-- **C-4 Resend (United States).** Account data and email logs are stored in the US (brief Q5).
-- **C-5 Backups on GitHub.** The encrypted nightly dump is stored by GitHub, location not stated
-  (possibly the US). Alternative already planned: the export to R2 (EU), D-220.
+- **C-4 Resend (United States).** Lapsed (Y10, Y11; D-683, D-684): email goes out through the
+  Yegara server's own mail service, and Resend is no longer used.
+- **C-5 Backups on GitHub.** Lapsed (Y9, Y11; D-681, D-684): the nightly backup is made and kept,
+  encrypted, on the Yegara server (with Robera's weekly downloaded copy); the GitHub workflow is
+  gone and its last artifacts expire by 2027-01-22.
 - **C-6 Analytics.** Plausible (EU) processes the IP for a daily hash; basis and wording.
 - **C-7 Hosting basis (D-1, Gate B).** The law text (Gazette No. 35, 24 July 2024) **Art. 22(1)**:
   "Every data controller or data processor shall ensure the storage, on a server or data center

@@ -1,11 +1,7 @@
 import type { DuplicateMatchDto, OpportunityStatus, PermittedUse } from '@ayoungvest/shared';
 
 import type { Tx } from '../../../shared/application/ports.js';
-import {
-  asPrismaTx,
-  insensitive,
-  type PrismaClient,
-} from '../../../shared/infrastructure/prisma.js';
+import { asPrismaTx, type PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type {
   CurationFilter,
   ListingData,
@@ -241,8 +237,8 @@ export class PrismaListingRepository implements ListingRepository {
         ...(filter.q
           ? {
               OR: [
-                { title: { contains: filter.q, ...insensitive() } },
-                { organizationName: { contains: filter.q, ...insensitive() } },
+                { title: { contains: filter.q, mode: 'insensitive' as const } },
+                { organizationName: { contains: filter.q, mode: 'insensitive' as const } },
               ],
             }
           : {}),

@@ -235,7 +235,7 @@ describe('[OPP-02] mark checked and the list', () => {
       ).map((r) => r.id);
     expect(await ids('stale=true')).toEqual([stale]);
     expect(await ids('q=water')).toEqual([fresh]);
-    // Any case, on PostgreSQL (mode: 'insensitive') and MySQL (the _ci collation) alike (D-652).
+    // Any case (mode: 'insensitive', D-652).
     expect(await ids('q=WATER%20fUND')).toEqual([fresh]);
     expect(await ids('status=draft')).toEqual([]);
     expect((await ids('status=open')).sort()).toEqual([stale, fresh].sort());
