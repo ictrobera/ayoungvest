@@ -210,12 +210,13 @@ test('admin layout: link back to the app', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Back to app' })).toBeVisible();
 });
 
-// LEG-03 (PP1.14-S04, D-593): the designation notice on public and signed-in pages, both sizes.
-test('the designation notice closes a public page and a signed-in page', async ({ page }) => {
+// LEG-03 (PP1.14-S04, D-593): the designation notice closes public pages, both sizes; signed-in
+// pages no longer show it (Sabona, 2026-12-23, D-689).
+test('the designation notice closes a public page, not a signed-in page', async ({ page }) => {
   const notice = 'AyoungVest doesn’t grant startup designation.';
   await page.goto('/opportunities');
   await expect(page.getByRole('contentinfo')).toContainText(notice);
   await open(page, 'member', '/home');
   await ready(page);
-  await expect(page.getByRole('main')).toContainText(notice);
+  await expect(page.getByRole('main')).not.toContainText(notice);
 });

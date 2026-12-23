@@ -9,8 +9,8 @@ import { AppLayout } from '@/app/layouts/AppLayout';
 import { PublicLayout } from '@/app/layouts/PublicLayout';
 import { STARTUPET_URL } from '@/shared/config/links';
 
-// LEG-03 (PP1.14-S04, D-593): the designation notice on every layout and in the project editor,
-// with the StartupET link once its official address is set (Q-29).
+// LEG-03 (PP1.14-S04, D-593): the designation notice in the public footer and the project editor
+// (not on signed-in pages since D-689), with the StartupET link once its address is set (Q-29).
 
 beforeAll(setupAppTest);
 afterEach(cleanup);
@@ -44,11 +44,11 @@ describe('DesignationNotice', () => {
     expect(STARTUPET_URL === null || STARTUPET_URL.startsWith('https://')).toBe(true);
   });
 
-  it('closes the public layout, even without legal links, and the signed-in layout', () => {
+  it('closes the public layout, even without legal links, but not the signed-in layout', () => {
     renderApp(<PublicLayout>{PAGE}</PublicLayout>);
     expect(screen.getByRole('contentinfo').textContent).toContain(SITE);
     cleanup();
     renderApp(<AppLayout>{PAGE}</AppLayout>);
-    expect(screen.getByRole('main').textContent).toContain(SITE);
+    expect(screen.getByRole('main').textContent).not.toContain('startup designation');
   });
 });
