@@ -41,6 +41,7 @@ Built since: the MySQL forms of the six `*.pg.ts` files (`*.mysql.ts`, Y3), and
 | **Y7** | **Restore runbook and the cut-over** (local part built, D-674 to D-676). `restore.md` for MySQL and the files (from our copy and from JetBackup), the timed drill on Yegara (RPO < 24 h, RTO < 8 h); `encryption.md` and the data inventory's hosting lines; if the pilot runs before the move (Q-1), a one-off copy of PostgreSQL to MySQL and of R2 to disk, checked by row counts and checksums; DNS, the smoke check, then Render, Supabase and Pages switched off | ~250 | Y1–Y6 |
 | **Y8** | **On Yegara: PostgreSQL, then no container** (D-677 to D-679). First one cPanel Web App; it kept losing its port, so the API now runs on our own Node.js 24 behind LiteSpeed (`deploy/install-node.sh`, `deploy/api.htaccess`, runbook §4h). The API serves the site in one container (`WEB_SERVE_FILES`, `start-webapp.mjs`); the release also writes a Web App archive built locally; Yegara's database is MariaDB, not MySQL 8, so the app runs on Yegara's PostgreSQL 13, with search counting trigrams itself (no pg_trgm there); local-socket PostgreSQL needs no TLS | ~500 | Y7 |
 | **Y9** | **Backups and the restore on PostgreSQL** (built, D-681). `backup.mjs` and `backup-restore.mjs` pick `pg_dump`/`psql` or `mysqldump`/`mysql` from the URL; plain SQL without owners, grants or comments, the password in a temporary PGPASSFILE, "dump complete" required; the restore all or nothing, then migrations and the app login's grants; the drill and the rehearsal on PostgreSQL 13 without pg_trgm; on Yegara the cron line, one backup, opened and restored into a scratch database | ~590 (~270 without the drill and rehearsal) | Y8 |
+| **Y10** | **Production settings on Yegara** (built and live, D-683). The mailbox and SMTP settings (`zombie.hostns.io:465`), SPF, DKIM and DMARC passing; `SENTRY_DSN=off` accepted in production until the account exists; the API's log as a file (`LOG_FILE`; lsnode drops stdout); `TRUST_PROXY=1` measured right; sign-up closed at the API (`SIGN_UP_OPEN=false`); `APP_ENV=production`; the smoke check for cPanel's mail records and closed sign-up; password reset, data export and an account deletion run once on the live site | ~150 (~330 with tests) | Y9 |
 
 **Total ~2,300 lines in 7 slices** (Y6 built as Y6a and Y6b). Order: Y1 → Y2 → Y3 → (Y4, Y5 in either order) → Y6a → Y6b → Y7.
 Each slice keeps the free stand-ins working (both adapters, both databases until Y7, D-648), so
@@ -315,3 +316,37 @@ Built on `slice/pp1.14-y9-pg-backups`, from `main` (`8083a86`). About 590 produc
 - **Open:** the private key into Bitwarden (Sabona); the heartbeat URL (the monitor isn't set up);
   whether JetBackup covers PostgreSQL (Robera); the backup alert's text (Sabona's approval). A release from `main` before this merges would put the MySQL-only
   `backup.mjs` back.
+
+### Y10 — Production settings on Yegara (D-683)
+
+Built on `slice/pp1.14-y10-production`, stacked on Y9 (#183). About 150 production lines (the log
+file ~60, config ~35, the sign-up gate ~10, the smoke check ~35), plus tests; the rest is work on
+the live server and documents.
+
+- **Why:** the live site ran `APP_ENV=staging` with an unreachable SMTP host and no Sentry, so no
+  email went out (verification, reset, deletion, export) and Gate A's A1, A4 and A8 couldn't move.
+- **Email (live):** `no-reply@youngvest.net` made with `uapi` over SSH, password generated on the
+  server into `.env`; host `zombie.hostns.io` on 465 (implicit TLS) because `mail.youngvest.net`
+  is behind Cloudflare's proxy; SPF, DKIM, reverse DNS valid; `mail:test` → Gmail: SPF, DKIM,
+  DMARC pass, inbox (`production-services.md` §4c).
+- **Sentry:** Sabona chose to switch now; `SENTRY_DSN=off` is accepted in production (read as
+  unset, warned at each start). When the DSN arrives it's one line (`production-services.md` §5).
+- **The log** (`log-file.ts`, `LOG_FILE`, `LOG_FILE_MAX_MB`): lsnode keeps only stderr, so the
+  API's stdout log was lost. Now `~/logs/ayoungvest-api.log` (600), moved to `.1` at 10 MB.
+- **`TRUST_PROXY`:** measured with the D-190 pair against the live API: `1` is right.
+- **Sign-up closed** (`SIGN_UP_OPEN=false`): `POST /auth/sign-up` is a 404 before anything is read,
+  until legal v1 (A3). Sign-in unaffected (`identity.sign-up.test.ts`).
+- **Switched:** release `f0dea25` activated first, then `APP_ENV=production`, `SENTRY_DSN=off`,
+  `LOG_FILE`, `SIGN_UP_OPEN=false` in `.env` (backup `.env.before-y10`), checked, restarted; the start
+  line says `appEnv: production`. Secrets kept (48 random characters each, already real).
+- **Smoke check** (`--mail-dns cpanel`, `--sign-up closed`): 12 of 12 pass on the live site.
+- **Run once on the live site (2026-12-22):** password reset (`tester5`), data export (`tester4`),
+  deletion of the throwaway `y10-delete@youngvest.net` through the email confirmation; the purge
+  is due 2026-12-29 16:47 UTC. Test mailboxes for those three addresses (passwords in
+  `~/.config/ayoungvest/live-test-mailboxes.txt`).
+- **Docs:** `r1-gate.md` (A1 50 of 54, A5 met, A8, A6, W3, the blockers), `production-services.md`
+  (§4c, §4h, §5, §6, §7, §9), `ops/monitor/README.md` ("On Yegara"), `encryption.md` (the mail
+  server, the log, TLS measured), the data inventory (email through Yegara, the log).
+- **Open:** the Sentry account (Sabona); the monitor and its heartbeat URL (Robera); DMARC's
+  `rua=` (Yegara's DNS); the 12-29 purge check; a Bitwarden copy of the server's `.env` secrets
+  (no backup holds them); one project upload for PRJ-04.

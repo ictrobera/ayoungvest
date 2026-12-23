@@ -2,6 +2,8 @@ import { pino, stdSerializers, stdTimeFunctions, type DestinationStream, type Lo
 
 import type { Config } from '../../config/env.js';
 
+import { LogFile } from './log-file.js';
+
 // Structured JSON logging (PM0.2-S02, MNT-02, D-168). Later phases append to REDACT_PATHS here.
 const atDepths = (field: string) => [field, `*.${field}`, `*.*.${field}`];
 
@@ -28,9 +30,17 @@ export const scrubEmails = (text: string): string => text.replace(EMAIL, '[email
 export type { Logger };
 
 export function createLogger(
-  config: Pick<Config, 'LOG_LEVEL' | 'APP_VERSION'>,
+  config: Pick<Config, 'LOG_LEVEL' | 'APP_VERSION'> &
+    Partial<Pick<Config, 'LOG_FILE' | 'LOG_FILE_MAX_MB'>>,
   options: { service: 'api' | 'tick' | 'cli'; destination?: DestinationStream },
 ): Logger {
+  // Only the API writes LOG_FILE (D-683): the tick's output already goes to its own log, and a
+  // command's belongs on the terminal.
+  const destination =
+    options.destination ??
+    (options.service === 'api' && config.LOG_FILE
+      ? new LogFile(config.LOG_FILE, (config.LOG_FILE_MAX_MB ?? 10) * 1024 * 1024)
+      : undefined);
   return pino(
     {
       level: config.LOG_LEVEL,
@@ -52,6 +62,6 @@ export function createLogger(
         },
       },
     },
-    options.destination,
+    destination,
   );
 }

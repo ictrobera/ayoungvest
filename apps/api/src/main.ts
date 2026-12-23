@@ -25,6 +25,11 @@ function main(): void {
     () => new Promise<void>((resolve) => server.close(() => resolve())),
   );
 
+  if (config.APP_ENV === 'production' && !config.SENTRY_DSN) {
+    // SENTRY_DSN=off (D-683): accepted until the Sentry account exists, never silently.
+    logger.warn('error tracking is off (SENTRY_DSN=off): errors are only in this log');
+  }
+
   if (config.PREVIEW_MODE) {
     // Render PR preview: live credentials replaced, no database, storage or email (D-189).
     logger.info({ previewMode: true }, 'preview mode: data services disabled');

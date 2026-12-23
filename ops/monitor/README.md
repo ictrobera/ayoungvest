@@ -37,7 +37,27 @@ at 06:00 UTC `Monitor running …`. Each is also in the Worker's logs.
 
 **Send back:** "monitor running", the time of the test messages, and that the old Worker is gone.
 
-## After the move to Yegara
+## On Yegara (what Robera does, PP1.14-Y10, D-683)
+
+The site has run on Yegara since 2026-12-17, and nothing there needs GitHub, so:
+
+1. Steps 1 to 4 above as written (Telegram bot and group, the KV namespace, the Worker with
+   **today's** `ops/monitor/worker.js`, its bindings, secrets, the 5-minute cron trigger, logs on).
+2. **Skip step 5** (GitHub's `db-backup` is the Render stand-in's backup; Yegara's own backup
+   sends the heartbeat itself).
+3. In the Worker → **Settings → Variables and Secrets**, type Text:
+   `CHECK_URLS` = `api=https://ayoungvest.youngvest.net/api/v1/health,web=https://ayoungvest.youngvest.net/`
+   and `BACKUP_DOWNLOAD_URL` = `https://zombie.hostns.io:2083`.
+4. Step 6's alert test with `test=https://ayoungvest.youngvest.net/api/v1/nope`, then
+   `…/api/v1/health`, then delete only the `test=` entry (keep `CHECK_URLS`'s two).
+5. Step 7.
+6. **Send Claude** the heartbeat URL,
+   `https://ayoungvest-monitor.<your workers subdomain>.workers.dev/heartbeat/backup?key=<HEARTBEAT_KEY>`
+   (through Bitwarden, not in a chat others read). Claude puts it in the server's `.env` as
+   `BACKUP_HEARTBEAT_URL` and runs one backup by hand; the group then stays quiet, and on Monday
+   gets the weekly copy reminder.
+
+## After the move to Yegara (the original plan)
 
 `production-services.md` §4f step 5: `CHECK_URLS` = `api=https://<domain>/api/v1/health,web=https://<domain>/`
 (no relay on Yegara), `BACKUP_DOWNLOAD_URL` = `https://<domain>:2083`, and the new `worker.js`.

@@ -102,6 +102,14 @@ const schema = z.object({
   APP_ENV: z.enum(APP_ENVS).default('development'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // The API's log file (PP1.14-Y10, D-683): LiteSpeed's Node runner on Yegara keeps only stderr,
+  // so without it the request log is lost. Unset: stdout (Render, locally). Moved aside at
+  // LOG_FILE_MAX_MB, one old file kept.
+  LOG_FILE: z
+    .string()
+    .refine((value) => isAbsolute(value))
+    .optional(),
+  LOG_FILE_MAX_MB: bounded(1, 100).default(10),
   // PostgreSQL, or MySQL for Yegara (PP1.14-Y2, D-648), side by side until Y7.
   DATABASE_URL: urlWith('postgresql:', 'postgres:', 'mysql:'),
   DATABASE_URL_TEST: urlWith('postgresql:', 'postgres:', 'mysql:').optional(),
@@ -240,6 +248,9 @@ const schema = z.object({
   JOIN_EXPIRY_REMINDER_DAYS: days.default(3),
   OWNERSHIP_OFFER_EXPIRY_DAYS: days.default(14),
   TEAM_HISTORY_RETENTION_DAYS: days.default(90),
+  // Whether the API takes new accounts (PP1.14-Y10, D-683): false on the live site until legal v1
+  // (A3), where the web's production build already shows "Coming soon" for sign-up (D-229).
+  SIGN_UP_OPEN: boolFromString.default(true),
   SESSION_SECRET: text,
   SESSION_COOKIE_NAME: text,
   // HMAC pepper for rate-limit keys (D-169): its own secret, rotatable (old counters just expire).
@@ -288,7 +299,12 @@ const schema = z.object({
       return z.NEVER;
     })
     .optional(),
-  SENTRY_DSN: urlWith('https:', 'http:').optional(),
+  // `off`: no error tracking on purpose, accepted in production until the Sentry account exists
+  // (PP1.14-Y10, D-683); the API warns at every start. Read as unset.
+  SENTRY_DSN: z
+    .union([z.literal('off'), urlWith('https:', 'http:')])
+    .transform((value) => (value === 'off' ? undefined : value))
+    .optional(),
   // How background jobs run (PP1.14-H1, D-618): `timer` = the API ticks every minute and after
   // requests that queued work (a host that keeps the process up, like Render); `cron` = after
   // requests only, with `npm run tick` from cron every 5 minutes (Yegara shared hosting); `off` =
@@ -325,6 +341,8 @@ const EXPECTED: Record<Name, string> = {
   APP_ENV: 'one of development, test, preview, staging, production',
   NODE_ENV: 'one of development, test, production',
   LOG_LEVEL: 'one of fatal, error, warn, info, debug, trace, silent',
+  LOG_FILE: 'an absolute file path, or empty for stdout',
+  LOG_FILE_MAX_MB: 'a whole number of megabytes from 1 to 100',
   DATABASE_URL:
     'a postgresql:// URL (with sslmode=verify-full in hosted environments) or a mysql:// URL (on localhost in hosted environments)',
   DATABASE_URL_TEST: 'a postgresql:// or mysql:// URL (required in test)',
@@ -399,6 +417,7 @@ const EXPECTED: Record<Name, string> = {
   JOIN_EXPIRY_REMINDER_DAYS: 'a whole number of days from 1 to 3650',
   OWNERSHIP_OFFER_EXPIRY_DAYS: 'a whole number of days from 1 to 3650',
   TEAM_HISTORY_RETENTION_DAYS: 'a whole number of days from 1 to 3650',
+  SIGN_UP_OPEN: 'true, false, 1 or 0',
   SESSION_SECRET: 'a non-empty secret (at least 32 characters in hosted environments)',
   SESSION_COOKIE_NAME: 'a non-empty cookie name',
   RATE_LIMIT_PEPPER: 'a non-empty secret (at least 32 characters in hosted environments)',
@@ -417,7 +436,8 @@ const EXPECTED: Record<Name, string> = {
   RETENTION_CLOSED_OPPORTUNITY_DAYS: 'a whole number of days from 1 to 3650',
   RETENTION_REVIEW_DAYS: 'a whole number of days from 1 to 3650',
   RATE_LIMIT_OVERRIDES: 'a JSON object of policy name → rules, or empty',
-  SENTRY_DSN: 'an https:// DSN, or empty to disable (required in production)',
+  SENTRY_DSN:
+    'an https:// DSN, or empty to disable (required in production: a DSN, or off until the account exists)',
   JOB_TICK: 'timer, cron or off',
   CRON_TICK_MINUTES: 'a whole number of minutes from 1 to 60',
   DATABASE_POOL_SIZE: 'a whole number from 1 to 20',
@@ -502,11 +522,14 @@ export function loadConfig(input: Record<string, string | undefined> = process.e
       }
     }
   }
-  // Production can't run without error tracking (D-592), nor send mail through SMTP without
-  // TLS and a login (D-661, replacing D-592's refusal of SMTP). Values are never echoed.
+  // Production can't run without a decision on error tracking (D-592; `off` is that decision
+  // until the Sentry account exists, D-683), nor send mail through SMTP without TLS and a login
+  // (D-661, replacing D-592's refusal of SMTP). Values are never echoed.
   if (appEnv === 'production') {
     if (!raw.SENTRY_DSN) {
-      problems.push(`SENTRY_DSN — missing (expected an https:// DSN in production)`);
+      problems.push(
+        `SENTRY_DSN — missing (expected an https:// DSN in production, or off until the account exists)`,
+      );
     }
     if (raw.MAIL_PROVIDER === 'smtp') {
       const port = Number(raw.MAIL_SMTP_PORT);

@@ -11,7 +11,7 @@
 - **Until the cut-over to Yegara:** the database on Supabase (Frankfurt), the API on Render (Frankfurt, nothing kept on disk), files on Cloudflare R2 (EU, not set up); encrypted backups as GitHub Actions artifacts, 30 days.
 - **On Yegara (the site runs there since 2026-12-17; the stand-ins go at the cut-over, Y7):** every table below and the uploaded files on one Yegara shared hosting server (PostgreSQL 13 on the same machine, D-678, and a folder outside the web root; location to confirm, C-7). Copies: our nightly backup (`pg_dump`) on the same server, encrypted, kept 30 days (D-672, D-673, D-681); Robera's weekly download of it, encrypted, kept five weeks; Yegara's own JetBackup copies (the host's retention).
 - **So deleted rows live on in backups** for up to 30 days on the server and five weeks in the downloaded copies. A restore brings back what changed after the backup, accounts deleted since included; `restore.md` §A4 says how those deletions are found and done again.
-- Outside the database: error reports in Sentry (EU, scrubbed), emails through the mail provider (Resend until the cut-over, then Yegara's mail server).
+- Outside the database: emails (the address, the name in the greeting, the links) leave through Yegara's own mail server since 2026-12-22 (PP1.14-Y10, D-683; Resend is no longer used by the live site), sent from `no-reply@youngvest.net` over TLS; the server's mail queue and logs are the host's. Error reports go to Sentry (EU, scrubbed) once its account exists; until then the live site sends none. The API's log (account IDs, shortened IPs, no emails, passwords or bodies) is a file on the same server, at most 10 MB plus one older file (D-683).
 
 ### OutboxEvent
 

@@ -182,4 +182,32 @@ describe('smoke-production', () => {
     const stale = await runChecks(opts, routes('no-cache'));
     assert.equal(stale.find(([n]) => n === 'Hashed assets cached for a year')[1], false);
   });
+
+  it('Yegara: cPanel mail records and sign-up closed (PP1.14-Y10, D-683)', async () => {
+    const site = 'https://site.test';
+    const routes = (signUpStatus) =>
+      fakeFetch([
+        ['site.test/api/v1/health', () => healthy()],
+        ['site.test/api/v1/auth/sign-up', () => json(signUpStatus, {})],
+        ['name=_dmarc.example.org', () => dnsAnswer('"v=DMARC1; p=none;"')],
+        ['name=default._domainkey.example.org', () => dnsAnswer('"v=DKIM1; k=rsa; p=MIIB"')],
+        ['name=example.org', () => dnsAnswer('"v=spf1 ip4:192.0.2.1 -all"')],
+      ]);
+    const opts = {
+      api: site,
+      domain: 'example.org',
+      'mail-domain': 'example.org',
+      'mail-dns': 'cpanel',
+      'sign-up': 'closed',
+    };
+    const closed = await runChecks(opts, routes(404));
+    for (const name of ['Sign-up closed', 'DMARC record', 'SPF record', 'DKIM record']) {
+      assert.equal(closed.find(([n]) => n === name)?.[1], true, name);
+    }
+    const open = await runChecks(opts, routes(400));
+    assert.deepEqual(
+      open.find(([n]) => n === 'Sign-up closed'),
+      ['Sign-up closed', false, 'HTTP 400'],
+    );
+  });
 });

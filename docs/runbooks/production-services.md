@@ -229,6 +229,31 @@ The domain is the one we already have (its name before Y5); `<domain>` below.
 **Send back:** the outgoing server and port (step 2), "SPF and DKIM valid", "DMARC added" with the
 date for the two-week check, and the `mail:test` line.
 
+**Done on the live site (PP1.14-Y10, 2026-12-22, D-683).** Over SSH with cPanel's `uapi` (the
+password made on the server and written straight into `.env`, never shown, typed or sent through
+the cPanel MCP):
+
+- The mailbox `no-reply@youngvest.net` (quota 250 MB). Its password exists only in
+  `~/ayoungvest-api/.env`; to change it: cPanel → Email Accounts → Manage → password, then the
+  same value in `.env` and `touch ~/ayoungvest-api/tmp/restart.txt`.
+- **The host is `zombie.hostns.io`, not `mail.youngvest.net`:** `mail.youngvest.net` resolves to
+  Cloudflare's proxy (the domain's DNS is in Yegara's client area, Cloudflare-backed), which
+  carries no SMTP. The server's own name has a certificate that verifies (`openssl s_client
+  -verify_hostname`: return code 0); `localhost` doesn't match it. Settings: `MAIL_SMTP_HOST=
+  zombie.hostns.io`, `MAIL_SMTP_PORT=465`, `MAIL_SMTP_TLS=implicit`, `MAIL_SMTP_USER=
+  no-reply@youngvest.net`, `MAIL_FROM=AyoungVest <no-reply@youngvest.net>`. It accepts TLS 1.2 and
+  1.3 and refuses 1.0 and 1.1.
+- **Email Deliverability** (`uapi EmailAuth validate_current_spfs|dkims|ptrs`): SPF valid
+  (`v=spf1 ip4:91.204.209.13 include:spf.hostns.io +a +mx -all`), DKIM valid
+  (`default._domainkey.youngvest.net`), reverse DNS valid (`zombie.hostns.io`). Nothing to install.
+- **DMARC** already published: `v=DMARC1; p=none;` with no report address. The `rua=` forwarder
+  of step 4 is still to add (the record is in Yegara's client area, not in cPanel's Zone Editor).
+- `npm run mail:test -- --to <Sabona's Gmail, a + alias>` (the admin's own address is a member's
+  and refused): `mail:test: sent (smtp, TLS, signed in); 1 of 120 emails this hour.` Gmail →
+  Show original: **SPF PASS** (sent out through Yegara's relay 213.5.181.245, covered by
+  `include:spf.hostns.io`), **DKIM PASS** (`youngvest.net`), **DMARC PASS**; in the inbox, not spam.
+- The smoke check reads these names with `--mail-dns cpanel` (§6).
+
 ### 4d. The site on Yegara (LiteSpeed, PP1.14-Y5, D-666, D-667)
 
 On Yegara the site and the API share the domain: the site is the `public_html` folder, the API
@@ -396,6 +421,8 @@ from the same `.htaccess` lines Setup Node.js App would write. Live since 2026-1
 | `~/ayoungvest-files` | uploaded files (`STORAGE_DIR`, 700) |
 | crontab | `*/5 * * * * … deploy/cron-tick.sh` (the tick) and `15 3 * * * bash /home/youngvng/ayoungvest-api/deploy/backup.sh` (the backup, §4f) |
 | `~/ayoungvest-backups` | our encrypted nightly backups, 30 days (700) |
+| `~/logs/ayoungvest-api.log` | the API's request and error log (`LOG_FILE`, 600; moved to `.1` at 10 MB, D-683). lsnode keeps only stderr, in `~/ayoungvest-api/stderr.log` |
+| `~/logs/ayoungvest-tick.log` | the cron tick's log (moved to `.1` at 5 MB) |
 | PostgreSQL | database `youngvng_ayoungvest`, login `youngvng_api` (cPanel → PostgreSQL Databases) |
 
 **Access:** SSH with a key (cPanel → Security → SSH Access → Import Key, then **Authorize**); the
@@ -415,7 +442,11 @@ cPanel interface on this server has no Terminal page. Connections to the server 
    `postgresql://youngvng_api:<password>@localhost:5432/youngvng_ayoungvest`, `JOB_TICK=cron`,
    `TRUST_PROXY=1`, `WEB_DIST_DIR=/home/youngvng/ayoungvest`, `STORAGE_DRIVER=disk`,
    `STORAGE_DIR=/home/youngvng/ayoungvest-files`. No `PORT`, `WEB_SERVE_FILES` or
-   `MYSQL_AUDIT_TRIGGERS`.
+   `MYSQL_AUDIT_TRIGGERS`. Since Y10 (D-683): `APP_ENV=production`, `SIGN_UP_OPEN=false` (until
+   legal v1), `LOG_FILE=/home/youngvng/logs/ayoungvest-api.log`, `SENTRY_DSN=off` (until the DSN,
+   §5), and the mail settings of §4c. Check a changed `.env` before restarting:
+   `PORT=3000 node --env-file=.env -e "import('./dist/config/env.js').then(m=>m.loadConfig())"`
+   prints nothing when it's valid, else each wrong setting by name (never its value).
 5. The release: `cd ~/ayoungvest-releases && sha256sum -c … && tar -xzf … && AV_WEB_DIR=$HOME/ayoungvest
    nohup bash release-<commit>/deploy/activate.sh > ~/logs/ayoungvest-release-<commit>.log 2>&1 &`.
    It ends with `Done in … s: <commit> is live`.
@@ -442,7 +473,12 @@ second login, D-251, is to be tested); `db:smoke` reports it.
    the **data scrubber** on. Our API already removes cookies, headers, bodies, query strings, emails
    and IP addresses before sending (D-172). These settings are a second layer.
 4. **Project settings → Client Keys (DSN):** copy the DSN into Bitwarden.
-5. **Render → `ayoungvest-api` → Environment:** `SENTRY_DSN` = the DSN. Save.
+5. **On Yegara (since Y10, D-683), one line:** send Claude "Sentry DSN saved" and Claude runs, over
+   SSH, `cd ~/ayoungvest-api && sed -i 's|^SENTRY_DSN=off$|SENTRY_DSN=<the DSN>|' .env && touch
+   tmp/restart.txt` (or the founder does it in cPanel → File Manager: `.env`, the `SENTRY_DSN=off`
+   line). The start line `error tracking is off` disappears from `~/logs/ayoungvest-api.log`.
+   Until then production runs with `SENTRY_DSN=off`, which it accepts and warns about at every
+   start. (On Render it was: **Render → `ayoungvest-api` → Environment:** `SENTRY_DSN` = the DSN.)
 6. **Alert rules (R3, D-615; MNT-02):** in each project (`ayoungvest-api`, and `ayoungvest-web`
    once it exists), **Alerts → Create Alert → Issues**:
    - "A new issue is created" → email; name it `New error`.
@@ -452,6 +488,19 @@ second login, D-251, is to be tested); `db:smoke` reports it.
 **Send back:** "Sentry DSN saved", and the region you chose.
 
 ## 6. Deploy and smoke check (still in `preview`)
+
+**On Yegara (PP1.14-Y10, D-683)** the release is §4h step 5, and the check is:
+
+```sh
+node tools/ops/smoke-production.mjs --api https://ayoungvest.youngvest.net \
+  --web https://ayoungvest.youngvest.net --files https://ayoungvest.youngvest.net \
+  --domain youngvest.net --mail-domain youngvest.net --mail-dns cpanel --sign-up closed \
+  --version <deployed commit>
+```
+
+`--mail-dns cpanel` reads SPF on the domain and DKIM at `default._domainkey`; `--sign-up closed`
+checks the API answers 404 to an empty sign-up (nothing is read or created). The founder's steps
+3.1 to 3.4 below stay as written (3.4 waits for the Sentry DSN). The steps below are Render's.
 
 1. **Render → `ayoungvest-api` → Manual Deploy → Deploy latest commit.** Wait for **Live**.
 2. **Claude runs the read-only check** (public URLs and public DNS only):
@@ -483,6 +532,27 @@ second login, D-251, is to be tested); `db:smoke` reports it.
    details.
 
 ## 7. Switch to production (its own PR, D-592)
+
+**On Yegara it's `.env`, not a PR (done 2026-12-22, D-683).** What production requires there, and
+how each is met:
+
+| Production rule (D-592, D-661) | On Yegara |
+|---|---|
+| No placeholder or local Docker value in any setting | The five secrets are 48 random characters each, made on the server (kept: a new `SESSION_SECRET` would sign everyone out, a new `PSEUDONYM_SECRET` would change deleted members' pseudonyms) |
+| `https://` origins | `APP_ORIGIN` = `API_ORIGIN` = `https://ayoungvest.youngvest.net` |
+| PostgreSQL over TLS with `verify-full`, unless on the same machine | `localhost` (D-678) |
+| `SENTRY_DSN` | `off` until the account exists (§5); a warning at each start |
+| SMTP with TLS and the login, at most 150 an hour | §4c: implicit TLS on 465, `no-reply@youngvest.net`, 120 an hour |
+| (new) Sign-up closed until legal v1 | `SIGN_UP_OPEN=false`: the API's sign-up is a 404; the web's production build shows "Coming soon" |
+| (new) A log that survives | `LOG_FILE` (lsnode drops stdout) |
+
+The order that keeps the site up: activate the release first (old settings), then change `.env`,
+check it (§4h step 4), and `touch ~/ayoungvest-api/tmp/restart.txt`. The old code refuses
+`SENTRY_DSN=off`, and lsnode restarts the app on the next request after 5 idle minutes, so never
+put the new settings under an older release. The start line in `~/logs/ayoungvest-api.log` says
+`"appEnv":"production"`. Back: `cp .env.before-y10 .env` (staging) and restart.
+
+On Render it was:
 
 1. Claude opens a one-line PR: `APP_ENV: production` (and `APP_ORIGIN` = `https://<domain>`) in
    `render.yaml`. The founder approves the merge.
@@ -526,6 +596,11 @@ second login, D-251, is to be tested); `db:smoke` reports it.
 - **DMARC `p=quarantine`:** the two-week check from step 3.
 
 ## 9. Uptime monitors and the backup heartbeat (R3, D-617)
+
+**State on 2026-12-22 (Y10):** the Worker isn't set up (no heartbeat URL has reached us since Y9;
+Claude can't see the Cloudflare account), so the server's `.env` has no `BACKUP_HEARTBEAT_URL` and
+the backup runs without one. Robera's steps: `ops/monitor/README.md`, "On Yegara"; then Claude adds `BACKUP_HEARTBEAT_URL=<url>` to `~/ayoungvest-api/.env` over SSH and
+runs `bash ~/ayoungvest-api/deploy/backup.sh` once, so the Worker sees a heartbeat.
 
 Our own monitor, a free Cloudflare Worker alerting a Telegram group: set up from
 `ops/monitor/README.md`. It checks the API's health, the web and the relay every 5 minutes, and
