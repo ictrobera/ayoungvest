@@ -55,9 +55,18 @@ These block most rows below. They aren't gate items themselves.
 | W5 | Usability (S10, R5) | ≥ 4 of 5 publish a project in < 10 min without help | **Open** | As A4: kit ready (D-639), no sessions yet | Robera; Sabona |
 | W6 | Legal and copy (S11, R6) | Four documents non-v0 and live; copy review signed; StartupET URL; SEC-07 SLA documented; MNT-01 checklist | **Open** | LEG-03 copy review done and texts approved (D-593); `security.yml` and `dependabot.yml` run the audit; the patch SLA is written in [`security-patches.md`](../runbooks/security-patches.md) (D-629). Missing: legal v1 (A3); Robera's sign-off on the copy review; the StartupET URL (Q-29). The [MNT-01 check](mnt-01-check.md) (D-630) is met except previews (off, D-414, D-421): a known gap for Robera to accept at sign-off | Robera; counsel; Sabona (SLA, MNT-01) |
 
-Dependabot: no open alert. #24 (glob) and #6 (minimatch), both medium, were dismissed as not used
-on 2026-12-10 (D-626): build, lint and test tools only, on our own patterns, and the parents can't
-take the patched majors (as D-565, D-588).
+Dependabot (rechecked 2026-12-23, D-684): **6 open alerts**, all from after 2026-12-10, none in
+the API's runtime packages on the server:
+
+| # | Package | Severity | Since | Where | Fix |
+|---|---|---|---|---|---|
+| 25, 26 | `vite` (dev server RCE when exposed to the network) | **Critical** | 2026-12-17 | build tool (root and `apps/web`); production serves built files, no Vite server | 8.3.7+: Dependabot #175, #176. **SEC-07: live within 7 days, by 2026-12-24** (no exception for a critical) |
+| 29 | `mysql2` (SQL injection under `NO_BACKSLASH_ESCAPES`) | High | 2026-12-22 | Prisma's CLI only (`@prisma/dev`); the app no longer talks to MySQL (Y11) | 3.25.0 when Prisma takes it; within 30 days, or an exception (dev-only) |
+| 28 | `semver` (ReDoS in range parsing) | Medium | 2026-12-18 | build and lint tools | Dependabot #179; the next monthly run |
+| 32 | `postcss-selector-parser` (CPU exhaustion) | Medium | 2026-12-23 | build tools | the next monthly run |
+| 30 | `hono` (AWS Lambda adapter host header) | Low | 2026-12-23 | Prisma's dev server; no Lambda adapter used | Dependabot #185 |
+
+Earlier: #24 (glob) and #6 (minimatch), both medium, dismissed as not used on 2026-12-10 (D-626).
 
 ## Proposed order of the follow-ups
 
@@ -66,8 +75,10 @@ Rechecked 2026-12-23 (D-684). Done since 2026-12-10: the Yegara move and product
 reset, ZAP and Lighthouse confirmed from Actions, R1b's fixes merged, the patch SLA and the MNT-01
 check.
 
-1. **Robera:** merge Y11, so CI on `main` runs without the MySQL job (A1's green run); accept the
-   ZAP `style-src` medium with its line in `.zap/rules.tsv` (A7, W1; the weekly ZAP then passes).
+1. **By 2026-12-24 (SEC-07):** the critical `vite` alert fixed and released (Dependabot #175 and
+   #176, then a release from `main`). **Robera:** merge Y11, so CI on `main` runs without the MySQL
+   job (A1's green run); accept the ZAP `style-src` medium with its line in `.zap/rules.tsv` (A7, W1;
+   the weekly ZAP then passes).
 2. **Sabona with Claude:** R1c, the security review of Y1 to Y11 (A2, W1). Then the next release
    from `main` (it installs packages without the AWS SDK and MariaDB, `deploy.md` §2).
 3. **Sabona, 2026-12-29 after 16:47 UTC:** the purge check (A8, PRF-08 → 51 of 54). Also one
