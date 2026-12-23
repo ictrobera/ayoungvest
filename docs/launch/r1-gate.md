@@ -8,7 +8,11 @@ fixed for it; the gaps are the follow-ups below.
 Sabona has signed** (Sabona holds the founder's accounts and decisions since 2026-12-23, D-684). Exceptions: only usability or performance items, each with a written reason
 and a fix date; never security, privacy or legal (S12).
 
-**Today: not ready.** 3 of the 16 items are met (A5, A7, A9): 8 partly, 5 open (counted row by row, D-638, D-684). No exception is needed yet.
+**Today: not ready.** 4 of the 16 items are met (A2, A5, A7, A9): 7 partly, 5 open (counted row by row, D-638, D-684, D-688). No exception is needed yet.
+
+> **2026-12-23, later (D-685 to D-688):** `9004a1c` from `main` live (the vite fix); PRJ-04 met
+> (51 of 54 rows); R1c found no high or medium, so **A2 is met: 4 of 16**. W1 waits for the ZAP
+> medium only.
 
 > **Rechecked 2026-12-23 (Y11, D-684), every row,** against `main` at `72e35f3` and the live site
 > on Yegara (`ayoungvest.youngvest.net`, which runs that commit since that day, `APP_ENV=production`
@@ -34,7 +38,7 @@ These block most rows below. They aren't gate items themselves.
 | # | Item | Status | Evidence, or what's missing | Owner |
 |---|---|---|---|---|
 | A1 | All P0 acceptance tests green; §11 R1 rows marked done | **Partly** | **The API is live on `9004a1c`, a commit from `main`** (D-685; `72e35f3` before, D-684). CI on `main` at `9004a1c` (run 51381602792): checks and integration green, the browser tests red on the profile-photo test Y11 switched on (the crop dialog's blob URL under React's development build; fixed in Y12, D-685). CI on `main` ran on 2026-12-23 (run 51321949121): checks, integration on PostgreSQL and the browser tests green; only `integration (mysql)` failed, a job Y11 removes with MySQL (its `db:roles` ran before the tables existed). Y11's branch passes the same checks locally (fast job; 790 integration tests; the rehearsal 12 of 12). `IMPLEMENTATION_PLAN.md` §11: **51 of 54** R1 rows ☑ (D-628, D-683, D-687). Missing: a fully green CI run on `main` (the first merge after Y12); 3 rows: ACC-01 and ACC-02 (the verification email, after the sign-up switch, A3), PRF-08 (the purge on 2026-12-29, A8) | Sabona (matrix, merges) |
-| A2 | Internal security review, no open critical/high | **Partly** | [`r1-review.md`](../security/r1-review.md): R1 (D-604), no high or medium, F1–F3 fixed; R1b (D-627) over S10 to H2: no high, one medium and two low, **all three fixes merged** (#147 to #149, in `main` since 2026-12-12); ZAP on `main`: no high (A7). Missing: **R1c, a review of what merged after H2**: Y1 to Y11 (the files route and its signed links, the release, backup and restore scripts on the server, the log file, SMTP, sign-up closed, the removal of the relay and preview mode). It reviewed nothing of that, so A2 can't be met yet | Sabona (R1c, with Claude) |
+| A2 | Internal security review, no open critical/high | **Met** | [`r1-review.md`](../security/r1-review.md): R1 (D-604), no high or medium, F1–F3 fixed; R1b (D-627) over S10 to H2: one medium and two low, all fixed and merged; **R1c (D-688) over Y1 to Y11 (`86ae8bb...9004a1c`): no high or medium**, two low (R1c-F1 the preview tags' `$` patterns, R1c-F2 `SIGN_UP_OPEN` required in production; fix PRs #192, #193). `TRUST_PROXY` checked on the live site. ZAP on `main`: no high (A7) | Sabona (merges #192, #193) |
 | A3 | Legal documents published, non-v0 | **Open** | `GET /api/v1/legal/current` serves version `0` of all four. Waits for counsel: C-1 to C-8 in [`notice-check.md`](../privacy/notice-check.md), C-7 (storage in Ethiopia) first. Then Sabona's sign-up switch: counsel's data-hosting wording, `/sign-up` open in production builds, the Sign up and "Start building" links shown (D-229, D-245, D-640; Sign in is already shown, D-680) | Sabona; counsel |
 | A4 | USE-01 met (S10) | **Open** | Kit ready: [`usability.md`](usability.md) (D-639): recruitment, consent text and script (approved), help rule, timing sheet, results table. Pre-check (D-640): sign-up is closed in production until the switch after legal v1 (P-1); three majors on the path fixed in UX-F1 to F3 (D-641 to D-643). No sessions held. Before the first: A3 (legal v1) and the sign-up switch (production email and `APP_ENV=production` are done on Yegara, D-683); the contact line, the Amharic and Afaan Oromo versions, the venue and 7 invitations; one trial session | Sabona (recruiting, translations, notes, moderator); exception possible (usability) |
 | A5 | Backups configured and restore drill passed (S08) | **Met** (D-681, D-683; rechecked D-684) | On Yegara, where the site runs: the nightly encrypted `pg_dump` and files backup at 03:15 (`deploy/backup.sh`, kept 30 days; ran 2026-12-21 by hand, by cron every night since 2026-12-22, and by hand on `main`'s scripts on 2026-12-23, 2 s each), and the timed drill held on Yegara on 2026-12-21 ([`restore.md`](../runbooks/restore.md) A5: backup to restored scratch database in about 4 minutes, RPO 0.1 h, every table and file compared; [`availability.md`](availability.md)), also rehearsed at load-test size (D-675, D-681). GitHub's `db-backup` (the stand-in's) is removed (Y11). Left for W3, not A5: the backup heartbeat (the monitor), whether JetBackup covers PostgreSQL (Sabona) | Done; next drill each quarter |
@@ -48,7 +52,7 @@ These block most rows below. They aren't gate items themselves.
 
 | # | Workstream | Pass line | Status | Evidence, or what's missing | Owner |
 |---|---|---|---|---|---|
-| W1 | Security review (S06, R1) | Internal review complete, no open critical/high, mediums fixed or accepted | **Partly** | As A2: R1 and R1b are complete and all their findings fixed and merged; Y1 to Y11 need R1c. ZAP's `style-src` medium waits for Sabona's acceptance (A7) | Sabona (R1c; accepts mediums) |
+| W1 | Security review (S06, R1) | Internal review complete, no open critical/high, mediums fixed or accepted | **Partly** | R1, R1b and R1c (D-688) are complete: no open critical or high, every review medium fixed. Missing: ZAP's `style-src` medium (10055-6), not accepted yet (Sabona, 2026-12-23: "not yet"; A7, issue #181) | Sabona (accepts or rejects the ZAP medium) |
 | W2 | Privacy (S07, R2) | Inventory with a purpose for every personal field; encryption doc; drill held; notice matches behavior | **Partly** | [`privacy.md`](privacy.md), [`data-inventory.md`](../privacy/data-inventory.md) (done, CI-checked), [`encryption.md`](../security/encryption.md) (rewritten for Yegara, D-684: O-1 closed; O-2 Sentry at rest and O-3 Yegara's disks open). Missing: breach-runbook contacts and the drill (`breach-response.md` §8); the notice v1 (counsel) | Sabona; counsel |
 | W3 | Availability (S08, R3) | Monitors alerting; backups at 30 days; drill within RPO < 24 h, RTO < 8 h, timed; Sentry alert received | **Partly** | [`availability.md`](availability.md). Backups at 30 days and the timed drill: done on Yegara (A5). Missing: the monitor (`ops/monitor/README.md`, "Set-up": Sabona's steps, its defaults now Yegara's addresses, D-684; then the heartbeat URL into the server's `.env`); Sentry alert rules and the forwarded mailbox (`production-services.md` §5, §9), which need the Sentry account | Sabona (monitor, Sentry account) |
 | W4 | Accessibility (S09, R4) | No blocker open; majors fixed or scheduled | **Partly** | As A10 | A tester |
@@ -79,8 +83,8 @@ check.
    #176, then a release from `main`). **Sabona:** merge Y11, so CI on `main` runs without the MySQL
    job (A1's green run); accept the ZAP `style-src` medium with its line in `.zap/rules.tsv` (A7, W1;
    the weekly ZAP then passes).
-2. **Sabona with Claude:** R1c, the security review of Y1 to Y11 (A2, W1). Then the next release
-   from `main`: done, `9004a1c` (D-685).
+2. **Done:** R1c, the security review of Y1 to Y11 (A2 met, D-688; merge #192, #193). The release
+   from `main`: `9004a1c` (D-685).
 3. **Claude, 2026-12-29 after 16:47 UTC:** the purge check (A8, PRF-08 → 52 of 54). PRJ-04 met on
    the live site on 2026-12-23 (D-687).
 4. **Sabona:** the 3 days of CSP reports from 2026-12-22 (none so far), then the
