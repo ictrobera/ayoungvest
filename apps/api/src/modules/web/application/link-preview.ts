@@ -97,7 +97,9 @@ export const defaultDescription = (html: string) =>
 /** The page with its tags put in, and whether it may be indexed. */
 export function tagPage(html: string, tags: Tags): { html: string; index: boolean } {
   return tags
-    ? { html: html.replace(BLOCK, tags.block), index: tags.index }
+    ? // A function, not a string: in a replacement string `$&`, `$'` and `` $` `` splice in the page
+      // itself, and members' text holds `$` (escaped `$"` is `$&quot;`; R1c-F1, D-688).
+      { html: html.replace(BLOCK, () => tags.block), index: tags.index }
     : { html, index: false };
 }
 
