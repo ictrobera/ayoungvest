@@ -73,6 +73,24 @@ describe('tagPage', () => {
     });
     expect(tagPage(page, null)).toEqual({ html: page, index: false });
   });
+
+  it("keeps a member's `$` as text: no replacement patterns (R1c-F1)", () => {
+    const tags = projectTags(
+      {
+        indexable: true,
+        title: `Earn $"more" $' $\` $&`,
+        summary: 'Costs $<100',
+        primarySector: null,
+        stage: null,
+        imageUrl: 'https://x.test/i.webp',
+      },
+      url,
+    )!;
+    const { html } = tagPage(page, tags);
+    expect(html).toBe(`<head>${tags.block}</head>`);
+    expect(html).not.toContain('av:meta');
+    expect(html).toContain('Earn $&quot;more&quot; $&#39; $` $&amp;');
+  });
 });
 
 describe('robotsTxt and escapeHtml', () => {
