@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **2026-12-23 (D-690):** release `11548c5` live (D-689 and the R1c fixes; smoke 12 of 12; `mysql2` 3.26.1 on the server). Then Sabona asked to remove the designation notice everywhere (`fix/remove-designation-notice`): footer, project editor, the component, `STARTUPET_URL` and the strings; LEG-03's notice part dropped by that decision, the StartupET URL no longer needed for R1. Last decision **D-690**.
+>
 > **2026-12-23 (D-689):** Sabona merged #190 to #194; CI on `main` (`ce94d89`) fully green (run 51419364468), A1's CI part met. The designation notice is removed from the signed-in pages at Sabona's request (`fix/remove-app-designation-notice`); LEG-03 stays in the public footer and the project editor. Last decision **D-689**.
 >
 > **R1c, 2026-12-23 (D-688):** `docs/r1c-review`. The security review of Y1 to Y11 (`86ae8bb...9004a1c`): `/security-review` and a hand review with R1's checklist, plus read-only checks on the live site. **No high or medium**; two low with fix PRs: #192 (R1c-F1, link-preview `$` patterns) and #193 (R1c-F2, `SIGN_UP_OPEN` required in production). `TRUST_PROXY` verified on Yegara. **A2 met: Gate A 4 of 16.** W1 waits only for the ZAP `style-src` medium (Sabona: not accepted yet). The decisions D-685 to D-687 are in #190 and #191. Last decision **D-688**.

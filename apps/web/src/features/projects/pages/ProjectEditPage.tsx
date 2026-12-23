@@ -17,7 +17,6 @@ import { useProject } from '../hooks';
 
 import { ROUTES } from '@/app/routes';
 import { isApiError } from '@/shared/api/api-error';
-import { DesignationNotice } from '@/shared/components/DesignationNotice';
 import { NotFoundPage } from '@/shared/components/NotFoundPage';
 import { PageMeta } from '@/shared/components/PageMeta';
 import type { SkeletonVariant } from '@/shared/components/states/LoadingSkeleton';
@@ -73,8 +72,6 @@ export function ProjectEditPage() {
                 <LifecycleActions project={data} />
               </div>
               <FeatureOptOutToggle project={data} />
-              {/* LEG-03 (PP1.14-S04): publishing here isn't startup designation. */}
-              <DesignationNotice variant="project" />
               <Link to={ROUTES.myProjects} className="self-start text-sm text-primary underline">
                 {t('projects:mine.title')}
               </Link>
