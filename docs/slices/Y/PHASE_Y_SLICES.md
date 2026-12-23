@@ -419,5 +419,7 @@ Built on `slice/pp1.14-y12-release-ci`, from `main` at `9004a1c` (Sabona merged 
   the double clean-up, so the live site was not affected.
 - **Small choice:** `getByLabel('Name', { exact: true })` in the profile spec (a retry also matched
   `Link name`).
-- **Open:** A1 waits for a fully green CI run on `main` after this merges; #187 (`mysql2` via the
-  Prisma CLI, alert #29) and the `semver` 7.8.6 alert (#28) to settle; R1c.
+- **Dependencies (stacked PR, D-686):** npm overrides put `mysql2` 3.26.1 under Prisma 7.10.1
+  (alert #29) and `semver` 7.8.6 for the 7.x users (alert #28); #187's Prisma 8.0.1 is a day old
+  and a major ahead of the client, so it waits for its own slice.
+- **Open:** A1 waits for a fully green CI run on `main` after this merges; R1c.
