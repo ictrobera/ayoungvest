@@ -199,7 +199,8 @@
 - **Contracts provided:** `AuditService.record(tx, entry)` and `verifyChain()` (exported from `modules/audit/index.ts`); `requireRole(...roles)`; audit list/verify API; `expectAudited` helper; the two-role DB setup (`MIGRATION_DATABASE_URL`, `app_user`).
 - **Downstream:** S02, S03; P1.10, P1.11, P1.12, P1.13, P2.1, P2.8, P3.x (must audit); P1.12 (account deletion must not touch audit rows — no FKs).
 - **Parallel:** with S03's layout work (S03 needs the API to finish its audit page).
-- **Unresolved:** R-1 (Render role creation must be verified).
+- **R-1:** resolved on 2026-12-24: production's API runs on a rows-only login, the migrations
+  and backups on the owner (D-692).
 
 **10. Definition of done:** global DoD (plan §2.7) plus the acceptance criteria. Actual LOC: about 590 production lines without comments and blank lines (617 counted, of which about 27 are generated migration SQL), above the ~395 estimate and the 300–500 range; see the notes.
 

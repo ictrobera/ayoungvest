@@ -284,7 +284,9 @@ rule (`psql` with the URL from `.env`), drop what isn't ours, and find out how i
 attacker with the app's password is the likely reason: change both passwords, `breach-response.md`);
 then run `npm run db:grants` again.
 
-**The switch** (once, over SSH, after a release with D-692 is live; this order keeps the API up):
+**The switch** (once, over SSH, after a release with D-692 is live; this order keeps the API up).
+**Done on 2026-12-24 with release `34c266a`**; its step 3 took back the 78 tables that the
+morning's scratch-database deletions had handed to the database's role:
 
 1. cPanel → PostgreSQL Databases: a login `youngvng_app` with a generated password, then **Add
    User to Database** with All privileges on `youngvng_ayoungvest`. Over SSH the same is
