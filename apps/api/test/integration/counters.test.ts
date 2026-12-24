@@ -5,12 +5,14 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { DbCache } from '../../src/shared/infrastructure/cache.db.js';
 import { DbCounters } from '../../src/shared/infrastructure/counters.js';
 import { buildTestApp } from '../helpers/app.js';
+import { captureLogs } from '../helpers/log-capture.js';
 import { clearCacheEntries, clearCounters } from '../helpers/rate-limit.js';
 
 // Counters, flags and the cache in the database (PP1.14-H2, D-618; they were in Redis). Each test
 // uses its own key prefix and a controllable time.
 
-const { container } = buildTestApp();
+const logs = captureLogs();
+const { container } = buildTestApp({ logger: logs.logger });
 const { prisma } = container;
 const prefix = `test-${randomUUID()}:`;
 let now = Date.UTC(2026, 0, 1);
@@ -64,6 +66,18 @@ describe('DbCounters (real PostgreSQL)', () => {
     expect(await counters.remainingMs(key('lock'))).toBe(0);
     await counters.set(key('lock'), 900_000);
     expect(await counters.remainingMs(key('lock'))).toBe(900_000);
+  });
+
+  it('a new window, a burst and a live flag leave no failed statement in the log (D-694)', async () => {
+    const from = logs.lines.length;
+    await counters.hit(key('quiet'), 60_000); // no live row yet
+    await Promise.all(Array.from({ length: 20 }, () => counters.hit(key('quiet-burst'), 60_000)));
+    await Promise.all(
+      Array.from({ length: 10 }, () => counters.setOnce(key('quiet-flag'), 60_000)),
+    );
+    expect(await counters.setOnce(key('quiet-flag'), 60_000)).toBe(false); // still live
+    const failed = logs.lines.slice(from).filter((line) => line.includes('"prisma error"'));
+    expect(failed).toEqual([]);
   });
 
   it('purgeExpired deletes only expired counters and cache entries', async () => {
