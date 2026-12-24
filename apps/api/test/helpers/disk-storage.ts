@@ -6,8 +6,9 @@ import { join } from 'node:path';
 
 import { buildTestApp } from './app.js';
 
-// A test app on STORAGE_DRIVER=disk (PP1.14-Y1), listening on a free port so the links it hands
-// out (API_ORIGIN/api/v1/files/...) can be fetched, as on Yegara. Files go to a fresh temp folder.
+// A test app with files on disk (PP1.14-Y1; the only storage since Y11), listening on a free port so
+// the links it hands out (API_ORIGIN/api/v1/files/...) can be fetched, as on Yegara. Files go to a
+// fresh temp folder.
 export const DISK_TEST_SECRET = 'disk-storage-test-secret-0123456789';
 
 export async function buildDiskTestApp(overrides: Parameters<typeof buildTestApp>[0] = {}) {
@@ -19,7 +20,6 @@ export async function buildDiskTestApp(overrides: Parameters<typeof buildTestApp
     ...overrides,
     config: {
       ...overrides.config,
-      STORAGE_DRIVER: 'disk',
       STORAGE_DIR: dir,
       STORAGE_URL_SECRET: DISK_TEST_SECRET,
       API_ORIGIN: `http://127.0.0.1:${port}`,

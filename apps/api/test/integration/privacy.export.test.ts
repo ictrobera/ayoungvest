@@ -47,6 +47,17 @@ async function ready(exportId: string) {
   }
 }
 
+/** Emails go out in their own job, after the export's status has changed: wait for one (D-697). */
+async function sentEmail(subjectStart: string) {
+  const start = Date.now();
+  for (;;) {
+    const email = mailer.sent.find((m) => m.subject.startsWith(subjectStart));
+    if (email) return email;
+    if (Date.now() - start > 8_000) throw new Error(`no "${subjectStart}" email`);
+    await sleep(25);
+  }
+}
+
 beforeAll(async () => {
   passwordHash = await new Argon2PasswordHasher().hash(PASSWORD);
   startJobs(container);
@@ -140,8 +151,9 @@ describe('[PRF-09] data export', () => {
         where: { action: { in: ['privacy.export.request', 'privacy.export.download'] } },
       }),
     ).toBe(2);
-    const email = mailer.sent.find((m) => m.subject === 'Your AyoungVest data export is ready');
-    expect(email?.text).toContain('/settings/data-export');
+    const email = await sentEmail('Your AyoungVest data export is ready');
+    expect(email.subject).toBe('Your AyoungVest data export is ready');
+    expect(email.text).toContain('/settings/data-export');
   });
 
   it('one export at a time, one a day; it expires after 7 days', async () => {
@@ -293,11 +305,7 @@ describe('[PRF-09] data export media, failures and expiry', () => {
       module: 'test-broken',
       export: async () => ({ json: {}, csv: [], files: [] }),
     });
-    const start = Date.now();
-    while (!mailer.sent.some((m) => m.subject.startsWith("We couldn't prepare"))) {
-      if (Date.now() - start > 8_000) throw new Error('no failure email');
-      await sleep(25);
-    }
+    await sentEmail("We couldn't prepare");
     await reauth(a.client);
     await ask(a.client).expect(202); // no 24-hour wait after a failure
   });
