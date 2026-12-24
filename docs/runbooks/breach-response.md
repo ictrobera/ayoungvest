@@ -33,7 +33,7 @@ first knew, not from when we decided it was a breach.
 
 | What leaked or broke | Containment |
 |---|---|
-| Database password | cPanel → PostgreSQL Databases → the login → Change Password; then the new password in `DATABASE_URL` and `MIGRATION_DATABASE_URL` in `~/ayoungvest-api/.env` (over SSH) and `touch tmp/restart.txt` |
+| Database password | cPanel → PostgreSQL Databases → the login → Change Password, then over SSH in `~/ayoungvest-api`: for `youngvng_app` (the API's), the new password in `DATABASE_URL` in `.env` and `touch tmp/restart.txt`; for `youngvng_api` (the owner's), in `MIGRATION_DATABASE_URL` in `.env.owner` (D-692) |
 | `STORAGE_URL_SECRET` (signs private file links) | A new random value in `.env`, restart: every open private link stops working, nothing else changes |
 | Mailbox password (`no-reply@youngvest.net`) | cPanel → Email Accounts → Manage → new password; the same in `MAIL_SMTP_PASS`, restart |
 | Sentry DSN | Revoke the key in Sentry; the new DSN in `SENTRY_DSN`, restart |

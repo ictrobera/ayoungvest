@@ -1,12 +1,13 @@
 // Creates the restricted application role and its grants (PP1.2-S01, D-251). Two roles:
 // the owner (MIGRATION_DATABASE_URL) runs migrations and this script; the app (DATABASE_URL, user
 // `app_user`) may read and write ordinary tables but never change or delete audit rows.
-// Idempotent: run it any time, before or after migrations. Local and CI only unless --allow-remote (hosted databases are set up by hand,
-// docs/runbooks/audit-log.md).
+// Idempotent: run it any time, before or after migrations. Local and CI only unless
+// --allow-remote. On Yegara cPanel makes the app login (a cPanel user can't create roles), and
+// `db:grants` (db-grants.mjs, D-692) gives it the same grants (docs/runbooks/audit-log.md).
 // Usage: node scripts/db-roles.mjs [--allow-remote]   (npm run db:roles, db:roles:test)
 import pg from 'pg';
 
-import { appGrantStatements, PROTECTED } from './db-grants-pg.mjs';
+import { grantApp, PROTECTED, SAFE_SEARCH_PATH } from './db-grants-pg.mjs';
 
 try {
   process.loadEnvFile('.env');
@@ -43,6 +44,7 @@ if (!LOCAL_HOSTS.has(owner.hostname) && !process.argv.includes('--allow-remote')
 const client = new pg.Client({ connectionString: ownerUrl });
 await client.connect();
 try {
+  await client.query(SAFE_SEARCH_PATH);
   const role = client.escapeIdentifier(APP_ROLE);
   const database = client.escapeIdentifier(decodeURIComponent(app.pathname.slice(1)));
   const password = client.escapeLiteral(decodeURIComponent(app.password));
@@ -53,23 +55,18 @@ try {
       ? `CREATE ROLE ${role} LOGIN PASSWORD ${password}`
       : `ALTER ROLE ${role} LOGIN PASSWORD ${password}`,
   );
-  const tables = await client.query(
-    `SELECT table_name FROM information_schema.tables
-      WHERE table_schema = 'public' AND table_name = ANY($1)`,
-    [['_prisma_migrations', ...PROTECTED.map((p) => p.table)]],
-  );
-  const present = new Set(tables.rows.map((r) => r.table_name));
-  // The grants (db-grants-pg.mjs, shared with the restore, PP1.14-Y9).
-  const statements = appGrantStatements({
+  // The grants (db-grants-pg.mjs, shared with db:grants on Yegara and the restore).
+  const statements = await grantApp(client, {
     appRole: APP_ROLE,
     ownerRole: roleOf(owner),
     database: decodeURIComponent(app.pathname.slice(1)),
-    present,
   });
-  for (const statement of statements) await client.query(statement);
+  const protectedTables = PROTECTED.filter((p) =>
+    statements.some((s) => s.includes(`ON public."${p.table}"`)),
+  ).length;
   console.log(
     `db:roles: ${APP_ROLE} ready on ${database} (${exists.rowCount === 0 ? 'created' : 'updated'}; ` +
-      `${PROTECTED.filter((p) => present.has(p.table)).length} protected table(s)).`,
+      `${protectedTables} protected table(s)).`,
   );
 } finally {
   await client.end();

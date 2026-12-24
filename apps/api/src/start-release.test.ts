@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 // @ts-expect-error -- plain .mjs script without type declarations
-import { failureFacts, summarizeMigrateOutput } from '../scripts/start-release.mjs';
+import { failureFacts, migrateEnv, summarizeMigrateOutput } from '../scripts/start-release.mjs';
 
 // The hosted start script logs migration names only, never Prisma's raw output (D-189).
 describe('summarizeMigrateOutput', () => {
@@ -61,5 +61,20 @@ describe('failureFacts', () => {
     expect(failureFacts({ result: { status: null, signal: null, error }, summary })).toMatchObject({
       spawnError: 'EAGAIN',
     });
+  });
+});
+
+// The owner's login reaches Prisma's process only, from .env.owner (D-692).
+describe('migrateEnv', () => {
+  const owner = { MIGRATION_DATABASE_URL: 'postgresql://youngvng_api@localhost/db' };
+
+  it("adds .env.owner's settings to the migration's environment", () => {
+    expect(migrateEnv({ PATH: '/bin' }, owner)).toEqual({ PATH: '/bin', ...owner });
+  });
+
+  it('keeps a value already set, as the drill sets the scratch database', () => {
+    const drill = { MIGRATION_DATABASE_URL: 'postgresql://youngvng_api@localhost/drill' };
+    expect(migrateEnv(drill, owner)).toEqual(drill);
+    expect(migrateEnv(drill, {})).toEqual(drill);
   });
 });

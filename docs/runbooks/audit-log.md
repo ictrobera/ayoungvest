@@ -23,8 +23,8 @@ who (`actor_id`, `actor_role`), what (`action`, `target_type`, `target_id`, IDs 
 
 | Role | Used by | May do on audit tables |
 |---|---|---|
-| Owner (`MIGRATION_DATABASE_URL`) | migrations, `npm run db:roles`, the owner only | everything |
-| `app_user` (`DATABASE_URL`) | the API and its job ticks | `audit_events`: SELECT, INSERT; `audit_chain_head`: SELECT, UPDATE |
+| Owner (`MIGRATION_DATABASE_URL`; on Yegara `youngvng_api`, in `.env.owner`) | migrations, the grants (`npm run db:roles` locally, `db:grants` on Yegara), backups and restores | everything |
+| App (`DATABASE_URL`; `app_user` locally and in CI, `youngvng_app` on Yegara) | the API and its job ticks | `audit_events`: SELECT, INSERT; `audit_chain_head`: SELECT, UPDATE |
 
 - **Local and CI:** `npm run db:roles -w @ayoungvest/api` (and `db:roles:test`) creates `app_user`
   with the password from `DATABASE_URL`, grants it SELECT/INSERT/UPDATE/DELETE on all tables
@@ -32,13 +32,17 @@ who (`actor_id`, `actor_role`), what (`action`, `target_type`, `target_id`, IDs 
   `audit_events`. The migration `0002_p1_2_audit` applies the same revoke when `app_user` already
   exists, so the order doesn't matter. The integration test "append-only at the database level"
   fails if the tests don't connect as `app_user`.
-- **On Yegara, one role for now (D-267, D-251 open):** the app and migrations share the cPanel
-  login `youngvng_api`, so the audit log is protected by the hash chain plus nightly verification
-  only; `npm run db:smoke` says so by name. Whether cPanel lets the owner restrict a second login is
-  to be tested (`production-services.md` §4h, "Open"). If it does, a second login made in cPanel →
-  PostgreSQL Databases gets the app's grants (`db-grants-pg.mjs`, which `db:roles` uses; `db:roles`
-  itself creates a role named `app_user`, which a cPanel user can't), and `DATABASE_URL` in `.env`
-  points at it.
+- **On Yegara, two logins (D-251, D-692):** cPanel makes the app login `youngvng_app` (a cPanel
+  user can't create roles, so `db:roles` doesn't run there), and `db:grants`
+  (`scripts/db-grants.mjs`, the same grants as `db:roles` through `db-grants-pg.mjs`) gives it the
+  app's rights as the owner, before and after every release's migrations and after each nightly
+  backup. The owner's URL is in `.env.owner`, which the API doesn't load. `npm run db:smoke` checks
+  the app login from the catalog: audit rows protected, nothing of its own, no TRUNCATE, no
+  migration history. **One gap:** deleting any PostgreSQL database or login of the cPanel account
+  hands our tables to the database's role, which the app login holds too, so until `db:grants`
+  takes them back (by hand right after such a deletion, or that night at the latest) the audit
+  rows are protected only by the hash chain (`production-services.md` §4h, "Two logins"). The hash
+  chain and the nightly verification stay on top in any case.
 - MySQL equivalent: `apps/api/prisma/migrations/0002_p1_2_audit/migration.mysql.md`.
 
 ## 3. When verification fails

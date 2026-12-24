@@ -7,27 +7,28 @@ database is lost" to green health on the restored one).
 nothing runs on the earlier stand-ins and the MySQL path is gone from the code). Their restore
 steps are in this file's history.
 
-**Who:** Robera (cPanel, Bitwarden) with Sabona (SSH). Note the clock time at the start and after each
+**Who:** Sabona (cPanel, Bitwarden, SSH). Note the clock time at the start and after each
 step. If data may be lost or seen by someone it shouldn't be, also follow `breach-response.md`.
 
 # A. On Yegara (PostgreSQL 13, PP1.14-Y9, D-681)
 
 **What there is:** **ours**: every night at 03:15 the database (`pg_dump`) and the files folder,
-encrypted, kept 30 days in `~/ayoungvest-backups` (`production-services.md` §4f), plus Robera's
+encrypted, kept 30 days in `~/ayoungvest-backups` (`production-services.md` §4f), plus the
 weekly downloads (five weeks). Jobs, counters and the cache are database rows, restored with it.
 **Yegara's JetBackup** may also hold daily copies, but on 2026-12-21 the account showed no
 backups through cPanel's interface and JetBackup's page wasn't reachable from it, so whether it
-covers the PostgreSQL database is **not confirmed** (open: Robera looks in cPanel → JetBackup 5 for
+covers the PostgreSQL database is **not confirmed** (open: Sabona looks in cPanel → JetBackup 5 for
 `youngvng_ayoungvest`).
 
 The account: user `youngvng`, the API in `~/ayoungvest-api`, the database `youngvng_ayoungvest`
-with the login `youngvng_api` (one login for the app and migrations), access over SSH
-(`production-services.md` §4h; this cPanel has no Terminal page).
+with two logins (D-692): `youngvng_api`, the owner, whose URL is in `.env.owner` (the restore runs
+as it), and `youngvng_app`, the API's, in `.env`; access over SSH (`production-services.md` §4h;
+this cPanel has no Terminal page).
 
 ## A1. Which backup
 
 Ours, the newest pair before the fault, unless JetBackup has a newer good copy of the PostgreSQL
-database (A2). If the server is gone, Robera's newest download.
+database (A2). If the server is gone, the newest weekly download.
 
 ## A2. From JetBackup (only if it lists the PostgreSQL database)
 
@@ -48,9 +49,9 @@ database (A2). If the server is gone, Robera's newest download.
    `node scripts/backup-keys.mjs open <name>.db.sql.gz.avb --key <the .pem>` and the same for
    `<name>.files.tar.gz.avb`. Each prints `opened`; a changed or cut-short file is refused.
 2. cPanel → **PostgreSQL Databases**: a new database (e.g. `youngvng_ayoungvest2`); under **Add
-   User to Database**, add `youngvng_api` with **All privileges**.
-3. In `~/ayoungvest-api/.env`: the database name in `DATABASE_URL` and `MIGRATION_DATABASE_URL`
-   becomes the new one.
+   User to Database**, add `youngvng_api` and `youngvng_app`, each with **All privileges**.
+3. In `~/ayoungvest-api`: the database name in `DATABASE_URL` (`.env`) and in
+   `MIGRATION_DATABASE_URL` (`.env.owner`) becomes the new one.
 4. Upload the two opened files (`.sql.gz`, `.tar.gz`) into a folder `~/ayoungvest-restore`
    (`scp`, or File Manager).
    4b. **Pause the tick**, so the deletion sweep can't email anyone before A4: `crontab -l >
@@ -58,15 +59,20 @@ database (A2). If the server is gone, Robera's newest download.
 5. Over SSH: `cd ~/ayoungvest-api && npm run restore -- ~/ayoungvest-restore/<name>.db.sql.gz
    --files ~/ayoungvest-restore/<name>.files.tar.gz`. It refuses a database that has tables,
    imports the dump through `psql` in one transaction (any error undoes all of it), applies newer
-   migrations, makes the app login's grants when the app has a login of its own (on Yegara it
-   doesn't: one login), unpacks the files (the folders there before are moved aside, not deleted),
+   migrations, makes the app login's grants (`youngvng_app`: the dump has none), unpacks the files
+   (the folders there before are moved aside, not deleted),
    and prints each step's time, the tables and accounts, and the backup's age (the RPO). Under a
-   minute at pilot size.
+   minute at pilot size. It stops before the migrations, which run as the owner, if the backup
+   holds anything the app login owns (D-692): look at it in the new database as `youngvng_app`,
+   drop what isn't ours, then `npm run db:migrate`, `npm run db:grants`, and unpack the files
+   archive into the folder `STORAGE_DIR` names (`tar -xzf <name>.files.tar.gz -C <folder>`).
 6. A4 (the accounts deleted since the backup), then put the tick back: `crontab
    ~/crontab.saved`. `touch tmp/restart.txt`; `npm run db:smoke`;
    `https://ayoungvest.youngvest.net/api/v1/health` shows `db: ok`. **This is the RTO's end.**
 7. Delete `~/ayoungvest-restore` and the opened files on your computer. Delete the old database
-   and the moved-aside folders after a week of normal running.
+   and the moved-aside folders after a week of normal running, then run `npm run db:grants`:
+   deleting a database makes cPanel hand our tables to the database's role, which the app login
+   holds too, until the owner takes them back (`production-services.md` §4h, D-692).
 
 **If the server's PostgreSQL is newer than 13** (Yegara upgraded it): the dump still restores
 (plain SQL), as long as `psql` on the server is the server's version; `pg_dump` refuses a server
@@ -97,13 +103,16 @@ theirs, and finds nothing changed).
 ## A5. The drill on Yegara (each quarter; the reminder opens an issue)
 
 A3 steps 1, 2, 4 and 5 (not 4b: production's tick keeps running) into a **scratch** database
-(`youngvng_drill`) and folder, production
-untouched: instead of step 3, a file `~/ayoungvest-api/.env.drill` (permissions `600`) with the
-scratch database's `DATABASE_URL` and `MIGRATION_DATABASE_URL` and
+(`youngvng_drill`, both logins added in step 2) and folder, production untouched: instead of step
+3, a file `~/ayoungvest-api/.env.drill` (permissions `600`) with the scratch database's
+`DATABASE_URL` (`youngvng_app`) and `MIGRATION_DATABASE_URL` (`youngvng_api`) and
 `STORAGE_DIR=/home/youngvng/ayoungvest-drill-files`, and in step 5
-`node --env-file=.env.drill scripts/backup-restore.mjs …` (the scratch values win, the rest comes
-from `.env`). Record in `docs/launch/availability.md` the backup's age, each step's time and the
-total, then delete the scratch database (cPanel → PostgreSQL Databases), the folder, `.env.drill`
-and the opened files. Rehearsed locally by `node tools/release/restore-drill.mjs` on PostgreSQL
+`node --env-file=.env.drill scripts/backup-restore.mjs …` (the scratch values win over
+`.env.owner` and `.env`, which give the rest; D-692). The restore refuses a database that has
+tables, so a `.env.drill` that missed a line can't restore over production. Record in
+`docs/launch/availability.md` the backup's age, each step's time and the total, then delete the
+scratch database (cPanel → PostgreSQL Databases), the folder, `.env.drill` and the opened files,
+and run `cd ~/ayoungvest-api && npm run db:grants`: deleting the scratch database hands
+production's tables to its database's role too (`production-services.md` §4h). Rehearsed locally by `node tools/release/restore-drill.mjs` on PostgreSQL
 13 without pg_trgm (D-681) and by `tools/release/rehearse.mjs` (the same `.env.drill` steps on
 a release folder); first held on Yegara on 2026-12-21 (`availability.md`).
