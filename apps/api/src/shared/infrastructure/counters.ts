@@ -3,16 +3,12 @@ import type { PrismaClient } from '../../generated/prisma/client.js';
 // Short-lived counters and flags in the database (PP1.14-H2, D-618): what Redis held before (rate
 // limits, sign-in attempts and locks, once-a-day flags, the email-sent marker). Shared by every
 // process of the API. Each change is one conditional statement, so concurrent requests count
-// correctly on PostgreSQL and MySQL alike. An expired row counts as absent and is replaced in
-// place; `purgeExpired` (the hourly `counters.purge` job) deletes the rest. Times are the real
-// clock, as Redis expiries were.
+// correctly. An expired row counts as absent and is replaced in place; `purgeExpired` (the hourly
+// `counters.purge` job) deletes the rest. Times are the real clock, as Redis expiries were.
+// No statement fails on purpose (D-694): a missing row updates none and a taken key inserts none,
+// so the log's "prisma error" lines are real failures only.
 
-type Db = Pick<PrismaClient, 'counter' | 'cacheEntry' | '$transaction'>;
-
-const prismaCode = (error: unknown) =>
-  typeof error === 'object' && error !== null ? (error as { code?: string }).code : undefined;
-const isUniqueViolation = (error: unknown) => prismaCode(error) === 'P2002';
-const isNotFound = (error: unknown) => prismaCode(error) === 'P2025';
+type Db = Pick<PrismaClient, 'counter' | 'cacheEntry'>;
 
 export class DbCounters {
   constructor(
@@ -24,32 +20,27 @@ export class DbCounters {
   async hit(key: string, windowMs: number): Promise<{ count: number; resetAt: Date }> {
     for (let attempt = 0; ; attempt += 1) {
       const now = new Date(this.now());
-      // The increment returns its own row: inside a transaction the row stays locked until the
-      // read (MySQL reads it after the update; PostgreSQL returns it), so each hit sees its count.
-      try {
-        const row = await this.prisma.$transaction((tx) =>
-          tx.counter.update({
-            where: { key, expiresAt: { gt: now } },
-            data: { count: { increment: 1 } },
-          }),
-        );
-        return { count: row.count, resetAt: row.expiresAt };
-      } catch (error) {
-        if (!isNotFound(error)) throw error; // none live: start a window below
-      }
+      // One UPDATE … RETURNING: concurrent hits wait for the row's lock in turn, so each sees its
+      // own count; with no live row it returns none.
+      const [row] = await this.prisma.counter.updateManyAndReturn({
+        where: { key, expiresAt: { gt: now } },
+        data: { count: { increment: 1 } },
+      });
+      if (row) return { count: row.count, resetAt: row.expiresAt };
       const resetAt = new Date(now.getTime() + windowMs);
       const restarted = await this.prisma.counter.updateMany({
         where: { key, expiresAt: { lte: now } },
         data: { count: 1, expiresAt: resetAt },
       });
       if (restarted.count === 1) return { count: 1, resetAt };
-      try {
-        await this.prisma.counter.create({ data: { key, count: 1, expiresAt: resetAt } });
-        return { count: 1, resetAt };
-      } catch (error) {
-        // Another request created it first: count again (once).
-        if (!isUniqueViolation(error) || attempt > 0) throw error;
-      }
+      // INSERT … ON CONFLICT DO NOTHING: none when another request created it first.
+      const created = await this.prisma.counter.createMany({
+        data: { key, count: 1, expiresAt: resetAt },
+        skipDuplicates: true,
+      });
+      if (created.count === 1) return { count: 1, resetAt };
+      // Count again, once: the other request's row is live now.
+      if (attempt > 0) throw new Error('A counter was created and removed while it was counted');
     }
   }
 
@@ -84,13 +75,11 @@ export class DbCounters {
       data: { count: 1, expiresAt },
     });
     if (replaced.count === 1) return true;
-    try {
-      await this.prisma.counter.create({ data: { key, count: 1, expiresAt } });
-      return true;
-    } catch (error) {
-      if (isUniqueViolation(error)) return false;
-      throw error;
-    }
+    const created = await this.prisma.counter.createMany({
+      data: { key, count: 1, expiresAt },
+      skipDuplicates: true, // a live flag: none inserted
+    });
+    return created.count === 1;
   }
 
   /** Milliseconds until a live key expires, or 0 when there is none. */
