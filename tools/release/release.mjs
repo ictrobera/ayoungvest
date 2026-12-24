@@ -45,9 +45,14 @@ export const SERVER_SCRIPTS = [
   'backup-restore.mjs',
   'pg-client.mjs',
   'db-grants-pg.mjs',
+  'db-grants.mjs',
+  'server-env.mjs',
   'restore-sql.mjs',
   'start-webapp.mjs',
 ];
+
+/** Server commands that read .env.owner before .env themselves (server-env.mjs, D-692). */
+export const OWNER_COMMANDS = ['db:migrate', 'db:grants', 'backup', 'restore'];
 
 function run(command, args, cwd, env = {}) {
   const result = spawnSync(command, args, {
@@ -82,9 +87,11 @@ export function serverPackageJson(api, sha, overrides = {}) {
       'db:smoke': `node ${node} dist/scripts/db-smoke.js`,
       'db:activity': `node ${node} scripts/db-activity.mjs`,
       'db:seed': `node ${node} dist/scripts/db-seed.js`,
-      'db:migrate': `node ${node} scripts/start-release.mjs --migrate-only`,
-      backup: `node ${node} scripts/backup.mjs`,
-      restore: `node ${node} scripts/backup-restore.mjs`,
+      // These read .env.owner, then .env, themselves (OWNER_COMMANDS, D-692).
+      'db:migrate': 'node scripts/start-release.mjs --migrate-only',
+      'db:grants': 'node scripts/db-grants.mjs',
+      backup: 'node scripts/backup.mjs',
+      restore: 'node scripts/backup-restore.mjs',
       'admin:create': `node ${node} dist/scripts/create-admin.js`,
       'outbox:status': `node ${node} dist/scripts/outbox-status.js`,
       'privacy:redelete': `node ${node} dist/scripts/privacy-redelete.js`,

@@ -12,7 +12,8 @@
 // password.
 //
 // Settings (.env): BACKUP_PUBLIC_KEY (one line, from backup-keys.mjs), BACKUP_DIR
-// (~/ayoungvest-backups), BACKUP_KEEP_DAYS, BACKUP_HEARTBEAT_URL; AV_PG_DUMP for a rehearsal.
+// (~/ayoungvest-backups), BACKUP_KEEP_DAYS, BACKUP_HEARTBEAT_URL; AV_PG_DUMP for a rehearsal. The
+// owner's MIGRATION_DATABASE_URL comes from .env.owner when there is one (D-692, server-env.mjs).
 import { spawn, spawnSync } from 'node:child_process';
 import {
   createWriteStream,
@@ -32,6 +33,7 @@ import { createGzip } from 'node:zlib';
 
 import { encryptStream, publicKeyFrom } from './backup-crypt.mjs';
 import { withPgConnection } from './pg-client.mjs';
+import { loadServerEnv } from './server-env.mjs';
 
 export const BACKUP_FILE = /^ayoungvest-\d{4}-\d{2}-\d{2}T\d{4}Z\.(db\.sql|files\.tar)\.gz\.avb$/;
 export const PG_DUMP_END = '-- PostgreSQL database dump complete';
@@ -133,7 +135,7 @@ async function dumpPostgres(env, url, file, publicKey) {
 export function ownerUrl(env) {
   const url = env.MIGRATION_DATABASE_URL || '';
   if (!url.startsWith('postgresql:') && !url.startsWith('postgres:')) {
-    throw new Error('MIGRATION_DATABASE_URL must be a postgresql:// URL');
+    throw new Error('MIGRATION_DATABASE_URL must be a postgresql:// URL (the owner, .env.owner)');
   }
   return url;
 }
@@ -194,11 +196,8 @@ export async function backup(env = process.env, now = new Date()) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    process.loadEnvFile('.env');
-  } catch {
-    // The variables come from the environment.
-  }
+  // .env.owner, then .env; without either the variables come from the environment.
+  loadServerEnv();
   backup().then(
     (line) => console.log(`${new Date().toISOString()} ${line}`),
     (error) => {

@@ -199,6 +199,7 @@ from the same `.htaccess` lines Setup Node.js App would write. Live since 2026-1
 | `~/node24` | Node.js 24 from nodejs.org (`deploy/install-node.sh`) |
 | `~/nodevenv/ayoungvest-api/24/bin/activate` | puts `~/node24/bin` on the PATH; `activate.sh`, `cron-tick.sh` and `backup.sh` look here |
 | `~/ayoungvest-api` | the API: release code, `.env` (600), `tmp/restart.txt` |
+| `~/ayoungvest-api/.env.owner` | the owner's `MIGRATION_DATABASE_URL` (600), read only by the release, the backup and the restore, never by the API (D-692; below) |
 | `~/ayoungvest` | the site (the subdomain's document root), filled by each release |
 | `~/ayoungvest/api/.htaccess` | `deploy/api.htaccess`: LiteSpeed runs `app.cjs` under `/api` with `~/node24` |
 | `~/ayoungvest-files` | uploaded files (`STORAGE_DIR`, 700) |
@@ -206,7 +207,7 @@ from the same `.htaccess` lines Setup Node.js App would write. Live since 2026-1
 | `~/ayoungvest-backups` | our encrypted nightly backups, 30 days (700) |
 | `~/logs/ayoungvest-api.log` | the API's request and error log (`LOG_FILE`, 600; moved to `.1` at 10 MB, D-683). lsnode keeps only stderr, in `~/ayoungvest-api/stderr.log` |
 | `~/logs/ayoungvest-tick.log` | the cron tick's log (moved to `.1` at 5 MB) |
-| PostgreSQL | database `youngvng_ayoungvest`, login `youngvng_api` (cPanel → PostgreSQL Databases) |
+| PostgreSQL | database `youngvng_ayoungvest` (cPanel → PostgreSQL Databases); logins `youngvng_api`, the owner (migrations, grants, backups), and `youngvng_app`, the API's (rows only; D-692, below) |
 
 **Access:** SSH with a key (cPanel → Security → SSH Access → Import Key, then **Authorize**); the
 cPanel interface on this server has no Terminal page. Connections to the server drop now and then
@@ -217,12 +218,15 @@ cPanel interface on this server has no Terminal page. Connections to the server 
 1. The subdomain `ayoungvest.youngvest.net` with document root `ayoungvest` (cPanel → Domains). If
    a Web App had it, deleting the Web App **deletes the subdomain too**: create it again. AutoSSL
    covers it; Yegara's DNS manager keeps `ayoungvest` at `91.204.209.13` with the proxy **off**.
-2. The database and login (cPanel → PostgreSQL Databases), the login added with All privileges.
+2. The database and the two logins `youngvng_api` and `youngvng_app` (cPanel → PostgreSQL
+   Databases), each added to the database with All privileges (below, "Two logins").
 3. Over SSH: unpack the release in `~/ayoungvest-releases`, then
    `bash release-<commit>/deploy/install-node.sh`, `mkdir -p ~/ayoungvest-api ~/ayoungvest/api`, and
    `cp release-<commit>/deploy/api.htaccess ~/ayoungvest/api/.htaccess`.
-4. `~/ayoungvest-api/.env` (600) as in §4e step 3, with `DATABASE_URL` and `MIGRATION_DATABASE_URL`
-   `postgresql://youngvng_api:<password>@localhost:5432/youngvng_ayoungvest`, `JOB_TICK=cron`,
+4. `~/ayoungvest-api/.env` (600) as in §4e step 3, with `DATABASE_URL`
+   `postgresql://youngvng_app:<password>@localhost:5432/youngvng_ayoungvest`, and
+   `~/ayoungvest-api/.env.owner` (600) with only `MIGRATION_DATABASE_URL`
+   `postgresql://youngvng_api:<password>@localhost:5432/youngvng_ayoungvest`; then `JOB_TICK=cron`,
    `TRUST_PROXY=1`, `WEB_DIST_DIR=/home/youngvng/ayoungvest`,
    `STORAGE_DIR=/home/youngvng/ayoungvest-files`, `STORAGE_URL_SECRET`. No `PORT` or
    `WEB_SERVE_FILES` (`STORAGE_DRIVER` and `MAIL_PROVIDER` are ignored since Y11). Since Y10 (D-683): `APP_ENV=production`, `SIGN_UP_OPEN=false` (until
@@ -243,12 +247,65 @@ cPanel interface on this server has no Terminal page. Connections to the server 
 `~/node24.prev`), then `touch ~/ayoungvest-api/tmp/restart.txt` and check
 `/api/v1/health`. Back: `rm -rf ~/node24 && mv ~/node24.prev ~/node24`, restart again.
 
-**Open:** one database login for migrations and the app; `db:smoke` reports it. A second, restricted
-login works on Yegara (tested 2026-12-23, D-687): create it in cPanel → PostgreSQL Databases and
-**Grant all privileges** on the database (cPanel admits a login only where it granted one), then,
-as `youngvng_api`, grant it `SELECT, INSERT, UPDATE, DELETE` on the tables, `USAGE, SELECT` on the
-sequences and the same through `ALTER DEFAULT PRIVILEGES`. It can't alter or drop the tables; it can
-create tables of its own in `public`. Not switched over yet.
+**Two logins (D-251, D-692).** The API and its cron tick connect as `youngvng_app` (`DATABASE_URL`
+in `.env`), which may only read and write rows: audit rows insert-only, no migration history, and
+no `ALTER`, `DROP`, `TRUNCATE` or rule on our tables, which belong to the owner. Migrations, the
+grants, the backup and the restore connect as the owner, `youngvng_api`, whose
+`MIGRATION_DATABASE_URL` is in `.env.owner`, not `.env`: `app.cjs` and the tick load `.env` alone,
+so the API's process never holds the owner login (R1c, D-688). `npm run db:smoke` checks the app
+login from the catalog: `ok: youngvng_app on this machine; …; rows only (owns nothing; …)`.
+
+How cPanel works here (tested on scratch databases, 2026-12-24):
+
+- **"Grant all privileges" makes a login a member of a role named like the database**
+  (`youngvng_ayoungvest`), which owns the database; pg_hba then admits the login to that database
+  and to no other, `postgres` and `template1` included. Through that role the app login holds the
+  database owner's rights on the database itself (`ALTER DATABASE … SET`, `CONNECTION LIMIT`,
+  schemas of its own), never on our tables. PostgreSQL 13 also lets it make objects in `public`
+  (the schema belongs to `postgres`). `db:smoke` and `db:grants` name anything it owns.
+- **Deleting any PostgreSQL database or login of the account hands every table in every database
+  of the account to that database's role**, which both logins hold: the app login then owns our
+  tables until the owner takes them back. Creating databases or logins, granting, revoking and
+  changing passwords don't. So **after deleting a database or login in cPanel, run
+  `cd ~/ayoungvest-api && npm run db:grants`.** It also runs before and after each release's
+  migrations and after each nightly backup (`deploy/backup.sh`), so the longest the app login can
+  hold our tables after someone else's deletion is a day.
+
+What `db:grants` does, as the owner, in one transaction: it takes back our tables and enum types
+(the names in `prisma/migrations`) from the database's role, unless a table has a rule, trigger
+or policy (ours have none; one the app login added while it held the table would run with the
+owner's rights); it makes the app login's grants; then it checks the catalog and fails while the
+app login owns anything, or a table has a rule, trigger or policy. A release stops there, before
+its migrations. Its line: `youngvng_app may read and write the … tables of youngvng_ayoungvest;
+audit rows insert-only, no migration history, nothing beyond rows (… statements)`, plus `the owner
+took back …` after a deletion, and PostgreSQL's note that it granted no USAGE on `public` (every
+login has that already). **When it fails:** connect as the login it names, look at each object or
+rule (`psql` with the URL from `.env`), drop what isn't ours, and find out how it got there (an
+attacker with the app's password is the likely reason: change both passwords, `breach-response.md`);
+then run `npm run db:grants` again.
+
+**The switch** (once, over SSH, after a release with D-692 is live; this order keeps the API up):
+
+1. cPanel → PostgreSQL Databases: a login `youngvng_app` with a generated password, then **Add
+   User to Database** with All privileges on `youngvng_ayoungvest`. Over SSH the same is
+   `uapi Postgresql create_user` and `uapi Postgresql grant_all_privileges`, with the password
+   made on the server. Delete no database or login after this step without running step 3 again.
+2. A copy of `.env` as `.env.before-d251` (600), for a rollback; then `~/ayoungvest-api/.env.owner`
+   (600) holding the `MIGRATION_DATABASE_URL=` line from `.env`.
+3. `cd ~/ayoungvest-api && npm run db:grants -- --login youngvng_app` prints the line above.
+4. In `.env`: `DATABASE_URL` on `youngvng_app` and its password, the `MIGRATION_DATABASE_URL` line
+   deleted. Check it (step 4's command above), then `touch tmp/restart.txt`.
+5. Health shows `db: ok`; `npm run db:smoke` passes; `npm run db:activity` lists `youngvng_app`;
+   one backup by hand (`bash deploy/backup.sh`, then the last two lines of its log).
+
+**Passwords:** for `youngvng_app`, cPanel → Change Password, then `DATABASE_URL` in `.env` and
+`touch tmp/restart.txt`; for `youngvng_api`, then `.env.owner` (no restart: the next release and
+backup read it).
+
+**Rollback to a release before D-692:** those know one login only (their backup reads the owner
+URL from `.env`, and nothing takes tables back), so put `.env` back as it was before the switch
+(the copy in `.env.before-d251`, 600: `DATABASE_URL` and `MIGRATION_DATABASE_URL` on
+`youngvng_api`), `touch tmp/restart.txt`, and only then activate the old release.
 
 ## 5. Sentry (error tracking)
 

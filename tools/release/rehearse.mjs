@@ -7,8 +7,12 @@
 // `.env.drill` as restore.md A5 does it (Y9, D-681), and a second activation (nothing to install,
 // nothing to migrate).
 //
-// The database is PostgreSQL 13.23 without pg_trgm with one login, as on Yegara (D-678, D-681; a
-// throwaway container).
+// The database is PostgreSQL 13.23 without pg_trgm, as on Yegara (D-678, D-681; a throwaway
+// container), laid out as cPanel lays it out, with Yegara's two logins (D-251, D-692): the first
+// activation runs with one login for everything, as the site did until then; then the switch of
+// production-services.md §4h (the owner's URL into .env.owner, `db:grants --login`, .env on the
+// app login), and everything after it runs on the app login, which may only read and write rows;
+// a function the app login makes stops the next release before its migrations.
 //
 //   node tools/release/release.mjs --out .release      (prints the archive's path)
 //   node tools/release/rehearse.mjs .release/ayoungvest-<sha>.tar.gz [--keep]
@@ -26,6 +30,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -68,18 +73,63 @@ function localEnv() {
   return env;
 }
 
-/** PostgreSQL 13.23 without pg_trgm (D-678), one login owning both databases, as on Yegara. */
+/**
+ * PostgreSQL 13.23 without pg_trgm (D-678) laid out as cPanel does it (seen on Yegara, D-692): a
+ * role without login, named like the database, owns each database, and "Grant all privileges"
+ * makes a login a member of that role (D-687). youngvng_api runs the migrations, so it owns the
+ * tables; youngvng_app gets its rights on them from db:grants.
+ */
 async function postgresEngine(_local, home) {
   const pg = await startPostgres13(PG_CONTAINER, PG_PORT);
   const password = 'rehearsal:pw\\only';
+  const appPassword = 'rehearsal/app@pw only';
   pg.sql(`CREATE ROLE youngvng_api LOGIN PASSWORD '${password}';`);
-  for (const db of [DB, DRILL_DB]) pg.sql(`CREATE DATABASE ${db} OWNER youngvng_api;`);
-  const at = (db) =>
-    `postgresql://youngvng_api:${encodeURIComponent(password)}@127.0.0.1:${PG_PORT}/${db}`;
+  pg.sql(`CREATE ROLE youngvng_app LOGIN PASSWORD '${appPassword}';`);
+  for (const db of [DB, DRILL_DB]) {
+    pg.sql(`CREATE ROLE ${db} NOLOGIN;`);
+    pg.sql(`CREATE DATABASE ${db} OWNER ${db};`);
+    pg.sql(`GRANT ${db} TO youngvng_api, youngvng_app;`);
+  }
+  const at = (user, pw, db) =>
+    `postgresql://${user}:${encodeURIComponent(pw)}@127.0.0.1:${PG_PORT}/${db}`;
   const clients = writePgClients(join(home, 'bin'), PG_CONTAINER);
   return {
     label: `PostgreSQL ${pg.sql('SHOW server_version;').trim().split(' ')[0]}`,
-    urls: (db) => ({ DATABASE_URL: at(db), MIGRATION_DATABASE_URL: at(db) }),
+    /** One login for both, as the site ran until D-692. */
+    urls: (db) => ({
+      DATABASE_URL: at('youngvng_api', password, db),
+      MIGRATION_DATABASE_URL: at('youngvng_api', password, db),
+    }),
+    ownerUrl: (db) => at('youngvng_api', password, db),
+    appUrl: (db) => at('youngvng_app', appPassword, db),
+    /** Runs `statement` as youngvng_app in a transaction that is rolled back: refused or not. */
+    asApp: (statement, db = DB) => {
+      try {
+        pg.sql(`BEGIN; SET LOCAL ROLE youngvng_app; ${statement}; ROLLBACK;`, db);
+        return { ok: true };
+      } catch (error) {
+        return {
+          ok: false,
+          error: String(error.message)
+            .split('\n')
+            .find((l) => /ERROR/.test(l)),
+        };
+      }
+    },
+    /** SQL as the superuser on `db`. */
+    sql: (text, db = DB) => pg.sql(text, db),
+    /** What cPanel does to every database of the account when one of them, or a login, is deleted. */
+    handOver: (db = DB) => pg.sql(`REASSIGN OWNED BY youngvng_api, youngvng_app TO ${db};`, db),
+    /** What youngvng_app may do on `db`, read as the superuser. */
+    appRights: (db) =>
+      pg
+        .sql(
+          `SELECT has_table_privilege('youngvng_app', 'users', 'SELECT, INSERT, UPDATE, DELETE'),` +
+            ` has_table_privilege('youngvng_app', 'audit_events', 'UPDATE')` +
+            ` OR has_table_privilege('youngvng_app', 'audit_events', 'DELETE');`,
+          db,
+        )
+        .trim(),
     clientEnv: { AV_PG_DUMP: clients.pg_dump, AV_PSQL: clients.psql },
     dumpLooksRight: (sql) =>
       sql.includes('CREATE TABLE public.audit_events') &&
@@ -143,6 +193,11 @@ async function main() {
   for (const name of Object.keys(serverEnv)) {
     if (/^(npm_|INIT_CWD|DATABASE_URL|MIGRATION_DATABASE_URL)/.test(name)) delete serverEnv[name];
   }
+  const npmRun = (script, ...args) =>
+    sh('npm', ['run', '--silent', script, ...(args.length ? ['--', ...args] : [])], {
+      cwd: app,
+      env: serverEnv,
+    });
   let server = null;
   try {
     const first = sh('bash', ['-c', command], { env: serverEnv });
@@ -162,6 +217,45 @@ async function main() {
         existsSync(join(web, f)),
       ) && readFileSync(join(web, 'api/.htaccess'), 'utf8').includes('Setup Node.js App'),
     );
+    check(
+      'one login (as until D-692): the release has nothing to grant',
+      first.out.split(
+        'db:grants: one login (youngvng_api) for the app and the migrations: nothing to grant',
+      ).length === 3,
+    );
+    const oneLogin = npmRun('db:smoke');
+    check(
+      'one login: db:smoke refuses it by name',
+      oneLogin.status !== 0 &&
+        oneLogin.out.includes('connected as "youngvng_api", expected app_user'),
+    );
+
+    // The switch (production-services.md §4h, D-692): cPanel's grant is made above; the owner's
+    // URL into .env.owner, the app login's grants, then .env on the app login.
+    writeFileSync(join(app, '.env.owner'), `MIGRATION_DATABASE_URL=${engine.ownerUrl(DB)}\n`, {
+      mode: 0o600,
+    });
+    const grants = npmRun('db:grants', '--login', 'youngvng_app');
+    check(
+      'the switch: db:grants --login youngvng_app as the owner',
+      grants.status === 0 &&
+        /db:grants: youngvng_app may read and write the \d+ tables/.test(grants.out),
+      grants.out.trim().split('\n')[0],
+    );
+    const appSettings = { ...settings, DATABASE_URL: engine.appUrl(DB) };
+    delete appSettings.MIGRATION_DATABASE_URL;
+    writeFileSync(
+      join(app, '.env'),
+      Object.entries(appSettings)
+        .map(([k, v]) => `${k}=${v}`)
+        .join('\n') + '\n',
+      { mode: 0o600 },
+    );
+    check(
+      "the API's .env holds no owner URL; .env.owner is 600",
+      !readFileSync(join(app, '.env'), 'utf8').includes('MIGRATION_DATABASE_URL') &&
+        (statSync(join(app, '.env.owner')).mode & 0o777) === 0o600,
+    );
 
     server = spawn(process.execPath, ['app.cjs'], {
       cwd: app,
@@ -178,7 +272,7 @@ async function main() {
     const release = readFileSync(join(app, 'RELEASE'), 'utf8');
     const sha = /^commit=(\w+)/m.exec(release)?.[1];
     check(
-      `app.cjs starts the API: health ok on ${engine.label}, the release commit as version`,
+      `app.cjs starts the API on the app login: health ok on ${engine.label}, the release commit as version`,
       health?.data?.checks?.db === 'ok' && health?.data?.version === sha,
       `${health?.data?.version ?? 'no answer'}`,
     );
@@ -196,20 +290,39 @@ async function main() {
       tick.status === 0 && existsSync(join(home, 'logs/ayoungvest-tick.log')),
       `${tick.seconds.toFixed(0)} s`,
     );
-    for (const script of ['db:smoke', 'db:activity']) {
-      const run = sh('npm', ['run', '--silent', script], { cwd: app, env: serverEnv });
-      // One login, as on Yegara today: db:smoke refuses it by name, as it does there (D-251
-      // open, production-services.md §4h), so that refusal is the expected answer.
-      const oneLogin =
-        script === 'db:smoke' && run.out.includes('connected as "youngvng_api", expected app_user');
-      check(
-        `npm run ${script} on the server`,
-        run.status === 0 || oneLogin,
-        oneLogin
-          ? 'refuses the single login by name, as on Yegara (D-251 open)'
-          : run.out.trim().split('\n').slice(-3).join(' | '),
-      );
-    }
+    const smoke = npmRun('db:smoke');
+    check(
+      'npm run db:smoke on the server: the app login, rows only',
+      smoke.status === 0 &&
+        smoke.out.includes('ok: youngvng_app on this machine') &&
+        smoke.out.includes('rows only'),
+      smoke.out.trim().split('\n').at(-1),
+    );
+    const activity = npmRun('db:activity');
+    check(
+      'npm run db:activity: the API connects as youngvng_app',
+      activity.status === 0 && /^\s+youngvng_app\s/m.test(activity.out),
+      activity.out.trim().split('\n').slice(-3).join(' | '),
+    );
+    // As the app login on the live database, each in a transaction rolled back.
+    const rows = engine.asApp(
+      'SELECT 1 FROM users LIMIT 0; UPDATE users SET id = id WHERE false; ' +
+        'DELETE FROM sessions WHERE false; INSERT INTO sessions SELECT * FROM sessions WHERE false',
+    );
+    const refused = [
+      'ALTER TABLE users ADD COLUMN rehearsal int',
+      'DROP TABLE sessions',
+      'TRUNCATE sessions',
+      'UPDATE audit_events SET reason = reason',
+      'DELETE FROM audit_events',
+      'SELECT count(*) FROM _prisma_migrations',
+      'CREATE ROLE rehearsal_x',
+    ].filter((statement) => engine.asApp(statement).ok);
+    check(
+      'the app login reads and writes rows; changing tables, audit rows, roles or the migration history is refused',
+      rows.ok && refused.length === 0,
+      rows.ok ? refused.join('; ') || '7 statements refused' : rows.error,
+    );
 
     mkdirSync(join(settings.STORAGE_DIR, 'public/re'), { recursive: true });
     writeFileSync(join(settings.STORAGE_DIR, 'public/re/hearsal.webp'), 'a photo');
@@ -238,16 +351,24 @@ async function main() {
       opened = engine.dumpLooksRight(sql) && tar.includes(Buffer.from('public/re/hearsal.webp'));
     }
     check(
-      'the nightly backup: dump and files encrypted, opened with the private key',
-      opened,
-      backupLog.split('\n').at(-1)?.replace(/^\S+ /, ''),
+      'the nightly backup: dump and files encrypted, opened with the private key; then db:grants as the owner',
+      opened && backupLog.includes('db:grants: youngvng_app may read and write'),
+      backupLog
+        .split('\n')
+        .find((line) => line.includes('backup: '))
+        ?.replace(/^\S+ /, ''),
     );
 
-    // restore.md A5: a scratch database and folder through .env.drill, production untouched.
+    // restore.md A5: a scratch database and folder through .env.drill, production untouched; both
+    // logins, as production has them (D-692).
     const drillFiles = join(home, 'ayoungvest-drill-files');
     writeFileSync(
       join(app, '.env.drill'),
-      Object.entries({ ...engine.urls(DRILL_DB), STORAGE_DIR: drillFiles })
+      Object.entries({
+        DATABASE_URL: engine.appUrl(DRILL_DB),
+        MIGRATION_DATABASE_URL: engine.ownerUrl(DRILL_DB),
+        STORAGE_DIR: drillFiles,
+      })
         .map(([k, v]) => `${k}=${v}`)
         .join('\n') + '\n',
       { mode: 0o600 },
@@ -266,23 +387,77 @@ async function main() {
         )
       : { status: 1, out: 'no backup to restore' };
     check(
-      'the backup restored into a scratch database with .env.drill (restore.md A5)',
+      'the backup restored into a scratch database with .env.drill, the app login granted again (restore.md A5)',
       drill.status === 0 &&
         /restore: \d+ tables, \d+ accounts/.test(drill.out) &&
+        drill.out.includes('grants for youngvng_app made again') &&
+        engine.appRights(DRILL_DB) === 't|f' &&
         existsSync(join(drillFiles, 'public/re/hearsal.webp')),
       drill.out
         .trim()
         .split('\n')
-        .filter((l) => /imported|tables|done|failed/.test(l))
+        .filter((l) => /imported|grants|tables|done|failed/.test(l))
         .join(' | '),
+    );
+
+    // cPanel hands the owner's tables to the database's role whenever a database or login of the
+    // account is deleted (seen on Yegara, D-692): the app login then owns them through that role,
+    // until db:grants takes them back.
+    engine.handOver();
+    const handedSmoke = npmRun('db:smoke');
+    const takenBack = npmRun('db:grants');
+    const backSmoke = npmRun('db:smoke');
+    check(
+      'cPanel hands the tables to the database role: db:smoke names them, db:grants takes them back',
+      handedSmoke.status !== 0 &&
+        handedSmoke.out.includes('youngvng_app owns table public.') &&
+        takenBack.status === 0 &&
+        /the owner took back \d+ tables and types from ayoungvest_rehearsal/.test(takenBack.out) &&
+        backSmoke.status === 0 &&
+        backSmoke.out.includes('rows only'),
+      takenBack.out.trim().split('\n').at(-1).slice(0, 100),
+    );
+
+    // While it holds them, the app login makes a function and a rule on one of our tables, which
+    // cPanel hands to the role as well: db:grants keeps both away from the owner and stops the
+    // release before its migrations, which run as the owner (D-692).
+    engine.handOver();
+    engine.sql(
+      "SET ROLE youngvng_app; CREATE FUNCTION public.av_planted() RETURNS int LANGUAGE sql AS 'SELECT 1'; " +
+        'CREATE RULE av_rule AS ON INSERT TO sessions DO ALSO NOTHING;',
+    );
+    engine.handOver();
+    const plantedGrants = npmRun('db:grants');
+    const planted = sh('bash', ['-c', command], { env: serverEnv });
+    const stillHanded = engine
+      .sql(
+        "SELECT pg_get_userbyid(relowner) FROM pg_class WHERE relname = 'sessions' AND relnamespace = 'public'::regnamespace;",
+      )
+      .trim();
+    engine.sql('DROP RULE av_rule ON sessions; DROP FUNCTION public.av_planted();');
+    const cleaned = npmRun('db:grants');
+    check(
+      'a function and a rule the app login made: db:grants names them and stops the release before its migrations',
+      plantedGrants.status !== 0 &&
+        plantedGrants.out.includes('youngvng_app owns function public.av_planted') &&
+        plantedGrants.out.includes('rule av_rule on public.sessions') &&
+        stillHanded === DB &&
+        planted.status !== 0 &&
+        planted.out.includes('youngvng_app owns function public.av_planted') &&
+        !planted.out.includes('migrations up to date') &&
+        !planted.out.includes('3/5 API code') &&
+        cleaned.status === 0,
+      plantedGrants.out.trim().split('\n').at(-1).slice(0, 100),
     );
 
     const second = sh('bash', ['-c', command], { env: serverEnv });
     check(
-      'a second activation: nothing to install or migrate',
+      'a second activation on the app login: nothing to install or migrate, the grants kept',
       second.status === 0 &&
         second.out.includes('unchanged') &&
-        second.out.includes('migrations up to date'),
+        second.out.includes('migrations up to date') &&
+        second.out.includes('db:grants: youngvng_app may read and write') &&
+        second.out.includes('seed: legal documents ok'),
       `${second.seconds.toFixed(0)} s`,
     );
     const rollback = sh('bash', [join(releases, `release-${short}/deploy/activate.sh`)], {

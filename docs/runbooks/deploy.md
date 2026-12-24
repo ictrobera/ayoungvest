@@ -24,9 +24,11 @@ What is where on the server, and how it was set up: `production-services.md` §4
 2. Upload the archive and its `.sha256` to `~/ayoungvest-releases` (scp with the deploy key, or
    cPanel's File Manager).
 3. Activate over SSH: `production-services.md` §4h step 5. `activate.sh` installs packages only when
-   the lockfile changed, runs the migrations as the owner (one retry when a run fails without a
-   Prisma error, Y11), swaps the code in (the old one kept as `dist.prev`), seeds the reference
-   data, copies the site, restarts the API and waits for `/api/v1/health` to report the commit.
+   the lockfile changed, runs the migrations as the owner (`.env.owner`, D-692; one retry when a
+   run fails without a Prisma error, Y11) between two runs of `db:grants` (the app login's grants;
+   it stops the release while the app login owns anything, `production-services.md` §4h), swaps the
+   code in (the old one kept as `dist.prev`), seeds the reference data, copies the site, restarts
+   the API and waits for `/api/v1/health` to report the commit.
 4. The smoke check: `production-services.md` §6.
 
 Migrations must be backward-compatible (add first, remove later): a failed step leaves the previous

@@ -4,7 +4,8 @@
 //
 //   node --env-file=.env scripts/backup-restore.mjs <name>.db.sql.gz [--files <name>.files.tar.gz]
 //
-// 1. Into the database of MIGRATION_DATABASE_URL (the owner), which must be new and empty: the
+// 1. Into the database of MIGRATION_DATABASE_URL (the owner; .env.owner on Yegara since D-692,
+//    under a value already set, as the drill's .env.drill sets it), which must be new and empty: the
 //    dump through `psql` in one transaction that stops at the first error (all or nothing), with
 //    restore-sql.mjs making the schema's CREATE safe (the password in a file, never on the command
 //    line).
@@ -23,9 +24,10 @@ import { pathToFileURL } from 'node:url';
 import { createGunzip } from 'node:zlib';
 
 import { ownerUrl } from './backup.mjs';
-import { appGrantStatements } from './db-grants-pg.mjs';
+import { appGrantStatements, listed, ownedSql, SAFE_SEARCH_PATH } from './db-grants-pg.mjs';
 import { withPgConnection } from './pg-client.mjs';
 import { cleanStream } from './restore-sql.mjs';
+import { loadServerEnv } from './server-env.mjs';
 
 /** The backup's time from its name (`ayoungvest-2026-12-14T0315Z…`), or null. */
 export function backupTime(file) {
@@ -35,7 +37,10 @@ export function backupTime(file) {
 
 const seconds = (from) => `${((Date.now() - from) / 1000).toFixed(0)} s`;
 
-/** Runs `sql` through psql as the URL's login; returns psql's unaligned output. */
+/**
+ * Runs `sql` through psql as the URL's login, the owner's, with only pg_catalog on the search
+ * path (SAFE_SEARCH_PATH, D-692); returns psql's unaligned output.
+ */
 function psqlQuery(url, sql, psql, env) {
   return withPgConnection(
     url,
@@ -51,7 +56,7 @@ function psqlQuery(url, sql, psql, env) {
           'ON_ERROR_STOP=1',
           `--dbname=${connection.database}`,
         ],
-        { input: sql, encoding: 'utf8', env: connection.env },
+        { input: `${SAFE_SEARCH_PATH};\n${sql}`, encoding: 'utf8', env: connection.env },
       );
       if (run.error) throw new Error(`${psql} not found`);
       if (run.status !== 0) {
@@ -96,6 +101,7 @@ async function importPostgres(url, dump, psql, env) {
 }
 
 const PG_TABLES = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public'";
+const loginOf = (url) => decodeURIComponent(new URL(url).username);
 
 /** Steps 0, 1 and 3 of a restore, with their lines. */
 const postgres = {
@@ -105,12 +111,20 @@ const postgres = {
   async importDump(url, dump, env) {
     await importPostgres(url, dump, env.AV_PSQL || 'psql', env);
   },
+  /** What the app login owns in the imported database (db-grants-pg.mjs, ownedSql). */
+  async ownedByApp(url, env) {
+    const app = loginOf(env.DATABASE_URL || url);
+    if (app === loginOf(url)) return [];
+    const literal = `'${app.replace(/'/g, "''")}'::name`;
+    const out = await psqlQuery(url, `${ownedSql(literal)};`, env.AV_PSQL || 'psql', env);
+    return out ? out.split('\n') : [];
+  },
   async afterMigrations(url, env) {
     const psql = env.AV_PSQL || 'psql';
     const lines = [];
-    const owner = decodeURIComponent(new URL(url).username);
+    const owner = loginOf(url);
     const appUrl = env.DATABASE_URL || url;
-    const app = decodeURIComponent(new URL(appUrl).username);
+    const app = loginOf(appUrl);
     if (app === owner) {
       lines.push('one login for the app and migrations: no grants to make');
     } else {
@@ -136,7 +150,7 @@ const postgres = {
     const [tables, users, audit] = (
       await psqlQuery(
         url,
-        `SELECT (${PG_TABLES}), (SELECT COUNT(*) FROM users), (SELECT COUNT(*) FROM audit_events);`,
+        `SELECT (${PG_TABLES}), (SELECT COUNT(*) FROM public.users), (SELECT COUNT(*) FROM public.audit_events);`,
         psql,
         env,
       )
@@ -183,6 +197,15 @@ export async function restore(args, env = process.env, now = new Date()) {
   let step = Date.now();
   await engine.importDump(url, dump, env);
   lines.push(`database imported in ${seconds(step)}`);
+  // The migrations run as the owner, so not beside anything the app login made (D-692).
+  const owned = await engine.ownedByApp(url, env);
+  if (owned.length) {
+    throw new Error(
+      `the backup holds what ${loginOf(env.DATABASE_URL)} owns (${listed(owned)}): look at it and ` +
+        `drop it as the owner in the new database, then run npm run db:migrate and npm run ` +
+        `db:grants (restore.md, A3)`,
+    );
+  }
 
   step = Date.now();
   const migrate = spawnSync(process.execPath, ['scripts/start-release.mjs', '--migrate-only'], {
@@ -214,11 +237,8 @@ export async function restore(args, env = process.env, now = new Date()) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    process.loadEnvFile('.env');
-  } catch {
-    // The variables come from the environment.
-  }
+  // .env.owner, then .env; without either the variables come from the environment.
+  loadServerEnv();
   restore(process.argv.slice(2)).then(
     (text) => console.log(text),
     (error) => {

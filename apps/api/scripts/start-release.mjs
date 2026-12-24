@@ -3,9 +3,14 @@
 // serve a half-migrated database), and the previous release keeps serving. Migrations must
 // therefore be backward-compatible (add first, remove later). Logs carry migration names and the
 // Prisma error code only: Prisma's raw output can include the database host.
+// The migrations run as the owner, MIGRATION_DATABASE_URL: on Yegara from .env.owner (D-692),
+// handed to Prisma's process only, so this process never holds it when it goes on to start the
+// API; prisma.config.ts then reads .env for the rest.
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { ownerSettings } from './server-env.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const log = (level, msg, extra = {}) =>
@@ -28,10 +33,16 @@ export function summarizeMigrateOutput(output) {
   };
 }
 
+/** The migration's environment: `.env.owner`'s settings, under any value already set (D-692). */
+export function migrateEnv(env, owner) {
+  return { ...owner, ...env };
+}
+
 function runMigrate() {
   const result = spawnSync('npx', ['--no-install', 'prisma', 'migrate', 'deploy'], {
     cwd: root,
     encoding: 'utf8',
+    env: migrateEnv(process.env, ownerSettings(root)),
     shell: process.platform === 'win32',
   });
   const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;

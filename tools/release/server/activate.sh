@@ -2,13 +2,17 @@
 # Activates a release on Yegara (PP1.14-Y6, D-670, D-671), pasted into cPanel → Terminal from the
 # release's folder in ~/ayoungvest-releases (tools/release/release.mjs prints the command):
 #   1. the runtime packages, only when the lockfile changed (npm, inside Setup Node.js App's env);
-#   2. the migrations as the owner (MIGRATION_DATABASE_URL);
+#   2. the migrations as the owner (MIGRATION_DATABASE_URL, from .env.owner since D-692), between
+#      two runs of db-grants.mjs: the owner takes back what cPanel handed to the database's role,
+#      gives the app login its rights, and stops the release while the app login owns anything
+#      (nothing to do with one login);
 #   3. the API's code swapped in (the old one kept as dist.prev), the reference data;
 #   4. the site copied into public_html (assets first, .htaccess and the pages last);
 #   5. Passenger restarted (tmp/restart.txt), and /api/v1/health asked for the new version.
 # A failed step stops here; the site and the API keep running the previous release until step 3.
 # Again for a rollback: `AV_SKIP_MIGRATIONS=1 bash ~/ayoungvest-releases/release-<previous>/deploy/activate.sh`.
-# Settings: ~/ayoungvest-api/.env (production-services.md §4e). Overrides for a rehearsal:
+# Settings: ~/ayoungvest-api/.env, and the owner's login in .env.owner, which the API never loads
+# (production-services.md §4h, D-692). Overrides for a rehearsal:
 # AV_APP_DIR, AV_WEB_DIR, AV_NODE_ENV_ACTIVATE, AV_SKIP_HEALTH, AV_SKIP_MIGRATIONS.
 set -euo pipefail
 
@@ -58,11 +62,15 @@ rm -rf prisma && cp -R "$REL_DIR/app/prisma" prisma
 cp "$REL_DIR/app/prisma.config.ts" .
 mkdir -p scripts deploy && cp "$REL_DIR"/app/scripts/*.mjs scripts/
 cp "$REL_DIR/deploy/cron-tick.sh" "$REL_DIR/deploy/backup.sh" deploy/
+# Before the migrations, so none runs beside anything the app login made (D-692).
+node scripts/db-grants.mjs
 if [ "${AV_SKIP_MIGRATIONS:-0}" = 1 ]; then
   echo "migrations skipped (AV_SKIP_MIGRATIONS=1)"
 else
   node scripts/start-release.mjs --migrate-only
 fi
+# Again for the new tables: the app login may read and write them, audit rows insert-only (D-251).
+node scripts/db-grants.mjs
 
 say "3/5 API code"
 rm -rf dist.new dist.prev
