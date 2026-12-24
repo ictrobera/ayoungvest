@@ -68,12 +68,17 @@ test.describe('phone', () => {
             };
           }),
         );
-      // The label texts can render after the links (whose title already names them) under load:
-      // measure only once the "Opportunities" label itself is there.
+      // The label texts can render after the links (whose title already names them) under load,
+      // and the whole layout can render again just after, while something below it suspends
+      // (D-693): measure the very read in which the "Opportunities" label is there. One read sees
+      // one React commit, so the other labels are there too.
+      let labels: Awaited<ReturnType<typeof readLabels>> = [];
       await expect
-        .poll(async () => (await readLabels()).some(({ label }) => label === 'Opportunities'))
+        .poll(async () => {
+          labels = await readLabels();
+          return labels.some(({ label }) => label === 'Opportunities');
+        })
         .toBe(true);
-      const labels = await readLabels();
       const cut = labels
         .filter(({ label, text, box }) => label !== 'Opportunities' && text > box + 0.01)
         .map(({ label, text, box }) => `${label}: ${text.toFixed(2)} > ${box.toFixed(2)}`);
