@@ -184,7 +184,7 @@ No high or medium findings. Two low findings, each fixed in its own PR. Checked 
   also sees `MIGRATION_DATABASE_URL`. On Yegara both URLs are the one login `youngvng_api` (D-251
   open), so there is nothing to separate yet. When the second, DML-only login is switched over
   (tested 2026-12-23, D-687), the owner URL goes to a file only the release and backup scripts
-  read, not the API's `.env`. **Done in D-692 (2026-12-24):** `.env.owner`, read by the release
+  read, not the API's `.env`. **Done in D-692, live since 2026-12-24 (release `34c266a`):** `.env.owner`, read by the release
   (`start-release.mjs`, `db-grants.mjs`), the backup and the restore; `app.cjs` and the tick load
   `.env` alone. The switch also found that cPanel hands every table to the database's role, which
   both logins hold, whenever a database or login of the account is deleted; `db:grants` takes them
