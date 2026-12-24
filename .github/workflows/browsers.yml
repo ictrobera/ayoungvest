@@ -47,7 +47,14 @@ jobs:
       MAIL_SMTP_HOST: mailpit
       MAIL_SMTP_PORT: '1025'
       MAIL_FROM: AyoungVest <no-reply@localhost>
-      APP_ORIGIN: http://localhost:4173
+      # The test web server runs on https here (D-698): WebKit keeps no Secure cookie on
+      # http://localhost, and the session cookie is always Secure. The certificate is a throwaway
+      # self-signed one made in a step below (Playwright ignores its errors); E2E_APP_ORIGIN is
+      # read by playwright.config.ts and start-api.mjs, the certificate by vite.config.ts.
+      APP_ORIGIN: https://localhost:4173
+      E2E_APP_ORIGIN: https://localhost:4173
+      E2E_TLS_KEY: /tmp/e2e-tls/key.pem
+      E2E_TLS_CERT: /tmp/e2e-tls/cert.pem
       API_ORIGIN: http://localhost:3000
       PORT: '3000'
       SESSION_SECRET: change-me
@@ -75,8 +82,17 @@ jobs:
       - run: npm run db:roles -w @ayoungvest/api
       - run: npm run db:deploy -w @ayoungvest/api
       - run: npm run build -w @ayoungvest/api
+      - name: A throwaway certificate for https://localhost (D-698)
+        run: |
+          mkdir -p "$(dirname "$E2E_TLS_KEY")"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost -keyout "$E2E_TLS_KEY" -out "$E2E_TLS_CERT"
       - name: Critical specs on Firefox and WebKit
         working-directory: apps/web
+        # The container runs as root, but GitHub sets HOME to /github/home, owned by another user,
+        # and Firefox then refuses to start; Playwright's own message asks for HOME=/root (D-698).
+        env:
+          HOME: /root
         run: npx playwright test --project=firefox --project=webkit
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

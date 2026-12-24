@@ -48,6 +48,17 @@ onboarding (UC-01), projects and publishing (UC-04), opportunity save and the fe
 two Playwright projects exist only with `OTHER_BROWSERS=1`, so pull requests stay on Chromium. A
 failure opens or comments on one issue labelled `browsers`.
 
+The test site runs on `https://localhost:4173` there, with a throwaway self-signed certificate the
+job makes (D-698): WebKit keeps no `Secure` cookie on `http://localhost`, and the session cookie is
+always `Secure`. `E2E_APP_ORIGIN` sets the origin for Playwright and the API, and `E2E_TLS_KEY` and
+`E2E_TLS_CERT` give `vite preview` the certificate; everywhere else the tests stay on http. Firefox
+runs with `HOME=/root`: in the container, GitHub's `HOME` belongs to another user, and Firefox won't
+start then. To run it locally, make a certificate with
+`openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout /tmp/e2e-key.pem -out /tmp/e2e-cert.pem`,
+then in `apps/web`:
+`OTHER_BROWSERS=1 E2E_APP_ORIGIN=https://localhost:4173 E2E_TLS_KEY=/tmp/e2e-key.pem E2E_TLS_CERT=/tmp/e2e-cert.pem npx playwright test --project=firefox --project=webkit`.
+Playwright's Firefox and WebKit need Ubuntu or Debian, or its image.
+
 ## Data inventory (PRIV-01)
 
 `tools/ci/data-inventory.mjs` writes `docs/privacy/data-inventory.md` from the schema: every model

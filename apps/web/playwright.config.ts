@@ -15,6 +15,13 @@ const PLATFORM_WIDE = /admin\/settings\.spec\.ts$/;
 // projects exist only with OTHER_BROWSERS=1 (.github/workflows/browsers.yml), so pull requests stay
 // on Chromium.
 const CRITICAL = /(auth\/sign-(up|in)|onboarding|projects|opportunity-save|feed)\.spec\.ts$/;
+
+// The test web server's origin. browsers.yml serves it over https (E2E_APP_ORIGIN, with the
+// certificate in E2E_TLS_KEY and E2E_TLS_CERT, read by vite.config.ts): WebKit keeps no Secure
+// cookie on http://localhost, and the session cookie is always Secure (D-698). The certificate is
+// a throwaway self-signed one, so https errors are ignored; start-api.mjs reads the same variable.
+const ORIGIN = process.env.E2E_APP_ORIGIN ?? 'http://localhost:4173';
+const HTTPS = ORIGIN.startsWith('https:');
 const otherBrowsers =
   process.env.OTHER_BROWSERS === '1'
     ? [
@@ -41,7 +48,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: ORIGIN,
+    ignoreHTTPSErrors: HTTPS,
     trace: 'on-first-retry',
     // Local runs may use an installed browser instead of Playwright's (PW_CHANNEL=chrome); CI
     // runs in the Playwright image and leaves this unset.
@@ -89,7 +97,8 @@ export default defineConfig({
       name: 'web',
       command:
         'npm run pseudo && npx vite build --mode test && npx vite preview --port 4173 --strictPort',
-      url: 'http://localhost:4173',
+      url: ORIGIN,
+      ignoreHTTPSErrors: HTTPS,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
