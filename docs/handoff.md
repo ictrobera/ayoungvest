@@ -1,5 +1,7 @@
 # Handoff — 2026-11-07
 
+> **2026-12-24 (D-691):** Nothing new from Sabona since D-690 (no merges, the backup key still on the laptop); Dependabot closed #187 itself after #191's overrides. **CI on `main` at `10dac45` was red** on one web unit test (`FilterSheet.test.tsx`, focus after the sheet closes), not D-690's change: Radix returns the focus in a timer and the test didn't wait for it. Fixed in `fix/filter-sheet-focus-flake` (D-691). The live site is unaffected. Last decision **D-691**.
+>
 > **2026-12-23 (D-690):** release `11548c5` live (D-689 and the R1c fixes; smoke 12 of 12; `mysql2` 3.26.1 on the server). Then Sabona asked to remove the designation notice everywhere (`fix/remove-designation-notice`): footer, project editor, the component, `STARTUPET_URL` and the strings; LEG-03's notice part dropped by that decision, the StartupET URL no longer needed for R1. Last decision **D-690**.
 >
 > **2026-12-23 (D-689):** Sabona merged #190 to #194; CI on `main` (`ce94d89`) fully green (run 51419364468), A1's CI part met. The designation notice is removed from the signed-in pages at Sabona's request (`fix/remove-app-designation-notice`); LEG-03 stays in the public footer and the project editor. Last decision **D-689**.

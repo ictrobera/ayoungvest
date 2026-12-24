@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -51,8 +51,12 @@ describe('FilterSheet (R4-F3, ACC-A-01)', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Show results' }));
     });
-    const replaced = screen.getByRole('button', { name: FILTERS });
-    expect(replaced).not.toBe(filters);
-    expect(document.activeElement).toBe(replaced);
+    // Radix moves the focus in a timer after the sheet has gone (FocusScope), so wait for it: on
+    // a busy CI runner the timer can still be pending here (D-691).
+    await waitFor(() => {
+      const replaced = screen.getByRole('button', { name: FILTERS });
+      expect(replaced).not.toBe(filters);
+      expect(document.activeElement).toBe(replaced);
+    });
   });
 });
