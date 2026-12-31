@@ -55,6 +55,7 @@ test.describe('lockout and verification', () => {
 
   test('unverified: the approved message, and resend sends an email (Mailpit)', async ({
     page,
+    baseURL,
   }) => {
     const since = new Date();
     await page.goto('/sign-in');
@@ -66,7 +67,8 @@ test.describe('lockout and verification', () => {
     ).toBeVisible();
     const email = await latestEmailTo(E2E_EMAIL.unverified, { since });
     expect(email.subject).toBe('Confirm your email for AyoungVest');
-    expect(email.text).toContain('http://localhost:4173/verify-email?token=');
+    // The link goes back to the test web server, http or https (browsers.yml, D-698).
+    expect(email.text).toContain(`${baseURL}/verify-email?token=`);
   });
 });
 

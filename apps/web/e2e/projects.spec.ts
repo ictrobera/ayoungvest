@@ -124,6 +124,12 @@ test.describe('autosave', () => {
     await page.goto('/home');
     // A second tab types offline and is closed before the connection returns.
     const tab = await context.newPage();
+    // The tab dies as in a crash, with no last save: WebKit reports a closing tab as hidden, and the
+    // save the app sends then outlives the tab and the time offline, so nothing is left to restore
+    // (D-698).
+    await tab.addInitScript(() => {
+      window.addEventListener('visibilitychange', (e) => e.stopImmediatePropagation(), true);
+    });
     await tab.goto(url);
     await expect(tab.getByLabel('Problem')).toBeVisible(); // loaded before going offline
     await context.setOffline(true);

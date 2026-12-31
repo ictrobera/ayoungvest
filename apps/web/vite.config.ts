@@ -20,6 +20,13 @@ const common = JSON.parse(
   readFileSync(new URL('../../packages/shared/locales/en/common.json', import.meta.url), 'utf8'),
 ) as { appName: string; meta: { description: string } };
 
+// The browser tests' preview over https when browsers.yml hands it a throwaway certificate
+// (E2E_TLS_KEY, E2E_TLS_CERT): WebKit keeps no Secure cookie on http://localhost (D-698).
+const previewTls =
+  process.env.E2E_TLS_KEY && process.env.E2E_TLS_CERT
+    ? { key: readFileSync(process.env.E2E_TLS_KEY), cert: readFileSync(process.env.E2E_TLS_CERT) }
+    : undefined;
+
 export default defineConfig(({ command }) => ({
   plugins: [
     react(),
@@ -99,6 +106,7 @@ export default defineConfig(({ command }) => ({
   preview: {
     proxy: { '/api': 'http://localhost:3000' },
     headers: securityHeaders({ mode: 'enforce' }),
+    ...(previewTls ? { https: previewTls } : {}),
   },
   build: {
     rollupOptions: {
