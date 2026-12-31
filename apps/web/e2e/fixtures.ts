@@ -21,6 +21,15 @@ export const test = base.extend({
     });
     await runTest(page);
     await page.waitForLoadState('networkidle');
+    // Fades finish first: a half-faded toast measures as low contrast (D-698). Endless animations
+    // (spinners) don't count.
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every(
+          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity,
+        ),
+    );
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

@@ -87,13 +87,25 @@ jobs:
           mkdir -p "$(dirname "$E2E_TLS_KEY")"
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
             -addext subjectAltName=DNS:localhost -keyout "$E2E_TLS_KEY" -out "$E2E_TLS_CERT"
-      - name: Critical specs on Firefox and WebKit
+      # One Playwright run per browser (D-698): the setup reseeds the database at the start of each
+      # run, and the specs use up accounts (a locked one, two that finish onboarding), so in one run
+      # the second browser found them spent.
+      - name: Critical specs on Firefox
         working-directory: apps/web
         # The container runs as root, but GitHub sets HOME to /github/home, owned by another user,
         # and Firefox then refuses to start; Playwright's own message asks for HOME=/root (D-698).
         env:
           HOME: /root
-        run: npx playwright test --project=firefox --project=webkit
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/firefox
+        run: npx playwright test --project=firefox
+      - name: Critical specs on WebKit
+        # Also when Firefox failed, so one run reports both.
+        if: ${{ !cancelled() }}
+        working-directory: apps/web
+        env:
+          HOME: /root
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report/webkit
+        run: npx playwright test --project=webkit
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
